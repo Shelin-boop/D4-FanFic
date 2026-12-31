@@ -36,7 +36,7 @@ kbd[data-k=A]{color:#b6f58a;border-color:#b6f58a88}kbd[data-k=B]{color:#ff9c86;b
 #dt{left:0;right:0;top:0;height:30%;background:linear-gradient(180deg,#ff3a18a0,transparent)}
 #db{left:0;right:0;bottom:0;height:30%;background:linear-gradient(0deg,#ff3a18a0,transparent)}
 .calm #dl,.calm #dr{width:1.2rem}.calm #dt,.calm #db{height:1.2rem}
-#found{position:absolute;right:1.6rem;top:1.8rem;width:23rem;opacity:0;transform:translateX(2rem);transition:opacity .35s,transform .35s}
+#found{position:absolute;left:1.4rem;top:12rem;width:23rem;opacity:0;transform:translateX(-2rem);transition:opacity .35s,transform .35s}
 #found.on{opacity:1;transform:none}
 #perf{position:fixed;left:1.4rem;top:1.4rem;padding:.6rem .8rem;background:#04161599;border-radius:.5rem;pointer-events:none;font-variant-numeric:tabular-nums}
 #perf b{font-size:1.7rem;font-weight:600;color:var(--teal)}
