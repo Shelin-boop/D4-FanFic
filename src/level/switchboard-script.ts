@@ -2,6 +2,7 @@ import { Quat, V3, add, clamp, damp, scale, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
+import { type Page, WALL, page } from './switchboard-log';
 import { LOG, LOGDOOR, WELL, Z } from './switchboard-rooms';
 import { AQUA, BARQ, CALLS63, CABIN, DIAL, GOLD, HALOS, IDLE, JACKS, STARS, TINY } from './switchboard-things';
 import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
@@ -26,7 +27,7 @@ export class SwitchboardScript extends ChapterScript {
     super(w);
     for (const r of [...RINGS, ...DRUMS, ...DISCS]) { this.turns[r.id] = r.start; this.ang[r.id] = r.start; }
     w.dim[Z.hall].v = w.dim[Z.hall].to = 0.2;
-    this.place();
+    this.place(); this.wall('off');
   }
 
   /* ---------------------------------------------------------------- puzzles */
@@ -153,7 +154,7 @@ export class SwitchboardScript extends ChapterScript {
     const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); if (this.ring > 0) this.ring -= dt;
     switch (this.stage) {
       case ST.in:
-        w.goal('switchboard.goal.power');
+        this.once('intro', true, () => w.scene('switchboard.intro')); w.goal('switchboard.goal.power');
         if (w.zone === Z.hall && p.z < 47) { this.to(ST.power); w.saveCheck('hall'); w.spawnGroup('duster'); w.spawnGroup('nave'); w.spawnGroup('east'); w.say('switchboard.in'); }
         break;
       case ST.power: {
@@ -181,7 +182,7 @@ export class SwitchboardScript extends ChapterScript {
       }
       case ST.log:
         w.goal('switchboard.goal.log');
-        if (w.zone === Z.log && p.z < LOG.c.z + 7) { this.to(ST.quiet); w.scene('switchboard.log'); w.saveCheck('breach'); }
+        if (w.zone === Z.log && p.z < LOG.c.z + 7) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); }
         break;
       case ST.quiet: if (this.stageT > 3) this.breach(); break;
       case ST.climb: {
@@ -196,9 +197,11 @@ export class SwitchboardScript extends ChapterScript {
     }
     const cr = L.rooms!.calls; this.once('calls', this.stage === ST.power && p.dist(cr.c) < 7 && !this.busy(), () => w.say('switchboard.calls'));
   }
+  /** Turns the flaps of the big wall in the door log. The sequence 'switchboard.log' calls it too. */
+  wall(p: Page) { const s = this.w.screens[WALL.id]; s.lines = page(this.w, p); s.rev++; if (p !== 'off') this.w.use('flap', WALL.p); }
   /** The wall gives way: dark, red, and water through every door we opened. */
   private breach() {
-    const w = this.w, a = w.water('flood'); this.to(ST.climb); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
+    const w = this.w, a = w.water('flood'); this.to(ST.climb); this.wall('mad'); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
     for (const id of ['battery', 'long', 'calls']) { w.door(id).mode = 'locked'; w.door(id).want = true; }
     w.power(Z.hall, 0.3, 0.4); w.power(Z.log, 0.35, 0.3); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
     for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 14 }); this.jets.push({ p: v3(0, -9, -78), d: v3(0, 0, 1), t: 5 });

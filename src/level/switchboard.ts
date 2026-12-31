@@ -5,6 +5,7 @@ import type { LevelDef, PickupKind } from './types';
 import { ENTRY, HZ, LOCK, LOG, LOGDOOR, ROSE, SIDE, SIGNS6, WELL, WR, Z, buildRooms } from './switchboard-rooms';
 import { SwitchboardScript } from './switchboard-script';
 import { BAR, BAR_END, BAT } from './switchboard-wires';
+import { WALL } from './switchboard-log';
 import { things } from './switchboard-things';
 
 /** Chapter 6, "The Switchboard": a telephone exchange like a cathedral, three power puzzles, the door log and the flight from the flood. */
@@ -41,8 +42,8 @@ function build(): LevelDef {
       door('rose', 'Cable riser', add(ROSE, v3(0, 0, 2.6)), pZ, 7.5, 7.5, 'locked'),
       ...R.bulk.map((k, i) => door('bulk' + i, ['Bulkhead, guest floor 4', 'Bulkhead, grand staircase', 'Bulkhead, water main'][i], k.p, k.t, 5, i === 2 ? 5 : 4.4, 'locked')),
     ],
-    things: things(),
-    waters: [{ id: 'flood', y: -40, box: { c: v3(30, 140, 60), h: v3(170, 220, 170) } }],
+    things: things(), screens: [WALL],
+    waters: [{ id: 'flood', y: -90, box: { c: v3(30, 140, 60), h: v3(170, 220, 170) } }],
     currents: [{ path: 'main', r: 7, speed: 7, zone: Z.main }],
     boosts: onMain.map((t) => { const a = main.at(t * main.len); return { c: a.p, d: a.t, r: 4.6 }; }),
     obstacles: [

@@ -55,7 +55,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
         b.box(v3(x, y, 0.72 + (k < 0.5 ? 0.06 : 0)), v3(cw * 0.38, rh * 0.34, 0.12), k < 0.42 ? M.case : k < 0.8 ? M.dark : M.brass, { faces: 'xXyYZ', collide: false, dens: 1.2 });
       }
     }
-    for (let i = 0; i < lamps; i++) { const y = 0.8 + (rng.int(rows) + 0.98) * rh, x = rng.range(-w / 2 + 0.5, w / 2 - 0.7); b.quad(v3(x, y - 0.05, 0.9), v3(x + 0.34, y - 0.05, 0.9), v3(x + 0.34, y + 0.05, 0.9), v3(x, y + 0.05, 0.9), { mat: rng.next() < 0.7 ? M.amber : M.aqua, collide: false, dens: 0.5 }); }
+    for (let i = 0; i < lamps; i++) { const y = 0.8 + (rng.int(rows) + 0.98) * rh, x = rng.range(-w / 2 + 0.5, w / 2 - 0.7); b.quad(v3(x, y - 0.05, 0.9), v3(x + 0.34, y - 0.05, 0.9), v3(x + 0.34, y + 0.05, 0.9), v3(x, y + 0.05, 0.9), { mat: rng.next() < 0.7 ? M.amber : M.aqua, collide: false, dens: 0.5, light: false }); }
     b.pop();
   };
   const slot = (c: V3, axis: V3, w: number, h: number, mat: number) => { // lamp in a brass frame, axis = out of the wall
@@ -84,8 +84,8 @@ export function buildRooms(b: LevelBuilder): Rooms {
     b.wall(org, u, Y, BAY, h, o ? { u: BAY / 2, v: o.y - y, hw: o.hw, hh: o.hh, c: o.c } : null, { mat: f ? M.wallpaper : M.marbleT });
     const inw = v3(-s, 0, 0), q = Quat.look(v3(s, 0, 0));
     if (o) { b.frame(v3(s * SIDE, o.y, z), inw, o.hw, o.hh, o.c, 0.7, 0.6, M.brass); bays[key] = v3(s * SIDE, o.y, z); }
-    else if (f) { for (const dz of [-4.4, 0, 4.4]) rack(v3(s * SIDE, GAL + 0.5, z + dz), q, 4, 9.6, 12, 7, 3); }
-    else { for (const dz of [-3.4, 3.4]) rack(v3(s * SIDE, FLOOR, z + dz), q, 6.4, 11.4, 13, 10, 4); }
+    else if (f) { for (const dz of [-4.4, 0, 4.4]) rack(v3(s * SIDE, GAL + 0.5, z + dz), q, 4, 9.6, 11, 6, 3); }
+    else { for (const dz of [-3.4, 3.4]) rack(v3(s * SIDE, FLOOR, z + dz), q, 6.4, 11.4, 12, 9, 4); }
     // light under the gallery and under the aisle roof
     const cx = s * 21;
     b.push(v3(cx, f ? ROOF - 0.05 : GAL - 0.55, z)); b.box(v3(0, 0, 0), v3(0.75, 0.12, 2.9), M.brass, { faces: 'xXzZy' }); b.quad(v3(-0.5, -0.14, -2.6), v3(0.5, -0.14, -2.6), v3(0.5, -0.14, 2.6), v3(-0.5, -0.14, 2.6), { mat: M.warm }); b.pop();
