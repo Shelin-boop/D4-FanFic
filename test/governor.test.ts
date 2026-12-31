@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Governor, LADDER } from '../src/render/governor';
 /** full: milliseconds for one picture at full quality. Returns what happens in two minutes at 120 Hz in 4K. */
 function run(full: number, tells = true, hz = 120, spike?: (t: number) => number) {
-  const g: any = { q: {}, canvas: { width: 3840, height: 2160 }, apply() {} }, gov = new Governor(g); gov.detect(Array.from({ length: 45 }, () => 1000 / hz)); gov.goal(0); gov.set(0); gov.wait = 8 as any;
+  const g: any = { q: {}, canvas: { width: 3840, height: 2160 }, apply() {} }, gov = new Governor(g); gov.detect(Array.from({ length: 45 }, () => 1000 / hz)); gov.goal(0); gov.set(0);
   const cost = (l: number, t: number) => { const q = LADDER[l], fx = (q.cast * 0.06 + q.shafts * 0.008 + q.mirror * 0.16 + (q.ao ? 0.15 : 0)), all = 0.12 + 0.192 + 0.08 + 0.15; return full * (spike?.(t) ?? 1) * (0.1 + 0.9 * q.scale ** 2) * ((1 + fx) / (1 + all)); };
   const tick = 1000 / hz; let t = 0, done = 0, shown = 0, slowUntil = 0, changes = 0, last = 0; const second: number[] = [];
   while (t < 120000) {
