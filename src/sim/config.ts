@@ -1,3 +1,5 @@
+import type { EnemyKind } from '../level/types';
+
 // All feel and balance numbers live here. Another profile (for example a slow headset mode)
 // only needs another Flight and another Difficulty object.
 
@@ -52,8 +54,12 @@ export const GUNS: Record<GunDef['id'], GunDef> = {
 };
 
 export interface EnemyDef { name: string; r: number; hp: number; speed: number; accel: number; turn: number; near: number; far: number; fire: number; burst: number; gap: number; warn: number; shot: ShotKind; case: number; price: number }
-export const ENEMIES: Record<'porter' | 'gardener' | 'head', EnemyDef> = {
+export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   porter: { name: 'Porter', r: 1.7, hp: 140, speed: 13, accel: 3.2, turn: 2.6, near: 14, far: 34, fire: 2.1, burst: 3, gap: 0.16, warn: 0.5, shot: 'bolt', case: 130, price: 340 },
   gardener: { name: 'Gardener', r: 1.25, hp: 72, speed: 22, accel: 4.6, turn: 4.4, near: 9, far: 24, fire: 1.7, burst: 2, gap: 0.2, warn: 0.32, shot: 'thorn', case: 0, price: 275 },
   head: { name: 'Head Porter', r: 2.7, hp: 1150, speed: 12, accel: 2.4, turn: 1.9, near: 16, far: 38, fire: 1.7, burst: 6, gap: 0.12, warn: 0.6, shot: 'bolt', case: 220, price: 4900 },
+  // placeholders until their own behavior is in
+  bellhop: { name: 'Bellhop', r: 1.2, hp: 60, speed: 24, accel: 5, turn: 4.6, near: 6, far: 20, fire: 1.4, burst: 1, gap: 0.2, warn: 0.35, shot: 'thorn', case: 0, price: 180 },
+  lifeguard: { name: 'Lifeguard', r: 1.8, hp: 160, speed: 10, accel: 2.6, turn: 2, near: 30, far: 70, fire: 3, burst: 1, gap: 0.2, warn: 1.1, shot: 'bolt', case: 0, price: 620 },
+  manager: { name: 'Night Manager', r: 2.4, hp: 1400, speed: 18, accel: 3.4, turn: 2.6, near: 14, far: 40, fire: 1.5, burst: 5, gap: 0.12, warn: 0.6, shot: 'bolt', case: 0, price: 9800 },
 };

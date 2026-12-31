@@ -59,7 +59,7 @@ export class Nav {
       if (bd > 1e8) { bvh.ray(q.x, q.y, q.z, 0, -1, 0, 200); this.zone[i] = triZone[Math.max(0, bvh.hitTri)]; }
     }
     // 3. edges
-    const doors = level.doors.map((d) => new Obb(d.c, v3(d.hw, d.hh, 0.6), d.q));
+    const doors = (level.doors ?? []).map((d) => new Obb(d.c, v3(d.hw, d.hh, 0.6), d.q));
     const mid = v3(), dir = v3();
     for (let i = 0; i < this.p.length; i++) {
       this.around(this.p[i], 7.3, (j, d2) => {
