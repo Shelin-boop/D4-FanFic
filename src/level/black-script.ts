@@ -103,7 +103,7 @@ export class BlackScript extends ChapterScript {
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
   private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('switch', t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
-  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = true; w.goal('black.goal.alone'); this.to(6); }
+  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
@@ -128,7 +128,7 @@ export class BlackScript extends ChapterScript {
       }
       case 3:
         if (w.zone === 4) this.once('mess', this.near('mess'), () => w.say('black.mess'));
-        this.once('lab', this.near('lab', 0.95), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5, () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
+        this.once('lab', this.near('lab', 0.95), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5 && (!w.talking || t > 30), () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
         if (w.zone === 6) { this.to(4); w.goal('black.goal.well'); w.saveCheck('well'); w.say('black.well'); }
         break;
       case 4:
@@ -137,7 +137,7 @@ export class BlackScript extends ChapterScript {
         break;
       case 5:
         this.once('door', this.near('lock'), () => { w.say('black.door'); this.lines = this.stageT; });
-        if (this.did('door') && this.once('scene', this.stageT - this.lines > 12.5, () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
+        if (this.did('door') && this.once('scene', this.stageT - this.lines > (w.talking === undefined ? 12.5 : 3) && (!w.talking || this.stageT - this.lines > 30), () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
         if (this.did('scene') && this.stageT > this.quiet) this.after();
         break;
       default: this.alone(dt);
@@ -155,7 +155,19 @@ export class BlackScript extends ChapterScript {
     if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish(); void dt;
   }
 
+  /** Eleven thousand two hundred and four days without an accident. Until somebody comes in. */
+  private days = { dayH: { n: 11204, at: 11204, left: 0, z: 0, in: 0 }, dayC: { n: 11204, at: 11204, left: 0, z: 4, in: 0 } };
+  private count(dt: number) {
+    const w = this.w; for (const [id, c] of Object.entries(this.days)) {
+      if (w.zone === c.z && !w.drone) { c.in += dt; let whole = 0; for (const p of w.props.list) if (!p.gone && this.at(c.z, p.p)) whole++; if (c.left && whole < c.left && c.n) { c.n = 0; w.use('switch', w.thing(id + '2').p); } c.left = whole; if (c.n && c.in > 40 && c.n < 11205) { c.n++; w.use('switch', w.thing(id + '2').p); } }
+      // the drums run after the number, the last one fastest
+      for (let i = 0; i < 5; i++) { const t = w.thing(id + i), goal = Math.floor(c.n / 10 ** (4 - i)), d = t.data; d.v ??= goal; const step = (goal - d.v) as number; if (Math.abs(step) > 1e-4) { const m = step % 10 || step; d.v = Math.abs(m) < 1e-3 ? goal : goal - m + m * Math.exp(-dt * (2 + i * 0.5)); } t.q.copy(Quat.axis(0, 1, 0, d.yaw as number)).mul(Quat.axis(1, 0, 0, ((d.v as number) % 10) * Math.PI * 0.2)); }
+    }
+  }
+  private at(z: number, p: V3) { return z === 0 ? p.z > -26 : p.x < -8 && p.x > -30 && p.z < -113 && p.z > -131 && p.y < -14; }
+
   private things(dt: number) {
+    this.count(dt);
     const w = this.w, t = w.time;
     if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
     for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }
