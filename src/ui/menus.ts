@@ -187,7 +187,7 @@ export class Menus {
   log(back: () => void) {
     const said = this.store.p.said, out: El[] = []; let ch = '';
     for (const l of said) { if (l.c !== ch) { ch = l.c; out.push(h('h3', {}, ABOUT[l.c].title)); } const v = voiceOf(l.who), e = h('button.said', { onclick: () => { if (!l.id || !this.a.replay(l.id)) this.a.tick(); } }, h('b', {}, v.name), h('span', {}, l.text)); (e.firstChild as El).style.color = v.color; out.push(e); }
-    if (!said.length) out.push(h('p', {}, 'Nobody has said anything yet.')); else (out[out.length - 1] as El).dataset.first = '1';
+    if (!said.length) out.push(h('p', {}, 'Nobody has said anything yet.')); else { (out[out.length - 1] as El).dataset.first = '1'; out.unshift(h('p.fine', {}, 'Select a line to hear it again.')); }
     this.page('What was said', out, { back, cls: '.logpage' }); const box = this.root.querySelector('.scroll'); if (box) box.scrollTop = box.scrollHeight;
   }
 
