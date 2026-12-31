@@ -6,12 +6,13 @@ import * as black from './black';
 import * as cold from './cold';
 import * as common from './common';
 import * as haul from './haul';
+import * as hotel from './hotel';
 import * as laundry from './laundry';
 import * as orchard from './orchard';
 import * as switchboard from './switchboard';
 
 const ALL: { lines: Lines; goals: Record<string, string>; asks: Asks }[] = [common, bill, arrivals, orchard, laundry, cold, baths, switchboard, black, haul];
-export const LINES: Lines = Object.assign({}, ...ALL.map((c) => c.lines));
+export const LINES: Lines = Object.assign({}, ...ALL.map((c) => c.lines), hotel.lines);
 export const GOALS: Record<string, string> = Object.assign({}, ...ALL.map((c) => c.goals));
 export const ASKS: Asks = Object.assign({}, ...ALL.map((c) => c.asks));
 
@@ -30,3 +31,4 @@ export function beat(id: string, rnd: () => number = Math.random): string[] {
   return BEATS.get(id) ?? (LINES[id] ? [id] : []);
 }
 export const line = (id: string): Line | undefined => LINES[id];
+export { TAGS, type Tag } from './hotel';
