@@ -24,7 +24,7 @@ export const scenes: Scene[] = [{
 }, {
   id: 'black.biscuit', music: 'farewell', shots: [
     // the gate, the ship, the socket on the wall
-    { dur: 10, fov: 56, cam: [{ t: 0, p: [25.2, -79.6, -246.5], look: [12.5, -75.6, -261] }, { t: 10, p: [24, -78.8, -248], look: [12, -75.8, -260] }], actors: [ship()], lamps: [beam], do: [[0, (w) => { w.power(ROOM, 0.24, 0.05); }]], lines: [[1.6, 'black.biscuit.1'], [2.8, 'black.biscuit.2'], [5, 'black.biscuit.3'], [7.6, 'black.biscuit.4']] },
+    { dur: 10, fov: 56, cam: [{ t: 0, p: [25.2, -79.6, -246.5], look: [12.5, -75.6, -261] }, { t: 10, p: [24, -78.8, -248], look: [12, -75.8, -260] }], actors: [ship()], lamps: [beam], do: [[0, (w) => { w.power(ROOM, 0.24, 0.05); w.lamp('biscuit').on = false; }]], lines: [[1.6, 'black.biscuit.1'], [2.8, 'black.biscuit.2'], [5, 'black.biscuit.3'], [7.6, 'black.biscuit.4']] },
     // inside: Biscuit on its shelf
     { stage: 'void', dur: 9, fov: 30, exposure: 1, cam: [{ t: 0, p: [0.42, 0.1, 1.75], look: [0.02, 0, 0.1] }, { t: 9, p: [0.24, 0.06, 1.5], look: [0, 0, 0.1] }], actors: seat('face-calm'), lamps: cockpit, lines: [[0.4, 'black.biscuit.5'], [2.8, 'black.biscuit.6']] },
     // what it is talking about
