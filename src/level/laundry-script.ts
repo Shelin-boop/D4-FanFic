@@ -88,7 +88,7 @@ export class LaundryScript extends ChapterScript {
   /** START: the drum spins up and throws out what is in it. */
   private press(id: string, t: Thing) {
     const w = this.w, d = this.spin[id], m = WASHERS.find((x) => x.id === id)!; if (d.run > 5) return;
-    d.run = 7; t.data.lit = 7; w.use('washer-start', t.p); w.fx('steam', t.p, { d: v3(-m.side, 0, 0), size: 1 });
+    d.run = 7; t.data.lit = 7; w.use('washer-start', t.p); w.fx('steam', t.p, { d: v3(-m.side, 0, 0), size: 1 }); this.once('button', m.open, () => w.say('laundry.start.button'));
     if (m.open) { const p = atDrum(m, 1); for (let i = 0; i < 9; i++) this.towel(add(p, v3(0, w.rng.range(-5, 5), w.rng.range(-5, 5))), v3(-m.side * w.rng.range(9, 22), w.rng.range(2, 12), w.rng.range(-6, 6))); }
     if (!this.pressed.has(id)) { this.pressed.add(id); w.drop(this.pressed.size % 3 ? 'ammo' : 'shield', atDrum(m, -3)); if (this.pressed.size === WASHERS.length) for (let i = 0; i < 24; i++) this.towel(v3(w.rng.range(-12, 12), 17, w.rng.range(WASH.z0 + 8, WASH.z1 - 8)), v3(w.rng.range(-3, 3), 0, w.rng.range(-3, 3))); }
   }
@@ -161,7 +161,7 @@ export class LaundryScript extends ChapterScript {
     if (d > 7) this.away = true; this.kiteWait -= dt; const quiet = !w.enemies.some((e) => e.hp > 0 && e.mode === 'fight' && e.p.dist(p.p) < 60);
     this.kiteT = p.alive && d < 3.8 && this.away && quiet && p.v.len() < 14 ? this.kiteT + dt : 0;
     if (this.kiteT > 0.45 && this.kiteWait <= 0) {
-      this.kiteT = 0; this.step3 = 0; this.kite = launchKite(w, v3(NODES.in.x, NODES.in.y, NODES.in.z + 1.8), Quat.look(v3(0, 0, -1)), { speed: 12, free: true, fuel: 60, fov: 88 });
+      this.kiteT = 0; this.step3 = 0; this.kite = launchKite(w, v3(NODES.in.x, NODES.in.y, NODES.in.z + 1.8), Quat.look(v3(0, 0, -1)), { speed: 12, free: true, fuel: 60, fov: 88, label: '{tow} Back to the ship' });
       w.use('kite-start', this.kite.p); w.goal('laundry.goal.pipes'); this.once('pipes', true, () => w.say('laundry.pipes'));
     }
   }

@@ -93,7 +93,7 @@ def sand():
 
 ALL = {'enamel': enamel, 'sand': sand, 'mosaic': mosaic, 'gold': gold, 'zellige': zellige, 'travertine': travertine}
 for name in names or ALL:
-    if name in ALL: save(name, ALL[name](), False)
+    if name in ALL: save('b-' + name, ALL[name](), False)
 if not names or 'caustic' in names:
     # light on the ground of a pool: four million rays go through a wavy surface and are counted where they land
     h = noise(4, 13, 1.2, clip=False); dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * N / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * N / 2; k, S = .0014, 512

@@ -1,10 +1,10 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import type { LevelBuilder, Opt } from './builder';
 import { M } from './materials';
-import { CLAY, CLOUD, COPPER, DIAL, HEDGE, IRON, LAWN, PANE, PUMPKIN, RED, SOIL, WHITE } from './orchard-mats';
+import { CLAY, CLOUD, COPPER, DIAL, HEDGE, IRON, LANTERN, LAWN, PANE, PUMPKIN, RED, SOIL, WHITE } from './orchard-mats';
 
 const TAU = Math.PI * 2, X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0);
-const rz = (a: number) => Quat.axis(0, 0, 1, a), ry = (a: number) => Quat.axis(0, 1, 0, a);
+const rz = (a: number) => Quat.axis(0, 0, 1, a);
 
 /** Bigger decoration that belongs to the walls: gets baked light. */
 export class Decor {
@@ -21,6 +21,14 @@ export class Decor {
     // battens on the back, wires to the roof
     this.b.box(add(c, v3(0, h * 0.2, -d - 0.12)), v3(w * 0.4, 0.14, 0.1), M.wood, { collide: false, dens: 1 }); for (const k of [-1, 1]) { this.b.box(add(c, v3(k * w * 0.2, h * 0.3, -d - 0.14)), v3(0.12, h * 0.42, 0.1), M.wood, { collide: false, dens: 1 }); this.b.cyl(add(c, v3(k * w * 0.2, h * 0.6, -d - 0.1)), v3(c.x + k * w * 0.2, top(c.x + k * w * 0.2), c.z - d - 0.1), 0.035, 4, M.brass, { collide: false, occlude: false, dens: 0.4 }); }
   }
+
+  /** String of bulbs from a to e, hanging down in the middle. Every fourth bulb counts for the baked light. */
+  garland(a: V3, e: V3, sag: number, n: number) {
+    const b = this.b, at = (t: number) => add(add(a, scale(sub(e, a), t)), v3(0, -sag * 4 * t * (1 - t), 0)); for (let i = 0; i < n; i++) b.cyl(at(i / n), at((i + 1) / n), 0.025, 3, M.dark, { collide: false, occlude: false, dens: 0.4 });
+    for (let i = 0; i < n; i++) { const p = at((i + 0.5) / n).addS(Y, -0.16); b.lathe(p, [[0.02, -0.13], [0.11, -0.05], [0.11, 0.05], [0.03, 0.14]], 6, LANTERN, { collide: false, occlude: false, light: false, dens: 0.5 }); if (i % 4 === 1) this.shine(p, 0.15, [120, 62, 21]); }
+  }
+  /** Light for the baker that goes to all sides: the baker only knows flat lamps, so this is a cube of them. */
+  shine(c: V3, r: number, col: [number, number, number]) { for (const [n, u] of [[X, Y], [nX, Y], [Y, X], [scale(Y, -1), X], [v3(0, 0, 1), X], [v3(0, 0, -1), X]]) this.b.lights.push({ kind: 'rect', c: add(c, scale(n, r)), u: scale(u, r), v: scale(cross(n, u), r), n: n.clone(), col }); }
 
   /** Small arched bridge along x. */
   bridge(c: V3, half: number, rise: number) {
@@ -90,5 +98,4 @@ export class Decor {
     });
     const top = levels[levels.length - 1]; for (let z = z0 + 0.15; z <= z1 + 0.01; z += (z1 - z0 - 0.3) / Math.max(1, Math.round((z1 - z0) / 8))) for (const k of [0.12, depth - 0.12]) b.box(v3(x + dir * k, (levels[0] + top) / 2 + 0.6, z), v3(0.1, (top - levels[0]) / 2 + 1.3, 0.1), IRON, { faces: 'xXzZY', dens: 1 });
   }
-  void() { void ry; }
 }

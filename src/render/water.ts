@@ -44,29 +44,31 @@ vec3 wetLight(vec3 p, vec3 n) {
 `;
 
 export class WetLight {
-  private tex: pc.Texture | null = null; private mats: { m: pc.StandardMaterial; k: number }[] = []; private under = -1; private a: Float32Array[] = [];
+  private tex: pc.Texture | null = null; private mats: { m: pc.StandardMaterial; k: number }[] = []; private c: Float32Array[] = []; private under = -1; private a: Float32Array[] = [];
   constructor(private g: Gfx, private level: LevelDef) {}
 
   async load() {
     if (!this.level.waters?.some((w) => w.light)) return;
     const im = await picture('caustic.avif', false); this.tex = new pc.Texture(this.g.device, { name: 'caustic', width: im.width, height: im.height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 4, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT });
-    this.tex.setSource(im as any); this.a = this.level.waters!.map((w) => new Float32Array([w.y, 0, w.light?.reach ?? 6, w.light?.above ?? 0.5]));
+    this.tex.setSource(im as any); this.a = this.level.waters!.map((w) => new Float32Array([w.y, 0, w.light?.reach ?? 6, w.light?.above ?? 0.5])); this.c = this.level.waters!.map((w) => new Float32Array([...(w.light?.color ?? [0, 0, 0]).map((c) => c * (w.light?.power ?? 0)), 1 / (w.light?.size ?? 5)]));
   }
 
   /** Surfaces of these rooms show the light. After the light map part of the shader has been set. */
   add(m: pc.StandardMaterial, zone: number) {
-    const k = (this.level.waters ?? []).findIndex((w) => w.light?.zones.includes(zone)); if (k < 0 || !this.tex) return; const l = this.level.waters![k].light!;
+    const k = (this.level.waters ?? []).findIndex((w) => w.light?.zones.includes(zone)); if (k < 0 || !this.tex) return;
     for (const [lang, head] of [[pc.SHADERLANGUAGE_WGSL, W_HEAD], [pc.SHADERLANGUAGE_GLSL, G_HEAD]] as const) {
       const c = m.getShaderChunks(lang), src = c.get('lightmapPS'), i = src?.lastIndexOf('}') ?? -1; if (!src || i < 0) continue;
       c.set('lightmapPS', head + src.slice(0, i) + '\tdLightmap = dLightmap + wetLight(vPositionW, normalize(vNormalW));\n}\n');
     }
-    m.setParameter('uCaustic', this.tex); m.setParameter('uWetC', [...l.color.map((c) => c * l.power), 1 / (l.size ?? 5)]); m.setParameter('uWetA', this.a[k] as any); this.mats.push({ m, k });
+    m.setParameter('uCaustic', this.tex); m.setParameter('uWetC', this.c[k] as any); m.setParameter('uWetA', this.a[k] as any); this.mats.push({ m, k });
   }
 
   frame(t: number, w: World | undefined, eye?: V3) {
     if (!this.tex) return;
-    this.level.waters!.forEach((d, i) => { const s = w?.waters[i]; this.a[i][0] = s ? s.y : d.y; this.a[i][1] = t % 1000; });
-    for (const x of this.mats) x.m.setParameter('uWetA', this.a[x.k] as any);
+    this.level.waters!.forEach((d, i) => { const s = w?.waters[i]; this.a[i][0] = s ? s.y : d.y; this.a[i][1] = t % 1000;
+      // a dark room has less of it, but what comes from lamps in the water stays
+      const l = d.light; if (l && w) { const v = l.power * (0.4 + 0.6 * (w.dim[l.zones[0]]?.v ?? 1)); for (let n = 0; n < 3; n++) this.c[i][n] = l.color[n] * v; } });
+    for (const x of this.mats) { x.m.setParameter('uWetA', this.a[x.k] as any); x.m.setParameter('uWetC', this.c[x.k] as any); }
     const deep = w && eye ? Math.min(1, w.depth(eye) * 4) : 0, step = Math.round(deep * 4) / 4; if (step === this.under) return; this.under = step;
     const f = this.g.frame; f.grading.enabled = step > 0; f.grading.tint.set(1 - 0.5 * step, 1 - 0.04 * step, 1); f.grading.saturation = 1 + 0.12 * step; f.grading.contrast = 1 - 0.06 * step; f.grading.brightness = 1 - 0.1 * step; f.update();
   }

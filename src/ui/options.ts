@@ -58,7 +58,8 @@ export function optionRows(tab: Tab, f: Form, s: Settings, save: (k: keyof Setti
       f.toggle('fullscreen', 'Play in full screen'), f.toggle('fps', 'Show the frame rate'),
       f.pick('api', [['auto', 'WebGPU'], ['webgl2', 'WebGL 2']], 'Graphics interface', 'Only change this if the picture is broken. Reload the page afterwards.'),
     ];
-    case 'sound': return [f.range('volume', 0, 1, 0.05, pc, 'Everything'), f.range('music', 0, 1, 0.05, pc, 'Music'), f.range('voice', 0, 1, 0.05, pc, 'Voices'), f.toggle('captions', 'Describe sounds', 'Writes down important sounds and where they come from, for example a whistle behind you.')];
+    case 'sound': return [f.range('volume', 0, 1, 0.05, pc, 'Everything'), f.range('music', 0, 1, 0.05, pc, 'Music'), f.range('voice', 0, 1, 0.05, pc, 'Voices'), f.range('effects', 0, 1, 0.05, pc, 'Ships, machines and rooms'),
+      f.toggle('mono', 'The same sound in both ears', 'For a single earphone, or if you hear better on one side. Switch on Describe sounds as well, it names the direction.'), f.toggle('captions', 'Describe sounds', 'Writes down important sounds and where they come from, for example a whistle behind you.')];
     case 'reading': return [
       f.range('text', 0.85, 1.6, 0.05, pc, 'Text size', 'Menus, goals, key list. Subtitles have their own size.'),
       f.toggle('subs', 'Subtitles'), f.range('subSize', 0.8, 2, 0.1, pc, 'Subtitle size'), f.range('subBack', 0, 1, 0.05, pc, 'Subtitle background', 'How dark the box behind the subtitles is.'), f.toggle('faces', 'Portraits', 'Shows who is speaking next to the subtitles.'),

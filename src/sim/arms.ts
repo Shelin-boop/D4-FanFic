@@ -58,7 +58,7 @@ export class Arms {
   select(g: 'cutter' | 'gauss') { const w = this.w, p = w.player; if (p.gun === g || (g === 'gauss' && !SHIPS[w.ship].gauss)) return; p.gun = g; p.cool = Math.max(p.cool, 0.08); w.ev.push({ t: 'select', gun: g }); }
 
   fire(kind: ShotKind, p: V3, d: V3, mine: boolean, owner: Enemy | null = null): Shot {
-    const w = this.w, def = SHOTS[kind], s: Shot = { kind, p: p.clone(), d: d.clone(), speed: def.speed * (mine ? 1 : w.diff.shotSpeed * pace(w.flight)), life: def.life, mine, dmg: def.dmg * (mine ? 1 : w.diff.damage), target: null, stuck: false, id: this.id++, owner, seen: false, bounce: mine && kind === 'cutter' && w.has('skipper') ? 2 : 0, through: null };
+    const w = this.w, def = SHOTS[kind], s: Shot = { kind, p: p.clone(), d: d.clone(), speed: def.speed * (mine ? 1 : w.diff.shotSpeed * pace(w.flight)), life: def.life, mine, dmg: def.dmg * (mine ? 1 : w.squad.damage), target: null, stuck: false, id: this.id++, owner, seen: false, bounce: mine && kind === 'cutter' && w.has('skipper') ? 2 : 0, through: null };
     this.shots.push(s); if (kind !== 'spark') w.ev.push({ t: 'fire', kind, p: p.clone(), d: d.clone(), mine });
     if (mine && kind !== 'flare' && kind !== 'spark') w.squad.noise(p, kind === 'cutter' ? 42 : 60);
     return s;
@@ -145,7 +145,7 @@ export class Arms {
       for (const k of w.crates) if (!k.dead && k.box.c.dist(c) < r + 1) w.hitCrate(k, def.splashDmg!);
     }
     const pd = w.player.p.dist(c) - 1.4;
-    if (pd < r && w.player.alive && (!mine || heavy)) w.hurt(def.splashDmg! * (1 - Math.max(0, pd) / r) * (mine ? 0.35 : w.diff.damage), sub(c, w.player.p));
+    if (pd < r && w.player.alive && (!mine || heavy)) w.hurt(def.splashDmg! * (1 - Math.max(0, pd) / r) * (mine ? 0.35 : w.squad.damage), sub(c, w.player.p));
   }
 }
 void cross;

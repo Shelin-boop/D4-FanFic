@@ -22,13 +22,13 @@ export function baggage(r: Room, out: Out) {
   tunnel(b, new Path([v3(H.x1, -26, -284), v3(H.x1 + 16, -26, -284)], X, X, 2.3), beltSt); b.poly(v3(H.x1 + 16, -26, -284), pZ, Y, oct(3.4, 3.4, 1), { mat: M.rubber });
   b.sign(v3(H.x0 + 0.2, -21.2, -268), X, 4, 0.9, 14); b.sign(v3(H.x1 - 0.2, -21.2, -284), nX, 4, 0.9, 15); b.sign(v3(0, -25.0, H.z0 + 0.4), pZ, 11, 1.2, 8); b.sign(v3(20, -30, H.z0 + 0.3), pZ, 9, 1, 11);
   /* ---------------------------------------------------------------- walls: base, bands, ribs, pipes */
-  const run = (o: V3, n: V3, len: number, gaps: [number, number][], f?: (x: number) => void) => r.at(o, n, () => {
+  const run = (o: V3, n: V3, len: number, gaps: [number, number][], line = 12, holes = gaps) => r.at(o, n, () => {
     let x = -len / 2; const seg: [number, number][] = []; for (const [a, e] of gaps) { seg.push([x, a]); x = e; } seg.push([x, len / 2]);
     for (const [a, e] of seg) { b.box(v3((a + e) / 2, 0.3, 0.12), v3((e - a) / 2, 0.3, 0.14), M.hazard, { faces: 'xXYZ' }); b.box(v3((a + e) / 2, 2.6, 0.1), v3((e - a) / 2, 0.12, 0.12), M.brass, { faces: 'xXyYZ' }); }
-    b.box(v3(0, 12 + (gaps.length ? 8.4 : 0), 0.1), v3(len / 2, 0.1, 0.12), M.brass, { faces: 'yYZ' });
-    for (let i = 0; i <= Math.round(len / 8); i++) { const q = -len / 2 + 0.6 + (i * (len - 1.2)) / Math.round(len / 8); if (gaps.some(([a, e]) => q > a - 1.2 && q < e + 1.2)) continue; b.box(v3(q, hy / 2, 0.25), v3(0.3, hy / 2, 0.28), M.dark, { faces: 'xXZ' }); f?.(q); }
+    b.box(v3(0, line, 0.1), v3(len / 2, 0.1, 0.12), M.brass, { faces: 'yYZ' });
+    for (let i = 0; i <= Math.round(len / 8); i++) { const q = -len / 2 + 0.6 + (i * (len - 1.2)) / Math.round(len / 8); if (holes.some(([a, e]) => q > a - 1.2 && q < e + 1.2)) continue; b.box(v3(q, hy / 2, 0.25), v3(0.3, hy / 2, 0.28), M.dark, { faces: 'xXZ' }); }
   });
-  run(v3(0, H.y0, H.z0), pZ, hx, [[-26.2, -16.8], [-7.4, 7.4]]); run(v3(0, H.y0, H.z1), nZ, hx, []); run(v3(H.x0, H.y0, -276), X, hz, []); run(v3(H.x1, H.y0, -276), nX, hz, []);
+  run(v3(0, H.y0, H.z0), pZ, hx, [[-26.2, -16.8], [-7.4, 7.4]], 20.4); run(v3(0, H.y0, H.z1), nZ, hx, [], 20.4, [[-3.8, 3.8]]); run(v3(H.x0, H.y0, -276), X, hz, [], 12, [[-12, -4]]); run(v3(H.x1, H.y0, -276), nX, hz, [], 12, [[-12, -4]]);
   for (const [y, R, m] of [[-20.2, 0.35, M.brass], [-21.1, 0.2, M.teal], [-19.6, 0.16, M.dark]] as const) for (const s of [-1, 1]) b.cyl(v3(-33, y, s < 0 ? H.z0 + 0.7 : H.z1 - 0.7), v3(33, y, s < 0 ? H.z0 + 0.7 : H.z1 - 0.7), R, 8, m, { dens: 1 });
   // pillars, beams, hanging lamps
   for (const px of [-16, 16]) for (const pz of [-264, -288]) {
@@ -83,7 +83,7 @@ export function baggage(r: Room, out: Out) {
   for (const [x, z, n, q] of [[-24, -254.5, 2, 0.1], [28, -296, 3, 0], [27.5, -281, 2, -0.1], [4, -254, 1, 1.3], [-24, -279, 1, 0.4]] as const) for (let i = 0; i < n; i++) { b.push(v3(x + i * 0.3, H.y0 + 1.6 + i * 3.25, z), Quat.axis(0, 1, 0, q + i * 0.12)); const m = i % 2 ? M.teal : M.hazard; b.box(v3(), v3(2.6, 1.6, 1.9), M.dark, { dens: 1.5 }); for (const s of [-1, 1]) { b.box(v3(0, 0, s * 1.92), v3(2.3, 1.25, 0.04), m, { faces: 'xXyYzZ', dens: 2 }); b.box(v3(s * 2.62, 0, 0), v3(0.04, 1.25, 1.6), m, { faces: 'xXyYzZ', dens: 2 }); for (const e of [-1, 1]) b.box(v3(s * 2.5, 0, e * 1.82), v3(0.16, 1.63, 0.16), M.brass, { dens: 1.5 }); } b.pop(); }
   for (const [x, z, y] of [[-3, -262, 0.4], [2.6, -276, 2], [-19, -270, 1.1], [20, -286, 0.2], [14, -292, 2.6], [-14, -296, 0.9]] as const) { r.props.push({ m: 'cart', p: v3(x, H.y0, z), yaw: y }, { m: 'trunk', p: v3(x, H.y0 + 0.24, z), yaw: y }, { m: 'case2', p: v3(x, H.y0 + 0.79, z), yaw: y + 0.1 }); }
   for (let i = 0; i < 12; i++) { const a = rng.range(0, TAU), c = i < 6 ? v3(-23, 0, -266) : v3(22, 0, -258); r.props.push({ m: ['case1', 'case3', 'trunk', 'case4', 'hatbox', 'umbrellas', 'case2', 'bucket'][i % 8], p: add(v3(c.x, H.y0, c.z), v3(Math.sin(a) * rng.range(0.8, 3.4), 0, Math.cos(a) * rng.range(0.8, 3))), yaw: a * 3 }); }
-  r.at(v3(9, H.y0, H.z1), nZ, () => { r.put('vending', 0, 0, 0.6); r.put('vending', 1.1, 0, 0.6); r.put('bench', -1.8, 0, 0.7); r.put('bench', -3.0, 0, 0.7); r.loose('hat4', -1.8, 0.52, 0.7); r.loose('cup', -3.1, 0.52, 0.7); r.put('extinguisher', 2.4, 1, 0.25); r.put('poster4', -2.4, 3.3, 0.05, 0, { fixed: true, s: 1.2 }); r.put('poster2', 0.6, 3.6, 0.05, 0, { fixed: true, s: 1.2 }); });
+  r.at(v3(9, H.y0, H.z1), nZ, () => { r.put('vending', 0, 0, 0.6); r.put('vending', 1.1, 0, 0.6); r.put('bench', -1.8, 0, 0.7); r.put('bench', -3.0, 0, 0.7); r.loose('hat4', -1.8, 0.52, 0.7); r.loose('cup', -3.1, 0.52, 0.7); r.put('extinguisher', 2.4, 1, 0.25); r.picture(PRINT, 2, 4, 0, 2, v3(-0.8, 4.6, 0.28), 6, 3, 0.16); });
   // it drips more down here: buckets, and a sign that says it is on purpose
   r.at(v3(6.5, H.y0, -257), nZ, () => { [[0, 0], [1.1, 0.5], [-0.9, 0.8], [0.3, 1.6], [1.6, 1.7]].forEach(([x, z], i) => { r.loose('bucket', x, 0, z, 0, 1, { s: 1.5 }); if (i < 4) out.emitters.push({ kind: 'drip', p: b.w(v3(x, hy - 0.3, z)), rate: 0.7 + i * 0.35, size: 1 }); }); for (const s of [-1, 1]) b.cyl(v3(s * 1.2 + 0.3, 0, -0.8), v3(s * 1.2 + 0.3, 1.3, -0.8), 0.03, 6, M.brass, { dens: 1, collide: false }); b.sign(v3(0.3, 1.15, -0.8), pZ, 2.7, 0.28, SIGN.water2); });
   lost(r); void DECK;
