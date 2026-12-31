@@ -14,7 +14,7 @@ const MANTA = Quat.axis(1, 0, 0, -Math.PI / 2), FISH = Quat.axis(0, 1, 0, Math.P
 
 /** Story, goals and hints of chapter 1. */
 export class ArrivalsScript extends ChapterScript {
-  private chuteT0 = 0; private puzzleT = 0; private quiet = 0; private wave = 0; private turns = ''; private seen = 0; private mixed = 0; private rows: string[] = [];
+  private chuteT0 = 0; private puzzleT = 0; private quiet = 0; private wave = 0; private turns = ''; private seen = 0; private mixed = 0; private truce = 0; private said = 0; private shots0 = 0; private rows: string[] = [];
 
   /** The board changes while the ship comes closer: whoever was unexpected is welcome now, at the real time. */
   private board() {
@@ -39,6 +39,13 @@ export class ArrivalsScript extends ChapterScript {
       const j = 4.54 - t * 0.16 + (i % 7) * 0.045 + Math.sin(i * 2.3 + t * 0.7) * 0.01, wag = Math.sin(t * 7 + i * 1.7) * 0.12; o.set(Math.sin(i * 4.1) * 0.8, Math.cos(i * 2.7) * 0.8, 0);
       put('school' + i, ring(s, 4, 10.5, 1.1, j).add(o), ring(s, 4, 10.5, 1.1, j - 0.02).add(o), Quat.axis(0, 1, 0, wag).mul(FISH));
     }
+  }
+  /** The porters are polite: nobody shoots before the hotel has said hello, for 15 s at most. The first shot of the player ends it at once. */
+  private greeting(dt: number) {
+    if (!this.truce) return false; const w = this.w, first = w.stats.shots !== this.shots0; this.truce += dt;
+    if (!this.said && (first || !w.talking || this.truce > 12)) { this.said = this.truce; w.say('arrivals.porters'); }
+    if (first || this.truce > 15 || (this.said && this.truce > this.said + 5.4)) { this.truce = 0; w.say('arrivals.trunks'); return false; }
+    for (const e of w.enemies) if (e.hp > 0) e.notice = 0; return true;
   }
   /** Small talk about things beside the way, only while nobody shoots. */
   private aside() {
@@ -98,9 +105,10 @@ export class ArrivalsScript extends ChapterScript {
     switch (this.stage) {
       case 0:
         w.goal('arrivals.goal.dock'); this.once('a', this.t > 1, () => w.say('arrivals.dock'));
-        if (this.near('atrium', 0.98) && w.zone === 1) { this.to(1); w.saveCheck('atrium'); w.spawnGroup('atrium'); w.say('arrivals.porters'); w.say('arrivals.trunks'); }
+        if (this.near('atrium', 0.98) && w.zone === 1) { this.to(1); w.saveCheck('atrium'); w.spawnGroup('atrium'); this.truce = 1e-6; this.shots0 = st.shots; }
         break;
       case 1:
+        if (this.greeting(dt)) break;
         w.goal('arrivals.goal.atrium');
         this.once('w2', this.stageT > 6 && w.alive('atrium') <= 1, () => { w.spawnGroup('atrium2', true); w.say('arrivals.staff'); });
         if (this.did('w2') && w.alive('atrium', 'atrium2') === 0) { this.to(2); w.saveCheck('chute'); w.door('chute').mode = 'auto'; w.door('chute').want = true; w.say('arrivals.chute'); }
