@@ -114,7 +114,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Electric Arc Sparks](https://freesound.org/s/393822/) | Wakerone | arc |
 | [Small Mechanism Switch Stretch Servo Neumann RSM 191 Gadi Raz.wav](https://freesound.org/s/393905/) | gadiraz | Gardener calls, steady noise: oven, ship: kite, mirror turns, Head Porter shot, machine moves |
 | [Electric Sparks.wav](https://freesound.org/s/396470/) | kev_durr | lamp breaks, vending breaks, own ship explodes, energy pickup, steady noise: fridge, own ship is hit, sparkle, toss, machine warns before a heavy shot |
-| [Reception Bell](https://freesound.org/s/398281/) | FlashTrauma | reception bell, bellhop, steady noise: oven, toss, warn_bellhop |
+| [Reception Bell](https://freesound.org/s/398281/) | FlashTrauma | reception bell, bellhop, steady noise: oven, tag, toss, warn_bellhop |
 | [170722_MediumFerry_BelowDeck_F.wav](https://freesound.org/s/398850/) | blaukreuz | ship: drayhorse, ship: engine, ship: thrust, new ship |
 | [Fountain - Stereo Ambience](https://freesound.org/s/399027/) | MiLeuthner | room: garden, steady noise: fountain |
 | [Bush weed grass cut rip tear](https://freesound.org/s/400640/) | LampEight | plant breaks, steady noise: oven, fruit is bumped, plant is bumped |
@@ -188,6 +188,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Charge up](https://freesound.org/s/483883/) | SamsterBirdies | machine warns before a heavy shot |
 | [Bone Cracking 1_5](https://freesound.org/s/484025/) | Joao_Janz | coral breaks, shell breaks, ship: kite |
 | [Wooden Desk Hit 3_10](https://freesound.org/s/485235/) | Joao_Janz | fruit is bumped, wood is bumped, ship: kite |
+| [Coin Drop - 4](https://freesound.org/s/485720/) | SpaceJoe | tag |
 | [Coins Drop - 6](https://freesound.org/s/485755/) | SpaceJoe | hit_coin, steady noise: fridge, tip |
 | [squeaky toy](https://freesound.org/s/486956/) | nathanmanaker | steady noise: oven, duck is used |
 | [Refrigerator _02.wav](https://freesound.org/s/487860/) | BenDrain | ship: kite |
