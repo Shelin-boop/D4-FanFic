@@ -1,5 +1,6 @@
 // Development page: looks at the level and at a running game from fixed points. Not part of the game build.
 import * as pc from 'playcanvas';
+import { unzip } from './core/data';
 import { decodeBake } from './level/bakefile';
 import { Gfx } from './render/gfx';
 import { LevelView } from './render/level-view';
@@ -14,8 +15,7 @@ import { noInput } from './sim/world';
   const c = document.getElementById('c') as HTMLCanvasElement;
   const g = new Gfx(c); await g.init({ api: (q.get('api') as any) ?? 'auto' });
   const data = loadLevel(), L = data.level;
-  const buf = await new Response((await fetch('assets/arrivals.light.gz')).body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const bake = decodeBake(buf);
+  const bake = decodeBake(await unzip('arrivals.light.gz'));
   if (bake.hash !== L.b.hash()) console.warn('light data is stale');
   const lv = new LevelView(g, L, bake, data.nav), step = async (t: number, m: string) => { console.log(t.toFixed(2), m); };
   await lv.build(q.has('half'), step);

@@ -7,6 +7,7 @@
     "dev": "node tools/build.mjs --dev",
     "check": "tsc -p .",
     "test": "node tools/test.mjs",
+    "props": "esbuild tools/props/build.ts --bundle --platform=node --outfile=.cache/props.cjs --log-level=error && node .cache/props.cjs",
     "bake": "esbuild tools/bake.ts --bundle --platform=node --outfile=.cache/bake.cjs --log-level=error && node .cache/bake.cjs --rays 160"
   },
   "repository": {

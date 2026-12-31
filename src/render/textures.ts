@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import { SIGNS } from '../level/materials';
 
-// Generates all textures when the game loads.
+// Textures that are calculated when the game loads: water, hulls, signs, leaves, effects, sky. The rest comes from surfaces.ts.
 
 const fract = (x: number) => x - Math.floor(x);
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -27,99 +27,6 @@ type Px = { h: number; r: number; g: number; b: number; gl: number; m: number };
 type Fn = (u: number, v: number, o: Px) => void;
 
 const P: Record<string, { n: number; bump: number; f: Fn }> = {
-  panel: { n: 1024, bump: 7, f: (u, v, o) => {
-    const row = Math.floor(v * 4), uu = u * 2 + (row % 2) * 0.5, cx = Math.floor(uu) & 1;
-    const dx = line(uu) * 2, dy = line(v * 4) * 1; // metres to the seam
-    const seam = Math.min(dx, dy), e = sm(0.008, 0.035, seam), g = sm(0.0, 0.012, seam);
-    const t = h2(cx, row, 3), n = fbm(u, v, 8, 5, 1), fine = noise(u * 256, v * 256, 256, 9);
-    const bolt = Math.hypot(Math.abs(fract(uu) - 0.5) * 2 - 0.9, (Math.abs(fract(v * 4) - 0.5) - 0.41) * 1);
-    const bl = 1 - sm(0.018, 0.026, bolt);
-    o.h = e * 0.7 + bl * 0.35 + fine * 0.012 + n * 0.05;
-    const c = 0.86 + t * 0.06 + (n - 0.5) * 0.1 - (1 - g) * 0.55 - (1 - e) * 0.12;
-    o.r = 0.93 * c; o.g = 0.885 * c; o.b = 0.8 * c;
-    if (bl > 0.1) { o.r = o.r * (1 - bl) + 0.75 * bl; o.g = o.g * (1 - bl) + 0.58 * bl; o.b = o.b * (1 - bl) + 0.3 * bl; }
-    o.m = bl; o.gl = 0.6 + (n - 0.5) * 0.25 + t * 0.08 - (1 - e) * 0.2;
-  } },
-  tile: { n: 1024, bump: 3, f: (u, v, o) => {
-    const x = u * 4, y = v * 4, cx = Math.floor(x), cy = Math.floor(y);
-    const e = sm(0.006, 0.014, Math.min(line(x), line(y)));
-    // terrazzo chips
-    let bd = 9, id = 0; const q = 56, px = u * q, py = v * q, ix = Math.floor(px), iy = Math.floor(py);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const gx = ((ix + a) % q + q) % q, gy = ((iy + b) % q + q) % q; const d = Math.hypot(ix + a + h2(gx, gy, 5) - px, iy + b + h2(gx, gy, 6) - py) + h2(gx, gy, 7) * 0.45; if (d < bd) { bd = d; id = h2(gx, gy, 8); } }
-    const chip = 1 - sm(0.36, 0.42, bd), n = fbm(u, v, 6, 4, 2), t = h2(cx & 3, cy & 3, 1);
-    let r = 0.8, g = 0.76, b = 0.68;
-    if ((cx + cy) & 1) { r = 0.68; g = 0.65; b = 0.59; }
-    const cr = id < 0.3 ? [0.28, 0.45, 0.45] : id < 0.55 ? [0.62, 0.42, 0.26] : id < 0.8 ? [0.93, 0.9, 0.85] : [0.3, 0.26, 0.24];
-    r += (cr[0] - r) * chip; g += (cr[1] - g) * chip; b += (cr[2] - b) * chip;
-    const s = (0.92 + t * 0.08 + (n - 0.5) * 0.12) * (0.45 + 0.55 * e);
-    o.r = r * s; o.g = g * s; o.b = b * s; o.h = e; o.gl = (0.86 - n * 0.14) * (0.5 + 0.5 * e); o.m = 0;
-  } },
-  brass: { n: 512, bump: 3, f: (u, v, o) => {
-    const br = noise(u * 8, v * 256, 256, 1) * 0.6 + noise(u * 16, v * 512, 512, 2) * 0.4, n = fbm(u, v, 6, 4, 3);
-    const e = sm(0.004, 0.02, Math.min(line(v * 2) * 1, line(u * 1) * 2));
-    o.h = e * 0.6 + br * 0.03; const c = 0.86 + br * 0.12 + (n - 0.5) * 0.24 - (1 - e) * 0.4;
-    o.r = 0.86 * c; o.g = 0.66 * c; o.b = 0.36 * c; o.m = 1; o.gl = 0.68 + (n - 0.5) * 0.3 + br * 0.06;
-  } },
-  dark: { n: 1024, bump: 8, f: (u, v, o) => {
-    const x = u * 2, y = v * 2, cx = Math.floor(x), cy = Math.floor(y), fx = fract(x), fy = fract(y), t = h2(cx, cy, 2);
-    const s = Math.min(line(x), line(y)) * 2, e = sm(0.012, 0.04, s);
-    const n = fbm(u, v, 8, 5, 4), sc = noise(u * 40 + n * 6, v * 300, 300, 5);
-    let h = e * 0.8, dark = 0;
-    if ((cx + cy) % 2 === 0) { // louvre block
-      const ix = sm(0.14, 0.17, fx) * (1 - sm(0.83, 0.86, fx)), iy = sm(0.2, 0.23, fy) * (1 - sm(0.77, 0.8, fy)), k = ix * iy;
-      const l = fract(fy * 14); h -= k * (0.2 + 0.6 * sm(0, 0.8, l)) ; dark = k * sm(0.45, 0.95, l) * 0.75;
-    } else { // raised cross ribs
-      const r = Math.max(1 - sm(0.03, 0.05, Math.abs(fx - 0.5)), 1 - sm(0.03, 0.05, Math.abs(fy - 0.5))) * sm(0.05, 0.09, Math.min(fx, 1 - fx, fy, 1 - fy)); h += r * 0.5;
-    }
-    const rv = Math.hypot(Math.abs(fx - 0.5) - 0.44, Math.abs(fy - 0.5) - 0.44), rb = 1 - sm(0.012, 0.02, rv); h += rb * 0.4;
-    const wear = sm(0.6, 0.75, n) * 0.5 + (1 - e) * sm(0.4, 0.7, n) * 0.8, rust = sm(0.62, 0.8, fbm(u, v, 5, 4, 14));
-    let c = 0.33 + t * 0.06 + (n - 0.5) * 0.12 + sc * 0.03; c *= 1 - dark; c *= 0.5 + 0.5 * sm(0, 0.02, s);
-    o.r = c * 0.94 + wear * 0.12 + rust * 0.16; o.g = c * 1.0 + wear * 0.12 + rust * 0.06; o.b = c * 1.1 + wear * 0.12;
-    o.h = h + n * 0.05; o.m = cl(0.75 - rust * 0.7); o.gl = 0.5 + (n - 0.5) * 0.4 + wear * 0.2 - rust * 0.25 - dark * 0.3;
-  } },
-  teal: { n: 1024, bump: 7, f: (u, v, o) => {
-    // glazed fish-scale tiles
-    const S = 8; let x = u * S, y = v * S * 2, best = -1, bx = 0, by = 0, d = 0;
-    for (let k = 2; k >= 0 && best < 0; k--) { const ry = Math.floor(y) + k - 1, ox = ry & 1 ? 0.5 : 0, cx = Math.floor(x - ox) + 0.5 + ox, dd = Math.hypot(x - cx, (y - ry) * 0.5); if (dd < 0.5 && y >= ry - 1) { best = k; bx = Math.floor(cx); by = ry; d = dd; } }
-    if (best < 0) { bx = Math.floor(x); by = Math.floor(y); d = 0.49; }
-    x = ((bx % S) + S) % S; y = ((by % (S * 2)) + S * 2) % (S * 2);
-    const t = h2(x, y, 4), e = 1 - sm(0.43, 0.485, d), n = fbm(u, v, 10, 4, 6);
-    o.h = e * (0.75 + (0.5 - d) * 0.5) + t * 0.12; const c = (0.55 + t * 0.4 + (n - 0.5) * 0.3) * (0.35 + 0.65 * e);
-    const gold = t > 0.93 ? 1 : 0;
-    o.r = c * (0.14 + gold * 0.75); o.g = c * (0.56 + gold * 0.1); o.b = c * (0.58 - gold * 0.3); o.m = gold; o.gl = (0.84 - n * 0.16) * (0.5 + 0.5 * e);
-  } },
-  hazard: { n: 512, bump: 4, f: (u, v, o) => {
-    const s = fract((u + v) * 2), k = sm(0.48, 0.5, s) * (1 - sm(0.98, 1, s)), n = fbm(u, v, 8, 5, 8), w = sm(0.56, 0.68, n);
-    const e = sm(0.01, 0.03, Math.min(line(u), line(v)) * 2);
-    let r = 0.1 + k * 0.78, g = 0.1 + k * 0.5, b = 0.1 - k * 0.04; r += (0.26 - r) * w; g += (0.25 - g) * w; b += (0.25 - b) * w;
-    const c = (0.85 + n * 0.25) * (0.4 + 0.6 * e); o.r = r * c; o.g = g * c; o.b = b * c; o.h = e * 0.7 - w * 0.12 + n * 0.05; o.m = w * 0.8; o.gl = 0.5 + w * 0.12 - n * 0.2;
-  } },
-  grate: { n: 512, bump: 8, f: (u, v, o) => {
-    const a = 1 - sm(0.1, 0.16, line(u * 16)), b = 1 - sm(0.16, 0.2, line(v * 5)), f = 1 - sm(0.02, 0.04, Math.min(line(u), line(v)));
-    const k = Math.max(a, b * 0.85, f), n = fbm(u, v, 8, 4, 11);
-    o.h = k; const c = 0.04 + k * (0.36 + n * 0.16); o.r = c; o.g = c * 1.02; o.b = c * 1.06; o.m = 0.2 + k * 0.7; o.gl = 0.25 + k * 0.3 + (n - 0.5) * 0.2;
-  } },
-  wood: { n: 1024, bump: 5, f: (u, v, o) => {
-    const k = 20, i = Math.floor(u * k), f = fract(u * k), e = sm(0.03, 0.12, Math.min(f, 1 - f)), t = h2(i, 0, 3);
-    const g = noise(u * 160 + fbm(u, v, 4, 3, 7) * 8, v * 6 + t * 20, 160, 4), g2 = noise(u * 600, v * 14, 600, 5);
-    const c = (0.62 + t * 0.3 + (g - 0.5) * 0.42 + (g2 - 0.5) * 0.16) * (0.22 + 0.78 * e);
-    o.r = c * 0.8; o.g = c * 0.5; o.b = c * 0.29; o.h = e + g * 0.05; o.m = 0; o.gl = (0.62 + (g - 0.5) * 0.2) * (0.4 + 0.6 * e);
-  } },
-  rubber: { n: 512, bump: 8, f: (u, v, o) => {
-    const r = Math.sin(v * Math.PI * 2 * 10) * 0.5 + 0.5, e = 1 - sm(0.01, 0.02, line(v * 2)), n = fbm(u, v, 12, 4, 2), c = 0.14 + n * 0.08 + r * 0.05;
-    o.h = r * 0.7 - e * 0.5; o.r = c; o.g = c; o.b = c * 1.05; o.m = 0; o.gl = 0.3 + n * 0.2;
-  } },
-  cloth: { n: 256, bump: 3, f: (u, v, o) => {
-    const w = (Math.sin(u * Math.PI * 2 * 64) + Math.sin(v * Math.PI * 2 * 64)) * 0.25 + 0.5, s = fract(u * 4) < 0.5 ? 1 : 0, c = 0.75 + w * 0.25;
-    o.h = w; o.r = (s ? 0.92 : 0.8) * c; o.g = (s ? 0.9 : 0.2) * c; o.b = (s ? 0.84 : 0.17) * c; o.m = 0; o.gl = 0.18;
-  } },
-  case: { n: 512, bump: 5, f: (u, v, o) => {
-    const n = fbm(u, v, 24, 4, 3), st = Math.min(Math.abs(u - 0.25), Math.abs(u - 0.75)), k = 1 - sm(0.045, 0.05, st), b = k * (1 - sm(0.03, 0.035, Math.abs(v - 0.5)));
-    const e = sm(0.01, 0.03, Math.min(u, 1 - u, v, 1 - v)), c = 0.75 + (n - 0.5) * 0.6;
-    o.r = (k ? 0.2 : 0.58) * c; o.g = (k ? 0.11 : 0.31) * c; o.b = (k ? 0.07 : 0.17) * c;
-    if (b > 0.5) { o.r = 0.85; o.g = 0.68; o.b = 0.36; }
-    o.h = n * 0.25 + k * 0.35 + b * 0.3 + e * 0.4; o.m = b; o.gl = 0.45 + b * 0.25 + (n - 0.5) * 0.2;
-  } },
   water: { n: 512, bump: 5, f: (u, v, o) => { const n = fbm(u, v, 4, 4, 1) * 0.6 + Math.sin((u * 3 + v * 2) * Math.PI * 2 + fbm(u, v, 3, 3, 5) * 6) * 0.2 + 0.2; o.h = n; o.r = 0.12; o.g = 0.42; o.b = 0.46; o.gl = 0.97; o.m = 0; } },
   hull: { n: 1024, bump: 4, f: (u, v, o) => {
     // light detail for machines and ships: panel lines and scratches, colour comes from the vertices
@@ -153,7 +60,6 @@ export function paint(device: pc.GraphicsDevice, name: string, half = false): Te
   }
   return { color: make(device, name + '-c', n, C, true), normal: make(device, name + '-n', n, Nm, false), orm: make(device, name + '-o', n, O, false) };
 }
-export const PAINTED = Object.keys(P);
 
 function canvas(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d', { willReadFrequently: true })! }; }
 function fromCanvas(device: pc.GraphicsDevice, name: string, c: HTMLCanvasElement, srgb = true, premul = false) {

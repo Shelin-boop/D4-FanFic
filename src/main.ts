@@ -4,6 +4,7 @@ import { Festive } from './render/festive';
 import { Sound } from './audio/audio';
 import { v3, Quat } from './core/math';
 import { decodeBake } from './level/bakefile';
+import { unzip } from './core/data';
 import { Gfx } from './render/gfx';
 import { Governor, LADDER } from './render/governor';
 import { LevelView } from './render/level-view';
@@ -37,8 +38,7 @@ class Game {
     await step(0.02, 'Starting the graphics');
     await this.g.init({ api: this.s.api }); this.g.app.autoRender = false;
     await step(0.05, 'Loading the level'); this.data = loadLevel(); this.snd.prepare();
-    const b64 = $('light').textContent!.trim(), s = atob(b64), raw = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) raw[i] = s.charCodeAt(i); $('light').remove();
-    const bake = decodeBake(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const bake = decodeBake(await unzip('arrivals.light.gz'));
     if (bake.hash !== this.data.level.b.hash()) console.warn('light data does not match the level');
     const lv = new LevelView(this.g, this.data.level, bake, this.data.nav); await lv.build(false, (t, m) => step(0.06 + t * 0.8, m)); this.data.nav.zone;
     this.view = new View(this.g, lv); await this.view.build((t, m) => step(t, m));
