@@ -30,6 +30,8 @@ body.cine #say,body[data-mode=end] #say{top:auto;bottom:4.5vh}
 #caps{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3rem;font-size:calc(1.15rem * var(--sub))}
 #caps span{padding:.15rem .9rem;background:rgb(4 22 21 / var(--subback));border-radius:.4rem}
 #help{position:absolute;right:1.6rem;top:50%;transform:translateY(-56%);margin:0;padding:.9rem 1.1rem;display:grid;grid-template-columns:auto auto;gap:.32rem 1rem;background:#041615b8;border-radius:.6rem;font-size:1.02rem}
+/* the small screen of the last chapter hangs on the right: the key list makes room */
+.screen #help{right:auto;left:1.6rem;animation:aside .5s}@keyframes aside{from{opacity:0;transform:translate(-2rem,-56%)}}.screen #found{left:auto;right:1.4rem;top:5rem;transform:translateX(2rem)}
 #help dt{color:var(--gold);text-align:right}#help dd{margin:0;opacity:.92}
 #dash{position:absolute;left:50%;bottom:1rem;width:min(42rem,56vw);transform:translateX(-50%);opacity:.93}
 #dash canvas{display:block;width:100%}
@@ -42,7 +44,7 @@ body.cine #say,body[data-mode=end] #say{top:auto;bottom:4.5vh}
 #db{left:0;right:0;bottom:0;height:30%;background:linear-gradient(0deg,#ff3a18a0,transparent)}
 .calm #dl,.calm #dr{width:1.2rem}.calm #dt,.calm #db{height:1.2rem}
 #found{position:absolute;left:1.4rem;top:12rem;width:23rem;opacity:0;transform:translateX(-2rem);transition:opacity .35s,transform .35s}
-#found.on{opacity:1;transform:none}
+#found.on,.screen #found.on{opacity:1;transform:none}
 #perf{position:fixed;left:1.4rem;top:1.4rem;padding:.6rem .8rem;background:#04161599;border-radius:.5rem;pointer-events:none;font-variant-numeric:tabular-nums}
 #perf b{font-size:1.7rem;font-weight:600;color:var(--teal)}
 #perf canvas{display:block;width:15rem;height:2.1rem;margin:.3rem 0}

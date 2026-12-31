@@ -31,6 +31,7 @@ export class Monitor {
     const key = t + dot; if (key === this.text) return; this.text = key; const c = this.can.getContext('2d')!; c.fillStyle = '#04100f'; c.fillRect(0, 0, 512, 40); c.fillStyle = dot ? '#ff4a2a' : '#5a1a10'; c.beginPath(); c.arc(24, 20, 8, 0, 7); c.fill();
     c.font = '600 25px "Barlow","Arial Narrow",sans-serif'; c.fillStyle = '#7ff3e2'; c.textBaseline = 'middle'; c.fillText(t, 44, 21); this.label.upload();
   }
+  /** covers the right side of the window at the moment */ get on() { return this.node.enabled; }
   frame(w: World, t: number, dt: number, show: boolean) {
     const m = show && this.g.q.mirror > 0 ? w.script.monitor() : null; this.k += ((m ? 1 : 0) - this.k) * damp(6, dt); const on = this.k > 0.02;
     if (this.node.enabled !== on) this.node.enabled = on; if (!on || !m) { if (this.cam.enabled) this.cam.enabled = false; if (on) this.node.setLocalScale(this.k, this.k, this.k); return; }
