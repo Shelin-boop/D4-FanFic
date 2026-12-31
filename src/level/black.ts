@@ -14,6 +14,7 @@ const S = {
   paint: addMat('concrete', 'b7green', { tint: [1.25, 2.5, 2.1], gloss: 0.55 }),
   cream: addMat('concrete', 'b7cream', { tint: [4.3, 4.4, 3.7], gloss: 0.5 }),
   iron: addMat('dark', 'b7iron', { tint: [2.3, 2.15, 1.95] }),
+  deck: addMat('grate', 'b7deck', { tint: [2.4, 2.4, 2.3] }),
   beam: addMat('dark', 'b7beam', { tint: [2.7, 3, 3.1], metal: 0.25 }),
   pump: addMat('dark', 'b7pump', { tint: [2.2, 5, 4], metal: 0.15 }),
   rust: addMat('concrete', 'b7rust', { tint: [1.5, 0.72, 0.42] }),
@@ -95,7 +96,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 0 hangar */
   b.zone = ZB.hangar;
-  zones[ZB.hangar] = { name: 'Hangar', air: 'station', echo: 'hall', dust: 0.02, probe: v3(0, 0, 0), exposure: 1.5, gain: 10 };
+  zones[ZB.hangar] = { name: 'Hangar', air: 'station', echo: 'hall', dust: 0.02, probe: v3(0, 0, 0), exposure: 1.5, gain: 2.2 };
   {
     const W = 20, F = -10, T = 2, z0 = -26, z1 = 26, N = 12;
     const arch: [number, number][] = []; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI; arch.push([Math.cos(a) * W, T + Math.sin(a) * 9]); }
@@ -113,7 +114,7 @@ function build(): LevelDef {
     b.wall(v3(-W, D, E), X, Y, W * 2, F - D, null, { mat: S.con }); b.wall(v3(W, D, E), pZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(-W, D, z1), nZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(W, D, z1), nX, Y, W * 2, F - D, null, { mat: S.rust });
     b.box(v3(0, F + 0.12, E + 0.25), v3(W, 0.12, 0.3), M.hazard, { faces: 'zZY' });
     // a slipway out of the water, where Juno wakes up
-    b.quad(v3(-14, D, 22), v3(-4, D, 22), v3(-4, F + 0.02, 8), v3(-14, F + 0.02, 8), { mat: M.grate });
+    b.quad(v3(-14, D, 22), v3(-4, D, 22), v3(-4, F + 0.02, 8), v3(-14, F + 0.02, 8), { mat: S.deck });
     b.poly(v3(-14, 0, 0), pZ, Y, [[22, D], [8, D], [8, F]].map(([p, q]) => [p, q] as [number, number]).reverse(), { mat: S.rust }); b.poly(v3(-4, 0, 0), nZ, Y, [[-22, D], [-8, D], [-8, F]], { mat: S.rust });
     // sea gate: a round steel plate with spokes, water finds its way in
     b.push(v3(0, -3.5, z1), Quat.look(pZ));
@@ -164,11 +165,11 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 1 gallery, with a window into the pump room */
   b.zone = ZB.gallery;
-  zones[ZB.gallery] = { name: 'Gallery', air: 'station', echo: 'tube', dust: 0.022, probe: v3(-6, -4.5, -39), exposure: 1.7, gain: 12 };
-  const corridor: TunnelStyle = { hw: 4.5, hh: 4.5, c: 1.2, floor: M.grate, low: S.paint, side: S.cream, high: S.cream, ceil: S.con };
+  zones[ZB.gallery] = { name: 'Gallery', air: 'station', echo: 'tube', dust: 0.022, probe: v3(-6, -4.5, -39), exposure: 1.7, gain: 3 };
+  const corridor: TunnelStyle = { hw: 4.5, hh: 4.5, c: 1.2, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con };
   const entry = new Path([v3(8, -4.5, -26), v3(8, -4.5, -34)], nZ, nZ, 2);
   tunnel(b, entry, corridor);
-  room(-30, 14, -9, 0, -44, -34, { wall: S.cream, floor: M.grate, ceil: S.con }, { s: [{ u: 6, v: 4.5, hw: 4.5, hh: 4.5, c: 1.2 }], n: [{ u: 6, v: 4.5, hw: 4, hh: 4, c: 1.2 }, { u: 26, v: 4.6, hw: 8, hh: 2.6, c: 0.4 }] });
+  room(-30, 14, -9, 0, -44, -34, { wall: S.cream, floor: S.deck, ceil: S.con }, { s: [{ u: 6, v: 4.5, hw: 4.5, hh: 4.5, c: 1.2 }], n: [{ u: 6, v: 4.5, hw: 4, hh: 4, c: 1.2 }, { u: 26, v: 4.6, hw: 8, hh: 2.6, c: 0.4 }] });
   tunnel(b, new Path([v3(-24, -4.5, -44), v3(-24, -4.5, -46)], nZ, nZ, 2), { ...corridor, hw: 4, hh: 4, floor: M.hazard, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   tunnel(b, new Path([v3(-4, -4.4, -44), v3(-4, -4.4, -46)], nZ, nZ, 2), { ...corridor, hw: 8, hh: 2.6, c: 0.4, floor: S.iron, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   b.quad(v3(-12, -7, -45), v3(4, -7, -45), v3(4, -1.8, -45), v3(-12, -1.8, -45), { mat: M.glass, occlude: false }); b.quad(v3(4, -7, -45.05), v3(-12, -7, -45.05), v3(-12, -1.8, -45.05), v3(4, -1.8, -45.05), { mat: M.glass, occlude: false });
@@ -186,7 +187,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 2 pump room */
   b.zone = ZB.pumps;
-  zones[ZB.pumps] = { name: 'Pump room', air: 'station', echo: 'hall', dust: 0.026, probe: v3(-4, -10, -76), exposure: 1.7, gain: 12 };
+  zones[ZB.pumps] = { name: 'Pump room', air: 'station', echo: 'hall', dust: 0.026, probe: v3(-4, -10, -76), exposure: 1.7, gain: 3 };
   const P = { x0: -34, x1: 30, y0: -24, y1: 4, z0: -106, z1: -46 }, pumps: [number, number][] = [[-17, -63], [9, -63], [-17, -87], [9, -87]];
   {
     room(P.x0, P.x1, P.y0, P.y1, P.z0, P.z1, { wall: S.con, floor: S.con, ceil: S.con }, {
@@ -204,7 +205,7 @@ function build(): LevelDef {
     foot(v3(P.x1, -5.5, P.z0), v3(P.x1, -5.5, P.z1), nX, S.tube, 3, 9, 0.2); foot(v3(P.x0, -5.5, P.z1), v3(P.x0, -5.5, P.z0), X, S.tube, 3, 9, 0.2); foot(v3(P.x1, 3, P.z1), v3(P.x0, 3, P.z1), nZ, S.tube, 3, 9, 0.2); foot(v3(P.x0, 3, P.z0), v3(P.x1, 3, P.z0), pZ, S.tube, 3, 9, 0.2);
     // catwalks between the pumps: cover from above and below
     const walk = (x0: number, x1: number, z0: number, z1: number, y: number) => {
-      const c = v3((x0 + x1) / 2, y, (z0 + z1) / 2), h = v3((x1 - x0) / 2, 0.15, (z1 - z0) / 2); b.box(c, h, M.grate, { dens: 2 });
+      const c = v3((x0 + x1) / 2, y, (z0 + z1) / 2), h = v3((x1 - x0) / 2, 0.15, (z1 - z0) / 2); b.box(c, h, S.deck, { dens: 2 });
       const long = h.x > h.z; for (const s of [-1, 1]) { const o = long ? v3(0, 1.1, s * (h.z - 0.05)) : v3(s * (h.x - 0.05), 1.1, 0), e = long ? v3(h.x, 0.05, 0.05) : v3(0.05, 0.05, h.z); b.box(add(c, o), e, M.hazard, { dens: 1, collide: false }); b.box(add(c, add(o, v3(0, -0.5, 0))), scale(e, 1).clone(), S.iron, { dens: 1, collide: false }); const n = Math.round((long ? h.x : h.z) / 2); for (let i = 0; i <= n; i++) { const t = (i / n) * 2 - 1; b.box(add(c, add(o, long ? v3(t * h.x, -0.5, 0) : v3(0, -0.5, t * h.z))), v3(0.05, 0.55, 0.05), S.iron, { faces: 'xXzZ', collide: false, dens: 1 }); } }
     };
     walk(-7, -1, -105.9, -46.1, -7.2); walk(-1, 24, -77.5, -72.5, -7.2); walk(-33.9, -7, -77.5, -72.5, -7.2);
@@ -219,7 +220,7 @@ function build(): LevelDef {
     for (const [x, z, h, d] of [[23, -57, 3.2, 5], [-29, -78, 2.6, 4], [23, -78, 3, 3.5], [-4, -100, 2, 2.4]] as const) { b.box(v3(x, P.y0 + h, z), v3(4, h, d), S.pump, { faces: 'xXzZY', dens: 2, top: S.iron }); b.box(v3(x, P.y0 + h * 2 + 0.1, z), v3(4.15, 0.12, d + 0.15), S.iron, { dens: 1.5 }); }
     for (const [x, z, s, r] of [[-31, -50, 1.2, 0.1], [-28.4, -49, 0.9, 0.5], [27, -103, 1.2, 0], [27, -100, 0.9, 0.4], [0, -50, 1, 0.6]] as const) crateBox(x, P.y0, z, s, r);
     b.frame(v3(16, -16, P.z0), pZ, 4.5, 4.5, 1.2, 0.7, 0.5, M.hazard); b.frame(v3(-24, -4.5, P.z1), nZ, 4, 4, 1.2, 0.5, 0.4, M.hazard); b.frame(v3(-4, -4.4, P.z1), nZ, 8, 2.6, 0.4, 0.35, 0.3, S.iron); b.frame(v3(P.x0, -20.6, -62), X, 3, 3, 0.8, 0.4, 0.3, S.rust);
-    b.box(v3(-24, -8.8, P.z1 - 3), v3(4.4, 0.15, 3), M.grate, {});
+    b.box(v3(-24, -8.8, P.z1 - 3), v3(4.4, 0.15, 3), S.deck, {});
     b.sign(v3(16, -9.6, P.z0 + 0.4), pZ, 7, 0.9, sg(6), S.iron); tube(v3(16, -8.6, P.z0 + 0.6), X, 1.4, S.tube); b.box(v3(-4, 1, P.z0 + 0.3), v3(0.5, 0.25, 0.25), S.red, { faces: 'xXyYZ' }); b.box(v3(P.x1 - 0.3, -3, -76), v3(0.25, 0.25, 0.5), S.red, { faces: 'xyYzZ' });
     tube(v3(-26, 2.7, -60), X, 1.6, S.tube); tube(v3(20, 2.7, -92), X, 1.6, S.tube); tube(v3(-4, 2.7, -76), X, 1.6, null);
     // old ceiling lamps, each with a switch on a wall somewhere else
@@ -238,14 +239,14 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ 3 culvert, the second way */
   b.zone = ZB.culvert;
   const culvert = new Path([v3(P.x0, -20.6, -62), v3(-41, -21.5, -64), v3(-47, -24.5, -78), v3(-46, -26, -98), v3(-40, -23, -114), v3(-30, -20, -122)], nX, X, 2.1);
-  zones[ZB.culvert] = { name: 'Culvert', air: 'duct', echo: 'tube', dust: 0.024, probe: culvert.at(culvert.len * 0.5).p, exposure: 2, gain: 6 };
+  zones[ZB.culvert] = { name: 'Culvert', air: 'duct', echo: 'tube', dust: 0.024, probe: culvert.at(culvert.len * 0.5).p, exposure: 2, gain: 2.5 };
   tunnel(b, culvert, { hw: 3, hh: 3, c: 0.8, floor: S.rust, low: S.rust, side: S.con, high: S.con, ceil: S.con, strip: { mat: S.red, every: 15, on: 1, phase: 3 }, rib: { mat: S.iron, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: -2.4, b: 1.7, r: 0.22, mat: S.pump }, { a: 2.5, b: 1.2, r: 0.16, mat: S.rust }] });
 
   for (let i = 0; i < 5; i++) { const a = culvert.at(10 + i * 15), n = cross(a.t, Y).norm().mul(i % 2 ? 1 : -1); bulk(a.p.clone().addS(n, -2.95).addS(Y, 0.6), n, S.tube, 0.45); fill(a.p.clone().addS(n, -2.6).addS(Y, 0.6), Y.clone().mul(0.25), a.t.clone().mul(0.25), n, [9, 14, 15]); }
 
   /* ------------------------------------------------------------ 4 canteen, the side room */
   b.zone = ZB.mess;
-  zones[ZB.mess] = { name: 'Canteen', air: 'station', echo: 'room', dust: 0.02, probe: v3(-19, -18, -122), exposure: 1.5, gain: 4 };
+  zones[ZB.mess] = { name: 'Canteen', air: 'station', echo: 'room', dust: 0.02, probe: v3(-19, -18, -122), exposure: 1.5, gain: 2.4 };
   {
     const F = -24.2, T = -15, x0 = -30, x1 = -8, z0 = -131, z1 = -113;
     room(x0, x1, F, T, z0, z1, { wall: S.cream, floor: M.checker, ceil: S.con }, { w: [{ u: z1 + 122, v: -20 - F, hw: 3, hh: 3, c: 0.8 }], n: [{ u: 14, v: -20 - F, hw: 3.4, hh: 3.4, c: 1 }] });
@@ -262,11 +263,11 @@ function build(): LevelDef {
     hums.push({ what: 'clock', p: v3(-19, F + 7, -113.2) });
   }
   const back = new Path([v3(-16, -20, -131), v3(-13.4, -18.6, -141.6), v3(-4, -16, -146)], nZ, X, 2);
-  tunnel(b, back, { hw: 3.4, hh: 3.4, c: 1, floor: M.grate, low: S.paint, side: S.cream, high: S.cream, ceil: S.con, strip: { mat: S.tube, every: 6, on: 1, phase: 3 } });
+  tunnel(b, back, { hw: 3.4, hh: 3.4, c: 1, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con, strip: { mat: S.tube, every: 6, on: 1, phase: 3 } });
 
   /* ------------------------------------------------------------ 5 laboratory */
   b.zone = ZB.lab;
-  zones[ZB.lab] = { name: 'Laboratory', air: 'station', echo: 'dome', dust: 0.016, probe: v3(24, -14, -138), exposure: 1.35, gain: 2.4 };
+  zones[ZB.lab] = { name: 'Laboratory', air: 'station', echo: 'dome', dust: 0.016, probe: v3(24, -14, -138), exposure: 1.35, gain: 1.1 };
   const L = AT.lab, LR = 20, LS = 2 * LR * Math.tan(Math.PI / 12), Ly = -26;
   tunnel(b, new Path([v3(16, -16, P.z0), v3(16, -16, L.z + LR)], nZ, nZ, 2), { ...corridor, strip: { mat: S.tube, every: 5, on: 1, phase: 2 }, rib: { mat: S.iron, every: 3, depth: 0.3, width: 0.5 } });
   {
@@ -307,9 +308,9 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 6 the shaft */
   b.zone = ZB.well;
-  zones[ZB.well] = { name: 'Shaft 1', air: 'shaft', echo: 'dome', dust: 0.028, probe: v3(28, -46, -190), exposure: 1.8, gain: 9 };
+  zones[ZB.well] = { name: 'Shaft 1', air: 'shaft', echo: 'dome', dust: 0.028, probe: v3(28, -46, -190), exposure: 1.8, gain: 2.6 };
   const WC = AT.well, WR = 28, N = 20, WS = 2 * WR * Math.tan(Math.PI / N), Wy = -92;
-  tunnel(b, new Path([v3(16, -16, L.z - LR), v3(16, -16, WC.z + WR)], nZ, nZ, 2), { hw: 3.8, hh: 4, c: 1.2, floor: M.grate, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
+  tunnel(b, new Path([v3(16, -16, L.z - LR), v3(16, -16, WC.z + WR)], nZ, nZ, 2), { hw: 3.8, hh: 4, c: 1.2, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
   {
     const dir = (deg: number) => { const a = (deg * Math.PI) / 180; return v3(Math.sin(a), 0, Math.cos(a)); };
     for (let k = 0; k < N; k++) {
@@ -339,7 +340,7 @@ function build(): LevelDef {
     levels.forEach((y, n) => {
       for (let j = 0; j < 10; j++) if (!gaps[n].includes(j)) {
         const a0 = ((j * 36 - 9) * Math.PI) / 180, a1 = ((j * 36 + 27) * Math.PI) / 180;
-        b.lathe(WC, [[WR + 0.4, y], [FR - 0.4, y], [FR - 0.4, y - 0.5], [WR + 0.4, y - 0.5]], 4, [M.grate, S.iron, S.con], { a0, a1, dens: 2 });
+        b.lathe(WC, [[WR + 0.4, y], [FR - 0.4, y], [FR - 0.4, y - 0.5], [WR + 0.4, y - 0.5]], 4, [S.deck, S.iron, S.con], { a0, a1, dens: 2 });
       } else {
         const m = add(WC, add(scale(dir(j * 36 + 9), 24.6), v3(0, y, 0))); shaftWays.push(new Path([add(m, v3(0, 6, 0)), add(m, v3(0, -6, 0))], v3(0, -1, 0), v3(0, -1, 0), 2));
         const a0 = ((j * 36 - 9) * Math.PI) / 180, a1 = ((j * 36 + 27) * Math.PI) / 180; b.lathe(WC, [[FR + 0.1, y], [FR - 0.4, y], [FR - 0.4, y - 0.5], [FR + 0.1, y - 0.5], [FR + 0.1, y]], 4, [M.hazard, S.iron, M.hazard, S.iron], { a0, a1, dens: 2 });
@@ -368,12 +369,12 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 7 the last door */
   b.zone = ZB.lock;
-  zones[ZB.lock] = { name: 'Vault access', air: 'station', echo: 'room', dust: 0.022, probe: v3(18, -74, -252), exposure: 1.6, gain: 9 };
+  zones[ZB.lock] = { name: 'Vault access', air: 'station', echo: 'room', dust: 0.022, probe: v3(18, -74, -252), exposure: 1.6, gain: 3 };
   const stairs = new Path([v3(16, -80, WC.z - WR), v3(16, -79.6, -232), v3(16, -76.5, -239), v3(16, -76, -243)], nZ, nZ, 1.6);
   tunnel(b, stairs, { hw: 3.8, hh: 3.8, c: 1.2, floor: S.con, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
   for (let i = 0; i < 9; i++) { const z = -231.6 - i * 0.95, y = -83.4 + i * 0.46; b.box(v3(16, y, z), v3(2.6, 0.24, 0.52), S.con, { faces: 'xXYZ', dens: 2 }); }
   {
-    room(5, 27, -82, -67, -264, -243, { wall: S.con, floor: M.grate, ceil: S.con }, { s: [{ u: 11, v: 6, hw: 3.8, hh: 3.8, c: 1.2 }], n: [{ u: 11, v: 6, hw: 5, hh: 5, c: 1 }] });
+    room(5, 27, -82, -67, -264, -243, { wall: S.con, floor: S.deck, ceil: S.con }, { s: [{ u: 11, v: 6, hw: 3.8, hh: 3.8, c: 1.2 }], n: [{ u: 11, v: 6, hw: 5, hh: 5, c: 1 }] });
     for (const [c, h] of [[v3(5.1, -80, -253.5), v3(0.1, 2, 10.5)], [v3(26.9, -80, -253.5), v3(0.1, 2, 10.5)]] as const) b.box(c, h, S.paint, { faces: 'xXY', dens: 2 });
     b.frame(v3(16, -76, -264), pZ, 5, 5, 1, 0.9, 0.8, M.hazard); b.frame(v3(16, -76, -243), nZ, 3.8, 3.8, 1.2, 0.5, 0.3, S.iron);
     b.sign(v3(16, -69, -263.6), pZ, 10, 1, sg(1), S.iron); b.sign(v3(5.35, -73, -259.6), X, 4.6, 0.5, sg(11), S.iron);
@@ -392,7 +393,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 8 behind the door: bare tunnel, hotel carpet */
   b.zone = ZB.runner;
-  zones[ZB.runner] = { name: 'Behind the door', air: 'none', echo: 'tube', dust: 0.018, probe: v3(16, -76, -289), exposure: 1.5, gain: 10 };
+  zones[ZB.runner] = { name: 'Behind the door', air: 'none', echo: 'tube', dust: 0.018, probe: v3(16, -76, -289), exposure: 1.5, gain: 3.5 };
   tunnel(b, new Path([v3(16, -76, -264), v3(16, -76, -278)], nZ, nZ, 2), { hw: 5, hh: 5, c: 1, floor: S.con, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   const FK = { hw: 4, hh: 3.8, c: 1 };
   room(4, 28, -82, -69, -300, -278, { wall: S.con, floor: S.con, ceil: S.con }, { s: [{ u: 12, v: 6, hw: 5, hh: 5, c: 1 }], e: [{ u: 11, v: 6, ...FK }], w: [{ u: 11, v: 6, ...FK }] });
@@ -428,7 +429,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 9 the light of the vault */
   b.zone = ZB.vault;
-  zones[ZB.vault] = { name: 'Vault', air: 'vault', echo: 'room', dust: 0.016, probe: v3(38, -95, -510), exposure: 1.1, gain: 3 };
+  zones[ZB.vault] = { name: 'Vault', air: 'vault', echo: 'room', dust: 0.016, probe: v3(38, -95, -510), exposure: 1.1, gain: 0.5 };
   room(26, 50, -101, -88, -522, -500, { wall: M.wallpaper, floor: M.parquet, ceil: M.plaster }, { s: [{ u: 12, v: 5, ...FK }] });
   b.frame(v3(38, -96, -500), nZ, FK.hw, FK.hh, FK.c, 0.4, 0.3, M.brass);
   {
