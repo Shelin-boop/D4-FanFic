@@ -102,11 +102,11 @@ function build(): LevelDef {
   tunnel(b, gateway, { ...gate, floor: M.rubber, low: C.copper, side: C.mint, high: C.white, ceil: C.white, strip: { mat: C.peach, every: 4, on: 1, phase: 2 }, floorStrip: { mat: C.pink, every: 4, on: 1 }, rib: { mat: C.enamel, every: 4, depth: 0.4, width: 0.7 }, pipes: [{ a: -4.9, b: 4.4, r: 0.32, mat: C.copper }, { a: 4.7, b: 4.7, r: 0.22, mat: C.coral }, { a: 5.1, b: 4, r: 0.22, mat: C.enamel }] });
   zone(Z.belt, 'Linen belt', v3(44, 9, -36), 1.2, 1.5, 'belt', 'tube', [Z.sorting, Z.wash]);
   const around = lineFlat([v3(SORT.x1, 7.5, -14), v3(43, 8, -22), v3(45, 10, -42), v3(36, 13, -62), v3(24, 13.5, WASH.z1)], X, nZ);
-  tunnel(b, around, { ...belt, floor: M.rubber, low: M.hazard, side: C.sky, high: C.enamel, ceil: M.dark, strip: { mat: C.milk, every: 4, on: 1 }, rib: { mat: C.copper, every: 4, depth: 0.3, width: 0.4 }, pipes: [{ a: 0, b: 3.6, r: 0.2, mat: C.copper }] });
+  tunnel(b, around, { ...belt, floor: M.rubber, low: M.hazard, side: C.sky, high: C.enamel, ceil: M.dark, strip: { mat: C.milk, every: 4, on: 1 }, rib: { mat: C.copper, every: 4, depth: 0.3, width: 0.4 }, pipes: [{ a: 0, b: 3.6, r: 0.2, mat: C.copper }, { a: -2.75, b: 3.3, r: 0.07, mat: M.brass }, { a: 2.75, b: 3.3, r: 0.07, mat: M.brass }] });
 
-  // both ways have things on their walls: posters in one, bathrobes on hooks in the other
+  // posters on the walls of the big way. The other one is where the bathrobes travel, see the script
   const hooks: { p: V3; n: V3; what: string }[] = [], along = (path: Path, hw: number, y: number, step: number, from: number, what: string) => { for (let s = from; s < path.len - from; s += step) { const i = path.s.findIndex((q) => q >= s), t = path.tan[i], r = cross(t, Y).norm(); for (const k of [-1, 1]) hooks.push({ p: path.pts[i].clone().addS(r, k * (hw - 0.03)).add(v3(0, y, 0)), n: scale(r, -k), what }); } };
-  along(around, belt.hw, 0.6, 2.4, 5, 'robeHook'); along(gateway, gate.hw, -0.4, 9.6, 6, 'poster');
+  along(gateway, gate.hw, -0.4, 9.6, 6, 'poster');
 
   /* ------------------------------------------------------------ wash hall: eight washing machines as big as houses */
   zone(Z.wash, 'Wash hall', v3(0, 2, -130), 1, 1.5, 'laundry', 'hall', [Z.gate, Z.belt, Z.workshop, Z.gallery, Z.press], { dust: 0.026 });
@@ -131,9 +131,9 @@ function build(): LevelDef {
       const at = (dx: number) => v3(fx + s * dx, m.c.y, m.c.z), uu = cross(d, Y);
       sweep(b, new Path([at(0), at(1)], d, d, 1), H, () => C.copper);
       collar(b, at(1), scale(uu, -1), Y, H, R, { mat: C.steel }); // seen from inside the drum, looks into it
-      sweep(b, new Path([at(1), at(DRUM.len)], d, d, 1.9), R, (k, i) => (k % 4 === 0 && i % 2 === 1 ? C.peach : C.drum));
-      if (m.back) { collar(b, at(DRUM.len), uu, Y, oct(back.hw, back.hh, back.c), R, { mat: C.steel }); b.frame(at(DRUM.len), t, back.hw, back.hh, back.c, 0.5, 0.4, M.hazard); }
-      else { b.poly(at(DRUM.len), uu, Y, R, { mat: C.steel }); b.push(at(DRUM.len), Quat.basis(cross(t, Y), t, cross(cross(t, Y), t))); b.lathe(v3(), [[2.6, 0], [2.4, 0.5], [1.1, 0.9], [0.02, 1]], 24, C.copper); b.pop(); }
+      sweep(b, new Path([at(1), at(DRUM.len)], d, d, 1.9), R, (k, i) => (k % 4 === 0 && i % 4 === 1 ? C.peach : C.drum));
+      if (m.back) { collar(b, at(DRUM.len), uu, Y, oct(back.hw, back.hh, back.c), R, { mat: C.drum }); b.frame(at(DRUM.len), t, back.hw, back.hh, back.c, 0.5, 0.4, M.hazard); }
+      else { b.poly(at(DRUM.len), uu, Y, R, { mat: C.drum }); b.push(at(DRUM.len), Quat.basis(cross(t, Y), t, cross(cross(t, Y), t))); b.lathe(v3(), [[2.6, 0], [2.4, 0.5], [1.1, 0.9], [0.02, 1]], 24, C.copper); b.pop(); }
       // rim, panel with program wheel, lamps, soap drawer
       b.push(at(0), Quat.basis(cross(t, Y), t, cross(cross(t, Y), t))); b.lathe(v3(), [[10.5, 0], [10.5, 0.7], [10, 1.25], [9.1, 1.35], [8.6, 0.9], [8.6, 0]], 40, [C.copper, C.steel, C.steel, C.steel, C.copper]); b.pop();
       b.push(at(0), Quat.look(d)); // from here: x to the right, y up, z into the hall
@@ -338,6 +338,11 @@ function build(): LevelDef {
     thing('start_' + m.id, add(at, q.rot(v3(9.2, 12, 0.75))), { r: 1.15 }, 'start', { q, glow: 1 });
     for (let j = 0; j < 3; j++) { const a = (j / 3) * TAU; thing(`lift_${m.id}_${j}`, atDrum(m, 8.6).add(v3(0, -Math.cos(a) * 8.6, -Math.sin(a) * 8.6)), { h: v3(6.6, 1.1, 0.8) }, 'lifter', { q: Quat.axis(1, 0, 0, a) }); }
   }
+  // washing that tumbles in the drums, water in those with a glass door, bathrobes on their way through the belt tunnel
+  const wash: [string, number, RGB][] = [['rag', 4.6, [1.2, 1.2, 1.2]], ['ragB', 5, [1.15, 0.62, 0.56]], ['robeFlat', 2.9, [1.1, 1.1, 1.1]], ['rag', 4, [0.42, 0.95, 0.88]], ['ragB', 5.4, [1.2, 1.2, 1.2]], ['rag', 4.8, [1.2, 0.85, 0.3]], ['robeFlat', 3, [1.1, 0.75, 0.7]], ['ragB', 4.4, [1.2, 1.2, 1.2]]];
+  for (const m of WASHERS) { wash.forEach(([model, k, tint], j) => thing(`load_${m.id}_${j}`, atDrum(m, 3 + ((j * 5) % 11)).add(v3(0, -8, (j - 3.5) * 1.1)), { r: 1.4 }, model, { scale: k, tint })); if (!m.open) thing('suds_' + m.id, atDrum(m, 8.4), { r: 9 }, 'suds', { tint: [1.9, 1.95, 2] }); }
+  for (let i = 0; i < 44; i++) thing('robe' + i, v3(0, -200, 0), { r: 0.7 }, 'robeHook', { scale: 1.75, tint: ([[1.1, 1.1, 1.1], [1.1, 1.1, 1.1], [1.1, 0.82, 0.76], [0.8, 1.05, 0.94]] as RGB[])[(i * 7) % 4], visible: false });
+  thing('gauge0', v3(BOIL.x, 5.6, BOIL.z - BOIL_R + 0.05), { r: 2.2 }, 'gauge', { q: Quat.look(nZ) }); thing('needle0', v3(BOIL.x, 5.6, BOIL.z - BOIL_R + 0.32), { r: 1 }, 'needle', { q: Quat.look(nZ) });
   PRESSES.forEach((p, i) => thing('platen' + i, v3(p.x, 2.3, p.z), { h: v3(10.5, 1.15, 4.8) }, 'platen', { solid: true, glow: 0.3 })); PRESSES.forEach((p, i) => thing('rod' + i, v3(p.x, 3.4, p.z), { r: 1.3 }, 'rod'));
   thing('valve', VALVE, { r: 1.5 }, 'valve', { solid: true, q: Quat.look(nX), glow: 0.6 });
   thing('kite0', add(NODES.in, v3(-1.9, -3.9, 2.2)), { r: 0.6 }, 'kite', { q: Quat.look(nZ) }); thing('kite1', add(NODES.in, v3(1.9, -3.9, 2.2)), { r: 0.6 }, 'kite', { q: Quat.look(nZ) });
@@ -354,7 +359,7 @@ function build(): LevelDef {
   const steam = (id: string, p: V3, d: V3, o: object = {}) => emitters.push({ id, kind: 'steam', p, d, ...o });
   const warm: RGB = [1, 0.68, 0.4], fire: RGB = [1, 0.42, 0.14], pale: RGB = [1, 0.9, 0.76];
   lamp('gate', v3(0, 2.4, SORT.z0 + 3), warm, 5, 11); lamp('sock', v3(-50, -7, 12), warm, 4, 12); lamp('lift', v3(0, 2, 58), warm, 4, 10);
-  for (const m of WASHERS) if (m.open) lamp('drum_' + m.id, atDrum(m, 9), m.id === 'R3' ? fire : warm, 5, 12);
+  for (const m of WASHERS) if (m.open) lamp('drum_' + m.id, atDrum(m, 9), m.id === 'R3' ? fire : warm, 2, 12);
   for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; lamp('fire' + k, v3(BOIL.x + Math.sin(a) * 11.5, -19.5, BOIL.z + Math.cos(a) * 11.5), fire, 7, 12, { flicker: 0.45 }); }
   lamp('st_hatch', v3(BOIL.x, 0.6, NODES.in.z + 3), warm, 4, 9, { on: true }); PRESSES.forEach((p, i) => lamp('st_press' + i, v3(p.x, p.table + 3, p.z), fire, 4, 11, { on: false }));
   // lamps with a visible cone of light: they hang where the baked shades are
@@ -368,6 +373,7 @@ function build(): LevelDef {
   cone('bench', v3(-51, -0.9, -143.5), pale, 10, 15, 42, 0.4, { cast: true }); cone('stoker', v3(BOIL.x + Math.sin(5.5) * 19, -10, BOIL.z + Math.cos(5.5) * 19), warm, 11, 13, 40, 0.5, { cast: true });
   for (const z of [-13, 13]) cone('yard' + z, v3(END.x - 26, 21, END.z + z), [0.8, 0.92, 1], 24, 36, 28, 0.4, { cast: true });
   for (const [i, z] of [-89.5, -116.5, -143.5, -170.5].entries()) steam('cap' + i, v3((i % 2 ? 1 : -1) * 21, WASH.top + 3.5, z - 5), v3(0, 1, 0), { rate: 2.4, size: 0.9 });
+  for (const m of WASHERS) emitters.push({ id: 'bub_' + m.id, kind: 'bubbles', p: atDrum(m, m.open ? 1 : -1.6).add(v3(0, -4, 0)), d: v3(-m.side * 0.7, 1, 0), rate: 14, on: false });
   steam('board0', v3(-1, SORT.y0 + 1.8, 13), v3(0, 1, 0), { rate: 2, size: 0.5 }); steam('board1', v3(4, SORT.y0 + 1.8, 17), v3(0, 1, 0), { rate: 2, size: 0.5 }); steam('hop', v3(5, 0.3, -3), v3(0, -1, 0), { rate: 3, size: 0.8 });
   steam('leak1', v3(46, -5, -145.5), v3(0.2, -0.4, 1), { rate: 5, size: 0.8 }); steam('leak2', v3(BOIL.x - 12, 4, BOIL.z + 14), v3(0, -1, 0.3), { rate: 5, size: 1.1 });
   steam('vent0', v3(BOIL.x + 3.6, -1, BOIL.z), v3(0.3, 1, 0), { rate: 6, size: 1.6 });

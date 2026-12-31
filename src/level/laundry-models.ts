@@ -66,6 +66,25 @@ models.lifter = () => {
   k.use('metal', COPPER); for (const s of [-1, 1]) k.box(v3(s * 6.55, 0.35, 0), v3(0.1, 0.85, 0.75), 0.05); return k;
 };
 
+/** Water with foam on it, seen through the glass doors. Fills the lower part of a drum that lies along x. */
+models.suds = () => {
+  const k = kit(), r = new Rng(31), R = 9.3, L = 6.6, y0 = -1.6, a0 = Math.acos(y0 / R), n = 22, at = (i: number, x: number) => { const a = a0 + ((TAU - 2 * a0) * i) / n; return v3(x, Math.cos(a) * R, Math.sin(a) * R); };
+  k.use('glow', [0.05, 0.17, 0.18]);
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const c = v3(s * L, y0, 0), A = at(i, s * L), B = at(i + 1, s * L), N = v3(s, 0, 0); if (s > 0) k.quad(c, B, A, c, [N, N, N, N]); else k.quad(c, A, B, c, [N, N, N, N]); }
+  const w = Math.sin(a0) * R; k.box(v3(0, y0 - 0.1, 0), v3(L, 0.1, w - 0.1), 0.02);
+  for (const s of [-1, 1]) for (let i = 0; i < 17; i++) { const z = -w + 0.7 + (i / 16) * (2 * w - 1.4), q = r.range(0.5, 1.15); k.use('cloth', i % 3 ? WHITE : [0.86, 0.95, 0.97]).ball(v3(s * (L - 0.35), y0 + r.range(-0.1, 0.35), z), v3(0.4, q * 0.8, q), 10, 7); }
+  for (let i = 0; i < 26; i++) { const q = r.range(0.5, 1.3); k.use('cloth', WHITE).ball(v3(r.range(-L + 1, L - 1), y0 + 0.05, r.range(-w + 1, w - 1)), v3(q, q * 0.6, q), 9, 6); }
+  k.use('enamel', [0.62, 0.86, 0.88]); for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const z = r.range(-0.85, 0.85) * R, y = r.range(-R * 0.9, y0 - 0.6), q = r.range(0.06, 0.2); if (Math.hypot(z, y) < R - 0.5) k.ball(v3(s * (L + 0.02), y, z), v3(0.03, q, q), 8, 5); } return k;
+};
+
+/** Steam gauge without its needle: red, yellow, green. */
+models.gauge = () => {
+  const k = kit(); k.at(v3(), rx(Math.PI / 2), () => { k.use('metal', BRASS).lathe([[2.2, 0], [2.2, 0.3], [2.05, 0.46], [1.88, 0.46], [1.82, 0.22]], 44); k.use('enamel', CREAM).lathe([[1.84, 0.2], [0.0001, 0.2]], 44); });
+  for (let i = 0; i <= 20; i++) { const a = 2.2 - (i / 20) * 4.4, c: Rgb = i < 6 ? CORAL : i < 12 ? SUN : [0.16, 0.52, 0.3]; k.use('enamel', c).box(v3(-Math.sin(a) * 1.5, Math.cos(a) * 1.5, 0.215), v3(0.13, 0.17, 0.012), 0.004, rz(a)); if (i % 4 === 0) k.use('enamel', INK).box(v3(-Math.sin(a) * 1.2, Math.cos(a) * 1.2, 0.215), v3(0.022, 0.1, 0.012), 0.003, rz(a)); }
+  k.use('metal', BRASS); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; k.ball(v3(Math.sin(a) * 2.0, Math.cos(a) * 2.0, 0.44), v3(0.075, 0.075, 0.05), 8, 5); } return k;
+};
+models.needle = () => { const k = kit(); k.use('enamel', INK).box(v3(0, 0.55, 0), v3(0.05, 0.85, 0.02), 0.01); k.box(v3(0, 1.42, 0), v3(0.024, 0.12, 0.018), 0.006); k.box(v3(0, -0.35, 0), v3(0.11, 0.16, 0.02), 0.01); k.at(v3(), rx(Math.PI / 2), () => k.use('metal', BRASS).lathe([[0.2, -0.02], [0.2, 0.08], [0.12, 0.13], [0.0001, 0.14]], 16)); return k; };
+
 /* ------------------------------------------------------------ pressing */
 models.platen = () => {
   const k = kit(), hx = 10.5, hz = 4.8; 
