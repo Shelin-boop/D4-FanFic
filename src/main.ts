@@ -248,11 +248,11 @@ class Game {
     const now = [w.ship, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); D.aboard = !this.hud.coffee && !w.muted.has('biscuit'); if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.help();
     const pad = this.ctl.device === 'pad', gun = (f: Fn) => (pad && !this.s.binds[f][2] ? this.key('cycle') : this.key(f)); D.keys = { gun1: gun('gun1'), gun2: gun('gun2'), fire2: this.key('fire2'), kite: this.key('kite'), tow: this.key('tow'), flare: this.key('flare') };
   }
-  /** Place in the picture in CSS pixels, null behind the camera. */
-  private onScreen(p: { x: number; y: number; z: number }) { const c = this.g.cam.camera!; this.at.set(p.x, p.y, p.z); const f = this.g.cam.forward, e = this.g.cam.getPosition(); if ((p.x - e.x) * f.x + (p.y - e.y) * f.y + (p.z - e.z) * f.z < 0.1) return null; const o = c.worldToScreen(this.at); return { x: o.x, y: o.y }; }
+  /** Place in the picture in CSS pixels, null behind the camera or the instruments. */
+  private onScreen(p: { x: number; y: number; z: number }) { const c = this.g.cam.camera!; this.at.set(p.x, p.y, p.z); const f = this.g.cam.forward, e = this.g.cam.getPosition(); if ((p.x - e.x) * f.x + (p.y - e.y) * f.y + (p.z - e.z) * f.z < 0.1) return null; const o = c.worldToScreen(this.at); return !this.s.third && o.y > innerHeight * 0.7 ? null : { x: o.x, y: o.y }; }
 
   private frame(dt: number) {
-    if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) document.body.dataset.mode = this.shown = this.mode; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
+    if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) document.body.dataset.mode = this.shown = this.mode; this.view.fx.calm = this.s.calm; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
     if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') this.speech.frame(dt);
     if (m === 'title' || m === 'gate') this.view.title(dt, 52);

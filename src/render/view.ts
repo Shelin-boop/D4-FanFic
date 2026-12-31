@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { TINT } from '../ui/tints';
 import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import type { ChapterId } from '../level/types';
@@ -18,7 +19,6 @@ import * as Mod from './models';
 import { FX, fxTexture } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
-const TINT = { gold: [1, 0.72, 0.2], aqua: [0.15, 0.95, 1], coral: [1, 0.35, 0.3] } as const;
 
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
@@ -50,6 +50,9 @@ export class Actor {
     if (glow !== this.glows) { this.glows = glow; for (const m of this.mis) m.setParameter('material_emissiveIntensity', 3.2 * glow); } const o = this.tone; if (!c || (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2])) return;
     this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter('material_diffuse', this.tone);
   }
+  /** Color of the glowing parts, for models whose glow is white. The array may change later, it is read every frame. */
+  neon(c: [number, number, number]) { const o = this.lit; if (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2]) return; this.lit = [c[0], c[1], c[2]]; const v = this.lit.map((x) => Math.pow(x, 2.2)); for (const m of this.mis) m.setParameter('material_emissive', v); }
+  private lit: [number, number, number] | null = null;
   private glows = 1; private tone: [number, number, number] | null = null;
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
   destroy() { this.cast(false); this.e.destroy(); }
@@ -86,7 +89,7 @@ export class View {
     put('tern', Mod.tern()); put('pod', Mod.ternPod()); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
-    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror(TINT[t] as any)); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry()); put('cockpit', Mod.cockpit());
+    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry()); put('cockpit', Mod.cockpit());
     const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true);
     // light pool: shots, flashes and explosions share these
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
@@ -238,7 +241,7 @@ export class View {
     near.sort((a, b) => b.s - a.s); let o = 0, c = 0, s = 2; const q = Math.min(1, this.g.q.lights / 24), maxO = Math.ceil(this.lampPool.length * q), maxS = 2 + Math.ceil((this.spotPool.length - 2) * q);
     for (const { l } of near) {
       let e: pc.Entity | undefined; if (l.spot) { if (l.cast && c < 2 && this.g.q.cast > 0) e = this.spotPool[c++]; else if (s < maxS) e = this.spotPool[s++]; } else if (o < maxO) e = this.lampPool[o++]; if (!e) continue;
-      const fl = l.flicker ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
+      const fl = l.flicker && !this.fx.calm ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
       if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl; if (L.range !== l.range) L.range = l.range;
       if (l.spot) { this.aimQ.setFromDirections(this.downV, this.aimV.set(l.spot.x, l.spot.y, l.spot.z).normalize()); e.setRotation(this.aimQ); const A = l.angle ?? 35; if (L.outerConeAngle !== A) { L.outerConeAngle = A; L.innerConeAngle = A * 0.55; } }
     }
@@ -348,7 +351,7 @@ export class View {
     for (const c of w.crates) if (c.dead) { const a = this.items.get(c); if (a) { a.destroy(); this.items.delete(c); } }
     w.doors.forEach((d, i) => d.boxes.forEach((b, j) => { const a = this.doorA[i][j]; a.place(b.c, b.q); a.show(d.open < 0.99); if (a.fresh) a.light(d.c, dt); }));
     w.obstacles.forEach((o, i) => o.box.forEach((b, j) => { const a = this.obsA[i][j]; a.place(b.c, b.q); if (a.fresh) a.light(o.c, dt); }));
-    w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
+    w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.neon(TINT[m.tint]); a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
     for (const t of w.things) {
       if (!t.model) continue; let a = this.things.get(t); const near = t.visible && t.p.dist(this.camP) < 260;
       if (!a) { if (!near) continue; a = new Actor(this, this.model(t.model), root); this.things.set(t, a); } a.tint(t.tint, t.glow);
