@@ -17,7 +17,7 @@ const SCENE: Record<string, Mood> = { title: 'theme', log: 'quiet', farewell: 'f
 /** In the cold everything carries, and the machines are heard long before they are seen. */
 const CARRY: Record<string, number> = { cold: 2.6 };
 /** Volume of the music by mood. */
-const SPREAD: Record<Mood, number> = { calm: 0.85, dark: 0.85, fight: 0.8, hotel: 0.55, end: 0.8, theme: 1, quiet: 0.7, farewell: 1, boss: 0.95, escape: 0.95, home: 1, none: 0 };
+const SPREAD: Record<Mood, number> = { calm: 0.85, dark: 0.85, fight: 0.64, hotel: 0.55, end: 0.8, theme: 1, quiet: 0.7, farewell: 1, boss: 0.95, escape: 0.95, home: 1, none: 0 };
 // Loops have a little more at both ends than they need, for the encoder.
 const LEAD = 0.1, TAIL = 0.3;
 interface Tone { s: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; pan: StereoPannerNode; send: GainNode; open: number; look: number; d: number }

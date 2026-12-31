@@ -116,7 +116,7 @@ class Game {
     const w = (this.world = newWorld(this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
     this.hud.reset(); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
     this.finds = new Finds(w, id);
-    this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
+    w.locate(); this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
     if (!from && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
   }
   private async resumeSaved() { const g = this.store.game; if (!g) return; this.store.visit = false; this.s.diff = g.diff; await this.story(g.chapter, Campaign.from(g.campaign), false, g); }
@@ -223,6 +223,7 @@ class Game {
     if (!this.ctl.locked) await this.ctl.lock();
   }
   async go() {
+    this.world?.locate(); // a sequence or a saved game may have moved the ship
     if (this.starting) return; this.starting = true; this.snd.start(); this.ctl.clear(); await this.capture();
     this.menus.close(); $('hud').hidden = false; this.g.canvas.focus(); this.mode = 'play'; this.ctl.active = true; this.starting = false;
     setTimeout(() => { if (this.mode === 'play' && !this.ctl.locked && this.ctl.device !== 'pad') this.hud.note('Click to take control'); }, 700);
