@@ -3,6 +3,7 @@ import type { ShipKind } from '../level/types';
 import * as Mod from './models';
 import type { Kit } from './kit';
 import * as S from './ships';
+import { ternCockpit } from './cockpit-life';
 import type { Actor } from './view';
 
 /** Thrusters: where they sit and how far they swivel. */
@@ -14,10 +15,10 @@ export const PODS: Record<ShipKind, { at: V3[]; swing: number; size: number }> =
 export interface Rig { ship: Actor; pods: Actor[]; cockpit: Actor }
 export const KINDS: ShipKind[] = ['tern', 'darter', 'drayhorse'];
 
-export function buildShips(put: (n: string, k: Kit) => void) {
-  put('tern', Mod.tern()); put('tern-pod', Mod.ternPod()); put('tern-cockpit', Mod.cockpit());
-  put('darter', S.darter()); put('darter-pod', S.darterPod()); put('darter-cockpit', S.darterCockpit());
-  put('drayhorse', S.drayhorse()); put('drayhorse-pod', S.drayPod()); put('drayhorse-cockpit', S.drayCockpit());
+export function buildShips(put: (n: string, k: Kit, dark?: number) => void) {
+  put('tern', Mod.tern()); put('tern-pod', Mod.ternPod()); put('tern-cockpit', ternCockpit(), 0.5);
+  put('darter', S.darter()); put('darter-pod', S.darterPod()); put('darter-cockpit', S.darterCockpit(), 0.5);
+  put('drayhorse', S.drayhorse()); put('drayhorse-pod', S.drayPod()); put('drayhorse-cockpit', S.drayCockpit(), 0.5);
   put('kite', S.kite()); put('p-kite', S.kiteBox());
 }
 /** Separate parts of a model at rest, for sequences: thrusters, fans, gloves. */
