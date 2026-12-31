@@ -1,4 +1,5 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
+import { props } from './laundry-furniture';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { Bands, Prof, TAU, X, Y, collar, heap, holed, nX, nZ, pZ, part, plumbing, room, round, sheet, sweep, wall, frameAt } from './laundry-build';
 import { BASKET, BOIL, BOIL_R, CUT, DRUM, END, HALL, HAZ, NODES, NODE_H, PIPES, PIPE_R, PRESSES, ROBES, ROBE_R, RUN, SORT, WASH, WASHERS, Z, atDrum, railAt, wayAt, VALVE } from './laundry-route';
@@ -158,11 +159,11 @@ function build(): LevelDef {
     for (const [z, x, m] of [[-86, -5, C.towel], [-86, 5, C.rose], [-104, 0, C.towel], [-104, 9, C.towel], [-126, -7, C.sun], [-126, 3, C.towel], [-152, -2, C.towel], [-152, 8, C.sea], [-172, -6, C.towel], [-172, 5, C.rose]] as const) sheet(b, v3(x, 18.6, z), X, 7, 5.5, m, 0.4, x);
     for (const z of [-86, -104, -126, -152, -172]) b.cyl(v3(-F, 18.7, z), v3(F, 18.7, z), 0.05, 4, M.dark, { collide: false, dens: 0.4 });
     b.box(v3(0, w.y0 + 0.03, (w.z0 + w.z1) / 2), v3(1.6, 0.05, (w.z1 - w.z0) / 2), M.grate, { faces: 'YxX', dens: 2 });
-    heap(b, rng, v3(-11, w.y0, -84), 3.5, 4.5, 3, LINEN); heap(b, rng, v3(10.5, w.y0, -128), 3.6, 5, 3.4, LINEN); heap(b, rng, v3(-10.5, w.y0, -158), 3.8, 5, 2.6, LINEN); heap(b, rng, v3(11, w.y0, -178), 3, 4, 2.4, LINEN);
+    heap(b, rng, v3(-11, w.y0, -84), 3.5, 4.5, 3, LINEN); heap(b, rng, v3(10.5, w.y0, -122), 3.6, 5, 3.4, LINEN); heap(b, rng, v3(-10.5, w.y0, -166), 3.8, 5, 2.6, LINEN); heap(b, rng, v3(11, w.y0, -178), 3, 4, 2.4, LINEN);
   }
 
   /* ------------------------------------------------------------ workshop behind the third machine on the left */
-  zone(Z.workshop, 'Workshop', v3(-51, -8, -143.5), 1.15, 1.2, 'hall', 'room', [Z.wash]);
+  zone(Z.workshop, 'Workshop', v3(-51, -8, -143.5), 1.15, 1.5, 'hall', 'room', [Z.wash]);
   {
     tunnel(b, lineFlat([v3(-31, -8, -143.5), v3(-41, -8, -143.5)], nX, nX), { ...back, floor: M.grate, low: M.hazard, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: C.peach, every: 3, on: 1 } });
     const r = { x0: -62, x1: -41, y0: -15, y1: 0, z0: -155, z1: -132 };
@@ -242,7 +243,7 @@ function build(): LevelDef {
   }
 
   /* ------------------------------------------------------------ the bathrobes */
-  zone(Z.robes, 'Drying room', v3(6, -4, ROBES.z + 7), 1.1, 1.9, 'none', 'dome', [Z.press, Z.rinse], { mood: 'none', dust: 0.03 });
+  zone(Z.robes, 'Drying room', v3(6, -4, ROBES.z + 7), 1.15, 2.4, 'none', 'dome', [Z.press, Z.rinse], { mood: 'none', dust: 0.03 });
   const lineDoor = { hw: 5, hh: 5, c: 1.8 };
   tunnel(b, lineFlat([v3(0, -8, HALL.z0), v3(0, -7, ROBES.z + ROBE_R)], nZ, nZ, 2.3), { ...robeDoor, floor: M.parquet, low: M.wood, side: M.wallpaper, high: M.wallpaper, ceil: C.enamel, strip: { mat: C.peach, every: 3, on: 1, phase: 1 } });
   {
@@ -252,7 +253,7 @@ function build(): LevelDef {
       wall(b, add(o, v3(0, y0, 0)), u, Y, SS, y1 - y0, [[0, M.wood], [3.2, C.copper], [3.4, M.wallpaper], [19, M.wood], [19.6, C.enamel]], h);
       const a = ((k + 0.5) * Math.PI) / 6, cd = v3(Math.sin(a), 0, Math.cos(a)); b.push(add(G, scale(cd, sfr - 0.3)), Quat.look(cd)); b.box(v3(0, (y0 + y1) / 2, 0), v3(0.45, (y1 - y0) / 2, 0.5), M.wood, { faces: 'xXZ' }); b.pop();
       if (k % 6) { // shelves with folded towels
-        b.push(add(G, scale(d, R)), Quat.look(d)); for (let j = 0; j < 4; j++) { const y = -13.4 + j * 2.6; b.box(v3(0, y, 0.75), v3(3.5, 0.1, 0.75), M.wood); let x = -3.2; while (x < 2.6) { const w = 0.55, n = 1 + rng.int(5); if (rng.next() < 0.82) for (let i = 0; i < n; i++) b.box(v3(x + w, y + 0.24 + i * 0.27, 0.75 + rng.range(-0.06, 0.06)), v3(w - 0.03, 0.13, 0.55), [C.towel, C.towel, C.rose, C.sun][rng.int(4)], { faces: 'xXYZ', dens: 1.4, collide: false }); x += w * 2 + 0.05; } }
+        b.push(add(G, scale(d, R)), Quat.look(d)); for (let j = 0; j < 4; j++) { const y = -13.4 + j * 2.6; b.box(v3(0, y, 0.75), v3(3.5, 0.1, 0.75), M.wood); }
         for (const x of [-3.5, 3.5]) b.box(v3(x, -9.4, 0.75), v3(0.1, 4.6, 0.75), M.wood); b.pop();
       }
     }
@@ -262,13 +263,13 @@ function build(): LevelDef {
     // one big wicker basket
     const W = BASKET; b.lathe(v3(W.x, y0 + 0.35, W.z), [[3.4, 0], [3.7, 0.3], [4.5, 2.9], [4.75, 3.1], [4.6, 3.35], [4.3, 3.2], [4.1, 2.6]], 36, [M.wood, C.sun, M.wood, M.wood, M.wood, C.sun]);
     for (const s of [-1, 1]) { b.push(v3(W.x + s * 4.75, y0 + 3.4, W.z)); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI, c = ((i + 1) / 6) * Math.PI; b.cyl(v3(0, Math.sin(a) * 0.9, Math.cos(a) * 0.9), v3(0, Math.sin(c) * 0.9, Math.cos(c) * 0.9), 0.14, 6, M.wood, { collide: false, dens: 1 }); } b.pop(); }
-    heap(b, rng, v3(W.x, y0 + 2.6, W.z), 3.95, 3.95, 2.45, [C.towel], { rows: 7, seg: 32 }); thing('robes', v3(W.x, y0 + 2.7, W.z), { r: 0.1 }, 'robes');
+    heap(b, rng, v3(W.x, y0 + 2.6, W.z), 4, 4, 1.5, [C.towel], { rows: 5, seg: 32 }); thing('robes', v3(W.x, y0 + 7.7, W.z), { r: 0.1 }, 'robes');
     b.sign(v3(0, 0.1, G.z - R + 0.6), pZ, 7, 0.9, S('LINEN LINE'));
     for (const s of [-1, 1]) for (const z of [-7, 7]) { sheet(b, v3(s * 9.5, 1.5, G.z + z), v3(0.5 * s, 0, z > 0 ? 1 : -1), 5, 5, C.towel, 0.25, s + z); b.cyl(v3(s * 9.5 - 1.3 * s, 1.6, G.z + z - Math.sign(z) * 2.6), v3(s * 9.5 + 1.3 * s, 1.6, G.z + z + Math.sign(z) * 2.6), 0.04, 4, M.dark, { collide: false, dens: 0.4 }); }
   }
 
   /* ------------------------------------------------------------ lost socks */
-  zone(Z.socks, 'Lost socks', v3(-46, -9, 12), 1.15, 1.2, 'hall', 'room', [Z.sorting]);
+  zone(Z.socks, 'Lost socks', v3(-46, -9, 12), 1.15, 2.1, 'hall', 'room', [Z.sorting]);
   {
     tunnel(b, lineFlat([v3(SORT.x0, -11.6, 12), v3(-38, -11.6, 12)], nX, nX, 2), { ...sock, floor: M.parquet, low: M.wood, side: M.wallpaper, high: M.wallpaper, ceil: M.wood });
     const r = { x0: -62, x1: -38, y0: -16, y1: -2, z0: -4, z1: 28 }; room(b, r, [[0, M.wood], [3, C.copper], [3.15, M.wallpaper]], M.parquet, M.coffer, { e: [hole(12, -11.6, sock)] });
@@ -277,7 +278,6 @@ function build(): LevelDef {
       b.sign(v3(-61.7, -5.6, z), X, 5, 0.65, S(t));
       for (const x of z === 12 ? [-61.4] : [-61.4, -53.4, -46.5]) { const f = x < -60; b.push(v3(x, -16, z), Quat.look(nX)); // shelf wall, open to both sides
         for (const px of [-3.6, 3.6]) b.box(v3(px, 4.6, 0), v3(0.12, 4.6, 0.6), M.wood, { faces: 'xXzZY' }); for (let j = 0; j < 6; j++) b.box(v3(0, 0.5 + j * 1.6, 0), v3(3.5, 0.08, 0.6), M.wood); if (f) b.box(v3(0, 4.6, -0.5), v3(3.5, 4.6, 0.05), M.wood, { faces: 'Z' });
-        for (let j = 0; j < 6; j++) for (let i = 0; i < 11; i++) if (rng.next() < (t === 'DEEP REGRET' ? 0.95 : t === 'NO REGRET' ? 0.3 : 0.62)) { const c = [C.towel, C.rose, C.sun, C.sea, C.coral, M.teal][rng.int(6)], px = -3.2 + i * 0.64; b.box(v3(px, 0.72 + j * 1.6, rng.range(-0.1, 0.25)), v3(0.2, 0.09, 0.42), c, { faces: 'xXYzZ', dens: 1.2, collide: false, q: Quat.axis(0, 1, 0, rng.range(-0.35, 0.35)) }); if (rng.next() < 0.4) b.box(v3(px, 0.98 + j * 1.6, 0.05), v3(0.19, 0.16, 0.18), c, { faces: 'xXYzZ', dens: 1.2, collide: false }); }
         b.pop(); }
     });
     for (const z of [2.5, 12, 21.5]) shade(v3(-50, -5.4, z), -2, 1.3, C.peach, M.teal);
@@ -297,7 +297,7 @@ function build(): LevelDef {
   sweep(b, seg(N.b, N.c), PB, (k, i) => (i % 14 < 2 ? C.copper : i % 14 === 8 ? (k % 2 ? C.pink : M.dark) : k % 4 === 1 && i % 3 === 0 ? C.pink : C.steel), { flat: false });
   zone(Z.dryer, 'Drying', RUN.pts[Math.round((N.c + N.d) / 2)], 1.05, 1.2, 'belt', 'tube', [Z.spin, Z.mangle], { mood: 'fight', dust: 0.03 });
   tunnel(b, seg(N.c, N.d), { hw: 7.4, hh: 7.4, c: 3, floor: M.dark, low: C.copper, side: C.coral, high: C.copper, ceil: M.dark, strip: { mat: C.furnace, every: 4, on: 2 }, floorStrip: { mat: C.furnace, every: 4, on: 2 }, rib: { mat: C.copper, every: 7, depth: 0.5, width: 0.7 } });
-  zone(Z.mangle, 'Pressing line', RUN.pts[Math.round((N.d + N.e) / 2)], 1.1, 1.3, 'belt', 'tube', [Z.dryer, Z.lines], { mood: 'fight' });
+  zone(Z.mangle, 'Pressing line', RUN.pts[Math.round((N.d + N.e) / 2)], 1.1, 2.4, 'belt', 'tube', [Z.dryer, Z.lines], { mood: 'fight' });
   tunnel(b, seg(N.d, N.e), { hw: 9.4, hh: 6, c: 2, floor: M.rubber, low: M.hazard, side: C.enamel, high: C.enamel, ceil: C.steel, strip: { mat: C.peach, every: 4, on: 1 }, rib: { mat: C.steel, every: 6, depth: 0.5, width: 0.9 }, pipes: [{ a: -6.8, b: 5.3, r: 0.35, mat: C.copper }, { a: 6.8, b: 5.3, r: 0.35, mat: C.coral }] });
   zone(Z.lines, 'Drying lines', RUN.pts[Math.round((N.e + N.end) / 2)], 1, 1.1, 'wind', 'tube', [Z.mangle, Z.out], { mood: 'fight' });
   tunnel(b, seg(N.e, N.end), { hw: 8, hh: 7.5, c: 2.6, floor: M.parquet, low: M.wood, side: C.white, high: C.enamel, ceil: C.enamel, strip: { mat: C.milk, every: 3, on: 2 }, rib: { mat: M.wood, every: 9, depth: 0.4, width: 0.5 } });
@@ -305,7 +305,7 @@ function build(): LevelDef {
   b.density = 3.4;
 
   /* ------------------------------------------------------------ way out */
-  zone(Z.out, 'Dispatch', v3(END.x - 26, 4, END.z), 1.05, 1.1, 'freezer', 'hall', [Z.lines]);
+  zone(Z.out, 'Dispatch', v3(END.x - 26, 4, END.z), 1.05, 2.2, 'freezer', 'hall', [Z.lines]);
   {
     const r = { x0: END.x - 52, x1: END.x, y0: -14, y1: 22, z0: END.z - 22, z1: END.z + 22 };
     room(b, r, tiled, M.checker, M.dark, { e: [hole(END.z, END.y, { hw: 8, hh: 7.5, c: 2.6 })], w: [hole(END.z, -4, lift)] });
@@ -377,7 +377,7 @@ function build(): LevelDef {
       door('gate', 'Linen gate', v3(0, -2.1, SORT.z0 - 1.6), nZ, { hw: 6, hh: 5.5 }, 'locked'), door('press', 'Pressing, main door', v3(0, -6, WASH.z0 - 1.6), nZ, press, 'locked'), door('robes', 'Drying room', v3(0, -7.95, HALL.z0 - 1.6), nZ, robeDoor, 'locked'),
       door('line', 'Linen line', RUN.at(3).p, nZ, { hw: 7, hh: 6 }, 'locked'), door('stop', 'Dispatch, inner door', v3(END.x - 0.6, END.y, END.z), nX, { hw: 8, hh: 7.5 }, 'auto'), door('out', 'Dispatch lift', v3(END.x - 53.6, -4, END.z), nX, lift, 'auto'),
     ],
-    things, lamps, emitters, groups,
+    things, props: props(), lamps, emitters, groups,
     currents: [Z.rinse, Z.spin, Z.dryer, Z.mangle, Z.lines].map((z) => ({ path: 'run', r: 12, speed: 20, zone: z })),
     boosts: rings, hums,
     pickups: [

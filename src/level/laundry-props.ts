@@ -1,0 +1,9 @@
+import type { PropKind } from './props';
+
+/** How the furniture of tools/props/laundry.ts behaves. Added to KINDS in props.ts. */
+export const LAUNDRY_KINDS: Record<string, PropKind> = {
+  towels: { what: 'fabric', mass: 3, hp: 14, crash: 9 }, towelsB: { what: 'fabric', mass: 2, hp: 12, crash: 9 }, towelsC: { what: 'fabric', mass: 4, hp: 16, crash: 9 }, towelRolls: { what: 'fabric', mass: 4, hp: 14, crash: 8 }, washbasket: { what: 'fabric', mass: 6, hp: 24, crash: 12 }, hamper: { what: 'wood', mass: 7, hp: 22, crash: 12 }, linencart: { what: 'metal', mass: 34, hp: 50, crash: 16 },
+  robeRack: { what: 'fabric', mass: 26, hp: 44, crash: 14 }, robeHook: { what: 'fabric', mass: 2, hp: 14, crash: 30, hangs: true }, ironboard: { what: 'metal', mass: 7, hp: 26, crash: 14 }, flatiron: { what: 'metal', mass: 2, hp: 40, crash: 40, bounce: 0.2 }, smallwasher: { what: 'metal', mass: 58, hp: 80, crash: 14 }, soapdrum: { what: 'metal', mass: 22, hp: 40, crash: 13 }, soapbox: { what: 'paper', mass: 1, hp: 6, crash: 7 }, jug: { what: 'plastic', mass: 2, hp: 8, crash: 8 },
+  slippers: { what: 'fabric', mass: 0.3, hp: 12, crash: 60 }, mopbucket: { what: 'metal', mass: 9, hp: 26, crash: 12 }, wetfloor: { what: 'plastic', mass: 1, hp: 16, crash: 30, bounce: 0.3 }, sewing: { what: 'metal', mass: 11, hp: 26, crash: 7 }, dummy: { what: 'fabric', mass: 6, hp: 22, crash: 12 }, steeltable: { what: 'metal', mass: 48, hp: 90, crash: 18 }, zinctub: { what: 'metal', mass: 8, hp: 40, crash: 18 }, pegs: { what: 'wood', mass: 0.6, hp: 6, crash: 6 },
+  sockline: { what: 'fabric', mass: 1, hp: 14, crash: 60, hangs: true, soft: true }, sock: { what: 'fabric', mass: 0.1, hp: 20, crash: 90 }, sockB: { what: 'fabric', mass: 0.1, hp: 20, crash: 90 }, sockpair: { what: 'fabric', mass: 0.2, hp: 20, crash: 90 }, laundryheap: { what: 'fabric', mass: 9, hp: 60, crash: 40 },
+};
