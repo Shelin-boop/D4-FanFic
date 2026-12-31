@@ -282,6 +282,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
     for (let j = 0; j < 14; j++) for (let k = 0; k < 4; k++) { const o = rng.next() < 0.06 ? 0.45 : 0.04, x = -1.42 + k * 0.95, y = 0.7 + j * 1.0; b.box(v3(x, y, 0.9 + o / 2), v3(0.41, 0.42, o / 2 + 0.02), M.wood, { faces: 'xXyYZ', collide: false, dens: 1 }); b.box(v3(x, y - 0.05, 0.96 + o), v3(0.12, 0.05, 0.04), M.brass, { faces: 'xXyYZ', collide: false, dens: 0.6 }); }
     b.pop();
   }
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) slot(v3(s * lx, -3.9, lz0 + 3.6 + i * 5.4), v3(-s, 0, 0), 4.2, 0.4, M.warm);
   b.box(v3(0, -10.7, lz0 + 0.25), v3(8.6, 5.1, 0.25), M.brass, { faces: 'xXyYZ' }); b.box(v3(0, -10.7, lz0 + 0.55), v3(8.25, 4.75, 0.06), M.dark, { faces: 'xXyYZ' });
   for (const x of [-5, 0, 5]) { b.push(v3(x, L.y1 - 0.12, -61)); b.quad(v3(-0.9, 0, -0.3), v3(0.9, 0, -0.3), v3(0.9, 0, 0.3), v3(-0.9, 0, 0.3), { mat: M.warm }); b.pop(); }
 
@@ -319,10 +320,11 @@ export function buildRooms(b: LevelBuilder): Rooms {
   { // the last hall, with a round gate that does not open
     const c = LOCK, hx = 13, hy = 9, hz = 20; b.wall(v3(c.x + hx, c.y - hy, c.z + hz), nX, Y, hx * 2, hy * 2, { u: hx, v: hy, hw: 5, hh: 5, c: 2 }, { mat: M.concrete }); b.wall(v3(c.x - hx, c.y - hy, c.z - hz), X, Y, hx * 2, hy * 2, null, { mat: M.dark });
     b.wall(v3(c.x - hx, c.y - hy, c.z + hz), nZ, Y, hz * 2, hy * 2, null, { mat: M.concrete }); b.wall(v3(c.x + hx, c.y - hy, c.z - hz), P, Y, hz * 2, hy * 2, null, { mat: M.concrete });
-    b.wall(v3(c.x - hx, c.y - hy, c.z + hz), X, nZ, hx * 2, hz * 2, null, { mat: M.grate }); b.wall(v3(c.x - hx, c.y + hy, c.z - hz), X, P, hx * 2, hz * 2, null, { mat: M.dark });
+    for (const [x, w, m] of [[-hx, 9, M.concrete], [-4, 8, M.grate], [4, 9, M.concrete]]) b.wall(v3(c.x + x, c.y - hy, c.z + hz), X, nZ, w, hz * 2, null, { mat: m }); b.wall(v3(c.x - hx, c.y + hy, c.z - hz), X, P, hx * 2, hz * 2, null, { mat: M.dark });
     b.push(v3(c.x, c.y, c.z - hz), Quat.axis(1, 0, 0, Math.PI / 2)); b.lathe(v3(), [[8.2, 0], [8.2, 1], [7.4, 1.2], [7.4, 0.7], [6.6, 0.7], [6.2, 1.3], [2.2, 1.7], [2, 2.4], [0.02, 2.4]], 32, [M.brass, M.brass, M.dark, M.hazard, M.teal, M.teal, M.brass, M.brass]); b.pop();
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; b.box(v3(c.x + Math.cos(a) * 4.2, c.y + Math.sin(a) * 4.2, c.z - hz + 1.7), v3(2.3, 0.35, 0.3), M.brass, { q: Quat.axis(0, 0, 1, a) }); }
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = c.z - 14 + i * 9.5; b.box(v3(c.x + s * (hx - 0.5), c.y, z), v3(0.5, hy, 0.7), M.dark, { faces: 'xXzZ' }); slot(v3(c.x + s * hx, c.y + 3, z + 4.7), v3(-s, 0, 0), 4.2, 0.6, i % 2 ? M.red : M.amber); }
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) slot(v3(c.x + s * hx, c.y - 7.6, c.z - 9.3 + i * 9.5), v3(-s, 0, 0), 5.4, 0.3, M.amber); for (const s of [-1, 1]) slot(v3(c.x + s * 10.2, c.y, c.z - hz), v3(0, 0, 1), 0.5, 9, M.warm);
     b.sign(v3(c.x, c.y + 8.2, c.z - hz + 0.4), P, 5, 0.8, SN + 10);
     paths.lock = new Path([v3(c.x, c.y, c.z + hz), v3(c.x, c.y, c.z - 10)], nZ, nZ, 3);
   }

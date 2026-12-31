@@ -14,25 +14,30 @@ export function phonePlaces(): { p: V3; yaw: number }[] {
 export function props(R: Rooms): PropDef[] {
   const l: PropDef[] = [], rng = new Rng(63), PI = Math.PI;
   const put = (m: string, x: number, y: number, z: number, yaw = 0, o: Partial<PropDef> = {}) => { l.push({ m, p: v3(x, y, z), yaw, ...o }); };
+  /** the halls are so high that furniture of normal size looks like a toy */ const BIG = 1.35;
   /** several things around one place that turns as a whole. Local +z is the front */
-  const group = (x: number, y: number, z: number, yaw: number, f: (at: (m: string, u: number, h: number, w: number, turn?: number, o?: Partial<PropDef>) => void) => void) => { const c = Math.cos(yaw), s = Math.sin(yaw); f((m, u, h, w, turn = 0, o = {}) => put(m, x + u * c + w * s, y + h, z - u * s + w * c, yaw + turn, o)); };
+  const group = (x: number, y: number, z: number, yaw: number, f: (at: (m: string, u: number, h: number, w: number, turn?: number, o?: Partial<PropDef>) => void) => void) => { const c = Math.cos(yaw) * BIG, s = Math.sin(yaw) * BIG; f((m, u, h, w, turn = 0, o = {}) => put(m, x + u * c + w * s, y + h * BIG, z - u * s + w * c, yaw + turn, { ...o, s: (o.s ?? 1) * BIG })); };
 
   /* ---------------------------------------------- the operators' desks */
   // the front row was left in the middle of a call: cords, coffee, a hat
   const on = ['typewriter', 'phone', 'books', 'paper', 'cup1', 'bell', 'register', 'stereo'];
   R.seats.forEach(({ p, a, r, y }, i) => {
     const d = v3(Math.sin(a), 0, Math.cos(a)), u = v3(d.z, 0, -d.x), top = FLOOR + y + 1.13, c = v3(0, 0, -49 - 1.5), at = (rr: number, s: number) => add(c, scale(d, rr)).addS(u, s);
-    const st = add(p, v3(rng.range(-0.25, 0.25), 0, rng.range(-0.25, 0.25))); put(i % 5 === 3 ? 'sidechair' : 'stool', st.x, st.y, st.z, a + PI + rng.range(-0.7, 0.7));
-    const b = at(r + 0.28, -0.72); put('banker', b.x, top, b.z, a, { id: 'banker' + i });
-    const m = on[(i * 5 + 2) % on.length], q = at(r + 0.33, 0.1 + rng.range(-0.15, 0.15)); if (m !== 'cup1') put(m, q.x, top, q.z, a + rng.range(-0.25, 0.25)); if (i % 2) { const e = at(r + 0.36, 0.62); put(i % 4 === 1 ? 'paper' : 'ashtray', e.x, i % 4 === 1 ? top : FLOOR + y, e.z, a + rng.range(-0.6, 0.6)); }
+    const st = add(p, v3(rng.range(-0.25, 0.25), 0, rng.range(-0.25, 0.25))); put(i % 5 === 3 ? 'sidechair' : 'stool', st.x, st.y, st.z, a + PI + rng.range(-0.7, 0.7), { s: 1.2 });
+    const b = at(r + 0.28, -0.72); put('banker', b.x, top, b.z, a, { id: 'banker' + i, s: 1.4 });
+    const m = on[(i * 5 + 2) % on.length], q = at(r + 0.33, 0.1 + rng.range(-0.15, 0.15)); if (m !== 'cup1') put(m, q.x, top, q.z, a + rng.range(-0.25, 0.25), { s: 1.4 }); if (i % 2) { const e = at(r + 0.36, 0.62); put(i % 4 === 1 ? 'paper' : 'ashtray', e.x, i % 4 === 1 ? top : FLOOR + y, e.z, a + rng.range(-0.6, 0.6)); }
   });
   /* ---------------------------------------------- people used to wait here: rows of chairs on both sides of the runner */
   for (let r = 0; r < 7; r++) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
-    const z = 14 + r * 3.5, x = s * (6 + k * 1.7), n = rng.next(); if (n < 0.1) continue; // a few are missing, a few have fallen over
-    if (n < 0.17) l.push({ m: 'carved', p: v3(x + rng.range(-0.6, 0.6), FLOOR + 0.24, z + rng.range(-0.5, 0.5)), q: Quat.axis(0, 1, 0, rng.range(0, 6)).mul(Quat.axis(1, 0, 0, -PI / 2)) }); else put('carved', x, FLOOR, z, PI + rng.range(-0.12, 0.12));
-    if (n > 0.93) put(['hat1', 'hat3', 'umbrellas', 'case2'][rng.int(4)], x + 0.8, FLOOR, z + 0.2, rng.range(0, 6));
+    const z = 14 + r * 3.5, x = s * (5.8 + k * 1.75), n = rng.next(); if (n < 0.1) continue; // a few are missing, a few have fallen over
+    if (n < 0.17) l.push({ m: 'carved', p: v3(x + rng.range(-0.6, 0.6), FLOOR + 0.32, z + rng.range(-0.5, 0.5)), q: Quat.axis(0, 1, 0, rng.range(0, 6)).mul(Quat.axis(1, 0, 0, -PI / 2)), s: BIG }); else put('carved', x, FLOOR, z, PI + rng.range(-0.12, 0.12), { s: BIG });
+    if (n > 0.93) put(['hat1', 'hat3', 'umbrellas', 'case2'][rng.int(4)], x + 0.85, FLOOR, z + 0.2, rng.range(0, 6), { s: BIG });
   }
-  put('register', 0, 0, 0); l.pop();
+  // between the columns, close to the board: seats for guests with patience. The Night Manager throws with these
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) group(s * 10.6, FLOOR, -28 + i * 14, -s * PI / 2, (at) => {
+    if ((i + (s > 0 ? 1 : 0)) % 2) { at('sofa', 0, 0, 0); at('coffee', 0, 0, 1.3); at('ashtray', 1.4, 0, 0.3); at('case' + (1 + i), -1.6, 0, 0.3, 0.4); at('books', 0.2, 0.44, 1.3, 0.5); }
+    else { at('clubRed', -0.8, 0, 0, 0.3); at('clubRed', 0.8, 0, 0, -0.3); at('side', 0, 0, 0.2); at('tablelamp', 0, 0.57, 0.2); at('trunk', 1.9, 0, 0.2, 0.5); at('hat1', 1.9, 0.55, 0.2); }
+  });
   /* ---------------------------------------------- the reception at the entrance */
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) put('counter', s * (7.6 + i * 2), FLOOR, 44.6, PI); put('bell', s * 7.3, FLOOR + 1.1, 44.4); put('phone', s * 9.4, FLOOR + 1.1, 44.5, PI); put(s < 0 ? 'register' : 'typewriter', s * 11.2, FLOOR + 1.1, 44.5, PI); put('banker', s * 8.3, FLOOR + 1.1, 44.6, PI); put('paper', s * 10.2, FLOOR + 1.1, 44.3, 0.3);
@@ -47,9 +52,19 @@ export function props(R: Rooms): PropDef[] {
     });
     else group(x, FLOOR, z, s * PI / 2, (at) => { at('cart', 0, 0, 0, 0.3 + rng.range(-0.5, 0.5)); at('books', -1.2, 0, 0.3, 1); at('relay', -1.5, 0, 0.7, 2, { s: 1.6 }); at('relay', -1.1, 0.16, 0.3, 0.4, { s: 1.4 }); at('bench', 1.8, 0, 0, 0.2); at('case1', 2.4, 0, 0.5, 1.2); });
   }
+  for (const s of [-1, 1]) for (let i = 1; i < 7; i++) {
+    const z = -49 + i * 14, k = (i + (s > 0 ? 2 : 0)) % 4; if (i === 4 || i === 5) continue; // the side doors
+    group(s * 21.4, FLOOR, z, s * PI / 2, (at) => {
+      if (k === 0) { at('vending', -0.7, 0, 0); at('postbox', 0.6, 0, 0); at('ashtray', 1.3, 0, 0.1); }
+      if (k === 1) { at('trunk', -0.6, 0, 0, 0.1, { s: 1.2 }); at('books', -0.8, 0.66, 0, 0.3, { s: 1.5 }); at('books', -0.8, 0.89, 0, 0.7, { s: 1.4 }); at('books', -0.3, 0.66, 0.05, 1.4, { s: 1.5 }); at('cart', 0.9, 0, 0, 0.3); at('extinguisher', 1.7, 0, 0); }
+      if (k === 2) { at('cabinet', -0.9, 0, 0); at('cabinet', 0.9, 0, 0, PI); at('hat4', -0.6, 2.31, 0, 1); at('bucket', 1.9, 0, 0.2); at('helmet', 0.8, 2.31, 0, 0.6); }
+      if (k === 3) { at('counter', 0, 0, 0); at('galvano', -0.5, 1.1, 0, 0.4, { s: 1.4 }); at('relay', 0, 1.1, 0.1, 0.3, { s: 1.4 }); at('relay', 0.4, 1.1, -0.1, 1.1, { s: 1.4 }); at('stool', -0.3, 0, 0.9); at('stool', 0.7, 0, 1, 1); }
+    });
+  }
   /* ---------------------------------------------- galleries: small seats with a view, books, a globe */
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {
     const z = -49 + (i + 0.5) * 14; if ((s > 0 && i === 2) || (s < 0 && i === 1)) { put('extinguisher', s * 25.9, UP, z + 5.8, -s * PI / 2); continue; }
+    if (s < 0 && i === 5) { group(-18.6, UP, z, 0.6, (at) => { at('rug', 0, 0.004, 0, 0, { fixed: true, s: 1.4 }); at('pianoGrand', 0, 0, 0); at('stool', 0, 0, 2.4); at('coupe', 0.4, 1.02, 0.6); at('torch', -1.5, 0, 0.8); }); continue; }
     group(s * 17.4, UP, z, s * PI / 2, (at) => {
       const k = (i + (s > 0 ? 3 : 0)) % 4; at('rug', 0, 0.004, 0.2, 0, { fixed: true });
       if (k === 0) { at('clubTeal', -1.1, 0, 0.1, 0.5); at('clubTeal', 1.1, 0, 0.1, -0.5); at('side', 0, 0, 0.3); at('tablelamp', 0, 0.57, 0.3); at('ashtray', 1.9, 0, 0.8); }
@@ -69,13 +84,22 @@ export function props(R: Rooms): PropDef[] {
   /* ---------------------------------------------- end station of Long Distance: five clocks, five cities */
   const T = v3(112.6, 3, -14); void T;
   /* ---------------------------------------------- recorded calls: one chair for somebody who listens */
-  phonePlaces().forEach((f, i) => put('phone', f.p.x, f.p.y, f.p.z, f.yaw, { id: 'call' + i }));
+  phonePlaces().forEach((f, i) => put('phone', f.p.x, f.p.y, f.p.z, f.yaw, { id: 'call' + i, s: 2 }));
+  const bags = ['case1', 'case2', 'case3', 'case4', 'trunk', 'hatbox', 'umbrellas', 'case2', 'trunk'];
+  for (const k of [0, 1, 3, 4, 5, 7]) for (let i = 0; i < 7; i++) {
+    const a = (k * PI) / 4 + (i - 3) * 0.105, d = 6.9 - (i % 2) * 0.75, m = bags[(k * 5 + i * 2) % bags.length], y = i === 2 && k % 2 ? 0.55 * 1.5 : 0;
+    if (y) { put('trunk', CALLS.x + Math.sin(a) * d, FLOOR, CALLS.z + Math.cos(a) * d, a, { s: 1.5 }); put('hatbox', CALLS.x + Math.sin(a) * d, FLOOR + y, CALLS.z + Math.cos(a) * d, a + 1, { s: 1.5 }); } else put(m, CALLS.x + Math.sin(a) * d, FLOOR, CALLS.z + Math.cos(a) * d, a + rng.range(-0.8, 0.8), { s: 1.5 });
+  }
   group(CALLS.x + 0.4, FLOOR, CALLS.z + 1.6, 2.4, (at) => { at('rug', 0, 0.004, 0.2, 0, { fixed: true, s: 1.6 }); at('club', 0, 0, 0); at('side', 0.95, 0, 0.15); at('tablelamp', 0.95, 0.57, 0.05); at('coupe', 1.05, 0.57, 0.25); at('gramophone', -1.2, 0, 0.3, 0.4); at('paper', 0.3, 0, 0.9, 0.3); at('paper', -0.4, 0, 1.2, 1.3); at('books', 1.0, 0, 0.8, 0.8); });
   /* ---------------------------------------------- door log: one desk in front of the wall */
   group(0, FLOOR, -70.5, 0, (at) => { at('table', -0.5, 0, 0, 0, { s: 1.35 }); at('table', 0.5, 0, 0, 0, { s: 1.35 }); at('carved', 0, 0, 1.1, PI); at('banker', -0.8, 1, 0, PI); at('typewriter', 0.1, 1, 0, PI); at('bell', 0.75, 1, 0.2); at('books', 0.75, 1, -0.2, 0.3); at('paper', -0.4, 1, 0.2, 0.1); });
-  for (const s of [-1, 1]) { put('longcase', s * 6.2, FLOOR, -57, PI); put('clock', s * 5.8, -5.4, -55.62, PI, { fixed: true, s: 1.3 }); put('ashtray', s * 5.2, FLOOR, -58, 0); }
+  for (const s of [-1, 1]) {
+    put('longcase', s * 5.6, FLOOR, -56.6, PI, { s: 1.6 }); put('longcase', s * 7, FLOOR, -56.6, PI, { s: 1.6 }); put('clock', s * 6.3, -5.4, -55.62, PI, { fixed: true, s: 1.6 }); put('ashtray', s * 4.6, FLOOR, -57.4, 0, { s: BIG });
+    // the archive: every door since the opening year, in rows
+    for (let r = 0; r < 4; r++) { const z = -59.6 - r * 3.7; for (let k = 0; k < 2; k++) put(['shelfB', 'cabinet', 'shelfC', 'shelfB'][(r + k * 2 + (s > 0 ? 1 : 0)) % 4], s * (6.5 + k * 2.15), FLOOR, z, 0, { s: 1.5 }); if (r % 2 === (s > 0 ? 0 : 1)) put('cart', s * 7.4, FLOOR, z + 1.7, 0.5 * s, { s: BIG }); else { put('trunk', s * 8.6, FLOOR, z + 1.6, 0.4, { s: BIG }); put('books', s * 8.6, FLOOR + 0.75, z + 1.6, 1, { s: 1.6 }); put('books', s * 6.4, FLOOR, z + 1.4, 2, { s: 1.8 }); } }
+  }
   // drawers were pulled out in a hurry
-  for (let i = 0; i < 16; i++) put('paper', rng.range(-8, 8), FLOOR, rng.range(-76, -58), rng.range(0, 6));
+  for (let i = 0; i < 16; i++) put('paper', rng.range(-8, 8), FLOOR, rng.range(-76, -58), rng.range(0, 6), { s: 1.3 });
   /* ---------------------------------------------- guest floor: doors, lamps and what stands in front of doors at night */
   const F = R.paths.floor; let no = 0;
   for (let s = 16; s < F.len - 6; s += 9) for (const e of [-1, 1]) {

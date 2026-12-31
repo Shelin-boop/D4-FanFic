@@ -10,7 +10,7 @@ import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN,
 /** Stages: way in, power, Night Manager, door log, quiet before the flood, climb, lock. */
 export const ST = { in: 0, power: 1, night: 2, log: 3, quiet: 4, climb: 5, end: 6 } as const;
 type Puzzle = 'battery' | 'long' | 'board';
-/** light in the hall before the power is back */ const DARK = 0.1;
+/** light in the hall before the power is back */ const DARK = 0.075;
 const STEP = (Math.PI * 2) / STEPS, Y = v3(0, 1, 0);
 
 /** Story, goals and own rules of chapter 6. */
@@ -22,7 +22,7 @@ export class SwitchboardScript extends ChapterScript {
   private glow: Record<string, number> = {}; private want: Record<string, { g: number; c: 0 | 1 | 2; o: number }> = {};
   private wave = -1; private ring = 0; private fall: { v: number; done: boolean; hit: Set<Enemy> }[] = HALOS.map(() => ({ v: 0, done: false, hit: new Set() }));
   private dial = { a: 0, v: 0, go: 0, quiet: 0 }; private boss: Enemy | null = null;
-  private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
+  private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number; s?: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
 
   constructor(w: World) {
     super(w);
@@ -103,7 +103,7 @@ export class SwitchboardScript extends ChapterScript {
     if (this.stage >= ST.climb) for (const k of Object.keys(this.want)) this.want[k].g = -1; // everything goes dark again
     const chains: number[] = [1, 1]; // how far the light has come: a cable starts when the one before it is bright
     for (const id of Object.keys(this.want).sort((a, b) => this.want[a].o - this.want[b].o)) {
-      const x = this.want[id], t = w.thing(id), base = 0.02; let g = this.glow[id] ?? 0;
+      const x = this.want[id], t = w.thing(id), base = 0.011; let g = this.glow[id] ?? 0;
       if (x.g > 0 && x.c < 2) { if (chains[x.c] > 0.75) g = Math.min(1, g + dt * 7); chains[x.c] = g; t.tint = x.c ? AQUA : GOLD; } else { g = Math.max(0, g - dt * 9); if (g === 0 && !/^(bat|long|hall)/.test(id)) t.tint = IDLE; }
       this.glow[id] = g; t.glow = base + ((/amp/.test(id) ? 0.9 : 0.5) - base) * g;
     }
@@ -163,7 +163,7 @@ export class SwitchboardScript extends ChapterScript {
       this.once(key + 's', this.did(key + 'o') && along < -7, () => { b.want = false; w.use('slam', b.c); this.drop = 2.2; w.saveCheck(['floor', 'stairs', 'main'][i]); });
     }
     // water breaks through the walls next to the ship
-    for (const j of this.jets) { j.t -= dt; if (((j.t * 14) | 0) !== (((j.t + dt) * 14) | 0)) w.fx('splash', j.p, { d: j.d, size: 1.6 }); } this.jets = this.jets.filter((j) => j.t > 0);
+    for (const j of this.jets) { j.t -= dt; if (((j.t * 14) | 0) !== (((j.t + dt) * 14) | 0)) w.fx('jet' as 'splash', j.p, { d: j.d, size: j.s ?? 1.4 }); } this.jets = this.jets.filter((j) => j.t > 0);
     if (c) { const k = Math.floor(c.closest(p.p).s / 19); this.once('jet' + z + ':' + k, k > 0, () => { const q = c.at(Math.min(c.len - 1, k * 19 + 15)), r = v3(q.t.z, 0, -q.t.x).norm().mul(k % 2 ? 1 : -1), hw = z === Z.floor ? 4.8 : 5.2; this.jets.push({ p: add(q.p, scale(r, hw)), d: add(scale(r, -1), v3(0, 0.25, 0)), t: 2.6 }); w.use('jet', add(q.p, scale(r, hw))); w.shake(0.18); }); }
     // the lift comes down through the staircase
     const cab = this.cabin, t = w.thing('cabin'); if (!cab.on && z === Z.stairs && p.p.y > WELL.y + 158) { cab.on = true; w.use('cable', t.p); w.fx('sparks', add(t.p, v3(0, 3, 0)), { size: 2 }); }
@@ -225,8 +225,8 @@ export class SwitchboardScript extends ChapterScript {
   private breach() {
     const w = this.w, a = w.water('flood'); this.to(ST.climb); this.wall('mad'); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
     for (const id of ['battery', 'long', 'calls']) { w.door(id).mode = 'locked'; w.door(id).want = true; }
-    w.power(Z.hall, 0.12, 0.5); w.power(Z.log, 0.3, 0.3); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
-    for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 14 }); for (const [x, y] of [[0, -11], [-5.5, -8], [5, -14], [3, -7.5]]) { this.jets.push({ p: v3(x, y, -77.4), d: v3(-x * 0.03, 0.15, 1), t: 16 }); w.fx('shatter', v3(x, y, -77), { d: v3(0, 0, 1), size: 4 }); }
+    w.power(Z.hall, 0.12, 0.5); w.power(Z.log, 0.14, 0.4); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
+    for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 40, s: 3 }); for (const [x, y] of [[0, -11], [-5.5, -8], [5, -14], [3, -7.5]]) { this.jets.push({ p: v3(x, y, -77.4), d: v3(-x * 0.03, 0.15, 1), t: 16, s: 2.2 }); w.fx('shatter', v3(x, y, -77), { d: v3(0, 0, 1), size: 4 }); }
     for (const l of w.lamps) { if (/^(alarm|out)/.test(l.id)) l.on = true; if (/^(desk|door|logdesk|chair|calls)/.test(l.id)) l.on = false; if (/^log\d/.test(l.id)) { l.color = [1, 0.07, 0.03]; l.flicker = 1; } }
     for (const e of w.emitters) if (e.id?.startsWith('spray')) e.on = true;
     w.player.push.add(v3(0, 0, 9)); w.say('switchboard.breach');
