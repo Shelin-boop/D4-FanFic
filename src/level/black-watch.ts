@@ -48,6 +48,8 @@ export class Lighter {
   }
   private set(m: Mode) { if (this.mode === 'glim' && m !== 'glim') this.glim = null; this.mode = m; this.t = 0; this.path.length = 0; this.pathT = 0; }
   blind(s: number) { this.blindT = s; this.set('blind'); this.notice = 0; }
+  /** The ship is gone: back to work. */
+  calm() { this.notice = 0; this.warn = 0; if (this.mode === 'chase' || this.mode === 'search') this.set('back'); }
   alarm(p: V3) { if (this.mode === 'round' || this.mode === 'back') { this.last.copy(p); if (!this.def.post) this.set('search'); } }
 
   private move(dt: number, l: number) {
@@ -92,10 +94,10 @@ export class Lighter {
       this.warn -= dt; if (this.warn > 0) return;
       if (!this.inCone) { this.fireT = 0.4; return; }
       const o = this.p.clone().addS(this.d, 1.7), t = pl.p.clone().addS(pl.v, (l / 44) * D.lead * 0.8), r = w.rng, e = D.aimErr;
-      for (const s of [-0.35, 0.35]) w.fire('bolt', o.clone().addS(cross(this.d, v3(0, 1, 0)).norm(), s), sub(t, o).norm().add(v3(r.range(-e, e), r.range(-e, e), r.range(-e, e))).norm(), false);
-      this.fireT = 1.5; return;
+      const n = 2 + Math.round(D.flank * 2), side = cross(this.d, v3(0, 1, 0)).norm(); for (let i = 0; i < n; i++) w.fire('bolt', o.clone().addS(side, (i - (n - 1) / 2) * 0.7), sub(t, o).norm().add(v3(r.range(-e, e), r.range(-e, e), r.range(-e, e))).norm(), false);
+      this.fireT = 1.25; return;
     }
-    this.fireT -= dt * D.rate; if (this.fireT <= 0 && this.sees) { this.warn = 0.6; w.ev.push({ t: 'warn', p: this.p.clone(), kind: 'watch' }); }
+    this.fireT -= dt * D.rate; if (this.fireT <= 0 && this.sees) { this.warn = 0.7 - D.flank * 0.25; w.ev.push({ t: 'warn', p: this.p.clone(), kind: 'watch' }); }
   }
 
   private show(dt: number) {
@@ -113,7 +115,7 @@ export class Night {
   onSeen: () => void = () => {}; onLured: () => void = () => {}; onDone: (m: Lighter) => void = () => {};
   constructor(private w: World, defs: WatchDef[]) {
     const D = w.diff, soft = w.campaign.upgrades.includes('quiet'); this.flash = w.campaign.upgrades.includes('flash');
-    this.range = (24 + 18 * D.flank) * (soft ? 0.6 : 1); this.cos = Math.cos(0.25 + D.flank * 0.06); this.speed = 6.5 + D.flank * 4; this.dwell = 3.6 - D.flank * 2;
+    this.range = (24 + 18 * D.flank) * (soft ? 0.6 : 1); this.cos = Math.cos(0.28 + D.flank * 0.06); this.speed = 6.5 + D.flank * 4; this.dwell = 3.6 - D.flank * 2;
     defs.forEach((d, i) => this.men.push(new Lighter(w, this, d, i)));
   }
   burning(g: Glim) { return g.flare ? this.w.shots.some((s) => 'f' + s.id === g.key) : this.w.lamp(g.key).on; }
@@ -129,6 +131,7 @@ export class Night {
   seen(m: Lighter) { this.onSeen(); const D = this.w.diff; if (D.talk) for (const o of this.men) if (o !== m && o.p.dist(m.p) < 24 + D.flank * 26) o.alarm(m.last); }
   lured(m: Lighter) { void m; this.onLured(); }
   done(m: Lighter) { this.onDone(m); }
+  calm() { this.meter = 0; for (const m of this.men) m.calm(); }
   get chased() { return this.men.some((m) => m.mode === 'chase'); }
 
   step(dt: number) {
