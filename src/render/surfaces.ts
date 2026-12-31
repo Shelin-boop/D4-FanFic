@@ -3,7 +3,7 @@ import { file } from '../core/data';
 import type { TexSet } from './textures';
 
 /** Surfaces made from material scans. Sources: docs/surfaces.md, recipe: tools/surfaces/make.py. */
-export const SCANS = ['panel', 'tile', 'checker', 'brass', 'dark', 'teal', 'hazard', 'grate', 'wood', 'parquet', 'rubber', 'cloth', 'case', 'carpet', 'wallpaper', 'plaster', 'marbleT', 'marbleB', 'concrete', 'coffer'];
+export const SCANS = ['panel', 'tile', 'checker', 'brass', 'dark', 'teal', 'hazard', 'grate', 'wood', 'parquet', 'rubber', 'cloth', 'case', 'carpet', 'wallpaper', 'plaster', 'marbleT', 'marbleB', 'concrete', 'coffer', 'mosaic', 'gold', 'zellige', 'travertine'];
 
 export async function picture(name: string, half: boolean) {
   const im = await createImageBitmap(new Blob([await file(name)], { type: 'image/avif' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
