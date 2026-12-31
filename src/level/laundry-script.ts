@@ -272,11 +272,11 @@ export class LaundryScript extends ChapterScript {
     this.once('socks', z === Z.socks, () => w.say('laundry.socks'));
     switch (this.stage) {
       case 0: {
-        w.goal('laundry.goal.in'); this.once('hello', this.t > 1.2, () => w.say('laundry.in'));
+        this.once('hello', this.t > 1.2, () => w.say('laundry.in'));
         const g = w.door('gate'), d = p.p.dist(g.c), left = w.alive('gate', 'bells1');
         this.once('sign', p.p.z < SORT.z1 - 14 && this.t > 7, () => w.say('laundry.sign'));
-        this.once('bell', left > 0 && (d < 30 || (this.t > 6 && w.enemies.some((e) => e.hp > 0 && e.mode === 'fight'))), () => { w.goal('laundry.goal.bellhops'); w.say('laundry.bellhops'); });
-        if (this.did('bell')) w.goal(left ? 'laundry.goal.bellhops' : 'laundry.goal.in');
+        this.once('bell', left > 0 && (d < 30 || (this.t > 6 && w.enemies.some((e) => e.hp > 0 && e.mode === 'fight'))), () => w.say('laundry.bellhops'));
+        w.goal(this.did('bell') && left ? 'laundry.goal.bellhops' : 'laundry.goal.in');
         this.calm = this.did('bell') && left > 0 && d > 32 && !w.enemies.some((e) => e.hp > 0 && e.mode === 'fight') ? this.calm + dt : 0;
         this.once('doors', this.calm > 1.5, () => w.say('laundry.doors'));
         if (z === Z.wash) {
