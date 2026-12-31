@@ -29,7 +29,7 @@ export type Model = { part: Part; mesh: pc.Mesh }[];
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lit = '';
+  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
@@ -61,7 +61,7 @@ export class Actor {
   private neonC: [number, number, number] | null = null;
   private glows = 1; private tone: [number, number, number] | null = null;
   /** Factor on the color of its lamps. */
-  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lit) return; this.lit = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
+  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lampK) return; this.lampK = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
   /** Light that does not come from a room: objects of a sequence outside the level. */
   fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
