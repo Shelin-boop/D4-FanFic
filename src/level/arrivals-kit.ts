@@ -9,7 +9,7 @@ export const X = v3(1, 0, 0), Y = v3(0, 1, 0), pZ = v3(0, 0, 1), nX = v3(-1, 0, 
 export const Z = { dock: 0, atrium: 1, chute: 2, solarium: 3, staff: 4, duct: 5, hall: 6, exit: 7 } as const;
 /** Own signs, texts from the planning thread. */
 export const SIGN = { lift: 16, reception: 17, cafe: 18, shop: 19, bar: 20, reading: 21, cloak: 22, fish: 23, water: 24, water2: 25, beach: 26, chute: 27, staff: 28, cases: 29, declare0: 30, declare1: 31, trips: 32 } as const;
-export const SIGN_TEXT = ['THE LIFT IS RESTING', 'RECEPTION', 'BREAKFAST UNTIL YOU WAKE UP', 'SOUVENIRS', 'THE DRY DOCK', 'READING ROOM', 'HATS FIRST', 'OUR NEIGHBORS', 'WATER FEATURE', 'ANOTHER WATER FEATURE', 'THE BEACH. SUNSET AT 19:00 SHARP', 'SUITCASES ONLY', 'EMPLOYEE OF THE MONTH', '63 PIECES. NONE MISSING', 'NOTHING TO DECLARE', 'SOMETHING TO DECLARE', 'DAY TRIPS'];
+export const SIGN_TEXT = ['THE LIFT IS RESTING. PLEASE DO THE SAME', 'RECEPTION', 'BREAKFAST UNTIL YOU WAKE UP', 'SOUVENIRS', 'THE DRY DOCK', 'READING ROOM', 'HATS FIRST', 'OUR NEIGHBORS', 'WATER FEATURE', 'WATER FEATURE (NEW)', 'THE BEACH. SUNSET AT 19:00', 'SUITCASES ONLY', 'EMPLOYEE OF THE MONTH', '63 PIECES. NONE MISSING', 'NOTHING TO DECLARE', 'SOMETHING TO DECLARE', 'DAY TRIPS'];
 
 /** Pictures of this chapter: assets/surfaces/arrivals/<name>.*, a sheet of 4 x 4 fields (murals: 4 x 2). */
 export const PRINT = addMat('panel', 'arr-print', { own: true, tile: 4, gloss: 0.35, albedo: [0.3, 0.26, 0.2] });
