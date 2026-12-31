@@ -16,6 +16,7 @@ import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
 import { Gfx } from './gfx';
 import { Debris } from './wreck';
+import { CockpitLife } from './cockpit-life';
 import { Kit, Part } from './kit';
 import { LevelView } from './level-view';
 import type { Library } from './surfaces';
@@ -73,7 +74,7 @@ export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
@@ -98,7 +99,7 @@ export class View {
     this.furniture = new PropLibrary(dev); await this.furniture.load(this.lib.half, (t) => step(t * 0.85, 'Carrying in the furniture'));
     await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit, dark?: number) => { M[n] = k.meshes(dev, dark); for (const m of M[n]) (m.mesh as any).incRefCount(); if (dark !== 0) this.wreck.cut(n, k, put); }; // shared by many objects: must survive when the last one of them is removed
-    buildShips(put); this.foe.build(put); this.wreck.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
+    buildShips(put); this.foe.build(put); this.wreck.build(put); this.life.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
     for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
@@ -115,7 +116,7 @@ export class View {
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
-    for (const n of KINDS) { const ship = new Actor(this, M[n], this.g.app.root), pods = PODS[n].at.map(() => ship.child(M[n + '-pod'])), cockpit = new Actor(this, M[n + '-cockpit'], this.g.cam, false); this.rigs[n] = { ship, pods, cockpit }; ship.show(false); cockpit.show(false); }
+    for (const n of KINDS) { const ship = new Actor(this, M[n], this.g.app.root), pods = PODS[n].at.map(() => ship.child(M[n + '-pod'])), cockpit = new Actor(this, M[n + '-cockpit'], this.g.cam, false); this.rigs[n] = { ship, pods, cockpit }; this.life.attach(n, cockpit); ship.show(false); cockpit.show(false); }
     this.board('tern');
     const sm = new pc.StandardMaterial(); sm.useLighting = false; sm.useSkybox = false; sm.diffuse = new pc.Color(0, 0, 0); sm.emissive = new pc.Color(1, 1, 1); sm.emissiveMap = this.dashTex; sm.emissiveIntensity = 1.15; sm.opacityMap = this.dashTex; sm.opacityMapChannel = 'a'; sm.alphaTest = 0.5; sm.update();
     const screen = (u0: number, u1: number, p: V3, q: Quat, w: number) => { const h = (w * this.dash.h) / ((u1 - u0) * this.dash.w), m = new pc.Mesh(dev); m.setPositions([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]); m.setNormals([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]); m.setUvs(0, [u0, 1, u1, 1, u1, 0, u0, 0]); m.setIndices([0, 1, 2, 0, 2, 3]); m.update(); const e = new pc.Entity(); e.addComponent('render', { meshInstances: [new pc.MeshInstance(m, sm)], castShadows: false }); e.setLocalPosition(p.x, p.y, p.z); e.setLocalRotation(q.x, q.y, q.z, q.w); this.cockpit.e.addChild(e); this.screens.push(e); };
@@ -128,7 +129,7 @@ export class View {
   /** A chapter has been loaded. Its own models are made here, those of the last one go. */
   enter(lv: LevelView, id: ChapterId) {
     this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
-    for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; }
+    for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
     for (const n of this.own) { for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
@@ -227,6 +228,10 @@ export class View {
     else if (kind === 'splash') { for (let i = 0; i < 26 * size * k; i++) { const a = R.range(0, 6.3), s = R.range(1, 4) * size; f.add({ cell: FX.dot, p, v: v3(Math.cos(a) * s, R.range(3, 8) * Math.sqrt(size), Math.sin(a) * s), life: R.range(0.5, 1.2), s0: 0.05 * size + 0.02, s1: 0.02, r: 0.55, g: 0.75, b: 0.8, a: 0.5, drag: 0.4, grav: 9.8, streak: 0.03 }); } f.add({ cell: FX.ring, p, life: 0.8, s0: 0.4 * size, s1: 4 * size, r: 0.25, g: 0.35, b: 0.38 }); }
     else if (kind === 'sparks') { f.sparks(p, d.len2() > 0.1 ? d : null, 22 * size, 12, 5, 3.2, 1.2, 0.035, 0.7); f.flash(p, 1, 0.7, 0.35, 6 * size, 10, 0.12); }
     else if (kind === 'dust') for (let i = 0; i < 9 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.6 * size), v: d.clone().mul(R.range(0.2, 1.4)).addS(R.dir(), 0.9 * size), life: R.range(1.4, 3), s0: 0.6 * size, s1: 2.6 * size, vr: R.range(-0.4, 0.4), r: 0.2, g: 0.18, b: 0.15, a: 0.3, drag: 1.6, grav: 0.2 });
+    else if (kind === 'jet') { // water under pressure: call it about 14 times a second as long as it runs
+      const q = d.clone().mul(13 * Math.sqrt(size)); for (let i = 0; i < 16 * k; i++) f.add({ cell: FX.dot, p: p.clone().addS(R.dir(), 0.13 * size).addS(q, R.range(0, 0.07)), v: q.clone().mul(R.range(0.75, 1.25)).addS(R.dir(), 1.1 * size), life: R.range(0.5, 1.4), s0: 0.03 * size + 0.02, s1: 0.03, r: 0.3, g: 0.42, b: 0.47, a: 0.35, drag: 0.25, grav: 9.8, streak: 0.06 });
+      for (let i = 0; i < 3 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(q, R.range(0, 0.07)).addS(R.dir(), 0.1 * size), v: q.clone().mul(R.range(0.75, 1.05)).addS(R.dir(), 0.6), life: R.range(0.5, 1.1), s0: 0.16 * size, s1: 0.85 * size, vr: R.range(-2, 2), r: 0.2, g: 0.27, b: 0.3, a: 0.16, drag: 0.6, grav: 8 });
+    }
     else if (kind === 'shatter') for (let i = 0; i < 30 * size * k; i++) f.add({ cell: FX.shard, p: p.clone().addS(R.dir(), 0.3 * size), v: R.dir().mul(R.range(2, 9)).addS(d, 2), life: R.range(0.6, 1.4), s0: R.range(0.04, 0.14), s1: 0.03, vr: R.range(-16, 16), r: 0.6, g: 0.75, b: 0.8, a: 0.7, drag: 0.5, grav: 9.8 });
     else { const cols = [[3, 0.5, 0.3], [2.6, 2, 0.4], [0.4, 2.2, 2.4], [2.4, 0.6, 2.2], [0.6, 2.6, 0.6]]; for (let i = 0; i < 60 * size * k; i++) { const c = R.pick(cols); f.add({ cell: FX.solid, p, v: d.clone().mul(R.range(3, 9)).addS(R.dir(), 4), life: R.range(1.6, 3.4), s0: 0.06, s1: 0.05, vr: R.range(-9, 9), r: c[0] * 0.4, g: c[1] * 0.4, b: c[2] * 0.4, a: 1, drag: 1.5, grav: 2.4 }); } }
   }
@@ -314,7 +319,7 @@ export class View {
     if (inner) {
       const k = o.sway ? 1 : 0; this.sway.x += (clamp(-la.x * 0.00022, -0.02, 0.02) * k - this.sway.x) * damp(8, dt); this.sway.y += (clamp(-la.y * 0.00022, -0.02, 0.02) * k - this.sway.y) * damp(8, dt); this.sway.z += (clamp(-la.z * 0.0002, -0.025, 0.025) * k + p.recoil * 0.008 - this.sway.z) * damp(12, dt);
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
-      this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.cockpit.light(pos, dt);
+      this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.life.step(this.kind, w, dt); this.cockpit.light(pos, dt, this.life.parts(this.kind));
     }
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
     this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }

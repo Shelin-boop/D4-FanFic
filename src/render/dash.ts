@@ -1,11 +1,11 @@
 import type { World } from '../sim/world';
-import { wafer } from '../ui/faces';
+import { drawFace, wafer } from '../ui/faces';
 
 /** What the player has to press, in the words of the device in use. Filled in by the menus. */
 export interface DashKeys { gun1: string; gun2: string; fire2: string; kite: string; tow: string; flare: string }
 /** The three instrument screens. One canvas: a texture inside the cockpit, a page element in the outside view. */
 export class Dash {
-  c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; talk = 0; /** 0 to 1 while Biscuit speaks */ mouth = 0; mood: 'ok' | 'worried' | 'happy' = 'ok'; /** false after Biscuit has left the ship */ aboard = true;
+  c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; talk = 0; /** 0 to 1 while Biscuit speaks */ mouth = 0; mood: 'ok' | 'worried' | 'happy' = 'ok'; /** false after Biscuit has left the ship */ aboard = true; /** he calls from a coffee machine */ coffee = false;
   keys: DashKeys = { gun1: '1', gun2: '2', fire2: 'Right mouse', kite: 'G', tow: 'T', flare: 'F' };
   constructor() { this.c = document.createElement('canvas'); this.c.width = this.w; this.c.height = this.h; this.g = this.c.getContext('2d')!; }
 
@@ -14,7 +14,7 @@ export class Dash {
     const p = w.player as World['player'] & { kites?: number }, x = w as any, mouth = this.talk > 0 ? Math.round(this.mouth * 6) / 6 : 0, blink = t % 4.1 < 0.12, spin = Math.floor(t * 6), ship: string = x.ship ?? 'tern', max = Math.max(50, p.max ?? 100);
     const kite = x.kite as { fuel: number } | null | undefined, tow = x.tow as { hooked?: boolean; near?: boolean; strain?: number } | null | undefined, seen: number = typeof x.seen === 'number' ? x.seen : 0, guard: string | null = (w.enemies.find((e) => e.hp > 0 && (e as any).ward) as any)?.ward ?? null;
     const blips = w.enemies.filter((e) => e.hp > 0 && (e.sees || e.p.dist(p.p) < 45)).slice(0, 16), tight = tow?.hooked ? Math.round((tow.strain ?? 0) * 20) : -1;
-    const key = [Math.ceil(p.shield), p.energy | 0, p.boost | 0, p.ammo, p.hounds, p.kites, p.flares, Math.round(p.flareT * 10), p.gun, mouth, blink, this.mood, p.lock ? 1 : 0, blips.length || p.v.len2() > 1 ? spin : 0, this.talk > 0, this.aboard, ship, guard, kite ? Math.round(kite.fuel * 30) : -1, tight, !!tow?.near, Math.round(seen * 24), ...Object.values(this.keys)].join();
+    const key = [Math.ceil(p.shield), p.energy | 0, p.boost | 0, p.ammo, p.hounds, p.kites, p.flares, Math.round(p.flareT * 10), p.gun, mouth, blink, this.mood, p.lock ? 1 : 0, blips.length || p.v.len2() > 1 ? spin : 0, this.talk > 0, this.aboard, this.coffee, ship, guard, kite ? Math.round(kite.fuel * 30) : -1, tight, !!tow?.near, Math.round(seen * 24), ...Object.values(this.keys)].join();
     if (key === this.key) return false; this.key = key;
     const g = this.g, W = this.w, H = this.h; g.clearRect(0, 0, W, H);
     const F = '"Barlow","Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif', teal = '#7ff3e2', dim = '#3d8a82', hot = '#ff7a3a', amber = '#ffc066';
@@ -30,6 +30,7 @@ export class Dash {
     g.fillStyle = teal; g.beginPath(); g.moveTo(cx, cy - 15); g.lineTo(cx + 11, cy + 12); g.lineTo(cx - 11, cy + 12); g.fill();
     for (const e of blips) { const l = p.q.unrot(e.p.clone().sub(p.p)), d = Math.min(1, l.len() / 70), a = Math.atan2(l.x, -l.z), bx = cx + Math.sin(a) * R * d, by = cy - Math.cos(a) * R * d, big = e.def.r > 2.2; g.fillStyle = e.sees ? hot : amber; g.beginPath(); g.arc(bx, by, big ? 16 : 9, 0, 7); g.fill(); g.fillRect(bx - 2, Math.min(by, by - l.y * 1.2), 4, Math.abs(l.y * 1.2)); }
     if (this.aboard) { wafer(g, 1215, 176, 112, { mouth, t, mood: this.mood }); text(this.talk > 0 ? 'BISCUIT: ON AIR' : 'BISCUIT', 1215, 350, 32, this.talk > 0 ? teal : dim, 'center'); }
+    else if (this.coffee) { g.save(); g.translate(1115, 66); g.scale(1.06, 1.06); drawFace(g, 'coffee', { mouth, t, mood: this.mood }); g.restore(); text(this.talk > 0 ? 'BISCUIT: ON AIR' : 'BISCUIT, BY RADIO', 1215, 350, 32, this.talk > 0 ? teal : dim, 'center'); }
     else { g.strokeStyle = '#1b4541'; g.lineWidth = 6; g.setLineDash([16, 14]); g.beginPath(); g.arc(1215, 176, 104, 0, 7); g.stroke(); g.setLineDash([]); text('NO SIGNAL', 1215, 350, 32, '#2b6f69', 'center'); } // the empty place stays empty
     // right: weapons, or what matters more right now
     panel(1388, 660); const gauss = p.gun === 'gauss', row = (y: number, hh: number, on: boolean, k: string, name: string, val: string, note: string, blocked = false) => { const mid = y + hh / 2; if (on) { g.fillStyle = '#0d4a45'; g.beginPath(); g.roundRect(1416, y, 604, hh, 14); g.fill(); } const c = blocked ? '#8a5a4a' : on ? '#eafffb' : '#5fb3aa'; text(name, 1440, mid + (note ? 0 : 15), 46, c); if (note) text(note, 1440, mid + 34, 29, blocked ? hot : on ? '#8fd8cf' : dim, 'left', 400); text(val, 1996, mid + 20, 62, c, 'right'); if (k.length < 14) text(k, 1846, mid + 15, 32, dim, 'right', 400, 180); if (blocked) { g.strokeStyle = '#8a5a4a'; g.lineWidth = 4; g.beginPath(); g.moveTo(1436, mid - 8); g.lineTo(1440 + 210, mid - 8); g.stroke(); } };

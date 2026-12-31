@@ -22,7 +22,7 @@ interface Tone { s: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; pan
 
 /** Sound effects, engine, rooms and music of the game. Recordings, see docs/sounds.md. */
 export class Sound {
-  ctx: AudioContext | null = null; volume = 0.8; music = 0.6; speech = 0.8; effects = 0.8;
+  ctx: AudioContext | null = null; volume = 0.8; music = 0.6; speech = 0.8; effects = 0.8; /** the same in both ears */ mono = false; private end: AudioNode | null = null;
   /** Music of the sequence that is running, '' for the music of the room, null when no sequence is running. */
   film: Mood | '' | null = null; private quietTill = 0;
   /** Spoken lines. Null until the first click. */
@@ -41,7 +41,7 @@ export class Sound {
   }
   /** Stops all sound until the next start(). */
   rest() { const c = this.ctx; if (!c) return; this.master.gain.setTargetAtTime(0, c.currentTime, 0.03); setTimeout(() => { if (this.master.gain.value < 0.02) { this.player?.hold(); void c.suspend(); } }, 250); }
-  levels() { if (!this.c) return; const t = this.c.currentTime; this.master.gain.setTargetAtTime(this.volume, t, 0.05); this.mus.gain.setTargetAtTime(this.music / 0.6, t, 0.05); this.talk.gain.setTargetAtTime(this.speech / 0.8, t, 0.05); }
+  levels() { if (!this.c) return; if (this.end) this.end.channelCount = this.mono ? 1 : 2; const t = this.c.currentTime; this.master.gain.setTargetAtTime(this.volume, t, 0.05); this.mus.gain.setTargetAtTime(this.music / 0.6, t, 0.05); this.talk.gain.setTargetAtTime(this.speech / 0.8, t, 0.05); }
   /** A new game: the music starts over. */
   again() { this.over = this.begun = false; this.fight = this.calm = this.big = 0; this.was = 'calm'; this.film = null; this.player?.rewind(); }
 
@@ -50,7 +50,7 @@ export class Sound {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.012; comp.release.value = 0.25;
     // last stage: anything above 0.7 is bent softly below 1, to avoid clipping in big fights
     const soft = c.createWaveShaper(), cv = new Float32Array(4097), half = c.createGain(); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); }
-    half.gain.value = 0.5; soft.curve = cv; comp.connect(half); half.connect(soft); soft.connect(c.destination);
+    half.gain.value = 0.5; soft.curve = cv; comp.connect(half); half.connect(soft); this.end = soft; soft.channelCountMode = 'explicit'; soft.channelCount = this.mono ? 1 : 2; soft.connect(c.destination);
     this.master = gain(this.volume, comp); this.field = gain(this.effects / 0.8, this.master); this.wet = c.createGain(); this.sfx = gain(1, this.field); this.sfx.connect(this.wet); this.talk = gain(this.speech / 0.8, this.master); this.mus = gain(this.music / 0.6, this.master); this.duck = gain(1, this.mus);
   }
   fill(bank: Bank) {

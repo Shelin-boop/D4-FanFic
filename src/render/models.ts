@@ -149,21 +149,3 @@ export function registry() {
   const k = new Kit(); k.use('paint', [0.3, 0.16, 0.08]).box(v3(0, -1.5, 0), v3(0.9, 1.6, 0.5), 0.06); k.use('metal', BRASS).box(v3(0, 0.15, 0), v3(1.1, 0.08, 0.7), 0.03);
   k.at(v3(0, 0.5, 0), rx(-0.55), () => { k.use('paint', [0.5, 0.08, 0.1]).box(v3(0, 0, 0), v3(0.95, 0.65, 0.06), 0.03); k.use('glow', [0.6, 1, 0.9]).box(v3(-0.45, 0, 0.09), v3(0.4, 0.55, 0.02), 0.01).box(v3(0.45, 0, 0.09), v3(0.4, 0.55, 0.02), 0.01); }); return k;
 }
-/** Cockpit in camera space: the pilot looks along -Z. Screens are separate quads. */
-export function cockpit() {
-  const k = new Kit(); k.uvs = 1.1;
-  k.use('paint', [0.13, 0.15, 0.18]);
-  // dashboard shell
-  k.box(v3(0, -0.68, -0.86), v3(1.3, 0.1, 0.26), 0.03, rx(0.25)); k.box(v3(0, -0.5, -1.1), v3(0.95, 0.12, 0.05), 0.03, rx(-0.35));
-  for (const s of [-1, 1]) {
-    k.use('paint', [0.13, 0.15, 0.18]).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.12, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
-    // canopy struts
-    k.use('paint', [0.16, 0.18, 0.21]).cyl(v3(s * 1.2, -0.1, -1.0), v3(s * 0.78, 0.68, -1.1), 0.032, 0.026, 8); k.cyl(v3(s * 0.78, 0.68, -1.1), v3(0, 0.8, -1.15), 0.026, 0.026, 8);
-    k.use('paint', ORANGE).cyl(v3(s * 1.116, 0.056, -1.02), v3(s * 1.074, 0.134, -1.03), 0.036, 0.036, 10); k.use('paint', WHITE).cyl(v3(s * 1.137, 0.017, -1.015), v3(s * 1.116, 0.056, -1.02), 0.036, 0.036, 10).cyl(v3(s * 1.074, 0.134, -1.03), v3(s * 1.053, 0.173, -1.035), 0.036, 0.036, 10);
-    k.use('metal', BRASS).box(v3(s * 0.315, -0.36, -0.96), v3(0.012, 0.012, 0.012), 0.004); for (let i = 0; i < 4; i++) k.use(i % 2 ? 'metal' : 'glow', i % 2 ? STEEL : i ? [0.2, 1, 0.5] : [1, 0.6, 0.1]).box(v3(s * (0.31 + i * 0.012), -0.5 - i * 0.03, -0.94), v3(0.009, 0.009, 0.012), 0.003);
-  }
-  k.use('paint', [0.13, 0.15, 0.18]).box(v3(0, -0.4, -0.98), v3(0.28, 0.12, 0.03), 0.02, rx(-0.5));
-  // nose of the ship and the lifebuoy hull
-  k.use('paint', WHITE).at(v3(0, -0.98, -0.6), undefined, () => k.torus(1.55, 0.2, 40, 10, (t) => ((t * 6 + 0.25) % 2 < 0.8 ? ORANGE : WHITE), P * 0.62, P * 1.38));
-  void BLACK; return k;
-}

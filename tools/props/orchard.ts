@@ -48,7 +48,18 @@ export const MODELS: Record<string, () => Shape> = {
     const s = new Shape(), r = new Rng(23); s.cut = true; tub(s, 0.52, 0.7); s.next().use('oak', [0.62, 0.5, 0.36], { tile: 0.3 }).cyl(v3(0, 0.6, 0), v3(0.03, 1.7, 0), 0.055, 0.045, 8); s.use('leaves', [0.3, 0.46, 0.24], { rect: STEM }).ball(v3(0, 2.15, 0), 0.56, 14, 9);
     for (let i = 0; i < 90; i++) { if (i % 30 === 0) s.next(); const d = r.dir(), p = v3(0, 2.15, 0).addS(d, 0.55), a = Math.atan2(d.x, d.z) + r.range(-0.8, 0.8); leaf(s, p, a, d.y * 0.8 + r.range(-0.2, 0.5), r.range(0.24, 0.34), 0.08, vary([0.62, 0.95, 0.5], r.range(0.75, 1.25)), BLADE, 0.2, 0.3, 1); } for (let i = 0; i < 11; i++) { const d = r.dir(); if (d.y > 0.7) d.y *= -1; const p = v3(0, 2.15, 0).addS(d, 0.63); s.use('smooth', [0.98, 0.5, 0.06]).ball(p, 0.085, 10, 6); } return s;
   },
-  vine() { const s = new Shape(), r = new Rng(29); s.cut = true; for (let i = 0; i < 9; i++) { if (i % 3 === 0 && i) s.next(); s.use('leaves', vary([0.75, 0.98, 0.6], r.range(0.8, 1.2)), { rect: IVY }); const L = r.range(1.6, 3.4), x0 = -0.9 + i * 0.22, pts: V3[] = []; for (let k = 0; k <= 6; k++) pts.push(v3(x0 + Math.sin(k * 1.3 + i) * 0.13, (k / 6) * L, 0.05 + 0.04 * Math.sin(k * 2 + i))); s.leaf(pts, v3(1, 0, 0), () => 0.17, 0.12); } return s; },
+/** climbing rose in front of a wall, 2.2 m wide: stems, leaves turned to the room, blossoms */
+  vine() {
+    const s = new Shape(), r = new Rng(29); s.cut = true;
+    for (let i = 0; i < 6; i++) {
+      if (i % 2 === 0 && i) s.next(); const h = [2.5, 3.4, 2.1, 3, 1.7, 2.7][i], x0 = -0.75 + i * 0.3, pts: V3[] = []; for (let k = 0; k <= 7; k++) pts.push(v3(x0 + Math.sin(k * 0.9 + i * 2) * 0.1 * k * 0.5 + (x0 * k) / 14, (k / 7) * h, 0.04 + 0.025 * Math.sin(k * 2 + i))); stem(s, pts, 0.013, [0.52, 0.5, 0.36]);
+      for (let k = 0; k < 24; k++) {
+        const t = r.next() * 6.99, a = Math.floor(t), p = pts[a].clone().lerp(pts[a + 1], t - a), n = v3(r.range(-0.5, 0.5), r.range(0.1, 0.7), 1).norm(), g = r.range(0, TAU), d = v3(Math.sin(g), Math.cos(g) * 0.8 - 0.25, 0.22).norm(), L = r.range(0.26, 0.4), q = (e: number) => p.clone().addS(d, L * e).add(v3(0, -0.12 * L * e * e, 0.03));
+        s.use('leaves', vary([0.72, 1.02, 0.55], r.range(0.75, 1.25)), { rect: BROAD }).leaf([q(0), q(0.55), q(1)], v3(n.y * d.z - n.z * d.y, n.z * d.x - n.x * d.z, n.x * d.y - n.y * d.x), () => L * 0.36, 0.2);
+      }
+      for (let k = 0; k < 4; k++) { const a = 1 + r.int(6), p = pts[a]; bloom(s, v3(p.x + r.range(-0.16, 0.16), p.y + r.range(-0.15, 0.1), 0.13), rz(r.range(-0.4, 0.4)).mul(rx(1.2)), r.range(0.09, 0.14), ([[1.15, 1.05, 0.95], [1.1, 0.62, 0.66]] as RGB[])[(i + k) % 2], 3); }
+    } return s;
+  },
   /** white bench made of slats and curved iron */
   gardenbench() { const s = new Shape(); s.use('paint', IRON, { tile: 1 }); for (const x of [-0.9, 0.9]) { s.tube(curve([v3(x, 0, 0.32), v3(x, 0.22, 0.27), v3(x, 0.42, 0.3), v3(x, 0.6, 0.33), v3(x, 0.68, 0.2), v3(x, 0.66, -0.2)], 16), 0.022, 7); s.tube(curve([v3(x, 0, -0.34), v3(x, 0.4, -0.24), v3(x, 0.98, -0.36)], 10), 0.022, 7); s.torus(v3(x, 0.54, 0.05), 0.09, 0.012, 16, 5, rz(Math.PI / 2)); s.box(v3(x, 0.42, 0.02), v3(0.02, 0.02, 0.29), 0.006); } s.next().use('paint', [0.9, 0.97, 0.92], { tile: 1 }); for (let i = 0; i < 6; i++) s.box(v3(0, 0.455, 0.27 - i * 0.1), v3(1.0, 0.014, 0.04), 0.006); s.next(); for (let i = 0; i < 4; i++) s.box(v3(0, 0.58 + i * 0.115, -0.265 - i * 0.025), v3(1.0, 0.042, 0.013), 0.006, 1, rx(-0.2)); return s; },
   wheelbarrow() {
