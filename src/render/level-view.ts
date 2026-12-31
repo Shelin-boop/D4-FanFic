@@ -22,7 +22,7 @@ function unpack(src: Uint32Array, w: number, L: LevelDef) {
   return out;
 }
 
-const SHADERDEF_LM = 64, SHADERDEF_DIRLM = 128;
+const SHADERDEF_LM = 64, SHADERDEF_DIRLM = 128, SHADERDEF_LMAMBIENT = 4096;
 
 /** The baked light of a room can be dimmed: the shader part for the lightmap gets one more factor. */
 const dimmable = (m: pc.StandardMaterial, device: pc.GraphicsDevice) => {
@@ -110,7 +110,7 @@ export class LevelView {
         const names = (pc.MeshInstance as any).lightmapParamNames as string[];
         inst.setParameter(names[0], this.light); inst.setParameter(names[1], this.dir);
         const a = inst as any;
-        a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM);
+        a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM | SHADERDEF_LMAMBIENT);
       }
       inst.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0);
       this.root.addChild(e);

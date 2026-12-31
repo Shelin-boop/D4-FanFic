@@ -22,16 +22,16 @@ export function furniture(r: ReturnType<typeof rooms>): PropDef[] {
         // a long bench below the mosaic, with towels, cushions and what guests leave behind
         for (const k of [-2.1, -0.7, 0.7, 2.1]) put('bench', s * 25.6, 0, z + k * 1.15, h, 1.75, { fixed: true });
         put('cushion', s * 25.6, 0.9, z + R(-2, 2), s * h, 1.4); if (rng.next() < 0.6) put(any(HATS), s * 25.5, 0.9, z + R(-2.4, 2.4), R(0, 6), 1.2);
-        put('urn', s * 25.4, 0, z + 5, 0, 1.5); put('urn', s * 25.4, 0, z - 5, 0, 1.5); put(any(['fern', 'broad', 'flowers']), s * 25.4, 1.98, z + 5, R(0, 6), 1.5); put(any(['fern', 'broad', 'flowers']), s * 25.4, 1.98, z - 5, R(0, 6), 1.5);
+        put('urn', s * 25.4, 0, z + 5, 0, 1.5); put('urn', s * 25.4, 0, z - 5, 0, 1.5); put(any(['fern', 'broad', 'flowers']), s * 25.4, 1.98, z + 5, R(0, 6), 1.5, LEAF); put(any(['fern', 'broad', 'flowers']), s * 25.4, 1.98, z - 5, R(0, 6), 1.5, LEAF);
       }
       // little tables beside the loungers
       if (Math.abs(z) < 34) { const x = s * 15.4, a = z + 4.2; put('side', x, 0, a, 0, 1.25); const t = 0.71; put('coupe', x + 0.12, t, a + 0.1); put('coupe', x - 0.12, t, a - 0.08); if (rng.next() < 0.6) put(any(GLASS), x, t, a - 0.18); if (rng.next() < 0.5) put('books', x - 0.1, t, a + 0.16, R(0, 6)); }
       if (rng.next() < 0.5) put('bucket', s * R(12, 13), 0, z + R(-3, 3), R(0, 6), 1.5);
       // gallery: vases under the golden suns, chairs by the rail, ivy over the edge
       const open = (s < 0 && z === 30) || (s > 0 && (z === 6 || z === 42));
-      if (!open) { put('topiary', s * 25.7, 10, z - 4.6, 0, 1.5); put('topiary', s * 25.7, 10, z + 4.6, 0, 1.5); put(any(VASE), s * 25.6, 10, z - 1.6, R(0, 6), 1.8); put(any(VASE), s * 25.6, 10, z + 1.6, R(0, 6), 1.8); put('sofa', s * 25.6, 10, z, s > 0 ? -h : h, 1.1); }
+      if (!open) { put('topiary', s * 25.7, 10, z - 4.6, 0, 1.5, LEAF); put('topiary', s * 25.7, 10, z + 4.6, 0, 1.5, LEAF); put(any(VASE), s * 25.6, 10, z - 1.6, R(0, 6), 1.8); put(any(VASE), s * 25.6, 10, z + 1.6, R(0, 6), 1.8); put('sofa', s * 25.6, 10, z, s > 0 ? -h : h, 1.1); }
       if (rng.next() < 0.7) { put('bistro', s * 19.4, 10, z + 1, R(0, 6), 1.2); put('table', s * 19.4, 10, z, 0, 1.1); put('sidechair', s * 19.4, 10, z - 1.3, s > 0 ? 0 : pi, 1.1); put('cup', s * 19.3, 10.82, z + 0.1); put('cup', s * 19.5, 10.82, z - 0.15); }
-      for (const k of [-4, -1.4, 1.4, 4]) if (rng.next() < 0.8) put('ivy', s * 16.02, 11.02, z + k + R(-0.4, 0.4), -s * h, R(1.3, 1.9), LEAF);
+      for (const k of [-4, -1.4, 1.4, 4]) if (rng.next() < 0.8 && !(s > 0 && z + k > -0.5 && z + k < 9.5)) put('ivy', s * 16.02, 11.02, z + k + R(-0.4, 0.4), -s * h, R(1.3, 1.9), LEAF);
       put('sconce', s * 26.44, 6.2, z + 6.8, -s * h, 2.2); put('pendant', s * 22, 18.75, z + 6, 0, 1.6);
     }
     // swimming rings and balls for the children, in heaps
@@ -103,7 +103,7 @@ export function furniture(r: ReturnType<typeof rooms>): PropDef[] {
     for (const [x, z, a] of [[52, 2.6, pi + 0.35], [55, 2.2, pi], [58, 2.6, pi - 0.35]]) put('clubTeal', x, y, z, a + pi, 1.35);
     put('side', 53.5, y, 1.9, 0, 1.3); put('side', 56.5, y, 1.9, 0, 1.3); put('cup', 53.5, y + 0.75, 1.9, 0, 1.2); put('books', 56.5, y + 0.75, 1.9, 0.4, 1.2);
     for (const x of [36.6, 38.4, 57, 58.8, 60.6]) put('shelfB', x, y, 14.1, pi, 1.35); put('sofa', 49, y, 13.2, pi, 1.4); put('coffee', 49, y, 11.2, 0, 1.3); put('tablelamp', 48.4, y + 0.57, 11.2, 0, 1.4); put('kylix', 49.6, y + 0.57, 11.2, 0, 1.4);
-    put('gramophone', 61.4, y, 9.4, -h, 1.6); put('torch', 35.4, y, 13.2, 0, 1.6); put('torch', 61.8, y, -0.4, 0, 1.6); put('torch', 47.6, y, -0.5, 0, 1.6);
+    put('gramophone', 61.4, y, 6.4, -h, 1.6); put('pianoGrand', 59.6, y, 10.4, -h, 1.25); put('stool', 57.2, y, 10.8, 0, 1.1); put('torch', 35.4, y, 13.2, 0, 1.6); put('torch', 61.8, y, -0.4, 0, 1.6); put('torch', 47.6, y, -0.5, 0, 1.6);
     for (const x of [49, 61]) put('curtain', x, y, -1.05, 0, 1.75, { tint: [0.35, 0.75, 0.8] });
     for (const [x, z] of [[35.6, -0.2], [62, 13.4], [62, 3.4]]) { put('palm', x, y, z, R(0, 6), 1.4); } put('fern', 52.5, y, 13.4, 0, 1.4); put('burner', 45.2, y, 9.8, 0, 1.6); put('burner', 45.2, y, 3.2, 0, 1.6);
   }

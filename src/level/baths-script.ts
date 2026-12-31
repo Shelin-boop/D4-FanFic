@@ -32,7 +32,7 @@ export class BathsScript extends ChapterScript {
       case S.cistern: return !this.solved ? v3(-113, 3.5, -3) : w.zone === ZONE.overflow ? v3(-18, 15, 24) : v3(-112, 5, 41);
       case S.second: return foe('second') ?? (w.door('aquarium').want ? v3(80, 11, -26.5) : v3(18, 6, -18));
       case S.aquarium: return R.tower.c;
-      case S.tower: return w.zone === ZONE.slide ? this.down() : this.did('go') && w.zone === ZONE.bath ? v3(4, 9, 22) : w.player.p.y < 51 ? v3(130, 53, -22) : v3(130, 54, -8);
+      case S.tower: if (w.zone === ZONE.tower && w.alive('tower')) { const f = this.foe(); if (f) return f; } return w.zone === ZONE.slide ? this.down() : this.did('go') && w.zone === ZONE.bath ? v3(4, 9, 22) : w.player.p.y < 51 ? v3(130, 53, -22) : v3(130, 54, -8);
       case S.third: return v3(0, 9, 4);
       case S.night: return this.boss && this.boss.hp > 0 ? this.boss.p : foe('night') ?? v3(0, 12, -20);
       default: return w.door('gate').want ? L.exit!.c : v3(0, 14, -38);
@@ -64,12 +64,13 @@ export class BathsScript extends ChapterScript {
     const w = this.w, p = w.player.p, z = w.zone, hall = w.water('hall');
     switch (this.stage) {
       case S.enter:
-        this.once('intro', true, () => w.scene('baths.intro')); w.goal('baths.goal.in');
+        this.once('intro', true, () => w.scene('baths.intro')); w.goal('baths.goal.in'); this.once('change', this.t > 0.5, () => w.spawnGroup('change'));
         if (z === ZONE.bath) { this.to(S.first); w.saveCheck('hall'); w.say('baths.in'); w.spawnGroup('first'); }
         break;
       case S.first:
         w.goal(this.did('guard') && w.alive('first') ? 'baths.goal.guard' : 'baths.goal.in');
-        this.once('guard', this.stageT > 14 || (this.stageT > 5 && w.enemies.some((e) => e.kind === 'lifeguard' && e.mode === 'fight')), () => w.say('baths.guard'));
+        // no running: said as soon as somebody runs
+        this.once('guard', this.stageT > 14 || (this.stageT > 3 && w.player.boosting) || (this.stageT > 5 && w.enemies.some((e) => e.kind === 'lifeguard' && e.mode === 'fight')), () => w.say('baths.guard'));
         if ((z === ZONE.steam && p.x < -47) || z === ZONE.cistern) { this.to(S.steam); w.saveCheck('steam'); w.spawnGroup('steam'); w.say('baths.steam'); }
         break;
       case S.steam:
@@ -85,6 +86,8 @@ export class BathsScript extends ChapterScript {
           this.once('h1', this.puzzleT > 90 && this.quiet > 8, () => w.say('baths.valves.h1')); this.once('h2', this.puzzleT > 180 && this.quiet > 8, () => w.say('baths.valves.h2'));
           this.once('h3', this.puzzleT > 300, () => { w.say('baths.valves.h3'); this.level = [...TUBE_GOAL]; this.busy = 1.2; });
         }
+        // the door that opens lets somebody in as well
+        this.once('drain', this.solved && this.sinceSolved > 2.5, () => w.spawnGroup('drain', true)); if (this.solved) this.sinceSolved += dt;
         if (z === ZONE.bath) {
           this.to(S.second); w.saveCheck('second'); w.say('baths.second'); w.spawnGroup('second'); hall.y = Math.max(hall.y, 0.4); hall.to = HALL_WATER[1]; hall.speed = 0.045;
         }
@@ -99,7 +102,7 @@ export class BathsScript extends ChapterScript {
         break;
       case S.aquarium:
         w.goal('baths.goal.slide');
-        if (z === ZONE.tower && p.x > 119) { this.to(S.tower); w.saveCheck('tower'); }
+        if (z === ZONE.tower && p.x > 119) { this.to(S.tower); w.saveCheck('tower'); w.spawnGroup('tower'); }
         break;
       case S.tower:
         w.goal('baths.goal.slide'); this.once('slide', this.stageT > 1 && (p.y > 40 || this.stageT > 25), () => w.say('baths.slide'));
@@ -113,7 +116,6 @@ export class BathsScript extends ChapterScript {
       case S.night: {
         w.goal('baths.goal.night'); this.bossT += dt; const b = this.boss;
         this.once('help', !!b && b.hp < b.max * 0.7, () => w.spawnGroup('night', true));
-        if (b) { const s = b.spec as { floor?: number } | undefined; if (s) s.floor = hall.y + 2; }
         if (this.bossT > 400 && b && b.hp > 0) b.hp = Math.min(b.hp, b.max * 0.56);
         break;
       }
@@ -126,6 +128,8 @@ export class BathsScript extends ChapterScript {
         break;
     }
     { const c = w.water('change'); c.y = c.to = hall.y; }
+    // machines in the great hall stay above the water
+    if (this.tick2 % 30 === 0 && z === ZONE.bath) for (const e of w.enemies) if (e.hp > 0 && e.spec) (e.spec as { floor?: number }).floor = Math.abs(e.p.x) < 27 && Math.abs(e.p.z) < 60 ? hall.y + 2 : undefined;
     this.columns(dt); this.depth(dt); this.extras(dt);
     if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
   }
@@ -214,6 +218,7 @@ export class BathsScript extends ChapterScript {
       if (d.float === 'ball') { t.q = Quat.axis(v.z / (v.len() || 1), 0, -v.x / (v.len() || 1), (Math.hypot(v.x, v.z) * dt) / r).mul(t.q).norm(); this.polo(t, v, y, dt); }
     }
   }
+  private sinceSolved = 0;
   private rafts: Prop[] | null = null; private raftT = 0;
   /** Small wooden and plastic things on the floor of the hall start to swim when the water reaches them. */
   private raft(dt: number) {
