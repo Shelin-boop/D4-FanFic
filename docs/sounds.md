@@ -337,6 +337,7 @@ The hotel has a waltz of its own. It was written for this game by Claude (Anthro
 | `mus_quiet` | sequences and conversations |
 | `mus_hotel.0`, `mus_end`, `hum_gramophone` | the band in the hotel bar: loudspeakers, the bill, the old record |
 | `mus_boss` | the Night Manager |
+| `mus_fight.3` | fights, next to the three recorded pieces |
 | `mus_escape` | the way out |
 | `mus_home` | the ending |
 | `mus_farewell` | the farewell in chapter 7 |
