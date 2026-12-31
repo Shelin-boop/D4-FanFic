@@ -21,6 +21,7 @@ import { SCENES, applyScene } from './scenes/index';
 import { TITLE } from './scenes/title';
 import { DIFFS, withSpeed } from './sim/config';
 import { Campaign } from './sim/campaign';
+import { DT, advance } from './sim/advance';
 import { Loaded, loadLevel, newWorld } from './sim/create';
 import { Finds } from './sim/finds';
 import { Kite } from './sim/kite';
@@ -45,7 +46,6 @@ import { loadSettings, saveSettings } from './ui/settings';
 declare const DEV: boolean;
 const BISCUIT: Speaker = 'biscuit';
 const HEADSET = /vr\.html$/.test(location.pathname);
-const DT = 1 / 120;
 type Mode = 'load' | 'gate' | 'title' | 'play' | 'pause' | 'scene' | 'end' | 'bench' | 'flight';
 type Step = (t: number, m: string) => Promise<void>;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -286,7 +286,7 @@ class Game {
     const c = this.g.canvas, q = this.g.q.scale; this.hud.perf(this.ms, this.gov, s.fps && (m === 'play' || (m === 'bench' && !!this.bench)), `${Math.round(c.width * q)} x ${Math.round(c.height * q)}`, this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2');
   }
   private run(dt: number, input: () => import('./sim/world').Input) {
-    const w = this.world; this.acc += Math.min(dt, 0.1); while (this.acc >= DT) { this.acc -= DT; w.step(DT, input()); }
+    this.acc = advance(this.world, this.acc + Math.min(dt, 0.1), input);
     this.drain();
   }
   /** Hands everything that has happened to the picture, the sound and the texts. */
