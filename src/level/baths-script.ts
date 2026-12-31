@@ -1,5 +1,6 @@
 import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
+import type { Prop } from '../sim/props';
 import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
 import { CISTERN_WATER, HALL_WATER, TUBES, TUBE_GOAL, TUBE_START, TUBE_Y, VALVES, WELL_E, WELL_N, ZONE } from './baths-rooms';
@@ -125,7 +126,7 @@ export class BathsScript extends ChapterScript {
         break;
     }
     this.columns(dt); this.depth(dt); this.extras(dt);
-    if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) this.buoys(dt * 4); if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
+    if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
   }
 
   /** The lights go to night: only the lamps under water and on the gallery stay on. */
@@ -211,6 +212,13 @@ export class BathsScript extends ChapterScript {
       const to = sub(t.p, pl.p), l = to.len(), m = r + w.flight.radius + 0.1; if (l < m && pl.alive) { to.mul(1 / (l || 1)); const k = Math.max(3, pl.v.dot(to)) * (d.float === 'ball' ? 1.35 : 0.8); if (v.dot(to) < k) v.addS(to, k - v.dot(to)); t.p.addS(to, m - l); d.turn = (d.turn ?? 0) + (this.rng.next() - 0.5) * 0.6; }
       if (d.float === 'ball') { t.q = Quat.axis(v.z / (v.len() || 1), 0, -v.x / (v.len() || 1), (Math.hypot(v.x, v.z) * dt) / r).mul(t.q).norm(); this.polo(t, v, y, dt); }
     }
+  }
+  private rafts: Prop[] | null = null; private raftT = 0;
+  /** Small wooden and plastic things on the floor of the hall start to swim when the water reaches them. */
+  private raft(dt: number) {
+    const w = this.w; if ((this.raftT -= dt) > 0) return; this.raftT = 0.15;
+    this.rafts ??= w.props.list.filter((p) => !p.fixed && p.mass < 60 && ['wood', 'plastic', 'leather'].includes(p.kind.what) && Math.abs(p.p.x) < 27 && Math.abs(p.p.z) < 48 && p.p.y > -1 && p.p.y < 6);
+    let n = 0; for (const p of this.rafts) if (!p.awake && !p.gone && n < 2 && w.depth(p.c) > 0.12) { w.props.wake(p); n++; }
   }
   /** Water polo: the ball between the posts counts, no matter who asks. */
   private polo(t: Thing, v: V3, y: number, dt: number) {

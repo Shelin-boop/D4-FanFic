@@ -38,14 +38,14 @@ export class LevelView {
   env: pc.Texture[] = [];
   /** surfaces of still or moving water */ pools: Pool[] = [];
   zoneMeshes: pc.MeshInstance[][] = [];
-  light!: pc.Texture; dir!: pc.Texture; day!: Daylight; private wet: WetLight;
+  light!: pc.Texture; dir!: pc.Texture; day!: Daylight; private ripple: WetLight;
   /** brightness of the baked light per zone, kept up to date by update() */ dim: Float32Array;
   private junk: { destroy(): void }[] = []; private leaves: pc.MeshInstance[] = [];
   /** rooms that a water surface mirrors */ wet = new Set<number>();
   sh: Float32Array; private count: number;
 
   constructor(private gfx: Gfx, private lib: Library, public level: LevelDef, private bake: Bake, private nav: Nav) {
-    this.wet = new WetLight(gfx, level); const p = bake.probes; this.sh = new Float32Array(p.length);
+    this.ripple = new WetLight(gfx, level); const p = bake.probes; this.sh = new Float32Array(p.length);
     for (let i = 0; i < p.length; i++) this.sh[i] = fromHalf(p[i]) * level.zones[nav.zone[Math.floor(i / 27)]].gain;
     this.count = p.length / 27; this.dim = new Float32Array(level.zones.length).fill(1);
   }
@@ -55,7 +55,7 @@ export class LevelView {
     const { device } = this.gfx, b = this.level.b, bake = this.bake;
     const used = [...new Set(b.triMat)].map((i) => MATS[i]); if (this.level.waters?.length) used.push(MATS.find((m) => m.name === 'water')!);
     await this.lib.need(used.filter((d) => !d.emit && d.kind !== 'glass' && d.kind !== 'sign').map((d) => d.like ?? d.name), (t) => step(t * 0.6, 'Polishing the marble'));
-    await this.wet.load(); await step(0.62, 'Loading the light');
+    await this.ripple.load(); await step(0.62, 'Loading the light');
     const lm = { width: bake.w, height: bake.h, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR };
     this.light = new pc.Texture(device, { ...lm, name: 'lightmap', format: pc.PIXELFORMAT_RGBA16F, levels: [unpack(bake.light, bake.w, this.level)] as any });
     this.dir = new pc.Texture(device, { ...lm, name: 'lightdir', format: pc.PIXELFORMAT_RGBA8, levels: [bake.dir] });
@@ -150,7 +150,7 @@ export class LevelView {
     if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.gloss = 0.35; m.metalness = 0; }
     if (d.kind === 'glass') { m.diffuse = new pc.Color(0, 0, 0); m.normalMap = null as any; m.opacity = 0.1; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.gloss = 0.96; m.metalness = 0; m.cull = pc.CULLFACE_NONE; }
     if (d.kind === 'water') { m.reflectivity = 1; m.bumpiness = 0.35; m.metalness = 0; m.metalnessMap = null as any; }
-    if (!d.emit && d.kind !== 'glass' && d.kind !== 'sign') { dimmable(m, this.gfx.device); this.wet.add(m, zone); }
+    if (!d.emit && d.kind !== 'glass' && d.kind !== 'sign') { dimmable(m, this.gfx.device); this.ripple.add(m, zone); }
     m.update();
     this.cache.set(key, m);
     return m;
@@ -181,7 +181,7 @@ export class LevelView {
   private lastDim = new Map<number, number>(); private lastZone = -2;
   /** Water, dimmed rooms, and which rooms can be seen from here. */
   update(t: number, w?: World, eye?: V3) {
-    this.wet.frame(t, w, eye);
+    this.ripple.frame(t, w, eye);
     for (const p of this.pools) {
       const m = p.mat; m.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); m.update();
       if (p.def && w) { const s = w.waters.find((x) => x.id === p.def!.id); if (s) { p.y = s.y; p.mi!.node.setLocalPosition(0, s.y, 0); } }
@@ -197,6 +197,6 @@ export class LevelView {
   /** Removes everything that belongs to this chapter. Surfaces and models stay for the next one. */
   destroy() {
     this.gfx.casterLayer.removeShadowCasters(this.leaves); this.gfx.onApply = () => {}; this.gfx.app.scene.skybox = null as any;
-    this.wet.destroy(); this.day.destroy(); this.root.destroy(); for (const j of this.junk) j.destroy(); this.junk.length = 0;
+    this.ripple.destroy(); this.day.destroy(); this.root.destroy(); for (const j of this.junk) j.destroy(); this.junk.length = 0;
   }
 }
