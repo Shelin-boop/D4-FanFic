@@ -28,7 +28,7 @@ export class BathsScript extends ChapterScript {
       case S.enter: return v3(0, 7, 36);
       case S.first: return foe('first') ?? R.steam.c;
       case S.steam: return w.zone === ZONE.vent ? v3(-113, 3, -2) : (foe('steam') ?? v3(-113, 3, -2));
-      case S.cistern: return this.solved ? v3(-18, 15, 24) : v3(-113, 3.5, -3);
+      case S.cistern: return !this.solved ? v3(-113, 3.5, -3) : w.zone === ZONE.overflow ? v3(-18, 15, 24) : v3(-112, 5, 41);
       case S.second: return foe('second') ?? (w.door('aquarium').want ? v3(80, 11, -26.5) : v3(18, 6, -18));
       case S.aquarium: return R.tower.c;
       case S.tower: return w.zone === ZONE.slide ? this.down() : this.did('go') && w.zone === ZONE.bath ? v3(4, 9, 22) : w.player.p.y < 51 ? v3(130, 53, -22) : v3(130, 54, -8);
@@ -113,14 +113,14 @@ export class BathsScript extends ChapterScript {
         w.goal('baths.goal.night'); this.bossT += dt; const b = this.boss;
         this.once('help', !!b && b.hp < b.max * 0.7, () => w.spawnGroup('night', true));
         if (b) { const s = b.spec as { floor?: number } | undefined; if (s) s.floor = hall.y + 2; }
-        if (b && b.hp <= 0) this.left(b);
+        if (this.bossT > 400 && b && b.hp > 0) b.hp = Math.min(b.hp, b.max * 0.56);
         break;
       }
       case S.gate:
         w.goal('baths.goal.out');
         this.once('water', this.stageT > 5, () => { hall.to = HALL_WATER[3]; hall.speed = 0.3; });
         this.once('fg', hall.y >= HALL_WATER[3] - 0.01, () => { this.open('gate'); this.ring(WELL_N); w.saveCheck('gate'); w.power(ZONE.bath, 0.45, 5); });
-        this.once('out', this.did('fg') && p.dist(v3(0, 15, -60)) < 13, () => w.say('baths.out'));
+        this.once('out', (this.did('fg') && p.dist(v3(0, 15, -60)) < 13) || z === ZONE.exit, () => w.say('baths.out'));
         if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish();
         break;
     }
@@ -133,8 +133,9 @@ export class BathsScript extends ChapterScript {
     const w = this.w; w.power(ZONE.bath, 0.16, quick ? 0.1 : 4); w.sunlight(0, quick ? 0.1 : 4); for (const l of w.lamps) if (l.id.startsWith('night')) l.on = true;
     if (quick) return; this.to(S.night); w.say('baths.night'); w.use('lights-off', v3(0, 25, 0)); w.spawnGroup('manager', true); this.boss = w.enemies.find((e) => e.kind === 'manager') ?? null;
   }
-  /** The Night Manager has had enough and leaves through the upper gate. */
-  left(e: Enemy) { if (e.kind !== 'manager') return; this.once('gone', true, () => { this.w.say('baths.nightgone'); this.to(S.gate); }); }
+  /** The Night Manager has had enough. The upper gate lets it out and closes behind it. */
+  leaves(e: Enemy) { if (e.kind !== 'manager') return; const d = this.w.door('gate'); d.want = true; d.open = Math.max(d.open, 0.52); }
+  left(e: Enemy) { if (e.kind !== 'manager') return; this.once('gone', true, () => { this.w.door('gate').want = false; this.w.say('baths.nightgone'); this.to(S.gate); }); }
   killed(e: Enemy) { this.left(e); }
 
   /** A float pulls a door open. It counts for the door log like a door the player opens. */
