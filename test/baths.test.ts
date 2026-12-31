@@ -22,3 +22,11 @@ test('baths: the water stands higher on every visit, and two doors open between 
   assert.ok(seen[1] < 0 && Math.abs(seen[4] - HALL_WATER[1]) < 0.1 && Math.abs(seen[7] - HALL_WATER[2]) < 0.1 && Math.abs(seen[9] - HALL_WATER[3]) < 0.1, JSON.stringify(seen));
   assert.equal(doors[7] - doors[3], 2, w.campaign.doors.map((d) => d.id).join());
 });
+
+test('baths: tags and workshop can be reached, lamps and furniture stay inside the budget', () => {
+  const { level: L, solid, nav } = load('baths'); assert.equal(L.tags!.length, 11); assert.ok(solid.bvh.clearance(L.workshop!.p, 5) >= 3.2, 'workshop ' + solid.bvh.clearance(L.workshop!.p, 5));
+  const near: string[] = [];
+  for (const [i, t] of L.tags!.entries()) { const c = solid.bvh.clearance(t, 3), n = nav.p[nav.nearest(t, solid.bvh)]; if (c < 1.2) near.push(`${i}: ${c.toFixed(2)}`); if (n.dist(t) > 6 || !solid.bvh.clear(n, t)) near.push(`${i} cannot be reached`); }
+  for (const l of L.lamps!) if (solid.bvh.clearance(l.p, 1) <= 0.05) near.push('lamp in a wall ' + l.id);
+  assert.deepEqual(near, []); assert.ok(L.b.triMat.length <= 150000 && L.props!.length <= 1500, `${L.b.triMat.length} triangles, ${L.props!.length} pieces`); for (const d of L.doors!) assert.ok(d.name && d.name.length > 5);
+});
