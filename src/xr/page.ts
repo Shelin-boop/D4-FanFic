@@ -52,7 +52,7 @@ export class PageBoard {
     const ev = (type: string, to: Element | null, buttons = 0) => { try { to?.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, movementX: 1, movementY: 1, buttons, button: type === 'pointermove' ? -1 : 0, pointerId: 77, isPrimary: true, view: window })); } catch (e) { console.warn(e); } };
     if (t !== this.at) { this.at = t; this.dirty = true; } ev('pointermove', this.pressed ?? t, this.pressed ? 1 : 0);
     if (press && t) { this.pressed = t; ev('pointerdown', t, 1); }
-    if (release && this.pressed) { const p = this.pressed; this.pressed = null; ev('pointerup', p); if (t && (t === p || p.contains(t) || t.contains(p))) (t as HTMLElement).click?.(); }
+    if (release && this.pressed) { const p = this.pressed; this.pressed = null; ev('pointerup', p); const own = (e: Element | null) => e?.closest('button,a,label,input,[role="slider"],[tabindex]') ?? e, b = own(t); if (t && b === own(p)) { if (b instanceof HTMLElement) b.click(); else t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window })); } }
     if (scroll) { const s = (t?.closest('.scroll') ?? r.querySelector('.scroll')) as HTMLElement | null; if (s) s.scrollTop += scroll * dt * 900; }
   }
   get aimed() { return !!this.at?.closest('button:not([disabled]),[tabindex="0"]'); }

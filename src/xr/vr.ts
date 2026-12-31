@@ -5,6 +5,7 @@ import { noInput, type Input, type World } from '../sim/world';
 import { Actor, View } from '../render/view';
 import type { PropSet } from '../render/props';
 import { FX } from '../render/textures';
+import { CREST } from '../level/orchard-crest';
 import { Pilot } from '../sim/pilot';
 import { Helper, lean } from './helper';
 import { menus } from './headset-menu';
@@ -82,7 +83,7 @@ export class Vr {
     this.words = put(new Board(app, B, 1536, 400, 1.72, 0.448, 0.5, 8), v3()); this.strip = put(new Board(app, B, 1280, 160, 0.72, 0.09, 0, 4), v3(0, 1.225, -0.925), -28); this.card = put(new Board(app, B, 900, 1040, 0.45, 0.52, 0, 4), v3(-1.2, 1.4, -0.72), -4, 59); this.caption = put(new Board(app, B, 2048, 640, 4.4, 1.375, 0.45, 8), v3());
     this.slip = put(new Board(app, B, 900, 560, 0.5, 0.311, 0, 6), v3(0.98, 1.3, -1.05), -6, -42); this.portrait = put(new Board(app, B, 256, 256, 0.24, 0.24, 0, 9), v3()); this.dot = put(new Board(app, B, 64, 64, 0.026, 0.026, 0, 30), v3()); const d = this.dot.paint('x')!; d.fillStyle = '#04110f'; d.beginPath(); d.arc(32, 32, 30, 0, 7); d.fill(); d.fillStyle = '#7ff3e2'; d.beginPath(); d.arc(32, 32, 21, 0, 7); d.fill(); this.dot.sent(); this.dot.mat.depthTest = false; this.dot.mat.update();
     this.ray = make(line(), this.own);
-    this.page = new PageBoard(app, B, 2.5); this.base.addChild(this.page.e); this.page.onDraw = (ms) => { this.stats.page = ms; };
+    this.page = new PageBoard(app, B, 3); this.base.addChild(this.page.e); this.page.onDraw = (ms) => { this.stats.page = ms; };
     // cinema: a second camera draws the world onto a screen in front of the bridge
     this.film = new pc.Texture(dev, { name: 'film', width: 1920, height: 1080, format: pc.PIXELFORMAT_SRGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.cinema.addComponent('camera', { layers: this.world, priority: -3, fov: 50, nearClip: 0.06, farClip: 700, clearColor: new pc.Color(0.01, 0.012, 0.016), renderTarget: new pc.RenderTarget({ name: 'film', colorBuffer: this.film, depth: false, flipY: true } as any) }); this.own.addChild(this.cinema);
@@ -136,7 +137,7 @@ export class Vr {
   private door(text = '') {
     if (!this.cover) { this.cover = document.createElement('div'); this.cover.id = 'vrdoor'; document.body.append(this.cover); }
     const xr: any = (navigator as any).xr, c = this.cover; c.style.pointerEvents = 'auto'; c.hidden = false;
-    c.innerHTML = `<div class="sign"><h1>Tolliver Deep</h1><p class="k">Headset version</p><p id="vrmsg"></p><button id="vrgo" class="main" disabled>Put on the headset and start</button><p class="fine">Stand up, with 2 m of free floor around you. Start with ten minutes. Take the headset off at once if you feel unwell.</p><p class="fine">Left stick: fly. Right stick: turn, up and down. Your hand aims, the trigger fires. Let go of both sticks and the ship stops. Y pauses, holding Y puts you back into the middle of the bridge.</p><p><a href="index.html">Back to the normal version</a></p></div>`;
+    c.innerHTML = `<div class="sign"><h1>Tolliver Deep</h1><p class="k">Headset version</p><p id="vrmsg"></p><button id="vrgo" class="main" disabled>Put on the headset and start</button><p class="fine">Stand up, with 2 m of free floor around you. Start with ten minutes. Take the headset off at once if you feel unwell.</p><p class="fine">Left stick: fly. Right stick: turn, up and down. Your hand aims, the trigger fires. Let go of both sticks and the ship stops. Y pauses, holding Y puts you back into the middle of the bridge.</p><p><a href="${encodeURI((window as any).FLAT ?? 'index.html')}">Back to the normal version</a></p></div>`;
     const msg = c.querySelector('#vrmsg')!, go = c.querySelector('#vrgo') as HTMLButtonElement; msg.textContent = text || 'Looking for a headset ...';
     const check = async () => {
       if (this.active || c.hidden) return; let ok = false; try { ok = !!(await xr?.isSessionSupported?.('immersive-vr')); } catch { /* no */ }
@@ -173,6 +174,8 @@ export class Vr {
     const turn = w.turnMirror.bind(w), last = new Map<number, number>(); w.turnMirror = (m) => { const t = this.now; if (t - (last.get(m.i) ?? -9) < 0.8) return; last.set(m.i, t); turn(m); };
     const hit = w.hitThing.bind(w), rest = new Map<string, number>(); w.hitThing = (k, x) => { if (x.mine && k.hp === Infinity && !k.data.float && x.kind !== 'flare') { if (this.now - (rest.get(k.id) ?? -9) < 0.8) return; rest.set(k.id, this.now); } hit(k, x); };
     this.pilot = new Pilot(w); this.rushed = '';
+    // the hedge that makes sense from one spot: looking at it with the head counts as much as pointing at it
+    const own: any = w.script, crest = own.crest?.bind(own); if (crest) own.crest = (dt: number) => { const q = w.player.q, was = q.clone(), F = CREST.F; if (this.eyeQ.fwd().dot(F) > q.fwd().dot(F)) q.copy(this.eyeQ); try { crest(dt); } finally { q.copy(was); } };
   }
   private face(a: number) { this.heading = a; this.blink = 1; }
   /** Takes the place where the player stands right now as the middle of the bridge. */
@@ -229,7 +232,7 @@ export class Vr {
     if (o.turn === 'step') { const v = x || pad.yaw; if (Math.abs(v) > 0.6 && !this.turned) { this.turned = true; this.face(this.heading - Math.sign(v) * o.angle * DEG); R.buzz(0.15, 15); } else if (Math.abs(v) < 0.3) this.turned = false; } else { spin = (x || pad.yaw) * 62 * DEG; this.heading -= spin * dt; }
     // flying: the stick is meant from the bridge, not from the hand
     const d = v3(L.x + pad.side, rise + pad.lift, L.y - pad.fwd), idle = d.len() < 0.08, carried = p.push.len() > 5; if (!idle && this.auto && d.len() > 0.5) { this.auto = false; g.hud.note('You fly.'); }
-    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const way = carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > 38 * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
+    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const view = this.auto ? this.helper.look : null, way = view ? view.norm() : carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > (view ? 12 : 38) * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
     // aiming
     const a = lean(w, this.from, raw); this.on = a.on; this.aim.lerp(a.d, damp(34, dt)).norm(); const f = Math.abs(this.aim.y) > 0.995 ? Quat.look(this.aim, this.eyeQ.fwd()) : Quat.look(this.aim); p.q.copy(f).norm(); this.mine = p.q.clone(); w.camOff.copy(p.q.unrot(sub(this.from, p.p)));
     const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost || (this.auto && this.helper.boost); if (this.auto && this.helper.hook) g.press.tow = true; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
@@ -283,7 +286,7 @@ export class Vr {
     for (const [i, a] of [this.lampL, this.lampR].entries()) { const h = this.t.hands[i]; a.e.enabled = h.on; if (h.on) { const p = this.out(h.rp), q = this.rigQ.clone().mul(h.rq); a.e.setLocalPosition(p.x, p.y, p.z); a.e.setLocalRotation(q.x, q.y, q.z, q.w); a.light(this.at, dt); } } this.inner.light(this.at, dt);
 
     // menus and questions
-    const ask = !!g.question, root = $('screen').childElementCount > 0 ? $('screen') : null; this.page.show(root); this.page.frame(now, load); this.page.e.setLocalPosition(0, eye - 0.06, -2.2);
+    const ask = !!g.question, root = $('screen').childElementCount > 0 ? $('screen') : null; this.page.show(root); this.page.frame(now, load); this.page.e.setLocalPosition(0, eye + (ask ? 0.3 : 0.04), -2.2); { const z = ask ? 1.25 : 1; this.page.e.setLocalScale(z, z, z); }
     this.dot.e.enabled = !!root && this.reach > 0 && (!play || ask); this.ray.e.enabled = !!root && this.t.hands[this.aimHand].on; if (this.ray.e.enabled) { const l = this.reach || 1.4, q = Quat.look(this.aim); this.ray.e.setLocalPosition(this.from.x, this.from.y, this.from.z); this.ray.e.setLocalRotation(q.x, q.y, q.z, q.w); this.ray.e.setLocalScale(1, 1, l); this.ray.light(this.at, dt); } if (this.dot.e.enabled) { const p = this.from.clone().addS(this.aim, this.reach - 0.01); this.dot.e.setPosition(p.x, p.y, p.z); }
 
     this.texts(play, cine, !!root, eye);
