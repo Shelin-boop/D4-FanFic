@@ -56,7 +56,7 @@ export class Nav {
       // zone of the closest wall
       let bd = 1e9, bt = 0; bvh.near(q.x, q.y, q.z, this.clear[i] + 0.5, (t, _x, _y, _z, d) => { if (d < bd) { bd = d; bt = t; } });
       this.zone[i] = triZone[bt];
-      if (bd > 1e8) { bvh.ray(q.x, q.y, q.z, 0, -1, 0, 200); this.zone[i] = triZone[Math.max(0, bvh.hitTri)]; }
+      if (bd > 1e8) { /* a ray straight through a seam of the floor hits nothing */ if (!bvh.ray(q.x, q.y, q.z, 0, -1, 0, 200)) bvh.ray(q.x + 0.13, q.y, q.z + 0.07, 0, -1, 0, 200); this.zone[i] = triZone[Math.max(0, bvh.hitTri)]; }
     }
     // 3. edges
     const doors = (level.doors ?? []).map((d) => new Obb(d.c, v3(d.hw, d.hh, 0.6), d.q));
