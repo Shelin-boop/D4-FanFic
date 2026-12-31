@@ -155,7 +155,19 @@ export class BlackScript extends ChapterScript {
     if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish(); void dt;
   }
 
+  /** Eleven thousand two hundred and four days without an accident. Until somebody comes in. */
+  private days = { dayH: { n: 11204, at: 11204, left: 0, z: 0, in: 0 }, dayC: { n: 11204, at: 11204, left: 0, z: 4, in: 0 } };
+  private count(dt: number) {
+    const w = this.w; for (const [id, c] of Object.entries(this.days)) {
+      if (w.zone === c.z && !w.drone) { c.in += dt; let whole = 0; for (const p of w.props.list) if (!p.gone && this.at(c.z, p.p)) whole++; if (c.left && whole < c.left && c.n) { c.n = 0; w.use('switch', w.thing(id + '2').p); } c.left = whole; if (c.n && c.in > 40 && c.n < 11205) { c.n++; w.use('switch', w.thing(id + '2').p); } }
+      // the drums run after the number, the last one fastest
+      for (let i = 0; i < 5; i++) { const t = w.thing(id + i), goal = Math.floor(c.n / 10 ** (4 - i)), d = t.data; d.v ??= goal; const step = (goal - d.v) as number; if (Math.abs(step) > 1e-4) { const m = step % 10 || step; d.v = Math.abs(m) < 1e-3 ? goal : goal - m + m * Math.exp(-dt * (2 + i * 0.5)); } t.q.copy(Quat.axis(0, 1, 0, d.yaw as number)).mul(Quat.axis(1, 0, 0, ((d.v as number) % 10) * Math.PI * 0.2)); }
+    }
+  }
+  private at(z: number, p: V3) { return z === 0 ? p.z > -26 : p.x < -8 && p.x > -30 && p.z < -113 && p.z > -131 && p.y < -14; }
+
   private things(dt: number) {
+    this.count(dt);
     const w = this.w, t = w.time;
     if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
     for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }

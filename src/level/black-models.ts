@@ -107,8 +107,16 @@ function face() {
   const k = new Kit(); k.at(v3(0, 0.04, 0.3), rx(P / 2), () => { k.use('metal', BRASS).lathe([[0.3, -0.16], [0.36, -0.1], [0.37, 0.02], [0.3, 0.05], [0.27, 0.02]], 28); k.use('paint', BLACK).lathe([[0.27, 0.02], [0.0001, 0.025]], 22); }); k.use('glow', [0.55, 1, 0.62]); for (const x of [-0.09, 0.09]) k.ball(v3(x, 0.1, 0.33), v3(0.03, 0.045, 0.012), 10, 7); k.box(v3(0, -0.06, 0.33), v3(0.08, 0.012, 0.008), 0.004); return k;
 }
 
+/** One drum of the accident counter, digits 0 to 9 around it, zero toward +Z. */
+function wheel() {
+  const k = new Kit(); k.uvs = 0.6; k.use('paint', BLACK).cyl(v3(-0.19, 0, 0), v3(0.19, 0, 0), 0.42, 0.42, 30); k.use('metal', BRASS); for (const s of [-1, 1]) k.cyl(v3(s * 0.19, 0, 0), v3(s * 0.205, 0, 0), 0.44, 0.44, 30);
+  const SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], w = 0.085, h = 0.095, at: Record<string, [number, number, number, number]> = { a: [0, h, w, 0.016], g: [0, 0, w, 0.016], d: [0, -h, w, 0.016], f: [-w, h / 2, 0.018, h / 2], b: [w, h / 2, 0.018, h / 2], e: [-w, -h / 2, 0.018, h / 2], c: [w, -h / 2, 0.018, h / 2] };
+  k.use('paint', CREAM); SEG.forEach((t, i) => k.at(v3(), rx(-(i / 10) * P * 2), () => { for (const c of t) { const [x, y, hw, hh] = at[c]; k.box(v3(x, y, Math.sqrt(0.43 * 0.43 - y * y) - 0.004), v3(hw + 0.008, hh + 0.008, 0.012), 0.003); } }));
+  return k;
+}
+
 /** Own objects of chapter 7, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, face,
+  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, face, wheel,
   ...Object.fromEntries(FLOORS.map((_, i) => ['floor' + i, () => stationFloor(i)])),
 };
