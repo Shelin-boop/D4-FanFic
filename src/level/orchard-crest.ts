@@ -7,6 +7,9 @@ import { Quat, V3, add, scale, sub, v3 } from '../core/math';
 const eye = v3(40.5, -9.2, -177.6), F = sub(v3(38, -0.4, -224), eye).norm(), q = Quat.look(F), K = 0.3;
 export const CREST = { eye, F, q, K, R: q.right(), U: q.up() };
 
+/** where the pieces go afterwards: around the door of the nursery */
+export const GATE = { c: v3(38, -6.9, -224.6), r: 8.3 };
+
 type Pt = [number, number];
 /** Convex parts of one piece, and how far away it hangs. */
 interface Part { polys: Pt[][]; d: number }

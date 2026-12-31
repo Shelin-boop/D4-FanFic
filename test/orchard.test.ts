@@ -39,7 +39,7 @@ test('orchard: every room can be reached', () => {
   for (const [g, l] of Object.entries(level.groups!)) for (const e of l) assert.ok(solid.bvh.clearance(e.p, 8) > 1.8, `${e.kind} of ${g} stands in a wall`);
 });
 
-for (const i of [1, 3]) test(`orchard: the quiet way works without a shot, ${DIFFS[i].name}`, { todo: 'needs the guards from thread D' }, () => {
+for (const i of [1, 3]) test(`orchard: the quiet way works without a shot, ${DIFFS[i].name}`, () => {
   const w = newWorld(load('orchard'), i, 7); (w.script as OrchardScript).quiet = true; const said = sneak(w);
   assert.ok(w.done, `stuck in stage ${w.script.stage} at ${w.player.p.x.toFixed(0)}, ${w.player.p.y.toFixed(0)}, ${w.player.p.z.toFixed(0)}`);
   assert.equal(w.stats.shots, 0); assert.ok(said.filter((x) => x === 'common.past').length >= 3, 'remarks: ' + said.join());

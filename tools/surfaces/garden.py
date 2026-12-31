@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make as S
 from make import Scan, sm
-N = 2048; rng = np.random.default_rng(2)
+S.OUT = os.path.join(S.OUT, 'orchard'); N = 2048; rng = np.random.default_rng(2)
 
 def empty():
     s = Scan.__new__(Scan); s.c = np.zeros((N, N, 3), np.float32); s.n = np.zeros((N, N, 2), np.float32)

@@ -1,8 +1,9 @@
-import { V3, damp, sub, v3 } from '../core/math';
+import { Quat, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import type { Shot, Thing } from '../sim/world';
 import { ChapterScript } from './chapter';
-import { CREST, CrestPiece, crestAt } from './orchard-crest';
+import { CREST, CrestPiece, GATE, crestAt } from './orchard-crest';
+import { Fruit } from './orchard-fruit';
 
 const Z = { shed: 0, terraces: 1, walk: 2, pumps: 3, dome: 4, library: 5, nursery: 6, sluice: 7, duct: 8 };
 /** How close the ship has to be to the spot in front of the bench, and how exactly it has to look at the crest. */
@@ -15,7 +16,7 @@ const NEAR = 3.2, LOOK = 0.955;
 export class OrchardScript extends ChapterScript {
   /** the computer pilot takes the ways around the doors, for the tests */
   quiet = false;
-  private puzzleT = 0; private fit = 0; private open = 0; private met = new Set<string>(); private passed = 0; private calmT = 0; private leg = 0;
+  private puzzleT = 0; private fit = 0; private open = 0; private met = new Set<string>(); private calmT = 0; private leg = 0; private fruit: Fruit | null = null;
 
   /* ------------------------------------------------ the way */
   target(): V3 | null {
@@ -43,7 +44,7 @@ export class OrchardScript extends ChapterScript {
   jump(cp: string) {
     const w = this.w, n = ['terraces', 'walk', 'crest', 'nursery', 'out'].indexOf(cp); if (n < 0) return;
     for (const k of ['in', 'ignore', 'lesson', 'roses']) this.fired.add(k); this.to(n);
-    if (n === 1) this.garden(); if (n >= 3) { this.open = 9; w.door('crest').want = true; for (const t of this.pieces()) this.settle(t, 9); w.spawnGroup('last'); }
+    if (n === 1) this.garden(); if (n >= 3) { this.open = 9; w.door('crest').want = true; this.assemble(9); w.spawnGroup('last'); }
     if (n === 0) w.spawnGroup('walk');
   }
   private garden() { this.once('garden', true, () => { this.w.spawnGroup('loop'); this.w.spawnGroup('arbor'); }); }
@@ -52,8 +53,10 @@ export class OrchardScript extends ChapterScript {
   /* ------------------------------------------------ machines */
   killed(e: Enemy) { if (e.group === 'roses') this.fired.add('ignore'); }
   retreats() { this.once('ret', true, () => this.w.say('common.retreat')); }
-  /** Machines of a group that guard a door and have noticed us. */
-  private angry(g: string) { return this.w.enemies.some((e) => e.group === g && e.hp > 0 && e.mode === 'fight'); }
+  /** Machines of a group that defend their door right now. */
+  private angry(g: string) { return this.w.enemies.some((e) => e.group === g && e.hp > 0 && e.onDuty && e.mode === 'fight'); }
+  /** We went near a door, left again, and the guards calmed down. */
+  past(group: string) { if (group !== 'roses' && group !== 'loop') this.avoided(group); }
   private fights() {
     const w = this.w;
     for (const g of ['walk', 'arbor', 'bell', 'last']) if (!this.met.has(g) && this.angry(g)) {
@@ -65,15 +68,17 @@ export class OrchardScript extends ChapterScript {
     this.once('clear', this.did('closer') && this.met.size > 1 && w.alive(...this.met) === 0, () => w.say('common.clear'));
   }
   /** We are on the other side and the guards of that door never got angry. */
-  private past(g: string) { this.once('past' + g, !this.met.has(g) && this.w.alive(g) > 0, () => { this.passed++; this.w.campaign.facts['past.' + g] = 1; this.w.say('common.past'); }); }
+  private slip(g: string) { if (!this.met.has(g) && this.w.alive(g) > 0) this.avoided(g); }
+  private avoided(g: string) { this.once('past' + g, true, () => { this.w.campaign.facts['past.' + g] = 1; this.w.say('common.past'); }); }
 
-  hit(t: Thing, s: Shot) { if (s.mine && t.model === 'plug') this.cut(t); }
+  hit(t: Thing, s: Shot) { if (!s.mine) return; if (t.model === 'plug') this.cut(t); else this.fruit?.shot(t, s.d); }
   /** Hedges across the way burst when something touches them. */
-  private cut(t: Thing) { if (!t.visible) return; t.visible = false; this.w.fx('shatter', t.p, { size: 2.5 }); this.w.ev.push({ t: 'break', what: 'plant', p: t.p.clone(), size: 3 }); }
+  private cut(t: Thing) { if (!t.visible) return; t.visible = false; for (let i = 0; i < 5; i++) this.w.fx('shatter', t.p.clone().add(this.w.rng.dir().mul(3)), { size: 1.6 }); this.w.ev.push({ t: 'break', what: 'plant', p: t.p.clone(), size: 3 }); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, L = w.level, R = L.rooms!;
-    this.fights();
+    this.once('scene', !this.w.checkName, () => w.scene('orchard.intro'));
+    this.fights(); (this.fruit ??= new Fruit(w)).step(dt);
     for (const t of w.things) if (t.model === 'plug' && t.visible && w.touching(t, 0)) this.cut(t);
     { const g = w.thing('grille'); if (g.visible && (g.hp <= 0 || (w.touching(g, 0.3) && w.player.boosting))) { g.visible = false; g.solid = false; w.ev.push({ t: 'break', what: 'metal', p: g.p.clone(), size: 2 }); } }
     this.once('library', w.zone === Z.library && p.dist(R.library.c) < 9, () => w.say('orchard.library'));
@@ -84,18 +89,18 @@ export class OrchardScript extends ChapterScript {
         this.once('in', w.zone === Z.terraces && p.z < 45, () => { w.saveCheck('terraces'); w.say('orchard.in'); });
         this.once('ignore', this.did('in') && this.watched(), () => w.say('orchard.ignore'));
         if (this.did('lesson')) w.goal('orchard.goal.doors');
-        if (p.dist(R.court1.c) < 11) { this.to(1); w.saveCheck('walk'); this.past('walk'); this.garden(); }
+        if (p.dist(R.court1.c) < 11) { this.to(1); w.saveCheck('walk'); this.slip('walk'); this.garden(); }
         break;
       case 1:
         w.goal('orchard.goal.doors');
-        if (p.dist(R.court2.c) < 10) this.past('arbor');
-        if (w.zone === Z.dome && p.dist(R.dome.c) < 25) { this.to(2); w.saveCheck('crest'); this.past('arbor'); }
+        if (p.dist(R.court2.c) < 10) this.slip('arbor');
+        if (w.zone === Z.dome && p.dist(R.dome.c) < 25) { this.to(2); w.saveCheck('crest'); this.slip('arbor'); }
         break;
       case 2: this.crest(dt); break;
       case 3:
-        w.goal('orchard.goal.last');
+        w.goal('orchard.goal.last'); if (this.open < 9) { this.open += dt; this.assemble(this.open); }
         this.once('last', w.zone === Z.nursery && p.z < -240 && !this.angry('bell'), () => { w.saveCheck('nursery'); w.say('orchard.last'); });
-        if ((w.zone === Z.sluice || w.zone === Z.duct) && p.z < -318) { this.to(4); this.past('last'); w.saveCheck('out'); w.say('orchard.out'); }
+        if ((w.zone === Z.sluice || w.zone === Z.duct) && p.z < -318) { this.to(4); this.slip('last'); w.saveCheck('out'); w.say('orchard.out'); }
         break;
       case 4:
         w.goal('orchard.goal.exit'); if (p.dist(L.exit!.c) < L.exit!.r && this.stageT > 3) w.finish();
@@ -106,7 +111,16 @@ export class OrchardScript extends ChapterScript {
   private watched() { const w = this.w, p = w.player.p, e = w.enemies.find((x) => x.group === 'roses' && x.hp > 0); return !!e && e.mode === 'idle' && e.p.dist(p) < 24 && sub(e.p, p).norm().dot(w.player.q.fwd()) > 0.6 && w.bvh.clear(p, e.p); }
 
   /* ------------------------------------------------ floating hedge */
-  private settle(t: Thing, k: number) { const c = t.data as CrestPiece; void c; void k; }
+  /** After the puzzle: the wreath hangs itself around the door, the bell rings and opens like a gate. */
+  private assemble(t: number) {
+    const e = (a: number, b: number) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, come = e(0.1, 1.7), apart = e(3.3, 4.8), swing = t > 1.7 ? Math.sin((t - 1.7) * 5.2) * 0.2 * Math.exp(-(t - 1.7) * 0.7) * (1 - apart) : 0;
+    for (const k of this.pieces()) {
+      const c = k.data as CrestPiece, bell = c.i > 6, s = GATE.r, side = c.i === 11 ? 0 : c.i === 12 ? 0 : c.u < 0 ? -1 : 1, x = c.u * s, y = c.v * s;
+      const to = GATE.c.clone(), a = bell ? swing * (c.i === 12 ? 1.5 : 1) : 0, top = 0.55 * s, rx = Math.sin(a) * (top - y) + Math.cos(a) * x, ry = top - Math.cos(a) * (top - y) + Math.sin(a) * x;
+      to.x += rx + side * apart * 9.4; to.y += ry; to.z += bell ? 0.9 : 0.3; if (!side && bell) to.y += apart * (c.i === 11 ? 4.4 : 10.9);
+      const from = crestAt(CREST.eye, c.u, c.v, c.d); k.p.copy(from).lerp(to, come); k.scale = c.s + (s - c.s) * come; k.q.copy(CREST.q).slerp(new Quat(), come); if (a) k.q.mul(Quat.axis(0, 0, 1, a)); k.glow = 0.6 * (1 - e(2, 5)) + 0.08;
+    }
+  }
   private crest(dt: number) {
     const w = this.w, p = w.player.p, near = p.dist(CREST.eye), look = w.player.q.fwd().dot(CREST.F);
     if (!this.open) {
@@ -122,8 +136,8 @@ export class OrchardScript extends ChapterScript {
       if (this.fit > 1) { this.open = 1e-3; w.saveCheck(); w.ev.push({ t: 'solved', p: CREST.eye.clone().addS(CREST.F, 20) }, { t: 'bell', p: CREST.eye.clone().addS(CREST.F, 20) }); }
       return;
     }
-    this.open += dt; w.goal('orchard.goal.last');
-    if (this.open > 2.2) { w.door('crest').want = true; this.once('bell', true, () => { w.spawnGroup('bell'); w.spawnGroup('last'); w.lamp; }); this.to(3); }
-    void v3;
+    this.open += dt; this.assemble(this.open); w.goal('orchard.goal.last');
+    this.once('ding', this.open > 1.75, () => w.ev.push({ t: 'bell', p: GATE.c.clone() })); this.once('dong', this.open > 2.9, () => w.ev.push({ t: 'bell', p: GATE.c.clone() }));
+    if (this.open > 3.2) { w.door('crest').want = true; this.once('bell', true, () => { w.spawnGroup('bell'); w.spawnGroup('last'); }); this.to(3); }
   }
 }

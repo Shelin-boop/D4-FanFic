@@ -3,6 +3,7 @@ import { LevelBuilder, Opt, Path, TunnelStyle, oct, tunnel } from './builder';
 import type { Chapter } from './chapter';
 import { M, MATS, SIGNS, addMat } from './materials';
 import { CREST, crestPieces } from './orchard-crest';
+import { POND, fruit } from './orchard-fruit';
 import { OrchardScript } from './orchard-script';
 import type { DoorDef, LevelDef, SpawnDef, ThingDef } from './types';
 
@@ -28,7 +29,7 @@ const signs = ['PLEASE DO NOT FEED THE HEDGES', 'BREAKFAST GROWS HERE', 'SEED LI
 const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
 
 /** Height of the water in the canals. */
-export const WY = -16.35;
+export const WY = POND;
 
 interface Hole { at: number; y: number; hw: number; hh: number; c: number }
 type Walls = Partial<Record<'n' | 's' | 'e' | 'w', Hole[]>>;
@@ -158,6 +159,9 @@ function build(): LevelDef {
   b.lathe(T, [[4.6, WY - 0.1], [4.3, -15.7], [3.4, -15.2], [0.1, -15]], 24, [CLAY, LAWN, LAWN]);
   b.lathe(T, [[2.1, -15.4], [1.35, -14], [1.05, -11], [1.1, -7], [1.5, -4], [1.2, -1]], 14, M.wood, { uvScale: 0.6 });
   for (const [x, y, z, r] of crown) { b.cyl(v3(T.x + x * 0.08, -5.5, T.z + z * 0.08), v3(T.x + x * 0.8, y - r * 0.4, T.z + z * 0.8), 0.42, 7, M.wood, { dens: 1.5 }); bush(v3(T.x + x, y, T.z + z), r, Math.round(r * 16), 18); }
+  // apples all around the crown, on the lower half where they can fall free
+  const fr = new Rng(9); let nf = 0; const hang = (p: V3, kind: 'apple' | 'green' | 'orange' | 'tomato', s: number) => { const r = 0.46 * s; things.push({ id: 'fruit' + nf++, p, q: Quat.axis(0, 1, 0, fr.range(0, TAU)), shape: { r }, solid: false, model: kind, scale: s, data: fruit(r) }); };
+  for (let i = 0; nf < 30 && i < 600; i++) { const c = crown[fr.int(crown.length)], d = fr.dir(); if (d.y > 0.35 || d.y < -0.75) continue; const p = v3(T.x + c[0], c[1], T.z + c[2]).addS(d, c[3] + 0.42); if (crown.some((q) => p.dist(v3(T.x + q[0], q[1], T.z + q[2])) < q[3] + 0.4) || things.some((t) => t.p.dist(p) < 1.6)) continue; hang(p, i % 5 ? 'apple' : 'green', fr.range(0.9, 1.25)); }
   // hanging gardens
   const pots: [number, number, number, number][] = [[-15, 9, 26, 3], [14, 14, 30, 2.6], [17, 4, 10, 3], [-18, 15, 4, 2.7], [16, 12, -30, 3.1], [-16, 5, -34, 2.8], [-3, 17, 14, 2.2], [9, 19, -8, 2.3]];
   for (const [x, y, z, r] of pots) {
@@ -249,8 +253,8 @@ function build(): LevelDef {
   b.lights.push({ kind: 'sun', d: sun, col: [8.2, 7.2, 5.4], spread: 0.03 });
   b.pack();
 
-  for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, tint: [0.35, 0.7, 0.3], data: q });
-  things.push({ id: 'plugA', p: paths.loop.at(26).p, q: Quat.look(paths.loop.at(26).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug', tint: [0.2, 0.5, 0.2] }, { id: 'plugB', p: paths.loop.at(92).p, q: Quat.look(paths.loop.at(92).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug', tint: [0.2, 0.5, 0.2] });
+  for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, data: q });
+  things.push({ id: 'plugA', p: paths.loop.at(26).p, q: Quat.look(paths.loop.at(26).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' }, { id: 'plugB', p: paths.loop.at(92).p, q: Quat.look(paths.loop.at(92).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' });
   things.push({ id: 'grille', p: v3(N.x1 + 0.6, 1.4, -247), q: Quat.look(X), shape: { h: v3(2.9, 2.9, 0.15) }, solid: true, hp: 20, model: 'grille' });
 
   const guard = (door: string, l: [SpawnDef['kind'], number, number, number][]): SpawnDef[] => l.map(([kind, x, y, z]) => ({ kind, p: v3(x, y, z), guard: door }));
@@ -268,9 +272,9 @@ function build(): LevelDef {
       { kind: 'hound', p: v3(-62, 8, 14) }, { kind: 'shield', p: v3(-62, 8, -6) },
     ],
     groups: {
-      roses: [{ kind: 'gardener', p: v3(-15, -9, 8) }],
+      roses: [{ kind: 'gardener', p: v3(-15, -9, 14), guard: 'walk', patrol: [v3(-15, -9, 16), v3(-22, -5, 0), v3(-14, -10, -12)] }],
       walk: guard('walk', [['gardener', -14, -10, -40], ['gardener', 14, -10, -38], ['gardener', 9, -11, -30], ['porter', -8, -11, -34]]),
-      loop: [{ kind: 'gardener', p: v3(-34, -4, -126) }],
+      loop: [{ kind: 'gardener', p: v3(-34, -4, -126), guard: 'arbor' }],
       arbor: guard('arbor', [['gardener', -2.5, -6, -119], ['gardener', 2.5, -8, -117], ['porter', 0, -7, -145]]),
       bell: guard('crest', [['porter', 33, -7, -252], ['gardener', 44, -4, -250], ['gardener', 30, -3, -256]]),
       last: guard('laundry', [['gardener', 28, -3, -278], ['gardener', 48, -4, -280], ['porter', 33, -8, -284], ['porter', 43, -8, -286], ['gardener', 38, 1, -276]]),
