@@ -1,14 +1,18 @@
 import * as pc from 'playcanvas';
+import { TINT } from '../ui/tints';
+import { Monitor } from './monitor';
 import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
-import type { Enemy } from '../sim/enemy';
-import type { ChapterId } from '../level/types';
+import type { ChapterId, ShipKind } from '../level/types';
 import type { Ev } from '../sim/events';
+import { SHIPS } from '../sim/ships';
 import type { Thing, World } from '../sim/world';
+import type { Backdrop } from '../scenes/backdrop';
 import type { Scene } from '../scenes/types';
 import { CHAPTER_MODELS } from './chapter-models';
 import { Dash } from './dash';
 import { LIT, SUNLIT } from './daylight';
 import { Festive, hat } from './festive';
+import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
 import { Gfx } from './gfx';
 import { Kit, Part } from './kit';
@@ -16,19 +20,19 @@ import { LevelView } from './level-view';
 import type { Library } from './surfaces';
 import { PropItem, PropLibrary, PropSet } from './props';
 import * as Mod from './models';
-import { FX, fxTexture } from './textures';
+import { KINDS, PODS, Rig, buildShips, partsOf } from './own-ship';
+import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
-const TINT = { gold: [1, 0.72, 0.2], aqua: [0.15, 0.95, 1], coral: [1, 0.35, 0.3] } as const;
 
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  private casts = false; private dim = -1;
+  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lit = '';
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
-    for (const m of model) this.mis.push(new pc.MeshInstance(m.mesh, v.mat[m.part]));
+    for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
-    this.solid = this.mis.filter((_, i) => model[i].part === 'paint' || model[i].part === 'metal'); for (const m of this.solid) m.castShadows = shadow;
+    this.solid = this.mis.filter((_, i) => model[i].part !== 'glow' && model[i].part !== 'glass'); for (const m of this.solid) m.castShadows = shadow;
     for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
   }
   private solid: pc.MeshInstance[];
@@ -49,9 +53,16 @@ export class Actor {
   /** Color and glow of one object, on top of its model. */
   tint(c?: [number, number, number], glow = 1) {
     if (glow !== this.glows) { this.glows = glow; for (const m of this.mis) m.setParameter('material_emissiveIntensity', 3.2 * glow); } const o = this.tone; if (!c || (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2])) return;
-    this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter('material_diffuse', this.tone);
+    this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter((m.material as pc.StandardMaterial).useLighting ? 'material_diffuse' : 'material_emissive', this.tone);
   }
+  /** Color of the glowing parts, for models whose glow is white. The array may change later, it is read every frame. */
+  neon(c: [number, number, number]) { const o = this.neonC; if (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2]) return; this.neonC = [c[0], c[1], c[2]]; const v = this.neonC.map((x) => Math.pow(x, 2.2)); for (const m of this.mis) m.setParameter('material_emissive', v); }
+  private neonC: [number, number, number] | null = null;
   private glows = 1; private tone: [number, number, number] | null = null;
+  /** Factor on the color of its lamps. */
+  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lit) return; this.lit = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
+  /** Light that does not come from a room: objects of a sequence outside the level. */
+  fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
   destroy() { this.cast(false); this.e.destroy(); }
 }
@@ -61,36 +72,36 @@ export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; private w!: World;
-  private foes = new Map<Enemy, { a: Actor; cases: Actor[]; extra: Actor[]; rot: number }>();
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
-  private lights: pc.Entity[] = []; private lampPool: pc.Entity[] = []; private spotPool: pc.Entity[] = []; lampL!: pc.Entity; private req: LightReq[] = []; private rng = new Rng(5);
-  camP = v3(); camQ = new Quat(); private sway = v3(); private tilt = v3(); private shakeA = 0; private thirdT = 0; private camBack = 6.4; private bank = v3(); private lastV = v3(); private t = 0; private exp = 1; private dashT = 0; private tracers: { a: V3; b: V3; t: number }[] = []; private emitAcc = 0;
+  private lights: pc.Entity[] = []; private lampPool: pc.Entity[] = []; private spotPool: pc.Entity[] = []; lampL!: pc.Entity; req: LightReq[] = []; rng = new Rng(5);
+  camP = v3(); camQ = new Quat(); private sway = v3(); private tilt = v3(); private shakeA = 0; private thirdT = 0; private camBack = 6.4; private bank = v3(); private lastV = v3(); t = 0; private exp = 1; private dashT = 0; private tracers: { a: V3; b: V3; t: number }[] = []; private emitAcc = 0;
   hitMark = 0; flashHurt = 0; /** Christmas decorations, only for the extra on the title screen */ festive: Festive | null = null;
 
   /** layers of a normal object, and the layer that throws shadows */
-  seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; private search: pc.Entity[] = []; private inside: boolean | null = null;
-  constructor(private g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
+  private monitor!: Monitor; seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
+  constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   /** furniture: models of all chapters, and what stands in this one */ furniture!: PropLibrary; props!: PropSet;
   private blank!: pc.Texture;
   /** Ships, machines, lights and instruments: everything that stays when the chapter changes. */
   async build(step: (t: number, s: string) => Promise<void>) {
     this.blank = new pc.Texture(this.g.device, { name: 'blank', width: 512, height: 512, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
-    const dev = this.g.device, hull = this.lib.tex.hull;
-    const mk = (metal: number, gloss: number) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
+    const dev = this.g.device, half = this.lib.half;
+    const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
-    this.mat = { paint: mk(0, 0.8), metal: mk(1, 0.78), glow, glass };
-    this.furniture = new PropLibrary(dev); await this.furniture.load(this.lib.half, (t) => step(t * 0.85, 'Carrying in the furniture'));
+    this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass };
+    this.furniture = new PropLibrary(dev); await this.furniture.load(half, (t) => step(t * 0.85, 'Carrying in the furniture'));
     await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit) => { M[n] = k.meshes(dev); for (const m of M[n]) (m.mesh as any).incRefCount(); }; // shared by many objects: must survive when the last one of them is removed
-    put('tern', Mod.tern()); put('pod', Mod.ternPod()); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
+    buildShips(put); this.foe.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
-    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror(TINT[t] as any)); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry()); put('cockpit', Mod.cockpit());
-    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true);
+    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
+    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true); this.monitor = new Monitor(this.g);
     // light pool: shots, flashes and explosions share these
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
     // lamps of the rooms: the closest ones get these
@@ -103,8 +114,8 @@ export class View {
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
-    this.ship = new Actor(this, M.tern, this.g.app.root); for (let i = 0; i < 3; i++) this.pods.push(this.ship.child(M.pod));
-    this.cockpit = new Actor(this, M.cockpit, this.g.cam, false);
+    for (const n of KINDS) { const ship = new Actor(this, M[n], this.g.app.root), pods = PODS[n].at.map(() => ship.child(M[n + '-pod'])), cockpit = new Actor(this, M[n + '-cockpit'], this.g.cam, false); this.rigs[n] = { ship, pods, cockpit }; ship.show(false); cockpit.show(false); }
+    this.board('tern');
     const sm = new pc.StandardMaterial(); sm.useLighting = false; sm.useSkybox = false; sm.diffuse = new pc.Color(0, 0, 0); sm.emissive = new pc.Color(1, 1, 1); sm.emissiveMap = this.dashTex; sm.emissiveIntensity = 1.15; sm.opacityMap = this.dashTex; sm.opacityMapChannel = 'a'; sm.alphaTest = 0.5; sm.update();
     const screen = (u0: number, u1: number, p: V3, q: Quat, w: number) => { const h = (w * this.dash.h) / ((u1 - u0) * this.dash.w), m = new pc.Mesh(dev); m.setPositions([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]); m.setNormals([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]); m.setUvs(0, [u0, 1, u1, 1, u1, 0, u0, 0]); m.setIndices([0, 1, 2, 0, 2, 3]); m.update(); const e = new pc.Entity(); e.addComponent('render', { meshInstances: [new pc.MeshInstance(m, sm)], castShadows: false }); e.setLocalPosition(p.x, p.y, p.z); e.setLocalRotation(q.x, q.y, q.z, q.w); this.cockpit.e.addChild(e); this.screens.push(e); };
     const rx = Quat.axis(1, 0, 0, -0.5), ry = (s: number) => Quat.axis(0, 1, 0, -s * 0.32).mul(Quat.axis(1, 0, 0, -0.42));
@@ -116,22 +127,27 @@ export class View {
   /** A chapter has been loaded. Its own models are made here, those of the last one go. */
   enter(lv: LevelView, id: ChapterId) {
     this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
-    for (const a of [this.ship, ...this.pods, this.cockpit]) { a.zone = -1; a.fresh = true; }
+    for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; }
     for (const n of this.own) { for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
-  /** Adds a model that belongs to the chapter. It goes away with it. */
-  put(n: string, k: Kit) { const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
+  /** Adds a model that belongs to the chapter. It goes away with it. A name that every chapter has already stays as it is. */
+  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
   /** Before a chapter is removed: nothing of it may stay in the scene. */
   leave() { this.clear(); this.props.destroy(); }
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }
   private things = new Map<Thing, Actor | PropItem>();
   private clear() {
-    for (const f of this.foes.values()) { f.a.destroy(); f.cases.forEach((c) => c.destroy()); } this.foes.clear(); for (const a of this.items.values()) a.destroy(); this.items.clear(); for (const a of this.things.values()) a.destroy(); this.things.clear(); for (const a of this.keep) a.destroy(); this.keep.length = 0;
+    this.foe.clear(); for (const a of this.items.values()) a.destroy(); this.items.clear(); for (const a of this.things.values()) a.destroy(); this.things.clear(); for (const a of this.keep) a.destroy(); this.keep.length = 0;
     for (const a of [...this.doorA.flat(), ...this.obsA.flat(), ...this.mirA, ...this.statics, ...this.houndPool]) a.destroy(); this.doorA = []; this.obsA = []; this.mirA = []; this.statics = []; this.houndPool = [];
     this.fx.pts.length = 0; this.fx.decals.length = 0; this.fx.flashes.length = 0; this.tracers.length = 0; for (const l of [...this.lights, ...this.omni, ...this.search, ...this.lampPool, ...this.spotPool]) l.enabled = false;
   }
 
+  /** The player sits in this ship from now on. */
+  private board(n: ShipKind) {
+    const r = this.rigs[n]; if (this.ship !== r.ship) { this.ship?.show(false); this.cockpit?.show(false); } this.kind = n; this.ship = r.ship; this.pods = r.pods; this.cockpit = r.cockpit; this.inside = null; this.ship.fresh = this.cockpit.fresh = true;
+    for (const s of this.screens) { const p = s.getLocalPosition().clone(), q = s.getLocalRotation().clone(); s.reparent(r.cockpit.e); s.setLocalPosition(p); s.setLocalRotation(q); }
+  }
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
@@ -154,12 +170,12 @@ export class View {
     if (L.puzzle) fixed(M.lens, L.puzzle.target, new Quat()); for (const b of L.boosts ?? []) fixed(M.ring, b.c, Quat.look(b.d)); if (L.registry) fixed(M.registry, L.registry.clone().add(v3(0, -2.4, 1)), new Quat());
     for (let i = 0; i < 10; i++) { const a = new Actor(this, M.hound, root); a.show(false); this.houndPool.push(a); }
     for (const c of w.crates) { const a = new Actor(this, M.trunk, root); a.place(c.box.c, c.box.q); a.e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.4, c.box.h.z / 0.42); a.light(c.box.c, 1); this.items.set(c, a); }
-    this.camP.copy(w.player.p); this.ship.fresh = true; this.cockpit.fresh = true;
+    this.camP.copy(w.player.p); this.board(w.ship);
   }
 
   /* -------------------------------------------------- reactions to events */
   handle(e: Ev, shake: boolean) {
-    const f = this.fx, w = this.w, near = (p: V3) => p.dist(w.player.p);
+    const f = this.fx, w = this.w, near = (p: V3) => p.dist(w.player.p); if (this.foe.event(e)) return; if (e.t === 'ship') { this.board(e.kind); return; }
     switch (e.t) {
       case 'fire':
         if (e.kind === 'gauss') {
@@ -170,7 +186,7 @@ export class View {
         break;
       case 'break': this.splinters(e.what, e.p, e.size, e.v ?? v3()); if (e.i !== undefined) this.props.shatter(e.i, e.v ?? v3()); break;
       case 'impact': {
-        const c = ({ cutter: [0.7, 4, 3.4], gauss: [2, 3.6, 5.5], hound: [5, 2.5, 1], flare: [5, 3, 1.5], bolt: [5, 1.9, 0.5], thorn: [1.8, 4, 0.7], parcel: [5, 2, 0.6] } as Record<string, number[]>)[e.kind] ?? [4, 2.4, 1.2], big = e.kind === 'gauss' ? 1.6 : 1;
+        const c = IMPACT[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
         f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p, c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
         if (e.on === 'wall') { f.mark(e.p, e.n, e.kind === 'gauss' ? 0.55 : e.kind === 'hound' ? 1.7 : 0.3, c[0] / 5, c[1] / 5, c[2] / 5); if (e.kind !== 'thorn') f.smoke(e.p.clone().addS(e.n, 0.2), 1, 0.4 * big, 0.6, 0.2, 0.7); }
@@ -191,10 +207,18 @@ export class View {
   }
 
   /** A camera that is not the ship's: sequences, and things the player steers instead of the ship. */
-  eye: { p: V3; q: Quat; fov: number } | null = null; private cineMode = false;
+  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; private away = false; private cineMode = false;
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
+  /** A sequence plays outside the level: only its own objects are in the picture. */
+  setAway(on: boolean) { this.away = on; this.lv.day.away(on); const m = (this.g.app.scene as any).sky?.skyMesh?.meshInstance; if (m) m.visible = !on; }
+  private furnish(dt: number) { this.props.frame(dt, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
+  private outsideFrame(dt: number) {
+    const e = this.eye!; this.t += dt; this.camP.copy(e.p); this.camQ.copy(e.q); this.exp = e.exp ?? 1; this.g.app.scene.exposure = this.exp;
+    this.g.rig.setPosition(e.p.x, e.p.y, e.p.z); this.g.rig.setRotation(e.q.x, e.q.y, e.q.z, e.q.w); this.g.cam.camera!.fov = e.fov; this.furnish(dt);
+    const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.extra?.(b); this.fx.step(dt); this.fx.draw(b); b.end(); this.over.begin(this.camP, this.camQ.right(), this.camQ.up()); this.over.end();
+  }
   /** An object for a sequence. The caller places and destroys it. */
-  actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); if (name === 'tern') [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)].forEach((p) => a.child(this.models.pod).place(p, new Quat())); return a; }
+  actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); for (const [part, p] of partsOf(name)) a.child(this.models[part]).place(p, new Quat()); return a; }
 
   private effect(kind: string, p: V3, d: V3, size: number) {
     const f = this.fx, R = this.rng, k = f.amount;
@@ -249,7 +273,7 @@ export class View {
     near.sort((a, b) => b.s - a.s); let o = 0, c = 0, s = 2; const q = Math.min(1, this.g.q.lights / 24), maxO = Math.ceil(this.lampPool.length * q), maxS = 2 + Math.ceil((this.spotPool.length - 2) * q);
     for (const { l } of near) {
       let e: pc.Entity | undefined; if (l.spot) { if (l.cast && c < 2 && this.g.q.cast > 0) e = this.spotPool[c++]; else if (s < maxS) e = this.spotPool[s++]; } else if (o < maxO) e = this.lampPool[o++]; if (!e) continue;
-      const fl = l.flicker ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
+      const fl = l.flicker && !this.fx.calm ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
       if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl; if (L.range !== l.range) L.range = l.range;
       if (l.spot) { this.aimQ.setFromDirections(this.downV, this.aimV.set(l.spot.x, l.spot.y, l.spot.z).normalize()); e.setRotation(this.aimQ); const A = l.angle ?? 35; if (L.outerConeAngle !== A) { L.outerConeAngle = A; L.innerConeAngle = A * 0.55; } }
     }
@@ -259,13 +283,14 @@ export class View {
 
   /* -------------------------------------------------- one picture */
   frame(dt: number, ahead: number, o: ViewOptions) {
+    if (this.away && this.eye) { this.outsideFrame(dt); return; }
     this.fx.amount = this.g.q.particles;
     const w = this.w, p = w.player, root = this.g.app.root; this.t += dt; this.req.length = 0;
     const pos = p.p.clone().addS(p.v, p.alive ? ahead : 0).addS(p.push, p.alive ? ahead : 0), q = p.q, R = q.right(), U = q.up(), F = q.fwd();
     // camera: rotation is never delayed, only position eases in the outside view
     this.thirdT += ((o.third ? 1 : 0) - this.thirdT) * damp(12, dt); const third = o.third;
-    const wantBack = third ? 6.6 + Math.min(1.6, (p.v.len() + p.push.len()) * 0.022) : 0; let back = wantBack; const up = third ? 1.6 : 0.32;
-    if (third) { const base = pos.clone().addS(U, up); if (w.bvh.ray(pos.x, pos.y, pos.z, U.x, U.y, U.z, up + 0.4)) base.copy(pos).addS(U, Math.max(0.2, w.bvh.hitT - 0.4)); const B = F.clone().mul(-1); if (w.bvh.cast(base, B, wantBack + 0.5)) back = Math.max(1.6, w.bvh.hitT - 0.5); this.camBack += (back - this.camBack) * damp(back < this.camBack ? 40 : 7, dt); this.camP.copy(base).addS(B, this.camBack); } else this.camP.copy(pos).addS(U, up).addS(F, 0.25);
+    const S = SHIPS[w.ship], wantBack = third ? S.back * (1 + Math.min(0.24, (p.v.len() + p.push.len()) * 0.0033)) : 0; let back = wantBack; const up = third ? S.up : S.eye.y;
+    if (third) { const base = pos.clone().addS(U, up); if (w.bvh.ray(pos.x, pos.y, pos.z, U.x, U.y, U.z, up + 0.4)) base.copy(pos).addS(U, Math.max(0.2, w.bvh.hitT - 0.4)); const B = F.clone().mul(-1); if (w.bvh.cast(base, B, wantBack + 0.5)) back = Math.max(1.6, w.bvh.hitT - 0.5); this.camBack += (back - this.camBack) * damp(back < this.camBack ? 40 : 7, dt); this.camP.copy(base).addS(B, this.camBack); } else this.camP.copy(pos).addS(U, up).addS(F, -S.eye.z);
     w.camOff.set(0, up, 0);
     this.shakeA *= Math.exp(-6.5 * dt); this.camQ.copy(q);
     if (this.shakeA > 0.01) { const a = this.shakeA * 0.022, s = this.t * 46; this.camQ.mul(new Quat(Math.sin(s) * a, Math.sin(s * 1.27 + 2) * a, Math.sin(s * 0.83 + 4) * a * 1.4, 1)).norm(); }
@@ -275,7 +300,7 @@ export class View {
     const eye = this.eye ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
     if (eye) { this.camP.copy(eye.p); if (!w.drone || this.eye) this.camQ.copy(eye.q); else this.camQ.copy(eye.q); this.g.rig.setPosition(eye.p.x, eye.p.y, eye.p.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w); this.g.cam.camera!.fov = eye.fov; }
     // eye adaptation between bright and dark zones
-    const ex = w.level.zones[w.zone]?.exposure ?? 1; this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
+    const zone = this.eye?.zone ?? w.zone, near = eye?.p ?? pos, ex = this.eye?.exp ?? w.level.zones[zone]?.exposure ?? 1; if (this.eye) this.exp = ex; else this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
 
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
@@ -283,8 +308,8 @@ export class View {
     this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
     // in the cockpit view the ship is still there for the pool to mirror
     this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
-    const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), at = [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)];
-    this.pods.forEach((d, i) => d.place(at[i], Quat.axis(0, 1, 0, th.x).mul(Quat.axis(1, 0, 0, -th.y)))); this.ship.light(pos, dt, this.pods);
+    const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), pod = PODS[this.kind];
+    this.pods.forEach((d, i) => d.place(pod.at[i], Quat.axis(0, 1, 0, th.x * pod.swing).mul(Quat.axis(1, 0, 0, -th.y * pod.swing)))); this.ship.light(pos, dt, this.pods);
     if (inner) {
       const k = o.sway ? 1 : 0; this.sway.x += (clamp(-la.x * 0.00022, -0.02, 0.02) * k - this.sway.x) * damp(8, dt); this.sway.y += (clamp(-la.y * 0.00022, -0.02, 0.02) * k - this.sway.y) * damp(8, dt); this.sway.z += (clamp(-la.z * 0.0002, -0.025, 0.025) * k + p.recoil * 0.008 - this.sway.z) * damp(12, dt);
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
@@ -293,74 +318,44 @@ export class View {
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
     this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
-    this.actors(dt, ahead); this.roomLamps(pos);
+    this.actors(dt, ahead); this.roomLamps(near);
     // quads
     const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0;
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
-    if ((third || eye) && p.alive && !this.cineMode) { const pw = 0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0); this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
-    for (const e of w.enemies) if (e.hp > 0 && e.p.dist(pos) < 120) {
-      const f = e.q.fwd(), boss = e.kind === 'head', green = e.kind === 'gardener', c = green ? [1.2, 3, 0.5] : boss ? [4, 0.8, 0.3] : [3.6, 1.7, 0.4], ep = e.p.clone().addS(e.v, ahead);
-      if (e.kind !== 'gardener') { const d = ep.clone().addS(e.q.up(), boss ? -2.3 : -1.42); b.sprite(FX.glow, d, (boss ? 1.5 : 0.85) * fl, 0, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); }
-      if (e.warnT > 0) { const s = 1 + Math.sin(this.t * 40) * 0.3, m = ep.clone().addS(f, e.def.r + 0.2); b.sprite(FX.flare, m, (boss ? 3 : 1.7) * s, this.t * 3, c[0], c[1], c[2]); this.req.push({ p: m, r: c[0] / 4, g: c[1] / 4, b: c[2] / 4, i: 5, range: 12 }); }
-      if (e.hp < e.max * 0.4 && emit && this.rng.next() < 0.35) { this.fx.smoke(ep, 1, 0.7, 1, 0.08, 1.1); if (this.rng.next() < 0.3) this.fx.sparks(ep, null, 3, 6, 4, 2.4, 1); }
-      if (e.mode === 'retreat' && !e.hasGoal && emit && this.rng.next() < 0.3) this.fx.add({ cell: FX.glow, p: ep.clone().addS(this.rng.dir(), 1), v: v3(0, 2, 0), life: 0.6, s0: 0.2, s1: 0.05, r: 0.5, g: 3, b: 1.4 });
-    }
+    if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
+    this.foe.draw(pos, ahead, emit, dt);
     for (const k of w.pickups) if (!k.taken && k.p.dist(pos) < 90) { const c = k.kind === 'ammo' ? [0.4, 0.9, 1.5] : k.kind === 'hound' ? [1.5, 0.7, 0.25] : k.kind === 'shield' ? [0.5, 1.5, 1] : [1.4, 1.1, 0.35]; b.sprite(FX.glow, k.p, 1.7 + Math.sin(this.t * 3 + k.p.x) * 0.15, 0, c[0] * 0.33, c[1] * 0.33, c[2] * 0.33); }
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
-    this.props.frame(dt, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360)));
-    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); b.end();
-    const beams = this.searchLights(pos, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.furnish(dt);
+    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
+    const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
+    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {
     if (this.inside === !on) return; this.inside = !on; for (const a of [this.ship, ...this.pods]) { a.e.render!.layers = on ? this.seen : [this.g.mirrorLayer.id]; a.cast(on); }
   }
 
-  /** Search lights on the front of the closest machines, in rooms without a skylight. */
-  private searchLights(pos: V3, ahead: number) {
-    const w = this.w, dark = !w.level.zones[w.zone]?.sun || w.sun.v < 0.3; let n = 0;
-    if (dark) {
-      const near = w.enemies.filter((e) => e.hp > 0 && e.p.dist(pos) < 75).sort((a, b) => a.p.dist(pos) - b.p.dist(pos));
-      for (const e of near) {
-        if (n >= this.search.length) break; const L = this.search[n++], l = L.light!, boss = e.kind === 'head', c = e.warnT > 0 ? [1, 0.55, 0.3] : e.kind === 'gardener' ? [0.85, 1, 0.65] : [1, 0.92, 0.74];
-        const at = e.p.clone().addS(e.v, ahead).addS(e.q.fwd(), e.def.r * 0.9), q = e.q.clone().mul(Quat.axis(1, 0, 0, Math.PI / 2));
-        if (!L.enabled) L.enabled = true; L.setPosition(at.x, at.y, at.z); L.setRotation(q.x, q.y, q.z, q.w); l.color.set(c[0], c[1], c[2]); l.color = l.color; l.intensity = boss ? 9 : 5; l.range = boss ? 42 : 30;
-      }
-    }
-    for (let i = n; i < this.search.length; i++) if (this.search[i].enabled) this.search[i].enabled = false;
-    return n > 0;
-  }
-
   /** Title picture: the ship waits in the atrium while the camera drifts around it. */
   title(dt: number, fov: number) {
     const w = this.w, p = v3(11.5, 4.2, 15.5); this.t += dt; this.req.length = 0; const t = this.t, bob = v3(p.x, p.y + Math.sin(t * 0.9) * 0.25, p.z);
-    this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)].forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
+    this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
     const a = 0.62 + Math.sin(t * 0.11) * 0.2, c = v3(p.x + Math.sin(a) * 8, p.y + 0.9 + Math.sin(t * 0.17) * 0.4, p.z + Math.cos(a) * 8), q = Quat.look(p.clone().sub(c).norm()).mul(Quat.axis(0, 1, 0, 0.4));
     this.camP.copy(c); this.camQ.copy(q); this.g.rig.setPosition(c.x, c.y, c.z); this.g.rig.setRotation(q.x, q.y, q.z, q.w); this.g.cam.camera!.fov = fov; this.exp = 1; this.g.app.scene.exposure = 1; this.lampL.enabled = false;
-    this.actors(dt, 0); this.props.frame(dt, c, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((fov * Math.PI) / 360))); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
+    this.actors(dt, 0); this.furnish(dt); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
   }
 
   private actors(dt: number, ahead: number) {
     const w = this.w, M = this.models, root = this.g.app.root;
-    for (const e of w.enemies) {
-      let f = this.foes.get(e);
-      if (e.hp <= 0) { if (f) { f.a.destroy(); f.cases.forEach((c) => c.destroy()); this.foes.delete(e); } continue; }
-      if (!f) { const a = new Actor(this, this.model(e.kind), root); f = { a, cases: e.cases.map(() => new Actor(this, M.trunk, root)), extra: [], rot: 0 }; if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75); if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.extra.push(a.child(M.shears)); if (this.festive && e.kind !== 'gardener') { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.extra.push(h); } this.foes.set(e, f); }
-      const ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v);
-      f.a.place(ep, e.q.clone().mul(Quat.axis(0, 0, 1, clamp(-lv.x * 0.022, -0.5, 0.5))).mul(Quat.axis(1, 0, 0, clamp(lv.z * 0.014, -0.3, 0.3)))); f.a.light(ep, dt, [...f.cases, ...f.extra]);
-      e.cases.forEach((c, i) => { f!.cases[i].show(c.hp > 0); if (c.hp > 0) { f!.cases[i].place(c.box.c.clone().addS(e.v, ahead), c.box.q); f!.cases[i].e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.35, c.box.h.z / 0.4); } });
-      if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(this.t * (e.warnT > 0 ? 24 : 5))) * 0.35; f.extra.slice(0, 2).forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
-    }
-    for (const [e, f] of this.foes) if (!w.enemies.includes(e)) { f.a.destroy(); f.cases.forEach((c) => c.destroy()); this.foes.delete(e); }
+    this.foe.actors(dt, ahead);
     for (const k of w.pickups) { let a = this.items.get(k); if (k.taken) { if (a) { a.destroy(); this.items.delete(k); } continue; } if (!a) { a = new Actor(this, M['p-' + k.kind], root); this.items.set(k, a); } a.place(v3(k.p.x, k.p.y + Math.sin(this.t * 2 + k.home.x) * 0.15, k.p.z), Quat.axis(0, 1, 0, this.t * 1.4 + k.home.z)); if (k.v.len2() > 0.05 || a.fresh) a.light(k.p, dt); }
     for (const c of w.crates) if (c.dead) { const a = this.items.get(c); if (a) { a.destroy(); this.items.delete(c); } }
     w.doors.forEach((d, i) => d.boxes.forEach((b, j) => { const a = this.doorA[i][j]; a.place(b.c, b.q); a.show(d.open < 0.99); if (a.fresh) a.light(d.c, dt); }));
     w.obstacles.forEach((o, i) => o.box.forEach((b, j) => { const a = this.obsA[i][j]; a.place(b.c, b.q); if (a.fresh) a.light(o.c, dt); }));
-    w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
+    w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.neon(TINT[m.tint]); a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
     for (const t of w.things) {
       if (!t.model) continue; let a = this.things.get(t); const near = t.visible && t.p.dist(this.camP) < 260;
       if (!a) { if (!near) continue; a = this.models[t.model] || !this.furniture.has(t.model) ? new Actor(this, this.model(t.model), root) : this.props.item(t.model); this.things.set(t, a); } a.tint(t.tint, t.glow);
@@ -374,6 +369,7 @@ export class View {
     for (const s of this.w.shots) {
       const p = s.p.clone().addS(s.d, s.stuck ? 0 : s.speed * ahead), tail = (l: number) => p.clone().addS(s.d, -l);
       switch (s.kind) {
+        default: this.foe.shot(s, p, tail, emit); break;
         case 'cutter': b.streak(FX.beam, tail(2.6), p, 0.17, 0.9, 4.4, 3.8); b.sprite(FX.glow, p, 0.42, 0, 0.5, 2.6, 2.3); this.req.push({ p, r: 0.2, g: 1, b: 0.85, i: 2.2, range: 9 }); break;
         case 'gauss': b.streak(FX.beam, tail(11), p, 0.12, 2, 4, 7); this.req.push({ p, r: 0.4, g: 0.7, b: 1, i: 2.4, range: 9 }); break;
         case 'hound': { const e = tail(0.55), k = 0.8 + Math.sin(t * 60) * 0.2; b.sprite(FX.glow, e, 0.75 * k, 0, 5, 2.4, 0.8); b.streak(FX.streak, tail(2.3), e, 0.17, 5, 2.8, 1.2); this.req.push({ p: e, r: 1, g: 0.6, b: 0.25, i: 5, range: 13 }); if (emit) this.fx.add({ cell: FX.smoke, p: e, v: this.rng.dir().mul(0.4), life: 0.9, s0: 0.14, s1: 0.65, r: 0.25, g: 0.24, b: 0.24, a: 0.45, drag: 1 }); break; }

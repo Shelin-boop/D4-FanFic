@@ -3,6 +3,7 @@ import { V3, clamp, sub, v3 } from '../core/math';
 import { type Weapon } from './config';
 import type { Enemy } from './enemy';
 import { Manager } from './foes';
+import { Kite, steerKite } from './kite';
 import { SHIPS } from './ships';
 import { Input, World, noInput } from './world';
 
@@ -62,12 +63,14 @@ export class Pilot {
     let gun: 'cutter' | 'gauss' = p.ammo > 0 ? 'gauss' : 'cutter';
     if (foe instanceof Manager) { if (foe.ward !== this.ward && (this.wardT += dt) > (this.human ? 2.5 : 0.6)) { this.ward = foe.ward; this.wardT = 0; } if (this.ward === 'gauss') gun = 'cutter'; }
     w.select(gun); const ready = !this.human || (this.seenT > 0.45 && this.burstT > 0);
-    i.fire = c > 0.985 && ready; i.fire2 = c > 0.97 && p.lock !== null && w.rng.next() < 0.02 && !(foe instanceof Manager && this.ward === 'hound'); return want;
+    i.fire = c > 0.985 && ready; i.fire2 = c > 0.97 && p.lock !== null && w.rng.next() < 0.02 && !(foe instanceof Manager && this.ward === 'hound'); if (p.kites > 0 && l > 22 && c > 0.97 && foe.max > 100 && w.rng.next() < 0.004) i.alt = true; return want;
   }
   /** Steers w.drone: a Kite, or whatever a chapter hands over. */
   private drive(dt: number, i: Input) {
-    const w = this.w, d = w.drone!, aid = w.script.aid(), go = v3(); this.t -= dt; let want = this.follow(aid?.go ?? w.script.target(), d.p, go);
-    if (aid?.go && w.bvh.clear(d.p, aid.go)) want = sub(aid.go, d.p); if (!want || want.len2() < 0.01) return i;
+    const w = this.w, d = w.drone!, go = v3(); this.t -= dt;
+    if (w.arms.kite === d) { const f = w.enemies.filter((e) => e.hp > 0 && w.bvh.clear(d.p, e.p)).sort((a, b) => a.p.dist(d.p) - b.p.dist(d.p))[0]; if (f) steerKite(w, w.arms.kite, f.p.clone().addS(f.v, f.p.dist(d.p) / 30), dt, i); else if (w.arms.kite.age > 3) i.alt = true; return i; }
+    const aid = w.script.aid(); let want = this.follow(aid?.go ?? w.script.target(), d.p, go);
+    if (aid?.go && w.bvh.clear(d.p, aid.go)) want = sub(aid.go, d.p); if (!want || want.len2() < 0.01) return i; if (d instanceof Kite) return steerKite(w, d, want.add(d.p), dt, i);
     const l = d.q.unrot(want.norm()); this.turn(l, 3 * dt); i.fwd = -l.z > 0.9 ? 1 : 0; i.boost = !!aid?.boost && -l.z > 0.97; return i;
   }
 }

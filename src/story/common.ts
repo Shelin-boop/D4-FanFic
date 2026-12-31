@@ -34,7 +34,7 @@ export const lines: Lines = {
   "common.workshop.1": { who: "biscuit", text: "A workshop. There's only power for one job, so pick one.", mood: "interested", place: "radio", cut: true, rank: "hint", set: "common.workshop" },
   "common.workshop.2": { who: "biscuit", text: "We can have one thing built in here. Your choice.", mood: "friendly", place: "radio", cut: true, rank: "hint", set: "common.workshop" },
   "common.workshop.3": { who: "biscuit", text: "Somebody left the tools out. One improvement, then the power's gone.", mood: "glad", place: "radio", cut: true, rank: "hint", set: "common.workshop" },
-  "common.door.1": { who: "concierge", text: "Please close the door behind you.", mood: "polite request", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.door.1": { who: "concierge", text: "Please shut the door behind you.", mood: "polite request", place: "hotel", cut: true, rank: "chat", set: "common.door" },
   "common.door.2": { who: "concierge", text: "I would have preferred that one shut.", mood: "wistful", place: "hotel", cut: true, rank: "chat", set: "common.door" },
   "common.door.3": { who: "concierge", text: "There is a draft when the doors are left open.", mood: "making conversation", place: "hotel", cut: true, rank: "chat", set: "common.door" },
   "common.door.4": { who: "concierge", text: "Might I interest you in a different door?", mood: "tempting, like a salesman", place: "hotel", cut: true, rank: "chat", set: "common.door" },

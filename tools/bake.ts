@@ -14,7 +14,7 @@ import { PROBE_CUBE, encodeBake, toHalf } from '../src/level/bakefile';
 
 const arg = (n: string, d: number) => { const i = process.argv.indexOf('--' + n); return i > 0 ? Number(process.argv[i + 1]) : d; };
 
-const NAME: string = isMainThread ? process.argv[2] ?? 'arrivals' : workerData.name;
+const NAME: string = isMainThread ? process.argv.slice(2).find((a) => CHAPTERS.some((c) => c.id === a)) ?? (process.argv.slice(2).some((a, i, l) => !a.startsWith('--') && !(l[i - 1] ?? '').startsWith('--')) ? '?' : 'arrivals') : workerData.name;
 if (!CHAPTERS.some((c) => c.id === NAME)) { console.error('Which chapter? ' + CHAPTERS.map((c) => c.id).join(', ')); process.exit(1); }
 
 function setup() {
