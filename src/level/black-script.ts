@@ -3,14 +3,16 @@ import type { Input, Shot, Thing, World } from '../sim/world';
 import { Night, WatchDef } from './black-watch';
 import { ChapterScript } from './chapter';
 
-const Y = v3(0, 1, 0), P = { lo: v3(-34, -24, -106), hi: v3(30, 4, -46) }, W = { lo: v3(-10, -90, -226), hi: v3(42, 2, -174) };
-const ring = (y: number, r: number, dir: number) => Array.from({ length: 10 }, (_, i) => { const a = (dir * i * Math.PI) / 5; return v3(16 + Math.sin(a) * r, y, -200 + Math.cos(a) * r); });
+const Y = v3(0, 1, 0), P = { lo: v3(-34, -24, -106), hi: v3(30, 4, -46) }, well = (lo: number, hi: number) => ({ lo: v3(-12, lo, -228), hi: v3(44, hi, -172) });
+const ring = (y: number, r: number, dir: number, a0 = y) => Array.from({ length: 10 }, (_, i) => { const a = a0 + (dir * i * Math.PI) / 5; return v3(16 + Math.sin(a) * r, y, -200 + Math.cos(a) * r); });
 export const WATCH: WatchDef[] = [
   { id: 'watch0', area: P, route: [v3(-4, -13, -56), v3(-4, -13, -94), v3(-26, -13, -98), v3(-27, -13, -72), v3(-27, -4, -54), v3(-4, -3.5, -60)] },
   { id: 'watch1', area: P, post: { p: v3(11.5, -15, -99), look: v3(-0.45, -0.1, 1).norm() } },
   { id: 'watch2', area: P, post: { p: v3(20.5, -15, -99), look: v3(0.3, -0.12, 1).norm() } },
-  { id: 'watch3', area: W, route: ring(-48, 13.5, 1) },
-  { id: 'watch4', area: W, route: ring(-79, 13, -1) },
+  { id: 'watch3', area: well(-55, -41), route: ring(-48, 13.5, 1) },
+  { id: 'watch4', area: well(-92, -69), route: ring(-79, 13, -1) },
+  { id: 'watch5', area: well(-41, -27), route: ring(-32, 11, -1) },
+  { id: 'watch6', area: well(-69, -55), route: ring(-64, 12, 1) },
 ];
 const LAMPS = ['old0', 'old1', 'old2'];
 
@@ -41,7 +43,6 @@ export class BlackScript extends ChapterScript {
       case 3: return R.lab.c.dist(p) > 12 && !this.did('model') ? R.lab.c : v3(16, -16, -178);
       case 4: return R.lock.c;
       case 5: return R.lock.c;
-      case 6: return R.fork.c;
       default: return w.level.exit!.c;
     }
   }
@@ -49,7 +50,7 @@ export class BlackScript extends ChapterScript {
   aid() {
     const w = this.w; if (w.drone) return { wait: true };
     if (this.stage === 2 && w.door('pumps').mode === 'locked' && w.zone === 2) { const g = this.night.men.slice(1, 3).filter((m) => m.home && m.mode !== 'glim').length; if (!g) return null; const next = ['old1', 'old0', 'old2'].find((id) => !w.lamp(id).on); return next ? { go: w.thing('sw' + next.slice(3)).p.clone().addS(w.thing('sw' + next.slice(3)).q.fwd(), -0.4) } : null; }
-    if (this.stage === 5 && !this.did('scene')) return { wait: true };
+    if (this.stage === 5 && this.did('door') && !this.did('scene')) return { wait: true };
     return null;
   }
   jump(cp: string) {
@@ -101,7 +102,7 @@ export class BlackScript extends ChapterScript {
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
   private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('switch', t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
-  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.goal('black.goal.alone'); this.to(6); }
+  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.gear(dt); this.things(dt);

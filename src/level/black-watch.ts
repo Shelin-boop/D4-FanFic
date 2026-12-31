@@ -19,9 +19,9 @@ const inside = (b: Box, p: V3) => p.x > b.lo.x && p.x < b.hi.x && p.y > b.lo.y &
 export class Lighter {
   p: V3; v = v3(); d = v3(0, 0, -1); mode: Mode = 'round'; t = 0; notice = 0; sees = false; inCone = false; glim: Glim | null = null; dwell = 0;
   last = v3(); private i = 0; private path: V3[] = []; private pathT = 0; private warn = 0; private fireT = 1; private blindT = 0; private los = false; private n = v3(); private sway: number; private tick: number;
-  lamp: Lamp; thing: Thing;
+  lamp: Lamp; thing: Thing; eye: Thing;
   constructor(private w: World, private night: Night, public def: WatchDef, k: number) {
-    this.p = (def.post?.p ?? def.route![0]).clone(); if (def.post) this.d.copy(def.post.look).norm(); this.lamp = w.lamp(def.id); this.thing = w.thing(def.id); this.sway = k * 1.7; this.tick = k;
+    this.p = (def.post?.p ?? def.route![0]).clone(); if (def.post) this.d.copy(def.post.look).norm(); this.lamp = w.lamp(def.id); this.thing = w.thing(def.id); this.eye = w.thing(def.id + 'eye'); this.sway = k * 1.7; this.tick = k;
   }
   /** Is it where it belongs? Doors stay shut as long as their guard is there. */
   get home() { return !!this.def.post && this.p.dist(this.def.post.p) < 7; }
@@ -37,7 +37,7 @@ export class Lighter {
     if (this.mode === 'blind') { if ((this.blindT -= dt) <= 0) this.set('search'); }
     // seeing: in the cone, or anywhere in sight while something shines on the ship
     const shines = this.los && !this.inCone && (N.lit && l < N.range * 1.5), fill = D.react * 1.25 + 0.15;
-    this.notice = clamp(this.notice + (this.mode === 'blind' ? -dt : this.inCone ? dt / fill : shines && this.mode !== 'glim' ? dt / (fill * 2.6) : -dt * 0.45), 0, 1); this.sees = this.inCone && this.notice >= 1;
+    this.notice = clamp(this.notice + (this.mode === 'blind' ? -dt : this.inCone ? dt / fill : shines && this.mode !== 'glim' ? dt / (fill * (N.inBeam >= 0 ? 1.1 : 2.6)) : -dt * 0.45), 0, 1); this.sees = this.inCone && this.notice >= 1;
     if (this.mode !== 'blind') {
       if (this.notice >= 1 && this.mode !== 'chase' && !(this.glim?.flare)) { this.set('chase'); this.warn = 0; this.fireT = 0.25 + D.react; N.seen(this); }
       if (this.los && (this.inCone || shines)) { if (this.mode === 'chase' || this.notice > 0.4) this.last.copy(pl.p); if (shines && (this.mode === 'round' || this.mode === 'back') && !this.def.post && this.notice > 0.3) this.set('search'); }
@@ -102,7 +102,7 @@ export class Lighter {
     const L = this.lamp, hot = this.mode === 'chase' ? (this.warn > 0 ? 1.35 : 1) : 0, c = hot ? RED : this.notice > 0.12 ? AMBER : PALE, k = damp(hot ? 14 : 6, dt);
     for (let i = 0; i < 3; i++) L.color[i] += (c[i] - L.color[i]) * k;
     L.p.copy(this.p).addS(this.d, 0.9); L.spot!.copy(this.d); L.on = this.mode !== 'blind'; L.dim += ((hot > 1 ? 1.6 : 1) - L.dim) * k;
-    this.thing.p.copy(this.p); this.thing.q.copy(Quat.look(this.d)); this.thing.glow = L.on ? 1 : 0; this.thing.tint = L.color;
+    this.thing.p.copy(this.p); this.thing.q.copy(Quat.look(this.d)); const e = this.eye; e.p.copy(this.p).addS(this.d, 0.52); e.q.copy(this.thing.q); e.glow = L.on ? 0.9 + hot * 0.6 : 0.05; e.tint = [L.color[0], L.color[1], L.color[2]];
   }
 }
 
