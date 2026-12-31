@@ -153,31 +153,3 @@ models.foam = () => {
   for (let i = 0; i < 120; i++) { const a = r.range(0, TAU), d = Math.sqrt(r.next()) * 7.2, s = r.range(0.7, 2.3) * (1.15 - d * 0.04), z = -r.range(-1, 3.4) + d * 0.28; k.use('paint', mix([0.92, 0.95, 1], [0.6, 0.78, 0.9], r.range(0, 0.55))).ball(v3(Math.sin(a) * d, Math.cos(a) * d * 0.88, z), v3(s, s, s), 12, 8); }
   k.use('paint', [0.75, 0.86, 0.95]).at(v3(0, 0, 1.6), rx(Math.PI / 2), () => k.lathe([[9, -0.05], [0.0001, -0.05]], 24)); k.at(v3(0, 0, 1.6), rx(-Math.PI / 2), () => k.lathe([[9, 0], [0.0001, 0]], 24)); return k;
 };
-
-/* ------------------------------------------------------------ sixty-three bathrobes */
-models.robes = () => {
-  const k = kit().push(v3(0, -5, 0)), r = new Rng(63), R = 4.05, H = 2.7, hill = (d: number) => (d < R ? H * (1 - (d / R) ** 2.2) : -(d - R) * 2.2);
-  const TRIM: Rgb[] = [[0.3, 0.52, 0.5], [0.66, 0.34, 0.28], [0.62, 0.52, 0.34]], BASE: Rgb[] = [[0.95, 0.93, 0.88], [0.93, 0.9, 0.83], [0.95, 0.93, 0.88], [0.9, 0.76, 0.7], [0.76, 0.85, 0.8]];
-  // what lies further down
-  k.use('paint', [0.4, 0.37, 0.33]).lathe([[R - 0.1, -0.5], [R - 0.15, -0.12], [R * 0.8, H * 0.32], [R * 0.6, H * 0.6], [R * 0.35, H * 0.84], [R * 0.15, H * 0.93], [0.0001, H * 0.95]], 26);
-  for (let i = 0; i < 63; i++) {
-    // from the rim to the top. The last ones lie highest and are seen whole
-    const f = (i + 0.5) / 63, d = R * 1.02 * Math.sqrt(1 - f), a = i * 2.39996 + 0.4, cx = Math.sin(a) * d, cz = Math.cos(a) * d, turn = a + r.range(-0.8, 0.8) + (i % 4 === 1 ? Math.PI : 0), lift = 0.05 + r.range(0, 0.1), s = 1.18;
-    const base = BASE[(i * 7) % 5], trim = TRIM[i % 3], ux = v3(Math.cos(turn), 0, -Math.sin(turn)), uy = v3(Math.sin(turn), 0, Math.cos(turn)), ph = r.range(0, 6), deep = 0.62 + 0.38 * Math.min(1, f * 2.2);
-    // x to the side, y down to the hem, z off the hill. Lying cloth keeps its length: it moves less outwards where the hill is steep
-    const at = (x: number, y: number, z = 0) => { x *= s; y *= s; const L = Math.hypot(x, y), g = Math.abs(hill(Math.hypot(cx + (ux.x * x + uy.x * y) * 0.6, cz + (ux.z * x + uy.z * y) * 0.6)) - hill(d)), q = L > 0 ? 1 / Math.sqrt(1 + (g / Math.max(0.2, L * 0.6)) ** 2) : 1; const X0 = cx + (ux.x * x + uy.x * y) * q, Z0 = cz + (ux.z * x + uy.z * y) * q; return v3(X0, hill(Math.hypot(X0, Z0)) + lift + z + 0.035 * Math.sin(x * 9 + ph + y * 2) + 0.05 * Math.sin(y * 4 + ph * 2 + x), Z0); };
-    const lit = (c: Rgb, e: number): Rgb => { const m = deep * e; return [c[0] * m, c[1] * m, c[2] * m]; };
-    // the coat, shoulders narrow, hem wide
-    cloth(k, 8, 9, (u, v) => { const y = -0.85 + v * 2.05, w = v < 0.12 ? 0.34 + v * 1.4 : 0.5 + (v - 0.12) * 0.22; return at((u - 0.5) * 2 * w, y); }, (u, v) => lit(Math.abs(v - 0.94) < 0.03 ? trim : base, u < 0.13 || u > 0.87 || v > 0.93 ? 0.8 : 1), 0.028);
-    // sleeves with a cuff
-    for (const m of [-1, 1]) cloth(k, 6, 3, (u, v) => { const q = m > 0 ? u : 1 - u; return at(m * (0.42 + q * 0.62), -0.66 + q * (0.62 + 0.3 * Math.sin(ph + m)) + (v - 0.5) * 0.42, 0.05 + 0.05 * Math.sin(v * Math.PI)); }, (u) => { const q = m > 0 ? u : 1 - u; return lit(q > 0.66 && q < 0.84 ? trim : base, 0.95); }, 0.035);
-    // shawl collar: two soft bands that meet at the belt
-    for (const m of [-1, 1]) cloth(k, 2, 7, (u, v) => at(m * ((m > 0 ? u : 1 - u) * 0.15 + 0.02 + (1 - v) * 0.15), -0.84 + v * 0.98, 0.07 + 0.03 * Math.sin(u * Math.PI)), () => lit(mix(base, WHITE, 0.4), 1), 0.03);
-    // the dark opening above the collar, the belt and its loose end
-    cloth(k, 2, 1, (u, v) => at((u - 0.5) * 0.3, -0.84 + v * 0.14, 0.045), () => lit(trim, 0.6), 0.01);
-    cloth(k, 8, 1, (u, v) => at((u - 0.5) * 1.06, 0.2 + (v - 0.5) * 0.12, 0.05), () => lit(trim, 1), 0.02);
-    for (const m of [0.05, 0.13]) cloth(k, 1, 4, (u, v) => at(m + (u - 0.5) * 0.09 + v * 0.1 * Math.sin(ph), 0.22 + v * (0.5 + m), 0.075), () => lit(trim, 0.9), 0.012);
-    if (i === 58) for (const [x, y, q] of [[0.24, -0.12, 0.13], [0.31, 0.02, 0.06], [0.17, 0.0, 0.045]]) k.use('paint', [0.36, 0.01, 0.02]).ball(at(x, y, 0.05), v3(q, 0.035, q * 0.8), 10, 6); // jam
-  }
-  return k;
-};

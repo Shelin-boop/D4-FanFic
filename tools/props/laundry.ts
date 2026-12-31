@@ -5,7 +5,10 @@ import { RGB, Shape, curve } from './kit';
 const TAU = Math.PI * 2, ry = (a: number) => Quat.axis(0, 1, 0, a), rx = (a: number) => Quat.axis(1, 0, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 const RED: RGB = [0.62, 0.13, 0.1], CREAM: RGB = [0.95, 0.89, 0.78], WHITE: RGB = [1.1, 1.08, 1.02], TEAL: RGB = [0.12, 0.42, 0.42], MINT: RGB = [0.55, 0.82, 0.72], ROSE: RGB = [0.92, 0.62, 0.55], SUN: RGB = [0.95, 0.68, 0.22], NAVY: RGB = [0.12, 0.17, 0.32], ZINC: RGB = [0.85, 0.88, 0.92], WOOD: RGB = [0.95, 0.72, 0.5], COPPER: RGB = [0.95, 0.52, 0.32];
 const cloth = (s: Shape, f: (u: number, v: number) => V3, nu: number, nv: number, w: number, h: number) => s.grid(f, nu, nv, w, h).grid(f, nu, nv, w, h, true);
-const terry = (s: Shape, c: RGB) => s.use('fabric', c, { tile: 0.22 });
+/** terry cloth: the lightest matte surface there is */
+const terry = (s: Shape, c: RGB) => s.use('card', [Math.min(1.25, c[0] * 1.13), Math.min(1.25, c[1] * 1.13), Math.min(1.25, c[2] * 1.13)], { tile: 0.3 });
+/** bends what is finished so far, as if it lay on a hill with radius R */
+const drape = (s: Shape, R: number) => { for (let i = 0; i < s.pos.length; i += 3) { const x = s.pos[i], z = s.pos[i + 2]; s.pos[i + 1] -= (x * x + z * z) / (2 * R); s.nrm[i] += (x / R) * s.nrm[i + 1]; s.nrm[i + 2] += (z / R) * s.nrm[i + 1]; } return s; };
 
 /** Folded towel: two rounded layers, the open side shows the fold. */
 function folded(s: Shape, y: number, w: number, d: number, h: number, c: RGB, stripe: RGB | null, turn = 0) {
@@ -101,6 +104,12 @@ export const MODELS: Record<string, () => Shape> = {
   sockB() { const s = new Shape(); sock(s, 0.08, 0.036, -0.13, TEAL, SUN, rz(Math.PI / 2).mul(rx(-Math.PI / 2))); return s; },
   /** two socks that found each other */
   sockpair() { const s = new Shape(); s.use('fabric', NAVY, { tile: 0.1 }).ball(v3(0, 0.05, 0), v3(0.062, 0.05, 0.05), 14, 9); s.use('fabric', SUN, { tile: 0.1 }).torus(v3(0.045, 0.05, 0), 0.036, 0.014, 14, 7, rz(Math.PI / 2)); return s; },
+  /** loose pieces for the hills of washing: light in color, so that the level can dye them */
+  rag() { const s = new Shape(); crumple(s, new Rng(5), v3(0, 0.02, 0), 0.42, WHITE); return s; },
+  ragB() { const s = new Shape(), r = new Rng(17), k = [r.range(0, 6), r.range(0, 6)]; terry(s, WHITE); const f = (u: number, v: number) => { const x = (u - 0.5) * 2, z = (v - 0.5) * 2, e = Math.max(Math.abs(x), Math.abs(z)) ** 3; return v3(x * 0.33 + 0.05 * Math.sin(z * 3 + k[0]), 0.11 * (1 - e) * (1 + 0.6 * Math.sin(z * 4 + k[1] + x)) + 0.035 * Math.sin(x * 9 + z * 2) * (1 - e) - 0.05 * e, z * 0.6 + 0.04 * Math.sin(x * 4)); }; cloth(s, f, 8, 12, 0.66, 1.2); s.use('fabric', [0.75, 0.62, 0.55], { tile: 0.12 }); for (const v of [0.12, 0.17, 0.86]) cloth(s, (a, b) => f(a, v + b * 0.022).add(v3(0, 0.004, 0)), 8, 1, 0.66, 0.03); return s; },
+  robeFlat() { const s = new Shape(); s.at(0, 0.05, 0.5, rx(-Math.PI / 2), v3(1, 1, 0.6)); robeOn(s, WHITE, [0.42, 0.66, 0.64], 2); return drape(s.end(), 2.6); },
+  /** the same with jam on it */
+  robeJam() { const s = MODELS.robeFlat(); s.use('smooth', [0.5, 0.02, 0.04]); for (const [x, z, q] of [[0.1, -0.12, 0.05], [0.15, -0.05, 0.026], [0.07, -0.03, 0.02], [0.13, 0.03, 0.015]]) s.ball(v3(x, 0.095 - (x * x + z * z) / 5.2, z), v3(q, 0.013, q * 0.85), 12, 6); return s; },
   /** heap of washing on the floor */
   laundryheap() { const s = new Shape(), r = new Rng(31), c = [WHITE, CREAM, ROSE, WHITE, MINT, WHITE, SUN, CREAM, TEAL, WHITE, RED, WHITE]; for (let i = 0; i < 12; i++) { if (i && i % 2 === 0) s.next(); const t = i / 12, a = i * 2.4, d = 0.55 * (1 - t) ** 0.7; crumple(s, r, v3(Math.sin(a) * d, 0.1 + t * 0.36, Math.cos(a) * d * 0.85), 0.27 - t * 0.05, c[i]); } return s; },
 };
