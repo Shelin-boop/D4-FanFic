@@ -118,7 +118,7 @@ export class OrchardScript extends ChapterScript {
       const c = k.data as CrestPiece, bell = c.i > 6, s = GATE.r, side = c.i === 11 ? 0 : c.i === 12 ? 0 : c.u < 0 ? -1 : 1, x = c.u * s, y = c.v * s;
       const to = GATE.c.clone(), a = bell ? swing * (c.i === 12 ? 1.5 : 1) : 0, top = 0.55 * s, rx = Math.sin(a) * (top - y) + Math.cos(a) * x, ry = top - Math.cos(a) * (top - y) + Math.sin(a) * x;
       to.x += rx + side * apart * 9.4; to.y += ry; to.z += bell ? 0.9 : 0.3; if (!side && bell) to.y += apart * (c.i === 11 ? 4.4 : 10.9);
-      const from = crestAt(CREST.eye, c.u, c.v, c.d); k.p.copy(from).lerp(to, come); k.scale = c.s + (s - c.s) * come; k.q.copy(CREST.q).slerp(new Quat(), come); if (a) k.q.mul(Quat.axis(0, 0, 1, a)); k.glow = 0.6 * (1 - e(2, 5)) + 0.08;
+      const from = crestAt(CREST.eye, c.u, c.v, c.d); k.p.copy(from).lerp(to, come); k.scale = c.s + (s - c.s) * come; k.q.copy(CREST.q).slerp(new Quat(), come); if (a) k.q.mul(Quat.axis(0, 0, 1, a)); k.glow = 1 - 0.6 * e(3, 6);
     }
   }
   private crest(dt: number) {
@@ -132,7 +132,7 @@ export class OrchardScript extends ChapterScript {
       this.fit = near < NEAR && look > LOOK ? this.fit + dt : this.fit >= 9 ? 9 : Math.max(0, this.fit - dt * 2);
       // close to the spot the pieces help a little: they line up for the place where the ship really is
       const pull = this.fit > 0 && this.fit < 9 ? damp(5, dt) : damp(2, dt), from = this.fit > 0 && this.fit < 9 ? p : CREST.eye;
-      for (const t of this.pieces()) { const c = t.data as CrestPiece; t.p.lerp(crestAt(from, c.u, c.v, c.d), pull); t.glow += ((near < 9 ? (1 - near / 9) * 0.5 : 0) + Math.min(1, this.fit) * 0.6 - t.glow) * damp(4, dt); }
+      for (const t of this.pieces()) { const c = t.data as CrestPiece; t.p.lerp(crestAt(from, c.u, c.v, c.d), pull); t.glow += (0.05 + (near < 9 ? (1 - near / 9) * 0.35 : 0) + Math.min(1, this.fit) * 0.8 - t.glow) * damp(4, dt); }
       if (this.fit > 1) { this.open = 1e-3; w.saveCheck(); w.ev.push({ t: 'solved', p: CREST.eye.clone().addS(CREST.F, 20) }, { t: 'bell', p: CREST.eye.clone().addS(CREST.F, 20) }); }
       return;
     }

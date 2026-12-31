@@ -12,7 +12,7 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] 
 const GREEN: [Rgb, Rgb] = [[0.1, 0.27, 0.06], [0.33, 0.6, 0.16]], GOLD: [Rgb, Rgb] = [[0.55, 0.3, 0.05], [0.98, 0.78, 0.22]];
 
 /** A clipped piece of hedge: a dark core and many leaves standing out of it. */
-function hedge(k: Kit, polys: [number, number][][], h: number, size: number, tone: [Rgb, Rgb], seed: number, flowers = 0) {
+function hedge(k: Kit, polys: [number, number][][], h: number, size: number, tone: [Rgb, Rgb], seed: number, flowers = 0, spark = 0) {
   const r = new Rng(seed);
   for (const g of polys) {
     const inner = g.map(([x, y]) => [x, y] as [number, number]); k.use('paint', mix(tone[0], [0, 0, 0], 0.35)); k.plate(inner, h * 0.72);
@@ -22,13 +22,14 @@ function hedge(k: Kit, polys: [number, number][][], h: number, size: number, ton
     for (let i = 0; i < n; i++) { // even spread over the fan of triangles
       let t = r.next() * area, j = 1; for (; j < g.length - 2; j++) { const s = Math.abs((g[j][0] - g[0][0]) * (g[j + 1][1] - g[0][1]) - (g[j + 1][0] - g[0][0]) * (g[j][1] - g[0][1])) / 2; if (t < s) break; t -= s; }
       let u = r.next(), v = r.next(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const x = g[0][0] + (g[j][0] - g[0][0]) * u + (g[j + 1][0] - g[0][0]) * v, y = g[0][1] + (g[j][1] - g[0][1]) * u + (g[j + 1][1] - g[0][1]) * v;
+      if (spark && r.next() < spark) { k.use('glow', [1, 0.72, 0.3]); k.ball(v3(x, y, h * 1.05), v3(size * 0.13, size * 0.13, size * 0.13), 6, 4); }
       put(x, y, h * 0.7, v3(0, 0, 1)); if (i % 2) put(x, y, -h * 0.7, v3(0, 0, -1));
       if (flowers && r.next() < flowers) { const c = v3(x, y, h * 1.15), s = size * 0.42; for (let e = 0; e < 5; e++) { const a = (e / 5) * TAU; leaf(k, c, v3(Math.sin(a), Math.cos(a), 0.25).norm(), v3(0, 0, 1), s, [1, 0.96, 0.9]); } k.use('paint', [1, 0.72, 0.15]); k.ball(add(c, v3(0, 0, s * 0.15)), v3(s * 0.22, s * 0.22, s * 0.2), 6, 4); }
     }
     for (let i = 0; i < g.length; i++) { const a = g[i], b = g[(i + 1) % g.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = v3((b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0); for (let e = 0; e < l / (size * 0.42); e++) { const t = r.next(); put(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, r.range(-h, h) * 0.7, o); } }
   }
 }
-const crest = (c: CrestPiece) => () => { const k = new Kit(), bell = c.i > 6; hedge(k, c.polys, 0.055, 0.42 / c.s, bell ? GOLD : GREEN, 40 + c.i, bell ? 0 : 0.035); return k; };
+const crest = (c: CrestPiece) => () => { const k = new Kit(), bell = c.i > 6; hedge(k, c.polys, 0.055, 0.42 / c.s, bell ? GOLD : GREEN, 40 + c.i, bell ? 0 : 0.035, 0.06); return k; };
 
 function apple(skin: Rgb, blush: Rgb) {
   const k = new Kit(), P: [number, number][] = [[0.0001, -0.4], [0.12, -0.44], [0.28, -0.38], [0.42, -0.18], [0.48, 0.08], [0.42, 0.3], [0.26, 0.41], [0.12, 0.38], [0.0001, 0.28]];
