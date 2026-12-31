@@ -11,6 +11,7 @@ export const ZB = { hangar: 0, gallery: 1, pumps: 2, culvert: 3, mess: 4, lab: 5
 // paint of a public building from the sixties, sixty years later
 const S = {
   con: addMat('concrete', 'b7con', { tint: [2.7, 2.75, 2.8], gloss: 0.42 }),
+  wet: addMat('concrete', 'b7wet', { tint: [1.5, 1.6, 1.7], gloss: 0.86 }),
   paint: addMat('concrete', 'b7green', { tint: [1.25, 2.5, 2.1], gloss: 0.55 }),
   cream: addMat('concrete', 'b7cream', { tint: [4.3, 4.4, 3.7], gloss: 0.5 }),
   iron: addMat('dark', 'b7iron', { tint: [2.3, 2.15, 1.95] }),
@@ -93,7 +94,7 @@ function build(): LevelDef {
   };
   /** The accident counter: five drums in a case. */
   const counter = (id: string, p: V3, n: V3) => {
-    const q = Quat.axis(0, 1, 0, Math.atan2(n.x, n.z)); b.push(p, q); for (const s of [-1, 1]) { b.box(v3(0, s * 0.42, 0.24), v3(1.36, 0.1, 0.24), S.iron, { dens: 2 }); b.box(v3(s * 1.28, 0, 0.24), v3(0.08, 0.4, 0.24), S.iron, { faces: 'xXZ', dens: 2 }); } b.pop();
+    const q = Quat.axis(0, 1, 0, Math.atan2(n.x, n.z)); b.push(p, q); for (const s of [-1, 1]) { b.box(v3(0, s * 0.36, 0.34), v3(1.36, 0.17, 0.34), S.iron, { dens: 2 }); b.box(v3(s * 1.28, 0, 0.34), v3(0.08, 0.2, 0.34), S.iron, { faces: 'xXZ', dens: 2 }); } b.pop();
     for (let i = 0; i < 5; i++) things.push({ id: id + i, p: add(p, q.rot(v3((i - 2) * 0.47, 0, 0.12))), q: q.clone(), shape: { r: 0.3 }, model: 'wheel', solid: false, glow: 0.4, data: { yaw: Math.atan2(n.x, n.z) } });
   };
   const crateBox = (x: number, y: number, z: number, s: number, yaw: number, mat = M.case) => b.box(v3(x, y + s, z), v3(s, s, s), mat, { faces: 'xXzZY', q: Quat.axis(0, 1, 0, yaw) });
@@ -119,7 +120,7 @@ function build(): LevelDef {
     b.wall(v3(-W, D, E), X, Y, W * 2, F - D, null, { mat: S.con }); b.wall(v3(W, D, E), pZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(-W, D, z1), nZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(W, D, z1), nX, Y, W * 2, F - D, null, { mat: S.rust });
     b.box(v3(0, F + 0.12, E + 0.25), v3(W, 0.12, 0.3), M.hazard, { faces: 'zZY' });
     // a slipway out of the water, where Juno wakes up
-    b.quad(v3(-14, D, 22), v3(-4, D, 22), v3(-4, F + 0.02, 8), v3(-14, F + 0.02, 8), { mat: S.deck });
+    b.quad(v3(-14, D, 22), v3(-4, D, 22), v3(-4, F + 0.02, 8), v3(-14, F + 0.02, 8), { mat: S.wet, dens: 3 }); for (let i = 0; i < 9; i++) { const t = i / 9 + 0.05, z = 22 - 14 * t, y = -14 + 4.02 * t; b.box(v3(-9, y + 0.03, z), v3(4.6, 0.05, 0.09), S.iron, { faces: 'zZY', q: Quat.axis(1, 0, 0, 0.28), collide: false, dens: 1.5 }); }
     b.poly(v3(-14, 0, 0), pZ, Y, [[22, D], [8, D], [8, F]].map(([p, q]) => [p, q] as [number, number]).reverse(), { mat: S.rust }); b.poly(v3(-4, 0, 0), nZ, Y, [[-22, D], [-8, D], [-8, F]], { mat: S.rust });
     // sea gate: a round steel plate with spokes, water finds its way in
     b.push(v3(0, -3.5, z1), Quat.look(pZ));

@@ -81,11 +81,18 @@ function stationFloor(i: number) {
   return k;
 }
 
-/** Dust sheet over the Darter: draped over nose, fins and wings. */
+/** Dust sheet over the Darter. The cloth is laid over the model itself: it falls until it touches the ship or hangs free. */
 function sheet() {
-  const k = new Kit(); k.uvs = 0.45; k.use('paint', [0.5, 0.5, 0.47]); const N = 26, H = (x: number, z: number) => { const hull = 0.42 * Math.exp(-(x * x) / 0.22) * (z > -1.9 ? 1 : 0.2), wing = 0.12 * Math.exp(-((Math.abs(x) - 0.9) ** 2) / 0.5) * Math.exp(-((z - 0.4) ** 2) / 1.2), tail = 0.85 * Math.exp(-((Math.abs(x) - 0.85) ** 2) / 0.1) * Math.exp(-((z - 1.35) ** 2) / 0.16); const e = Math.max(Math.abs(x) / 2.05, Math.abs(z) / 2.5), hang = e > 0.82 ? ((e - 0.82) / 0.18) ** 1.3 * 1.5 : 0; return 0.02 + hull + wing + tail - hang + 0.035 * Math.sin(x * 9 + z * 4) * (0.3 + hang) + 0.03 * Math.sin(z * 11 - x * 3) * (0.3 + hang); };
-  const at = (i: number, j: number) => { const x = ((i / N) * 2 - 1) * 2.05, z = ((j / N) * 2 - 1) * 2.5, d = Math.max(Math.abs(x) / 2.05, Math.abs(z) / 2.5), q = d > 0.82 ? 1 - (d - 0.82) * 0.55 : 1; return v3(x * q, H(x, z), z * q); }, nm = (i: number, j: number) => { const a = at(Math.min(N, i + 1), j).sub(at(Math.max(0, i - 1), j)), b = at(i, Math.min(N, j + 1)).sub(at(i, Math.max(0, j - 1))); return b.cross(a).norm(); };
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { k.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), [nm(i, j), nm(i, j + 1), nm(i + 1, j + 1), nm(i + 1, j)]); k.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)); }
+  const N = 40, X = 2.25, Z = 2.6, W = N + 1, top = new Float32Array(W * W).fill(-1.7), c = new Float32Array(W * W).fill(1.2), ship = darter();
+  for (const b of Object.values(ship.bufs)) for (let t = 0; t < b!.idx.length; t += 3) {
+    const [A, B, C] = [0, 1, 2].map((q) => b!.idx[t + q] * 3), P = b!.pos;
+    for (let u = 0; u <= 8; u++) for (let v = 0; v + u <= 8; v++) { const w = 8 - u - v, x = (P[A] * u + P[B] * v + P[C] * w) / 8, y = (P[A + 1] * u + P[B + 1] * v + P[C + 1] * w) / 8, z = (P[A + 2] * u + P[B + 2] * v + P[C + 2] * w) / 8, i = Math.round(((x / X + 1) / 2) * N), j = Math.round(((z / Z + 1) / 2) * N); for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) { const m = i + a, n = j + e; if (m >= 0 && n >= 0 && m <= N && n <= N) top[n * W + m] = Math.max(top[n * W + m], y + 0.035); } }
+  }
+  for (let k = 0; k < 260; k++) for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { let s = 0, n = 0; for (const [a, e] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const m = i + a, q = j + e; if (m >= 0 && q >= 0 && m <= N && q <= N) { s += c[q * W + m]; n++; } } c[j * W + i] = Math.max(top[j * W + i], s / n - (n < 4 ? 0.075 : 0.012)); }
+  const at = (i: number, j: number) => { const x = ((i / N) * 2 - 1) * X, z = ((j / N) * 2 - 1) * Z, h = c[j * W + i], d = Math.max(0, -h - 0.55), q = 1 - Math.min(0.12, d * 0.1), f = Math.min(1, d); return v3(x * q + f * 0.07 * Math.sin(z * 7.1), h + 0.012 * Math.sin(x * 8 + z * 5) + 0.05 * f * Math.sin(x * 5.3 - z * 4.1), z * q + f * 0.07 * Math.sin(x * 7.7)); };
+  const nm = (i: number, j: number) => { const a = at(Math.min(N, i + 1), j).sub(at(Math.max(0, i - 1), j)), b = at(i, Math.min(N, j + 1)).sub(at(i, Math.max(0, j - 1))); return b.cross(a).norm(); };
+  const k = new Kit(); k.uvs = 0.45; k.use('cloth', [0.56, 0.55, 0.5]);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const n: [V3, V3, V3, V3] = [nm(i, j), nm(i, j + 1), nm(i + 1, j + 1), nm(i + 1, j)]; k.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), n); k.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)); }
   return k;
 }
 
@@ -111,7 +118,7 @@ function face() {
 function wheel() {
   const k = new Kit(); k.uvs = 0.6; k.use('paint', BLACK).cyl(v3(-0.19, 0, 0), v3(0.19, 0, 0), 0.42, 0.42, 30); k.use('metal', BRASS); for (const s of [-1, 1]) k.cyl(v3(s * 0.19, 0, 0), v3(s * 0.205, 0, 0), 0.44, 0.44, 30);
   const SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'], w = 0.085, h = 0.095, at: Record<string, [number, number, number, number]> = { a: [0, h, w, 0.016], g: [0, 0, w, 0.016], d: [0, -h, w, 0.016], f: [-w, h / 2, 0.018, h / 2], b: [w, h / 2, 0.018, h / 2], e: [-w, -h / 2, 0.018, h / 2], c: [w, -h / 2, 0.018, h / 2] };
-  k.use('paint', CREAM); SEG.forEach((t, i) => k.at(v3(), rx(-(i / 10) * P * 2), () => { for (const c of t) { const [x, y, hw, hh] = at[c]; k.box(v3(x, y, Math.sqrt(0.43 * 0.43 - y * y) - 0.004), v3(hw + 0.008, hh + 0.008, 0.012), 0.003); } }));
+  k.use('glow', [0.9, 0.82, 0.6]); SEG.forEach((t, i) => k.at(v3(), rx(-(i / 10) * P * 2), () => { for (const c of t) { const [x, y, hw, hh] = at[c]; k.box(v3(x, y, Math.sqrt(0.43 * 0.43 - y * y) - 0.004), v3(hw + 0.008, hh + 0.008, 0.012), 0.003); } }));
   return k;
 }
 
