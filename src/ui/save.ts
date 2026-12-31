@@ -1,0 +1,78 @@
+/** The saved game. No engine imports: the tests run this file in Node. */
+export const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'] as const;
+export type Chapter = (typeof CHAPTERS)[number];
+
+/** What is on board at a checkpoint. */
+export interface Hold { shield: number; energy: number; ammo: number; hounds: number; kites?: number; gun: string; lamp: boolean }
+export interface SavedGame {
+  chapter: Chapter; check: string; diff: number; campaign: any; hold: Hold; stats: any; time: number;
+  /** triangles the player has seen, as text */ seen: string; /** when it was saved */ at: string;
+}
+export interface Best { time: number; bill: number; hits: number; diff: number }
+export interface Said { c: Chapter; who: string; text: string; id?: string }
+interface Profile {
+  v: 1; game: SavedGame | null; /** state on entering a chapter, for playing it again later */ entry: Partial<Record<Chapter, any>>;
+  open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** seconds in flight, all games together */ flown: number;
+}
+const KEY = 'tolliver-deep-save', SAID = 900;
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], flown: 0 });
+export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
+const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
+const isChapter = (c: unknown): c is Chapter => CHAPTERS.includes(c as Chapter);
+
+export class Store {
+  p: Profile = empty(); /** false when the browser refuses to keep anything, for example in a private window */ kept = true;
+  /** a chapter played again from the key board leaves the story alone */ visit = false;
+  private seenNow: (() => string) | null = null;
+  constructor(private shelf: Shelf | null = (() => { try { return localStorage; } catch { return null; } })()) { this.load(); }
+
+  private load() { try { const t = this.shelf?.getItem(KEY); if (t) this.p = Store.read(t) ?? empty(); } catch { this.kept = false; } }
+  private write() { try { if (!this.shelf) throw 0; this.shelf.setItem(KEY, JSON.stringify(this.p)); this.kept = true; } catch { this.kept = false; } }
+
+  /** Accepts only what fits. Anything damaged falls back to a fresh start or loses the damaged part. */
+  static read(text: string): Profile | null {
+    let d: any; try { d = JSON.parse(text); } catch { return null; } if (!d || typeof d !== 'object' || d.v !== 1) return null;
+    const p = empty(), list = (x: any) => (Array.isArray(x) ? [...new Set(x.filter(isChapter))] : []), g = d.game;
+    if (g && isChapter(g.chapter) && typeof g.check === 'string' && g.campaign && g.hold && Number.isFinite(g.hold.shield)) p.game = { chapter: g.chapter, check: g.check, diff: Math.min(3, Math.max(0, Math.round(+g.diff || 0))), campaign: g.campaign, hold: g.hold, stats: g.stats ?? null, time: +g.time || 0, seen: String(g.seen ?? ''), at: String(g.at ?? '') };
+    p.open = [...new Set<Chapter>(['arrivals', ...list(d.open), ...(p.game ? [p.game.chapter] : [])])]; p.done = list(d.done); p.ended = !!d.ended; p.flown = +d.flown || 0; p.tags = Array.isArray(d.tags) ? [...new Set<string>(d.tags.filter((t: any) => typeof t === 'string'))] : [];
+    for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; }
+    if (Array.isArray(d.said)) p.said = d.said.filter((x: any) => x && isChapter(x.c) && typeof x.text === 'string').slice(-SAID); return p;
+  }
+
+  get game() { return this.p.game; }
+  isOpen(c: Chapter) { return this.p.open.includes(c); }
+  openAll() { this.p.open = [...CHAPTERS]; this.write(); }
+  /** The map tells what has been seen so far when a checkpoint is saved. */
+  watch(seen: () => string) { this.seenNow = seen; }
+
+  /** A new story. Results, stars and tags of earlier games stay. */
+  fresh() { this.p.game = null; this.p.entry = {}; this.p.said = []; this.visit = false; this.write(); }
+  /** On entering a chapter: keeps the campaign as it was at the door. */
+  enter(c: Chapter, campaign: any) { if (!this.p.open.includes(c)) this.p.open.push(c); if (!this.visit) this.p.entry[c] = plain(campaign); this.write(); }
+
+  /** At every checkpoint. `w` is the running world. */
+  check(w: any, c: Chapter, name: string) {
+    this.collect(w); if (this.visit) { this.write(); return; }
+    const p = w.player; this.p.game = { chapter: c, check: name, diff: Math.max(0, w.diffIndex ?? 1), campaign: plain(w.campaign), hold: { shield: Math.round(p.shield), energy: Math.round(p.energy), ammo: p.ammo, hounds: p.hounds, kites: p.kites, gun: p.gun, lamp: !!p.lamp }, stats: plain(w.stats), time: w.time, seen: this.seenNow?.() ?? '', at: new Date().toISOString() };
+    this.write();
+  }
+  private collect(w: any) { for (const t of w.campaign?.tags ?? []) if (!this.p.tags.includes(t)) this.p.tags.push(t); }
+
+  /** A chapter is finished. Returns true when this was the best time on this difficulty or a higher one. */
+  done(w: any, c: Chapter, bill = 0): boolean {
+    this.collect(w); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = w.diffIndex ?? 1; if (!this.p.done.includes(c)) this.p.done.push(c);
+    const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
+    const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
+  }
+  rate(c: Chapter, stars: number) { this.p.stars[c] = stars; this.write(); }
+  say(l: Said) { const s = this.p.said, last = s[s.length - 1]; if (last && last.text === l.text && last.c === l.c) return; s.push(l); if (s.length > SAID) s.splice(0, s.length - SAID); }
+
+  /* ------------------------------------------------ as a file, for another PC or as a backup */
+  text() { return JSON.stringify(this.p); }
+  take(text: string) { const p = Store.read(text); if (!p) return false; this.p = p; this.write(); return true; }
+}
+
+/** One bit per triangle, as text for the storage. */
+export function pack(bits: Uint8Array): string { const n = bits.length, b = new Uint8Array(Math.ceil(n / 8)); for (let i = 0; i < n; i++) if (bits[i]) b[i >> 3] |= 1 << (i & 7); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+export function unpack(text: string, n: number): Uint8Array { const out = new Uint8Array(n); try { const s = atob(text); if (s.length === Math.ceil(n / 8)) for (let i = 0; i < n; i++) if (s.charCodeAt(i >> 3) & (1 << (i & 7))) out[i] = 1; } catch { /* damaged: the map starts empty */ } return out; }
+export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;

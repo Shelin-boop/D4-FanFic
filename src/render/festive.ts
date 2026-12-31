@@ -31,7 +31,7 @@ export class Festive {
     for (let g = 0; g < 8; g++) { const a = ((g + 0.5) / 8) * TAU; for (let i = 1; i < 18; i++) { const t = i / 18, r = 3 + t * 21.5; add(v3(Math.sin(a) * r, 21 + t * 3 - Math.sin(t * Math.PI) * 4.5, Math.cos(a) * r), i + g); } }
     // two lines through the chute, and rows under the ceiling of the baggage hall
     const ch = level.paths.chute; for (let s = 4, i = 0; s < ch.len - 3; s += 3, i++) { const f = ch.at(s), up = v3(0, 1, 0), side = f.t.clone().cross(up).norm(), u = side.clone().cross(f.t).norm(); for (const k of [-1, 1]) add(f.p.clone().addS(side, k * 4.6).addS(u, 2.2 + Math.sin(i * 1.05) * 0.35), i + (k > 0 ? 2 : 0), 1.2); }
-    const h = level.rooms.hall; for (let r = 0; r < 5; r++) for (let i = 0; i < 26; i++) { const t = i / 25; add(v3(h.c.x - 30 + t * 60, -20.5 - Math.abs(Math.sin(t * Math.PI * 5)) * 1.8, h.c.z - 20 + r * 10), i + r, 1.3); }
+    const h = level.rooms!.hall; for (let r = 0; r < 5; r++) for (let i = 0; i < 26; i++) { const t = i / 25; add(v3(h.c.x - 30 + t * 60, -20.5 - Math.abs(Math.sin(t * Math.PI * 5)) * 1.8, h.c.z - 20 + r * 10), i + r, 1.3); }
     // a few of them really light the room
     for (let i = 7; i < this.bulbs.length; i += 13) this.lamps.push(this.bulbs[i]);
     for (let i = 0; i < 1300; i++) this.flakes.push(v3(rng.next(), rng.next(), rng.next()));
