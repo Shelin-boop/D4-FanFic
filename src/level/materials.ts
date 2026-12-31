@@ -10,6 +10,7 @@ export interface Mat {
   metal: number;
   gloss: number;
   kind?: 'opaque' | 'glass' | 'leaf' | 'sign' | 'water';
+  /** uses the pictures of another surface, multiplied by tint */ like?: string; tint?: [number, number, number];
 }
 export const MATS: Mat[] = [
   { name: 'panel', tile: 4, albedo: [0.64, 0.55, 0.45], metal: 0, gloss: 0.62 },
@@ -64,3 +65,12 @@ export const SIGNS = [
   'BELT 1',
   'BELT 2',
 ];
+/** Signs share one picture with a fixed number of rows: the common ones first, then those of the chapter. */
+export const SIGN_ROWS = 40;
+
+/** Own color or glow for a chapter: the pictures of `like`, multiplied by `tint` (linear). Returns the number of the surface. Call it at the top of the chapter's file. */
+export function addMat(like: MatName, name: string, o: Partial<Mat> & { tint?: [number, number, number] } = {}) {
+  const had = MATS.findIndex((m) => m.name === name); if (had >= 0) return had;
+  const d = MATS[M[like]], t = o.tint ?? [1, 1, 1];
+  MATS.push({ ...d, albedo: [d.albedo[0] * t[0], d.albedo[1] * t[1], d.albedo[2] * t[2]], ...o, name, like: d.like ?? d.name }); return MATS.length - 1;
+}

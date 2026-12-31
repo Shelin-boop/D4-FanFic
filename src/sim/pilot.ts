@@ -12,23 +12,24 @@ export class Pilot {
     this.t -= dt; this.st -= dt;
     const foes = w.enemies.filter((e) => e.hp > 0 && e.p.dist(p.p) < 75 && w.bvh.clear(p.p, e.p)).sort((a, b) => a.p.dist(p.p) - b.p.dist(p.p));
     const foe = foes[0];
-    const stage = w.script.stage;
+    const aid = foe ? null : w.script.aid(); if (w.asking) w.answer(0);
     if (this.t <= 0) {
       this.t = 0.4; const g = w.script.target();
       if (g) { const a = w.nav.nearest(p.p, w.bvh), b = w.nav.nearest(g), n = w.nav.path(a, b, 1.6, (d) => w.myPass(d)); this.path = n ? n.map((k) => w.nav.p[k]) : []; if (n && w.bvh.clear(w.nav.p[b], g)) this.path.push(g); }
     }
     let want: V3 | null = null, go = v3();
     if (this.path.length) { let k = 0; while (k < this.path.length - 1 && k < 9 && w.bvh.clear(p.p, this.path[k + 1])) k++; const q = this.path[k]; go = sub(q, p.p); want = go.clone(); }
-    if (stage === 3 && !foe) {
-      // solve the puzzle the way a player would: look at the first wrong mirror and shoot it
-      const m = w.mirrors.find((x) => x.turn !== x.solution);
-      if (m && w.bvh.clear(p.p, m.c)) { want = sub(m.c, p.p); if (want.len() < 14) go.set(0, 0, 0); const f = p.q.fwd(); if (f.dot(want.clone().norm()) > 0.998 && m.n.dist(m.normals[m.turn]) < 0.02 && p.cool < -0.35) { i.fire = true; } } else if (!m) go.set(0, 0, 0);
+    if (aid) {
+      // puzzles the way a player would do them: look at the right thing, then shoot it or fly there
+      if (aid.shoot && w.bvh.clear(p.p, aid.shoot)) { want = sub(aid.shoot, p.p); if (want.len() < 14) go.set(0, 0, 0); const f = p.q.fwd(); if (!aid.wait && f.dot(want.clone().norm()) > 0.998 && p.cool < -0.35) i.fire = true; }
+      else if (aid.go && w.bvh.clear(p.p, aid.go)) { go = sub(aid.go, p.p); want = go.clone(); }
+      else if (aid.wait && !aid.shoot) go.set(0, 0, 0);
     }
     if (foe) {
       const l = foe.p.dist(p.p), s = p.gun === 'gauss' ? 440 : 150; want = sub(foe.p, p.p).addS(foe.v, l / s);
       const f = p.q.fwd(), c = f.dot(want.clone().norm());
       if (this.st <= 0) { this.st = w.rng.range(0.5, 1.4); w.rng.dir(this.strafe); }
-      if (stage !== 2) { go.norm().mul(l > 22 ? 0.7 : l < 10 ? -0.8 : 0.1).addS(this.strafe, 0.9); if (l > 25) go.addS(want.clone().norm(), 0.5); }
+      if (!w.inCurrent) { go.norm().mul(l > 22 ? 0.7 : l < 10 ? -0.8 : 0.1).addS(this.strafe, 0.9); if (l > 25) go.addS(want.clone().norm(), 0.5); }
       i.fire = c > 0.985; i.fire2 = c > 0.97 && p.lock !== null && w.rng.next() < 0.02; p.gun = p.ammo > 0 ? 'gauss' : 'cutter';
     }
     // unstick

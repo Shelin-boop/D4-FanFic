@@ -1,25 +1,52 @@
 import { Bvh } from '../core/bvh';
 import { Obb, Quat, Rng, V3, clamp, cross, damp, raySphere, sub, v3 } from '../core/math';
-import type { LevelDef, MirrorDef, PickupKind } from '../level/types';
+import type { Chapter, ChapterScript } from '../level/chapter';
+import type { EmitterDef, EnemyKind, LampDef, LevelDef, MirrorDef, PickupKind, RGB, ShipKind, SpawnDef, ThingDef, WaterDef } from '../level/types';
 import type { Nav } from '../level/nav';
+import { GOALS } from '../story';
+import { Campaign } from './campaign';
 import { DIFFS, Difficulty, ENEMIES, FLIGHT, Flight, GUNS, SHOTS, ShotKind, pace } from './config';
-import type { Ev } from './events';
+import type { Ev, FxKind, Place, Speaker } from './events';
 import { Enemy, Squad } from './enemy';
-import { Script } from './script';
 
 export interface Input {
   /** -1..1 */
   fwd: number; side: number; lift: number; yaw: number; pitch: number; roll: number;
   boost: boolean; fire: boolean; fire2: boolean;
+  /** tow line, and the other missile (Kite) */ tow: boolean; alt: boolean;
 }
-export const noInput = (): Input => ({ fwd: 0, side: 0, lift: 0, yaw: 0, pitch: 0, roll: 0, boost: false, fire: false, fire2: false });
+export const noInput = (): Input => ({ fwd: 0, side: 0, lift: 0, yaw: 0, pitch: 0, roll: 0, boost: false, fire: false, fire2: false, tow: false, alt: false });
 
 export interface Shot { kind: ShotKind; p: V3; d: V3; speed: number; life: number; mine: boolean; dmg: number; target: Enemy | null; stuck: boolean; id: number; owner: Enemy | null; seen: boolean }
 export interface Pickup { kind: PickupKind; p: V3; v: V3; taken: boolean; home: V3; dropped: boolean; age: number }
-export interface Door { id: string; c: V3; q: Quat; hw: number; hh: number; mode: 'staff' | 'locked' | 'auto'; open: number; want: boolean; boxes: [Obb, Obb]; idx: number }
+export interface Door { id: string; name: string; inside?: number; logged: boolean; c: V3; q: Quat; hw: number; hh: number; mode: 'staff' | 'locked' | 'auto'; open: number; want: boolean; boxes: [Obb, Obb]; idx: number }
 export interface Obstacle { kind: 'bar' | 'gate' | 'lift'; box: Obb[]; c: V3; q: Quat; h: V3; speed: number; phase: number; r: V3; u: V3; t: V3 }
 export interface Crate { box: Obb; hp: number; drop: PickupKind; dead: boolean }
 export interface Mirror extends MirrorDef { i: number; n: V3; turn: number; locked: boolean }
+
+/** Switches, valves, floating pieces: everything that is neither wall nor furniture. Move p and q, the picture follows. */
+export class Thing {
+  id: string; p: V3; q: Quat; shape: { r: number } | { h: V3 }; solid: boolean; hp: number; max: number; model?: string; scale: number; tint?: RGB; glow: number; visible: boolean; data: any; box: Obb | null;
+  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint; this.glow = d.glow ?? 0; this.visible = d.visible ?? true; this.data = d.data ?? {}; this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
+  get reach() { return 'r' in this.shape ? this.shape.r : this.shape.h.len(); }
+  /** Keeps the box where the thing is, also when a script replaced p or q. */
+  sync() { if (this.box) { this.box.c = this.p; this.box.q = this.q; } }
+  /** distance along a ray, or something >= max */
+  ray(o: V3, d: V3, max: number, r: number, n: V3) {
+    if (this.box) return this.box.ray(o, d, max, r, n);
+    const t = raySphere(o, d, this.p, (this.shape as { r: number }).r + r, max); if (t < max) n.copy(o).addS(d, t).sub(this.p).norm(); return t;
+  }
+  /** How deep a ball is inside, direction out in n. Zero or less when it does not touch. */
+  touch(p: V3, r: number, n: V3) {
+    if (this.box) return this.box.sphere(p, r, n);
+    n.copy(p).sub(this.p); const l = n.len(); n.mul(1 / (l || 1)); return (this.shape as { r: number }).r + r - l;
+  }
+}
+export interface Lamp extends LampDef { on: boolean; /** current brightness 0..1, eases towards on */ k: number; /** factor for scripts */ dim: number }
+export interface Emitter extends EmitterDef { on: boolean }
+export interface Water extends WaterDef { /** where the surface is going, and how fast in m/s */ to: number; speed: number; /** speed it has right now */ v: number }
+/** Something the player steers instead of the ship: the ship waits and cannot be hurt. */
+export interface Drone { p: V3; q: Quat; v?: V3; /** view angle */ fov?: number; label?: string }
 
 export class Player {
   p = v3(); q = new Quat(); v = v3(); push = v3(); av = v3();
@@ -32,44 +59,88 @@ export class Player {
 export class World {
   player = new Player(); enemies: Enemy[] = []; shots: Shot[] = []; pickups: Pickup[] = []; doors: Door[] = []; obstacles: Obstacle[] = []; crates: Crate[] = [];
   mirrors: Mirror[] = []; beam: V3[] = []; beamHit = false; solveT = 0; solved = false; beamTint = 0;
-  ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; script: Script;
-  diff: Difficulty; flight: Flight;
+  ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; script: ChapterScript;
+  diff: Difficulty; flight: Flight; campaign: Campaign; ship: ShipKind;
+  things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
+  /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
+  /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
+  /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
+  goalId = ''; goalText = ''; /** carried by a current right now */ inCurrent = false;
+  private thingAt = new Map<string, Thing>();
   zone = 0; crumbs: V3[] = []; crumbT = 0;
   stats = { kills: {} as Record<string, number>, shots: 0, hits: 0, deaths: 0, taken: 0, crates: 0, gauss: 0, hounds: 0, bumps: 0, chute: 0, start: 0, end: 0, bell: 0 };
   check = { p: v3(), q: new Quat() };
   done = false; private shotId = 1; private tick = 0; private boostSeen = new Set<number>();
   private n = v3(); private a = v3(); private b = v3();
 
-  constructor(public level: LevelDef, public bvh: Bvh, public nav: Nav, public triZone: ArrayLike<number>, diff = 1, seed = 7, flight: Flight = FLIGHT) {
-    this.rng = new Rng(seed); this.diff = DIFFS[diff]; this.flight = flight;
-    const L = level;
-    this.player.p.copy(L.start.p); this.player.q.copy(L.start.q); this.saveCheck();
-    L.doors.forEach((d, idx) => this.doors.push({ ...d, open: 0, want: false, idx, boxes: [new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q), new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q)] }));
-    for (const o of L.obstacles) {
+  constructor(public chapter: Chapter, public level: LevelDef, public bvh: Bvh, public nav: Nav, public triZone: ArrayLike<number>, diff = 1, seed = 7, flight: Flight = FLIGHT, campaign = new Campaign()) {
+    this.rng = new Rng(seed); this.diff = DIFFS[diff]; this.flight = flight; this.campaign = campaign;
+    const L = level; this.ship = L.ship ?? 'tern';
+    this.player.p.copy(L.start.p); this.player.q.copy(L.start.q); this.check.p.copy(L.start.p); this.check.q.copy(L.start.q);
+    const c0 = campaign.carry; if (c0) { this.player.ammo = Math.max(c0.ammo, this.player.ammo); this.player.hounds = Math.max(c0.hounds, this.player.hounds); }
+    this.dim = L.zones.map(() => ({ v: 1, to: 1, rate: 1 }));
+    for (const t of L.things ?? []) this.addThing(t);
+    for (const l of L.lamps ?? []) this.lamps.push({ ...l, on: l.on ?? true, k: l.on === false ? 0 : 1, dim: 1 });
+    for (const e of L.emitters ?? []) this.emitters.push({ ...e, on: e.on ?? true });
+    for (const a of L.waters ?? []) this.waters.push({ ...a, to: a.y, speed: 0.1, v: 0 });
+    (L.doors ?? []).forEach((d, idx) => this.doors.push({ ...d, name: d.name ?? d.id, logged: false, open: 0, want: false, idx, boxes: [new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q), new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q)] }));
+    for (const o of L.obstacles ?? []) {
       const path = L.paths[o.path], a = path.at(o.s * path.len), q = Quat.look(a.t), n = o.kind === 'gate' ? 2 : 1;
       this.obstacles.push({ kind: o.kind, c: a.p, q, h: o.h, speed: o.speed, phase: o.phase ?? 0, r: q.right(), u: q.up(), t: a.t, box: Array.from({ length: n }, () => new Obb(a.p.clone(), o.h.clone(), q.clone())) });
     }
-    for (const c of L.crates) this.crates.push({ box: new Obb(c.c.clone(), c.h.clone(), c.q), hp: 24, drop: c.drop, dead: false });
-    for (const p of L.pickups) this.drop(p.kind, p.p, false);
-    L.puzzle.mirrors.forEach((m, i) => this.mirrors.push({ ...m, i, n: m.normals[m.start].clone(), turn: m.start, locked: false }));
-    this.squad = new Squad(this); this.script = new Script(this);
+    for (const c of L.crates ?? []) this.crates.push({ box: new Obb(c.c.clone(), c.h.clone(), c.q), hp: 24, drop: c.drop, dead: false });
+    for (const p of L.pickups ?? []) this.drop(p.kind, p.p, false);
+    L.puzzle?.mirrors.forEach((m, i) => this.mirrors.push({ ...m, i, n: m.normals[m.start].clone(), turn: m.start, locked: false }));
+    this.squad = new Squad(this); this.script = chapter.script(this);
     this.placeDoors(0); this.moveObstacles(0); this.trace();
   }
 
-  say(who: 'biscuit' | 'concierge' | 'juno', text: string) { this.ev.push({ t: 'say', who, text }); }
-  saveCheck() { this.check.p.copy(this.player.p); this.check.q.copy(this.player.q); }
+  /* -------------------------------------------------- what scripts use */
+  /** Speaks a beat: laundry.robes stands for laundry.robes.1, .2 ... A set picks one of its versions. */
+  say(id: string, place?: Place) { this.ev.push({ t: 'say', id, place }); }
+  mute(who: Speaker, on = true) { if (on) this.muted.add(who); else this.muted.delete(who); }
+  goal(id: string) { if (this.goalId === id) return; this.goalId = id; this.goalText = GOALS[id] ?? id; this.ev.push({ t: 'goal', id, text: this.goalText }); }
+  /** Three answers from the story file. The game stands still until one is chosen. */
+  ask(id: string, done: (i: number) => void) { this.asking = { id, done }; this.ev.push({ t: 'ask', id }); }
+  answer(i: number) { const a = this.asking; if (!a) return; this.asking = null; this.campaign.choices[a.id] = i; a.done(i); }
+  scene(id: string) { this.ev.push({ t: 'scene', id }); }
+  /** Place to come back to after losing the ship. With a name it is also a saved game. */
+  saveCheck(name?: string) { this.check.p.copy(this.player.p); this.check.q.copy(this.player.q); if (name) { this.checkName = name; this.ev.push({ t: 'check', name }); } }
+  checkName = '';
+  addThing(d: ThingDef) { const t = new Thing(d); this.things.push(t); this.thingAt.set(t.id, t); return t; }
+  thing(id: string) { const t = this.thingAt.get(id); if (!t) throw new Error('no thing ' + id); return t; }
+  touching(t: Thing, reach = 0.5) { t.sync(); return this.player.alive && t.touch(this.player.p, this.flight.radius + reach, this.n) > 0; }
+  lamp(id: string) { const l = this.lamps.find((x) => x.id === id); if (!l) throw new Error('no lamp ' + id); return l; }
+  emitter(id: string) { const l = this.emitters.find((x) => x.id === id); if (!l) throw new Error('no emitter ' + id); return l; }
+  water(id: string) { const l = this.waters.find((x) => x.id === id); if (!l) throw new Error('no water ' + id); return l; }
+  /** Meters under water, 0 when dry. */
+  depth(p: V3) { let d = 0; for (const a of this.waters) if (p.y < a.y && Math.abs(p.x - a.box.c.x) < a.box.h.x && Math.abs(p.z - a.box.c.z) < a.box.h.z) d = Math.max(d, a.y - p.y); return d; }
+  /** Dims the baked light of a room to 0..1 within some seconds. */
+  power(zone: number, to: number, seconds = 1) { const d = this.dim[zone]; d.to = to; d.rate = Math.abs(to - d.v) / Math.max(0.02, seconds); }
+  sunlight(to: number, seconds = 1) { this.sun.to = to; this.sun.rate = Math.abs(to - this.sun.v) / Math.max(0.02, seconds); }
+  fx(kind: FxKind, p: V3, o: { d?: V3; size?: number } = {}) { this.ev.push({ t: 'fx', kind, p: p.clone(), d: (o.d ?? v3(0, 1, 0)).clone(), size: o.size ?? 1 }); }
+  shake(v: number) { this.ev.push({ t: 'shake', v }); }
+  use(what: string, p: V3) { this.ev.push({ t: 'use', what, p: p.clone() }); }
+  /** The chapter is done. */
+  finish() {
+    if (this.done) return; this.done = true; this.stats.end = this.time; const c = this.campaign, p = this.player;
+    c.time += this.time; c.carry = { ammo: p.ammo, hounds: p.hounds, shield: p.shield }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
+  }
+  /** Real time for the door log. The game sets it, tests leave it at 0. */
+  clock: () => number = () => 0;
+
   drop(kind: PickupKind, p: V3, dropped = true) { this.pickups.push({ kind, p: p.clone(), v: dropped ? this.rng.dir().mul(5) : v3(), taken: false, home: p.clone(), dropped, age: 0 }); }
   door(id: string) { return this.doors.find((d) => d.id === id)!; }
   doorPass(i: number) { const d = this.doors[i]; return d.mode !== 'locked' || d.open > 0.5; }
   /** Doors the player can use: staff doors stay shut for guests at first. */
-  myPass(i: number) { const d = this.doors[i]; return d.open > 0.5 || d.want || d.mode === 'auto' || (d.mode === 'staff' && (this.script.staffPass || (this.zone === 4 && d.id === 'staffA'))); }
-  spawn(kind: 'porter' | 'gardener' | 'head', p: V3, group: string, alert = false) { const e = new Enemy(this, kind, p, group); if (alert) e.hear(this.player.p, 0.3); this.enemies.push(e); this.ev.push({ t: 'spawn', p: p.clone() }); return e; }
-  spawnGroup(g: string, alert = false) { for (const e of this.level.groups[g]) this.spawn(e.kind, e.p, g, alert); }
+  myPass(i: number) { const d = this.doors[i]; return d.open > 0.5 || d.want || d.mode === 'auto' || (d.mode === 'staff' && (this.script.staffPass || (d.inside !== undefined && this.zone === d.inside))); }
+  spawn(kind: EnemyKind, p: V3, group: string, alert = false, spec?: SpawnDef) { const e = new Enemy(this, kind, p, group, spec); if (alert) e.hear(this.player.p, 0.3); this.enemies.push(e); this.ev.push({ t: 'spawn', p: p.clone() }); return e; }
+  spawnGroup(g: string, alert = false) { for (const e of this.level.groups?.[g] ?? []) this.spawn(e.kind, e.p, g, alert, e); }
   alive(...groups: string[]) { let n = 0; for (const e of this.enemies) if (e.hp > 0 && (!groups.length || groups.includes(e.group))) n++; return n; }
 
   /** Applied once per rendered frame, before the physics: mouse movement turns the view in the same frame. */
   look(yaw: number, pitch: number, roll: number) {
-    const p = this.player; if (!p.alive) return;
+    const p = this.drone ?? this.player; if (!this.player.alive) return;
     if (yaw) p.q.mul(Quat.axis(0, 1, 0, -yaw)); if (pitch) p.q.mul(Quat.axis(1, 0, 0, -pitch)); if (roll) p.q.mul(Quat.axis(0, 0, 1, -roll));
     p.q.norm();
   }
@@ -79,7 +150,7 @@ export class World {
     const p = this.player, f = this.flight, k = damp(f.turnResponse, dt); if (!p.alive) return;
     p.av.x += (i.pitch * f.turnRate - p.av.x) * k; p.av.y += (i.yaw * f.turnRate - p.av.y) * k; p.av.z += (i.roll * f.rollRate - p.av.z) * k;
     this.look(p.av.y * dt, p.av.x * dt, p.av.z * dt);
-    if (level && !i.roll) {
+    if (level && !i.roll && !this.drone) {
       const r = p.q.right(this.a), u = p.q.up(this.b);
       if (Math.abs(p.q.fwd(this.n).y) < 0.8) this.look(0, 0, clamp(Math.atan2(r.y, u.y), -1, 1) * damp(1.4, dt));
     }
@@ -87,20 +158,29 @@ export class World {
 
   /** One fixed physics step. */
   step(dt: number, i: Input) {
+    if (this.asking) return;
     this.time += dt; this.tick++;
     const p = this.player;
-    this.placeDoors(dt); this.moveObstacles(dt);
-    if (p.alive) this.movePlayer(dt, i); else if ((p.deadT -= dt) <= 0) this.respawn();
-    if (p.alive) this.weapons(dt, i);
+    this.placeDoors(dt); this.moveObstacles(dt); this.surroundings(dt);
+    if (this.drone) { p.inv = Math.max(p.inv, 1); p.v.mul(1 - damp(4, dt)); p.push.mul(1 - damp(4, dt)); this.script.drive(dt, i); }
+    else { if (p.alive) { this.movePlayer(dt, i); if (this.tow) { if (i.tow && !this.towHeld) this.tow.toggle(); this.towHeld = i.tow; this.tow.step(dt); } } else if ((p.deadT -= dt) <= 0) this.respawn(); if (p.alive) this.weapons(dt, i); }
     this.squad.step(dt);
     for (const e of this.enemies) e.step(dt);
     this.moveShots(dt); this.movePickups(dt); this.puzzle(dt);
     if (this.tick % 12 === 0) { this.findZone(); this.findLock(); this.enemies = this.enemies.filter((e) => e.hp > 0 || e.goneT > 0); }
     if (this.crumbT > 0) this.crumbT -= dt;
-    this.script.step(dt);
+    this.script.tick(dt);
   }
 
-  private findZone() { const b = this.bvh, p = this.player.p; if (b.ray(p.x, p.y, p.z, 0, -1, 0, 100)) this.zone = this.triZone[b.hitTri]; }
+  private findZone() { const p = (this.drone ?? this.player).p, b = this.bvh; this.zone = b.ray(p.x, p.y, p.z, 0, -1, 0, 25) && !b.hitBack ? this.triZone[b.hitTri] : this.nav.zone[this.nav.nearest(p, b)] ?? this.zone; }
+
+  /** Lamps, water and the light of the rooms ease towards what the script wants. */
+  private surroundings(dt: number) {
+    for (const l of this.lamps) { const to = l.on ? 1 : 0; if (l.k !== to) l.k = clamp(l.k + Math.sign(to - l.k) * dt * 6, 0, 1); }
+    for (const a of this.waters) { const d = a.to - a.y, m = a.speed * dt; a.v = Math.abs(d) <= m ? d / dt : Math.sign(d) * a.speed; a.y = Math.abs(d) <= m ? a.to : a.y + Math.sign(d) * m; }
+    const ease = (d: { v: number; to: number; rate: number }) => { if (d.v !== d.to) { const m = d.rate * dt; d.v = Math.abs(d.to - d.v) <= m ? d.to : d.v + Math.sign(d.to - d.v) * m; } };
+    for (const d of this.dim) ease(d); ease(this.sun); for (const t of this.things) t.sync();
+  }
 
   private movePlayer(dt: number, i: Input) {
     const p = this.player, f = this.flight, w = this.a.set(i.side, i.lift, -i.fwd), l = w.len(); if (l > 1) w.mul(1 / l);
@@ -110,12 +190,12 @@ export class World {
     w.x *= f.strafe * m; w.y *= f.strafe * m; w.z *= f.speed * m;
     const want = p.q.rot(w, this.b), k = damp(l > 0.05 ? f.accel : f.coast, dt);
     p.v.lerp(want, k);
-    // luggage chute: the belt carries the ship along the curve
-    const ch = this.level.paths.chute, zc = this.level.zones[this.zone]?.name === 'Luggage Express';
-    let mag = p.push.len();
-    if (zc) { const c = ch.closest(p.p); if (c.d < 7) { mag = Math.max(mag * (1 - damp(0.55, dt)), 9); p.push.copy(c.t).mul(mag); } } else if (mag > 0.01) p.push.mul(1 - damp(1.8, dt));
+    // currents, for example the luggage chute: they carry the ship along a curve
+    let mag = p.push.len(); this.inCurrent = false; let here = false;
+    for (const cu of this.level.currents ?? []) { if (cu.zone !== undefined && cu.zone !== this.zone) continue; if (cu.zone !== undefined) here = true; const c = this.level.paths[cu.path].closest(p.p); if (c.d < cu.r) { mag = Math.max(mag * (1 - damp(0.55, dt)), cu.speed); p.push.copy(c.t).mul(mag); this.inCurrent = true; break; } }
+    if (!this.inCurrent && !here && mag > 0.01) p.push.mul(1 - damp(1.8, dt));
     p.p.addS(p.v, dt).addS(p.push, dt);
-    const boosts = this.level.boosts;
+    const boosts = this.level.boosts ?? [];
     for (let k2 = 0; k2 < boosts.length; k2++) {
       const b = boosts[k2], d = sub(p.p, b.c), ax = d.dot(b.d);
       if (Math.abs(ax) < 1.2 && d.addS(b.d, -ax).len() < b.r) { if (!this.boostSeen.has(k2)) { this.boostSeen.add(k2); p.push.copy(b.d).mul(Math.min(44, Math.max(mag, 12) + 17)); this.ev.push({ t: 'ring', p: b.c }); } } else if (d.len2() > 400) this.boostSeen.delete(k2);
@@ -127,6 +207,7 @@ export class World {
     for (const d of this.doors) if (d.open < 0.97 && d.c.dist(p.p) < 12) for (const b of d.boxes) { const e = b.sphere(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); this.contact(n, 0.5, false); } }
     for (const c of this.crates) if (!c.dead && c.box.c.dist(p.p) < 6) { const e = c.box.sphere(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); if (p.boosting && p.v.len() > f.speed * f.boost * 0.7) this.hitCrate(c, 99); this.contact(n, 0.5, false); } }
     for (const m of this.mirrors) { const d = sub(p.p, m.c), l2 = d.len(); if (l2 < 2.7) { p.p.addS(d, (2.7 - l2) / (l2 || 1)); this.contact(d.norm(), 0.5, false); } }
+    for (const t of this.things) if (t.solid && t.visible && t.p.dist(p.p) < t.reach + f.radius) { const e = t.touch(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); this.contact(n, 0.5, false); } }
     for (const e of this.enemies) if (e.hp > 0) { const d = sub(p.p, e.p), l2 = d.len(), r = e.def.r + f.radius; if (l2 < r) { d.mul(1 / (l2 || 1)); p.p.addS(d, (r - l2) * 0.6); e.p.addS(d, -(r - l2) * 0.4); const rel = -(p.v.dot(d) - e.v.dot(d)); if (rel > 8) { this.hurt(rel * 0.18, sub(e.p, p.p)); e.damage(rel * 1.2, this.player.p, false); } e.v.addS(d, -Math.max(0, rel) * 0.6); this.contact(d, 0.4, false); } }
     p.inv = Math.max(0, p.inv - dt); p.recoil *= 1 - damp(14, dt);
     if (this.diff.regen && p.shield < 60) p.shield = Math.min(60, p.shield + this.diff.regen * dt);
@@ -144,7 +225,7 @@ export class World {
   }
 
   hurt(dmg: number, from: V3, soft = false) {
-    const p = this.player; if (!p.alive || this.done) return;
+    const p = this.player; if (!p.alive || this.done || this.drone) return;
     if (soft) { if (p.inv > 0) return; p.inv = 0.35; }
     p.shield -= dmg; this.stats.taken += dmg;
     this.ev.push({ t: 'hurt', p: p.p.clone(), d: from.clone().norm(), dmg });
@@ -166,6 +247,7 @@ export class World {
   aim(from: V3, dir: V3, max = 260) {
     let t = this.bvh.cast(from, dir, max) ? this.bvh.hitT : max;
     for (const e of this.enemies) if (e.hp > 0) t = Math.min(t, raySphere(from, dir, e.p, e.def.r, max));
+    for (const k of this.things) if (k.visible) t = Math.min(t, k.ray(from, dir, t, 0, this.n));
     return Math.max(t, 6);
   }
   camOff = v3();
@@ -182,7 +264,7 @@ export class World {
         p.cool = Math.max(g.interval, p.cool + g.interval);
         const hit = from.clone().addS(f, this.aim(from, f));
         const shoot = (s: number, kind: ShotKind, y: number) => { const o = p.p.clone().addS(r, s).addS(u, y).addS(f, 0.9); this.fire(kind, o, sub(hit, o).norm(), true); };
-        if (p.gun === 'cutter') { p.energy -= g.energy!; shoot(0.95, 'cutter', -0.35); shoot(-0.95, 'cutter', -0.35); p.recoil = 0.25; this.stats.shots += 2; } else { p.ammo--; this.stats.gauss++; this.stats.shots++; p.side = -p.side; shoot(0.62 * p.side, 'gauss', -0.55); p.recoil = 1; }
+        const used = this.campaign.used; used[p.gun] = (used[p.gun] ?? 0) + g.interval; if (p.gun === 'cutter') { p.energy -= g.energy!; shoot(0.95, 'cutter', -0.35); shoot(-0.95, 'cutter', -0.35); p.recoil = 0.25; this.stats.shots += 2; } else { p.ammo--; this.stats.gauss++; this.stats.shots++; p.side = -p.side; shoot(0.62 * p.side, 'gauss', -0.55); p.recoil = 1; }
       }
     }
     if (i.fire2 && p.cool2 <= 0) {
@@ -226,6 +308,7 @@ export class World {
       for (const d of this.doors) if (d.open < 0.97 && d.c.dist(s.p) < 9 + step) for (const b of d.boxes) { const q = b.ray(s.p, s.d, t, 0, n2); if (q < t) { t = q; n.copy(n2); hit = () => this.impact(s, 'wall', n); } }
       for (const o of this.obstacles) if (o.c.dist(s.p) < 9 + step) for (const b of o.box) { const q = b.ray(s.p, s.d, t, 0, n2); if (q < t) { t = q; n.copy(n2); hit = () => this.impact(s, 'thing', n); } }
       for (const c of this.crates) if (!c.dead && c.box.c.dist(s.p) < 4 + step) { const q = c.box.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); hit = () => { this.impact(s, 'thing', n); if (s.mine) this.hitCrate(c, s.dmg); }; } }
+      for (const k of this.things) if (k.visible && (s.mine || k.solid) && k.p.dist(s.p) < k.reach + 1 + step) { const q = k.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); hit = () => { this.impact(s, 'thing', n); this.hitThing(k, s); }; } }
       if (s.mine) {
         for (const m of this.mirrors) { const q = raySphere(s.p, s.d, m.c, 1.75, t); if (q < t) { t = q; hit = () => { this.impact(s, 'mirror', n); if (s.kind !== 'flare') this.turnMirror(m); }; } }
         for (const e of this.enemies) if (e.hp > 0) {
@@ -233,7 +316,6 @@ export class World {
           for (const c of e.cases) if (c.hp > 0) { const q = c.box.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); hit = () => { this.impact(s, 'case', n); this.stats.hits++; e.hitCase(c, s.dmg * (s.kind === 'gauss' ? 1.5 : 1)); }; } }
           const q = raySphere(s.p, s.d, e.p, e.def.r + def.r, t); if (q < t) { t = q; n.copy(s.p).addS(s.d, q).sub(e.p).norm(); hit = () => { this.impact(s, 'machine', n); this.stats.hits++; e.damage(s.dmg, this.player.p, true); }; }
         }
-        const bell = this.a.set(17.5, -10.6, 10.1), qb = raySphere(s.p, s.d, bell, 1.3, t); if (qb < t) { t = qb; hit = () => { this.impact(s, 'thing', n); this.ev.push({ t: 'bell', p: v3(17.5, -10.6, 10.1) }); this.stats.bell++; }; }
       } else if (pl.alive) {
         const q = raySphere(s.p, s.d, pl.p, this.flight.radius * 0.92 + def.r, t); if (q < t) { t = q; hit = () => { this.impact(s, 'ship', n); if (pl.inv < 1) this.hurt(s.dmg, sub(s.p, pl.p).addS(s.d, -4)); }; }
       }
@@ -263,6 +345,11 @@ export class World {
     if (c.hp <= 0) { c.dead = true; this.stats.crates++; this.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.9, kind: 'crate' }); this.drop(c.drop, c.box.c); if (this.rng.next() < 0.5) this.drop('ammo', c.box.c); }
   }
 
+  private hitThing(k: Thing, s: Shot) {
+    if (s.mine && k.hp !== Infinity && k.hp > 0) { k.hp = Math.max(0, k.hp - s.dmg); if (k.hp === 0) this.ev.push({ t: 'boom', p: k.p.clone(), size: Math.min(2.5, 0.5 + k.reach * 0.5), kind: 'crate' }); }
+    this.script.hit(k, s);
+  }
+
   private movePickups(dt: number) {
     const p = this.player;
     for (const k of this.pickups) {
@@ -289,6 +376,7 @@ export class World {
         if (this.player.p.dist(d.c) < r && this.myPass(d.idx)) want = true; // staff doors always open from the inside: nobody gets locked in
         for (const e of this.enemies) if (e.hp > 0 && e.p.dist(d.c) < 9) { want = true; break; }
       }
+      if (d.mode !== 'locked' && want && this.player.p.dist(d.c) < 11 && this.myPass(d.idx)) { if (!d.logged) { d.logged = true; this.campaign.doors.push({ chapter: this.chapter.id, id: d.id, name: d.name, time: this.campaign.time + this.time, clock: this.clock() }); } } else if (d.open === 0) d.logged = false;
       const was = d.open; d.open = clamp(d.open + (want ? 1 : -1) * dt * 1.7, 0, 1);
       if (was === 0 && d.open > 0) this.ev.push({ t: 'door', p: d.c, open: true }); if (was === 1 && d.open < 1) this.ev.push({ t: 'door', p: d.c, open: false });
       const o = d.open * d.open * (3 - 2 * d.open), r = d.q.right(this.a);
@@ -306,11 +394,11 @@ export class World {
   }
 
   /* -------------------------------------------------- light puzzle */
-  turnMirror(m: Mirror) { if (m.locked) return; m.turn = (m.turn + 1) % m.normals.length; this.ev.push({ t: 'mirror', i: m.i, p: m.c }); this.script.touched(); }
+  turnMirror(m: Mirror) { if (m.locked) return; m.turn = (m.turn + 1) % m.normals.length; this.ev.push({ t: 'mirror', i: m.i, p: m.c }); }
   solvePuzzle() { for (const m of this.mirrors) m.turn = m.solution; }
   /** Follows the light beam through all mirrors. */
   trace() {
-    const L = this.level.puzzle, pts = this.beam; pts.length = 0; pts.push(L.src);
+    const L = this.level.puzzle, pts = this.beam; pts.length = 0; if (!L) return; pts.push(L.src);
     let o = L.src, d = L.dir.clone(); this.beamHit = false;
     for (let b = 0; b < 9; b++) {
       let t = this.bvh.cast(o, d, 120) ? this.bvh.hitT : 120, n: V3 | null = null, end = false;
@@ -325,11 +413,11 @@ export class World {
     }
   }
   private puzzle(dt: number) {
-    let moving = false;
+    const L = this.level.puzzle; if (!L) return; let moving = false;
     for (const m of this.mirrors) { const w = m.normals[m.turn]; if (m.n.dist(w) > 1e-3) { moving = true; m.n.lerp(w, damp(9, dt)).norm(); if (m.n.dist(w) < 4e-3) m.n.copy(w); } }
-    if (moving || this.tick % 60 === 0) { const was = this.beamHit; this.trace(); if (this.beamHit !== was) this.ev.push({ t: 'beam', ok: this.beamHit, p: this.level.puzzle.target }); }
+    if (moving || this.tick % 60 === 0) { const was = this.beamHit; this.trace(); if (this.beamHit !== was) this.ev.push({ t: 'beam', ok: this.beamHit, p: L.target }); }
     if (this.solved) return;
-    if (this.beamHit && !moving) { this.solveT += dt; if (this.solveT > 1.1) { this.solved = true; for (const m of this.mirrors) m.locked = true; this.door(this.level.puzzle.door).want = true; this.ev.push({ t: 'solved', p: this.level.puzzle.target }); } } else this.solveT = 0;
+    if (this.beamHit && !moving) { this.solveT += dt; if (this.solveT > 1.1) { this.solved = true; for (const m of this.mirrors) m.locked = true; this.door(L.door).want = true; this.ev.push({ t: 'solved', p: L.target }); } } else this.solveT = 0;
   }
 
   /** Biscuit's crumbs: a trail towards the current goal. */
