@@ -159,6 +159,7 @@ h1{margin:0;font:400 6.6rem/1 var(--d);color:var(--gold);white-space:nowrap}
 .printout td:last-child,.printout th:last-child{color:transparent;transition:color .8s}.water .printout td:last-child,.water .printout th:last-child{color:inherit}
 .printout td i{position:absolute;left:0;top:.25rem;bottom:.25rem;width:calc(var(--v) * 100%);background:#3f8f9a55;transform:scaleX(0);transform-origin:0 0;transition:transform 1.4s}.rise .printout td i{transform:none}
 .ours .mine td:nth-child(3){font-weight:700}.ours .day td{opacity:.35}.before .day td{opacity:1}.before .first td{font-weight:700}.before .mine td{opacity:.4}
+.logsheet .printout{height:auto;width:100%}.logsheet .printout td:last-child,.logsheet .printout th:last-child{color:inherit}.logsheet .printout td i{transform:none}
 .doorlog.dim .printout{background-color:#d9d0b8}
 
 /* question during a conversation */

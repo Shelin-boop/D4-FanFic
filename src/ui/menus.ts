@@ -1,10 +1,12 @@
 import { DIFFS } from '../sim/config';
+import type { DoorRecord } from '../sim/campaign';
 import type { World } from '../sim/world';
 import type { BenchResult } from '../bench';
 import { fob, icon, rule, star } from './art';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn } from './binds';
 import { ABOUT, voiceOf } from './chapters';
+import { printout } from './doorlog';
 import { $, h } from './el';
 import type { Device, Kind, MenuKey } from './input';
 import { MapView, type MapData } from './map';
@@ -25,6 +27,7 @@ export interface MenuActions {
   changed(k: keyof Settings): void; click(): void; tick(): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
   /** speaks a line of the log again, false when it has no recording */
   replay(id: string): boolean; map(): MapData | null; goal(): string;
+  /** the door log, once the player has seen it in chapter 6 */ doors(): DoorRecord[] | null;
 }
 const SENS: (keyof Settings)[] = ['sens', 'sensY', 'invert', 'invertX', 'mouseRoll', 'padSens', 'dead', 'invertPad', 'rumble'];
 
@@ -106,7 +109,7 @@ export class Menus {
   }
   pause(w: World | null = null, c: Chapter = 'arrivals') {
     const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
-    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'You lose what you did since then.', 'Go back', a.checkpoint, me)),
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), a.doors() ? this.item('Door log', () => this.doorLog(me)) : null, this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'You lose what you did since then.', 'Go back', a.checkpoint, me)),
       this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, 'your last checkpoint is saved')),
       h('div.slip', {}, h('p.no', {}, `Chapter ${ABOUT[c].no}`), h('h3', {}, ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
   }
@@ -180,6 +183,7 @@ export class Menus {
     const e = this.page('Map', [box], { back, cls: '.mappage', keys: 'Mouse=Turn|Wheel=Closer', pad: 'Right stick=Turn|' + label('P:B7') + '=Closer', foot: [this.btn('Back to the ship', () => view.home(), '.main')] }); e.querySelector('footer')!.before(legend);
     const view = new MapView(c, names, d, this.s.calm); this.stick = (x, y, z, dt) => view.turn(x * dt * 2.4, y * dt * 1.8, z * dt); const stop = view.run(); this.leave = stop;
   }
+  doorLog(back: () => void) { const { table, ours } = printout(this.a.doors() ?? []); for (const r of ours) r.classList.add('on'); this.page('Door log', [h('div.printout', {}, table)], { back, cls: '.wide.logsheet' }); }
   log(back: () => void) {
     const said = this.store.p.said, out: El[] = []; let ch = '';
     for (const l of said) { if (l.c !== ch) { ch = l.c; out.push(h('h3', {}, ABOUT[l.c].title)); } const v = voiceOf(l.who), e = h('button.said', { onclick: () => { if (!l.id || !this.a.replay(l.id)) this.a.tick(); } }, h('b', {}, v.name), h('span', {}, l.text)); (e.firstChild as El).style.color = v.color; out.push(e); }

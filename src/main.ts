@@ -58,7 +58,7 @@ class Game {
       play: () => void this.story('arrivals', new Campaign(), true), continueSaved: () => void this.resumeSaved(), start: (c) => void this.visit(c),
       resume: () => void this.go(), restart: () => void this.again(), checkpoint: () => { this.world.backToCheck(); this.speech.clear(); void this.go(); }, title: () => void this.title(), bench: () => void this.test(), flight: () => void this.christmas(),
       changed: (k) => this.changed(k), click: () => { this.snd.start(); this.snd.play('ui'); }, tick: () => this.snd.play('ui', 0.3, 1.5), info: () => this.info(), fullscreen: (on) => this.fullscreen(on), listen: (k, f) => this.ctl.listen(k, f),
-      replay: (id) => { const l = line(id); return !!l && !!this.snd.voice(id, l.place ?? 'radio'); }, map: () => this.mapData(), goal: () => this.hud.fill(this.world.goalText),
+      replay: (id) => { const l = line(id); return !!l && !!this.snd.voice(id, l.place ?? 'radio'); }, map: () => this.mapData(), goal: () => this.hud.fill(this.world.goalText), doors: () => (this.campaign.facts.doorlog ? this.campaign.doors : null),
     }, this.store);
     this.menus.tags = TAGS; this.menus.about = about; this.ctl = new Controls(this.g.canvas, this.s); this.ctl.onAction = (a) => this.action(a); this.ctl.onLost = () => this.pause(); void readLayout().then(() => this.menus.help());
     this.ctl.onDevice = (d) => { this.menus.use(d); this.keysShown = ''; }; this.ctl.onStick = (x, y, z, dt) => this.menus.sticks(x, y, z, dt);
@@ -79,7 +79,7 @@ class Game {
     this.view = new View(this.g, this.lib); await this.view.build((t, m) => step(0.05 + t * 0.12, m));
     this.hud = new Hud(this.view.dash); this.hud.s = this.s; this.hud.keyName = (f) => this.key(f as Fn); this.hud.mouth = () => (this.snd['voices']?.talking ? this.snd.mouth : null);
     this.speech.onStart.push((l) => {
-      const guest = /^guest\.(\d+)$/.exec(l.id)?.[1], name = guest ? TAGS.find((t) => t.id === guest)?.name : undefined; this.hud.line({ ...l, name }); this.log.line(l.id, this.campaign.doors, this.s.calm);
+      const guest = /^guest\.(\d+)$/.exec(l.id)?.[1], name = guest ? TAGS.find((t) => t.id === guest)?.name : undefined; this.hud.line({ ...l, name }); if (l.id === 'switchboard.log.1') this.campaign.facts.doorlog = 1; if (this.log.open || this.s.text >= 1.3) this.log.line(l.id, this.campaign.doors, this.s.calm);
       if (this.id && !guest && this.mode !== 'title') this.store.say({ c: this.id, who: l.who, text: l.text, id: l.id });
     });
     this.speech.onEnd.push(() => { this.hud.end(); this.view.dash.talk = 0; });
