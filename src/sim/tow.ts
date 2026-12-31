@@ -91,8 +91,10 @@ export class Tow {
 
   private pull(dt: number) {
     const w = this.w, pl = w.player, l = this.load, heavy = this.held === 'load'; this.ends();
-    if (heavy && this.len > this.length) this.len = Math.max(this.length, this.len - 5 * dt);
-    const d = sub(this.b, this.a), dist = d.len(), n = d.mul(1 / (dist || 1)), over = dist - this.len;
+    const d = sub(this.b, this.a), dist = d.len();
+    // the winch takes the line in: to its working length with the load, to 9 m and then only the slack with a fixed point
+    const least = heavy ? this.length : clamp(dist + 0.2, 5, 9); if (this.len > least) this.len = Math.max(least, this.len - (heavy ? 5 : 3.5) * dt);
+    const n = d.mul(1 / (dist || 1)), over = dist - this.len;
     // a load costs speed, on top of the ship's own values
     if (heavy) { const k = w.flight.accel * (1 / this.drag - 1); pl.v.mul(1 - damp(k, dt)); if (over > -0.6) pl.v.y -= 1.1 * dt; }
     let force = 0;

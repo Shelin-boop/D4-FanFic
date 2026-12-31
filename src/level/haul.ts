@@ -336,7 +336,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ levers, one for each arm: where they are and which way to pull */
   const lever = (id: string, p: V3, d: V3, arm: number) => ({ id, p, d: d.clone().norm(), arm });
-  const levers = [lever('lever0', at(C, 26.6, 1, -5), scale(dir(1), -1).add(v3(0, 0.15, 0)), 3), lever('lever1', at(C, 22.4, 5, 9.4), Y, 1), lever('lever2', at(C, 16.6, 9, -20.4), cross(dir(9), Y).add(v3(0, 0.25, 0)), 2), lever('lever3', at(C, 21.5, 14, 20), v3(0, -1, 0), 0)];
+  const levers = [lever('lever0', at(C, 26.6, 1, -5), scale(dir(1), -1).add(v3(0, 0.15, 0)), 3), lever('lever1', at(C, 22.4, 5, 9.4), Y, 1), lever('lever2', at(C, 16.6, 9, -20.4), cross(dir(9), Y).addS(dir(9), -0.55).add(v3(0, 0.25, 0)), 2), lever('lever3', at(C, 21.5, 14, 20), v3(0, -1, 0), 0)];
   const th = (id: string, model: string, p: V3, q = new Quat(), o: Partial<ThingDef> = {}): ThingDef => ({ id, model, p, q, shape: { r: 1 }, solid: false, ...o });
   const things: ThingDef[] = [
     th('vault', 'vault', VAULT.p, new Quat(), { shape: { h: v3(3.4, 4.9, 3.4) }, solid: true }), th('bell', 'deskbell', bell, new Quat(), { shape: { r: 1.35 }, solid: true }), th('phone', 'phone', phone, Quat.look(scale(dir(W13), -1)), { shape: { r: 0.6 }, solid: true }),
