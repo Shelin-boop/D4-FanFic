@@ -8,6 +8,8 @@ import { AIR, type Air, ECHO, type Echo, FIRST, NEAREST } from './rooms';
 import { type VoicePlace, Voices } from './voices';
 
 /** Distance in m at which a sound has lost half of its strength. */
+/** Shortest time between two of the same, in seconds, in case a script reports something again and again. */
+const GAP: Record<string, number> = { goal: 1.5, energy: 0.08, pickup: 0.06, ring: 0.12, dead: 2, respawn: 2, reserve: 2, empty: 0.12, select: 0.06, hurt: 0.05, bump: 0.08 };
 const FAR: Record<string, number> = { boom: 30, bigboom: 60, smallboom: 20, gausshit: 30, head: 40, porter: 24, gardener: 22, servo: 11, warn: 26, bolt: 22, thorn: 22, parcel: 26, hound: 24, metal: 20, bell: 30, door: 24, mirror: 22, clank: 60, groan: 60, ice: 60, drip: 30, hum_porter: 7, hum_gardener: 6, hum_head: 14, bellhop: 26, lifeguard: 34, manager: 34, warn_bellhop: 34, warn_lifeguard: 45, lockon: 45, warn_keys: 40, warn_circle: 40, warn_dash: 40, warn_dark: 40, ward: 40, unward: 40, lights_on: 80, lights_off: 80, vanish: 50, duty_on: 26, duty_off: 20, tip: 20, buoy: 40, key: 34, hit_coin: 12, hit_buoy: 28, hit_key: 20, sparkle: 18, bounce: 22, arc: 26, hum_bellhop: 6, hum_lifeguard: 9, hum_manager: 14,
   warn_throw: 30, warn_room: 50, lift: 22, toss: 24, hum_beam: 10, hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12 };
 /** Music of the sequences, by the names in src/scenes. */
@@ -122,7 +124,7 @@ export class Sound {
   }
 
   handle(e: Ev, w: World) {
-    if (!this.c) return; const v = (n: string, x = 1, r = 1) => this.play(n, x, r), thing = e as { t: string; what?: string; p?: V3; size?: number; v?: number };
+    if (!this.c) return; const v = (n: string, x = 1, r = 1) => { if (this.once('ev ' + n, GAP[n] ?? 0.03)) this.play(n, x, r); }, thing = e as { t: string; what?: string; p?: V3; size?: number; v?: number };
     if (thing.p && (thing.t === 'lift' || thing.t === 'toss')) { const big = Math.min(1.2, 0.6 + (thing.size ?? 1) * 0.25); if (thing.t === 'lift') this.at('lift', thing.p, w, big); else this.at('toss', thing.p, w, big, 1.15 - Math.min(0.3, (thing.size ?? 1) * 0.1)); return; }
     if (thing.t === 'hat' && thing.p) { const n = 'hat_' + (e as { kind?: string }).kind; this.at(this.has(n) ? n : 'hat_manager', thing.p, w, 1.2); return; }
     if (thing.what && thing.p) { this.thing(thing.t, thing.what, thing.p, w, thing.t === 'break' ? (thing.size ?? 1) : (thing.v ?? 4)); return; }
@@ -168,11 +170,11 @@ export class Sound {
     }
   }
   /** A few bars of the waltz after a solved task. The music makes room for them. */
-  private sting(name: string) { const s = this.play(name, 1, 1, this.mus); if (s) this.quietTill = this.c.currentTime + s.buffer!.duration * 0.72; }
+  private sting(name: string) { if (!this.once(name, 5)) return; const s = this.play(name, 1, 1, this.mus); if (s) this.quietTill = this.c.currentTime + s.buffer!.duration * 0.72; }
   /** Something breaks, is bumped into or answers. `x` is the size, or the speed of the bump in m/s. */
   private thing(t: string, what: string, p: V3, w: World, x: number) {
     what = what.replace(/\./g, '-'); const big = t === 'break', n = this.has(`${t}_${what}`) ? `${t}_${what}` : `knock_${what}`; FAR[n] ??= big ? 16 : 10;
-    if (big) this.at(n, p, w, Math.min(1.25, 0.6 + x * 0.3), Math.max(0.72, Math.min(1.3, 1.12 - Math.log2(Math.max(0.2, x)) * 0.14))); else if (t === 'use') { FAR[n] = Math.max(FAR[n], 18); this.at(n, p, w); } else if (x > 0.4) this.at(n, p, w, Math.min(1, 0.12 + x / 9), 1.06 - Math.min(0.14, x / 90));
+    if (big) this.at(n, p, w, Math.min(1.25, 0.6 + x * 0.3), Math.max(0.72, Math.min(1.3, 1.12 - Math.log2(Math.max(0.2, x)) * 0.14))); else if (t === 'use') { if (!this.once('use ' + n, 0.1)) return; FAR[n] = Math.max(FAR[n], 18); this.at(n, p, w); } else if (x > 0.4) this.at(n, p, w, Math.min(1, 0.12 + x / 9), 1.06 - Math.min(0.14, x / 90));
   }
   /** A sequence starts with its music, or ends (null). */
   scene(music: string | null) { this.film = music === null ? null : ((SCENE[music] ?? (music in SPREAD ? music : music ? 'quiet' : '')) as Mood | ''); if (music === null) this.hush(0.5); }
