@@ -95,11 +95,10 @@ export class OrchardScript extends ChapterScript {
     this.once('library', w.zone === Z.library && p.dist(R.library.c) < 9, () => w.say('orchard.library'));
     switch (this.stage) {
       case 0:
-        w.goal('orchard.goal.in');
+        w.goal(this.did('lesson') ? 'orchard.goal.doors' : 'orchard.goal.in'); // one of them, never both: every change plays a chime
         this.once('start', true, () => { w.spawnGroup('roses'); w.spawnGroup('walk'); });
         this.once('in', w.zone === Z.terraces && p.z < 45, () => { w.saveCheck('terraces'); w.say('orchard.in'); });
         this.once('ignore', this.did('in') && this.watched(), () => w.say('orchard.ignore'));
-        if (this.did('lesson')) w.goal('orchard.goal.doors');
         if (p.dist(R.court1.c) < 11) { this.to(1); w.saveCheck('walk'); this.slip('walk'); this.garden(); }
         break;
       case 1:
