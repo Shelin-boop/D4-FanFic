@@ -1,3 +1,4 @@
+import { isProp } from './props';
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { props } from './laundry-furniture';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
@@ -31,7 +32,7 @@ function build(): LevelDef {
   const b = new LevelBuilder(), rng = new Rng(630), things: ThingDef[] = [], lamps: NonNullable<LevelDef['lamps']> = [], emitters: NonNullable<LevelDef['emitters']> = [];
   const zones: LevelDef['zones'] = [];
   const zone = (z: number, name: string, probe: V3, exposure: number, gain: number, air: LevelDef['zones'][0]['air'], echo: LevelDef['zones'][0]['echo'], sees: number[], more: object = {}) => { b.zone = z; zones[z] = { name, probe, exposure, gain, air, echo, dust: 0.02, sees: [z, ...sees], ...more }; };
-  const thing = (id: string, p: V3, shape: ThingDef['shape'], model: string, o: Partial<ThingDef> = {}) => things.push({ id, p, shape, model, solid: false, ...o });
+  const thing = (id: string, p: V3, shape: ThingDef['shape'], model: string | undefined, o: Partial<ThingDef> = {}) => things.push({ id, p, shape, model, solid: false, ...o });
   const loose: { p: V3; n: V3 }[] = [], hill = (c: V3, rx: number, rz: number, h: number, o: { a?: number } = {}) => { loose.push(...heap(b, rng, c, rx, rz, h, LINEN, o)); };
   const side = (k: number) => { const a = (k * Math.PI) / 6, d = v3(Math.sin(a), 0, Math.cos(a)); return { d, u: cross(Y, d).mul(-1) }; };
   /** light box: a frame with a glowing plate that looks along n */
@@ -339,9 +340,10 @@ function build(): LevelDef {
     for (let j = 0; j < 3; j++) { const a = (j / 3) * TAU; thing(`lift_${m.id}_${j}`, atDrum(m, 8.6).add(v3(0, -Math.cos(a) * 8.6, -Math.sin(a) * 8.6)), { h: v3(6.6, 1.1, 0.8) }, 'lifter', { q: Quat.axis(1, 0, 0, a) }); }
   }
   // washing that tumbles in the drums, water in those with a glass door, bathrobes on their way through the belt tunnel
+  const built = (m: string) => (isProp(m) ? m : undefined); // not drawn as long as the furniture file lacks it
   const wash: [string, number, RGB][] = [['rag', 4.6, [1.2, 1.2, 1.2]], ['ragB', 5, [1.15, 0.62, 0.56]], ['robeFlat', 2.9, [1.1, 1.1, 1.1]], ['rag', 4, [0.42, 0.95, 0.88]], ['ragB', 5.4, [1.2, 1.2, 1.2]], ['rag', 4.8, [1.2, 0.85, 0.3]], ['robeFlat', 3, [1.1, 0.75, 0.7]], ['ragB', 4.4, [1.2, 1.2, 1.2]]];
-  for (const m of WASHERS) { wash.forEach(([model, k, tint], j) => thing(`load_${m.id}_${j}`, atDrum(m, 3 + ((j * 5) % 11)).add(v3(0, -8, (j - 3.5) * 1.1)), { r: 1.4 }, model, { scale: k, tint })); if (!m.open) thing('suds_' + m.id, atDrum(m, 8.4), { r: 9 }, 'suds', { tint: [1.9, 1.95, 2] }); }
-  for (let i = 0; i < 44; i++) thing('robe' + i, v3(0, -200, 0), { r: 0.7 }, 'robeHook', { scale: 1.75, tint: ([[1.1, 1.1, 1.1], [1.1, 1.1, 1.1], [1.1, 0.82, 0.76], [0.8, 1.05, 0.94]] as RGB[])[(i * 7) % 4], visible: false });
+  for (const m of WASHERS) { wash.forEach(([model, k, tint], j) => thing(`load_${m.id}_${j}`, atDrum(m, 3 + ((j * 5) % 11)).add(v3(0, -8, (j - 3.5) * 1.1)), { r: 1.4 }, built(model), { scale: k, tint })); if (!m.open) thing('suds_' + m.id, atDrum(m, 8.4), { r: 9 }, 'suds', { tint: [1.9, 1.95, 2] }); }
+  for (let i = 0; i < 44; i++) thing('robe' + i, v3(0, -200, 0), { r: 0.7 }, built('robeHook'), { scale: 1.75, tint: ([[1.1, 1.1, 1.1], [1.1, 1.1, 1.1], [1.1, 0.82, 0.76], [0.8, 1.05, 0.94]] as RGB[])[(i * 7) % 4], visible: false });
   thing('gauge0', v3(BOIL.x, 5.6, BOIL.z - BOIL_R + 0.05), { r: 2.2 }, 'gauge', { q: Quat.look(nZ) }); thing('needle0', v3(BOIL.x, 5.6, BOIL.z - BOIL_R + 0.32), { r: 1 }, 'needle', { q: Quat.look(nZ) });
   PRESSES.forEach((p, i) => thing('platen' + i, v3(p.x, 2.3, p.z), { h: v3(10.5, 1.15, 4.8) }, 'platen', { solid: true, glow: 0.3 })); PRESSES.forEach((p, i) => thing('rod' + i, v3(p.x, 3.4, p.z), { r: 1.3 }, 'rod'));
   thing('valve', VALVE, { r: 1.5 }, 'valve', { solid: true, q: Quat.look(nX), glow: 0.6 });
