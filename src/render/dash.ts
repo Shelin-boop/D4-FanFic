@@ -1,42 +1,47 @@
 import type { World } from '../sim/world';
+import { wafer } from '../ui/faces';
 
+/** What the player has to press, in the words of the device in use. Filled in by the menus. */
+export interface DashKeys { gun1: string; gun2: string; fire2: string; kite: string; tow: string; flare: string }
 /** The three instrument screens. One canvas: a texture inside the cockpit, a page element in the outside view. */
 export class Dash {
-  c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; private blink = 0; talk = 0; mood: 'ok' | 'worried' | 'happy' = 'ok';
+  c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; talk = 0; /** 0 to 1 while Biscuit speaks */ mouth = 0; mood: 'ok' | 'worried' | 'happy' = 'ok'; /** false after Biscuit has left the ship */ aboard = true;
+  keys: DashKeys = { gun1: '1', gun2: '2', fire2: 'Right mouse', kite: 'G', tow: 'T', flare: 'F' };
   constructor() { this.c = document.createElement('canvas'); this.c.width = this.w; this.c.height = this.h; this.g = this.c.getContext('2d')!; }
 
   /** Returns true when something changed and the texture needs an update. */
-  draw(w: World, t: number, wpn2 = true): boolean {
-    const p = w.player, talk = this.talk > 0 ? Math.floor(t * 9) % 3 : 0, blink = (t % 4.3) < 0.13 ? 1 : 0, spin = Math.floor(t * 6);
-    const blips = w.enemies.filter((e) => e.hp > 0 && (e.sees || e.p.dist(p.p) < 45)).slice(0, 16), key = [p.shield | 0, p.energy | 0, p.boost | 0, p.ammo, p.hounds, p.gun, p.lamp, talk, blink, this.mood, p.lock ? 1 : 0, blips.length || p.v.len2() > 1 ? spin : 0, this.talk > 0].join();
-    if (key === this.key) return false; this.key = key; void wpn2; void this.blink;
+  draw(w: World, t: number): boolean {
+    const p = w.player as World['player'] & { kites?: number }, x = w as any, mouth = this.talk > 0 ? Math.round(this.mouth * 6) / 6 : 0, blink = t % 4.1 < 0.12, spin = Math.floor(t * 6), ship: string = x.ship ?? 'tern', max = Math.max(50, p.max ?? 100);
+    const kite = x.kite as { fuel: number } | null | undefined, tow = x.tow as { hooked?: boolean; near?: boolean; strain?: number } | null | undefined, seen: number = typeof x.seen === 'number' ? x.seen : 0, guard: string | null = (w.enemies.find((e) => e.hp > 0 && (e as any).ward) as any)?.ward ?? null;
+    const blips = w.enemies.filter((e) => e.hp > 0 && (e.sees || e.p.dist(p.p) < 45)).slice(0, 16), tight = tow?.hooked ? Math.round((tow.strain ?? 0) * 20) : -1;
+    const key = [Math.ceil(p.shield), p.energy | 0, p.boost | 0, p.ammo, p.hounds, p.kites, p.flares, Math.round(p.flareT * 10), p.gun, mouth, blink, this.mood, p.lock ? 1 : 0, blips.length || p.v.len2() > 1 ? spin : 0, this.talk > 0, this.aboard, ship, guard, kite ? Math.round(kite.fuel * 30) : -1, tight, !!tow?.near, Math.round(seen * 24), ...Object.values(this.keys)].join();
+    if (key === this.key) return false; this.key = key;
     const g = this.g, W = this.w, H = this.h; g.clearRect(0, 0, W, H);
-    const F = '"Bahnschrift","DIN Alternate","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif', teal = '#7ff3e2', dim = '#2b6f69', hot = '#ff7a3a', amber = '#ffc066';
-    const panel = (x: number, w2: number) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#06211f'); gr.addColorStop(1, '#020c0c'); g.fillStyle = gr; g.beginPath(); g.roundRect(x + 6, 6, w2 - 12, H - 12, 26); g.fill(); g.strokeStyle = '#0f4a46'; g.lineWidth = 3; g.stroke(); };
-    const text = (s: string, x: number, y: number, size: number, col: string, al: CanvasTextAlign = 'left', wt = 600) => { g.font = `${wt} ${size}px ${F}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillText(s, x, y); };
-    const bar = (x: number, y: number, w2: number, h2: number, v: number, col: string, n: number) => { const s = w2 / n; for (let i = 0; i < n; i++) { g.fillStyle = i < Math.ceil(v * n) ? col : '#0b3532'; g.fillRect(x + i * s, y, s - 5, h2); } };
+    const F = '"Barlow","Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif', teal = '#7ff3e2', dim = '#3d8a82', hot = '#ff7a3a', amber = '#ffc066';
+    const panel = (x0: number, w2: number) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#06211f'); gr.addColorStop(1, '#020c0c'); g.fillStyle = gr; g.beginPath(); g.roundRect(x0 + 6, 6, w2 - 12, H - 12, 26); g.fill(); g.strokeStyle = '#0f4a46'; g.lineWidth = 3; g.stroke(); };
+    const text = (s: string, x0: number, y: number, size: number, col: string, al: CanvasTextAlign = 'left', wt = 600, room = 9999) => { g.font = `${wt} ${size}px ${F}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillText(s, x0, y, room); };
+    const bar = (x0: number, y: number, w2: number, h2: number, v: number, col: string, n: number) => { const s = w2 / n; for (let i = 0; i < n; i++) { g.fillStyle = i < Math.ceil(v * n) ? col : '#0b3532'; g.fillRect(x0 + i * s, y, s - 5, h2); } };
     // left: ship
-    panel(0, 660); const low = p.shield < 30, sc = low ? hot : teal;
-    text('SHIELD', 44, 66, 34, dim); text(String(Math.ceil(p.shield)), 40, 178, 128, sc); bar(270, 96, 346, 74, Math.min(1, p.shield / 100), sc, 14); if (p.shield > 100) bar(270, 78, 346 * ((p.shield - 100) / 50), 12, 1, '#fff1c8', 8);
+    panel(0, 660); const low = p.shield < max * 0.3, sc = low ? hot : teal;
+    text('SHIELD', 44, 66, 34, dim); text(String(Math.ceil(p.shield)), 40, 178, 128, sc); bar(270, 96, 346, 74, Math.min(1, p.shield / max), sc, 14); if (p.shield > max) bar(270, 78, 346 * Math.min(1, (p.shield / max - 1) * 2), 12, 1, '#fff1c8', 8);
     text('ENERGY', 44, 256, 34, dim); bar(210, 228, 406, 34, p.energy / 100, amber, 20); text('BOOST', 44, 334, 34, dim); bar(210, 306, 406, 34, p.boost / 100, '#6fb7ff', 20);
     // centre: tactical ball and Biscuit
     panel(660, 728); const cx = 860, cy = 200, R = 160; g.strokeStyle = '#14544f'; g.lineWidth = 3; for (const r of [1, 0.66, 0.33]) { g.beginPath(); g.arc(cx, cy, R * r, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
     g.fillStyle = teal; g.beginPath(); g.moveTo(cx, cy - 15); g.lineTo(cx + 11, cy + 12); g.lineTo(cx - 11, cy + 12); g.fill();
-    for (const e of blips) { const l = p.q.unrot(e.p.clone().sub(p.p)), d = Math.min(1, l.len() / 70), a = Math.atan2(l.x, -l.z), x = cx + Math.sin(a) * R * d, y = cy - Math.cos(a) * R * d; g.fillStyle = e.sees ? hot : amber; g.beginPath(); g.arc(x, y, e.kind === 'head' ? 16 : 9, 0, 7); g.fill(); g.fillStyle = g.fillStyle; g.fillRect(x - 2, y - l.y * 1.2, 4, l.y * 1.2); }
-    this.face(1215, 176, 108, talk, blink); text(this.talk > 0 ? 'BISCUIT: ON AIR' : 'BISCUIT', 1215, 350, 32, this.talk > 0 ? teal : dim, 'center');
-    // right: weapons
-    panel(1388, 660); const G = p.gun === 'gauss', row = (y: number, on: boolean, name: string, val: string, note: string) => { if (on) { g.fillStyle = '#0d4a45'; g.beginPath(); g.roundRect(1416, y - 62, 604, 96, 14); g.fill(); } text(name, 1440, y, 50, on ? '#eafffb' : '#4b9c94'); text(val, 1996, y + 4, 66, on ? '#eafffb' : '#4b9c94', 'right'); text(note, 1440, y + 26, 22, on ? '#8fd8cf' : dim, 'left', 500); };
-    row(92, !G, '1  CUTTER', Math.round(p.energy) + '%', 'energy, recharges'); row(206, G, '2  GAUSS GUN', String(p.ammo), 'heavy slugs'); row(320, false, 'R  HOUND', String(p.hounds), p.lock ? 'target locked' : 'homing missile'); if (p.lock) { g.strokeStyle = hot; g.lineWidth = 5; g.beginPath(); g.roundRect(1416, 258, 604, 96, 14); g.stroke(); }
+    for (const e of blips) { const l = p.q.unrot(e.p.clone().sub(p.p)), d = Math.min(1, l.len() / 70), a = Math.atan2(l.x, -l.z), bx = cx + Math.sin(a) * R * d, by = cy - Math.cos(a) * R * d, big = e.def.r > 2.2; g.fillStyle = e.sees ? hot : amber; g.beginPath(); g.arc(bx, by, big ? 16 : 9, 0, 7); g.fill(); g.fillRect(bx - 2, Math.min(by, by - l.y * 1.2), 4, Math.abs(l.y * 1.2)); }
+    if (this.aboard) { wafer(g, 1215, 176, 112, { mouth, t, mood: this.mood }); text(this.talk > 0 ? 'BISCUIT: ON AIR' : 'BISCUIT', 1215, 350, 32, this.talk > 0 ? teal : dim, 'center'); }
+    else { g.strokeStyle = '#1b4541'; g.lineWidth = 6; g.setLineDash([16, 14]); g.beginPath(); g.arc(1215, 176, 104, 0, 7); g.stroke(); g.setLineDash([]); text('NO SIGNAL', 1215, 350, 32, '#2b6f69', 'center'); } // the empty place stays empty
+    // right: weapons, or what matters more right now
+    panel(1388, 660); const gauss = p.gun === 'gauss', row = (y: number, hh: number, on: boolean, k: string, name: string, val: string, note: string, blocked = false) => { const mid = y + hh / 2; if (on) { g.fillStyle = '#0d4a45'; g.beginPath(); g.roundRect(1416, y, 604, hh, 14); g.fill(); } const c = blocked ? '#8a5a4a' : on ? '#eafffb' : '#5fb3aa'; text(name, 1440, mid + (note ? 0 : 15), 46, c); if (note) text(note, 1440, mid + 34, 29, blocked ? hot : on ? '#8fd8cf' : dim, 'left', 400); text(val, 1996, mid + 20, 62, c, 'right'); if (k.length < 14) text(k, 1846, mid + 15, 32, dim, 'right', 400, 180); if (blocked) { g.strokeStyle = '#8a5a4a'; g.lineWidth = 4; g.beginPath(); g.moveTo(1436, mid - 8); g.lineTo(1440 + 210, mid - 8); g.stroke(); } };
+    const K = this.keys, prot = (n: string) => guard === n, cut = Math.round(p.energy) + '%';
+    if (ship === 'darter') { row(22, 88, true, '', 'CUTTER', cut, 'weak, for emergencies'); row(116, 88, false, K.flare, 'FLARE', String(Math.floor(p.flares)), p.flares < 3 ? `next one ${Math.round(p.flareT * 100)}%` : 'ready'); text('NOTICED', 1440, 250, 34, dim); bar(1440, 266, 556, 50, seen, seen > 0.66 ? hot : seen > 0.33 ? amber : teal, 24); text(seen > 0.95 ? 'They have found you' : seen > 0.66 ? 'They are looking for you' : seen > 0.33 ? 'Something heard you' : 'Nobody knows you are here', 1440, 362, 34, seen > 0.66 ? hot : '#8fd8cf', 'left', 400); }
+    else if (kite) { text('KITE', 1440, 92, 60, '#eafffb'); text('steer it, fire makes it burst', 1440, 134, 30, '#8fd8cf', 'left', 400); text('FUEL', 1440, 214, 34, dim); bar(1440, 236, 556, 74, kite.fuel, kite.fuel < 0.25 ? hot : amber, 24); }
+    else {
+      const extra = (p.kites ?? 0) > 0, hooked = !!tow?.hooked, n = 3 + (extra ? 1 : 0) + (hooked ? 1 : 0), hh = (H - 40) / n - 8; let y = 24; const next = () => { const v = y; y += hh + 8; return v; }, small = n > 3;
+      row(next(), hh, !gauss, K.gun1, 'CUTTER', cut, prot('cutter') ? 'has no effect right now' : small ? '' : 'energy, recharges', prot('cutter')); row(next(), hh, gauss, K.gun2, 'GAUSS GUN', String(p.ammo), prot('gauss') ? 'has no effect right now' : small ? '' : 'heavy slugs', prot('gauss'));
+      const hy = next(); row(hy, hh, false, K.fire2, 'HOUND', String(p.hounds), prot('hound') ? 'has no effect right now' : small ? '' : p.lock ? 'target locked' : 'homing missile', prot('hound')); if (p.lock) { g.strokeStyle = hot; g.lineWidth = 5; g.beginPath(); g.roundRect(1416, hy, 604, hh, 14); g.stroke(); }
+      if (extra) row(next(), hh, false, K.kite, 'KITE', String(p.kites), ''); if (hooked) { const ty = next(), s = tow!.strain ?? 0; text('TOW LINE', 1440, ty + hh / 2 + 14, 40, '#eafffb'); bar(1660, ty + hh / 2 - 14, 336, 32, s, s > 0.8 ? hot : s > 0.55 ? amber : teal, 16); }
+    }
     return true;
-  }
-  private face(x: number, y: number, r: number, talk: number, blink: number) {
-    const g = this.g; g.save(); g.translate(x, y);
-    // a round wafer biscuit with a scalloped edge
-    g.fillStyle = '#d99a4e'; g.beginPath(); for (let i = 0; i <= 72; i++) { const a = (i / 72) * Math.PI * 2, q = r * (1 + 0.055 * Math.cos(a * 18)); i ? g.lineTo(Math.cos(a) * q, Math.sin(a) * q) : g.moveTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill();
-    g.fillStyle = '#ecb768'; g.beginPath(); g.arc(0, 0, r * 0.86, 0, 7); g.fill(); g.fillStyle = 'rgba(140,80,25,.35)'; for (let i = 0; i < 14; i++) { const a = i * 2.4, q = r * (0.55 + 0.25 * ((i * 7) % 5) / 5); g.beginPath(); g.arc(Math.cos(a) * q, Math.sin(a) * q, 4, 0, 7); g.fill(); }
-    g.fillStyle = '#2b1505'; const ey = -r * 0.16; for (const s of [-1, 1]) { g.beginPath(); if (blink) g.rect(s * r * 0.34 - 16, ey - 3, 32, 6); else g.ellipse(s * r * 0.34, ey, 13, 19, 0, 0, 7); g.fill(); if (!blink) { g.fillStyle = '#fff'; g.beginPath(); g.arc(s * r * 0.34 + 4, ey - 7, 5, 0, 7); g.fill(); g.fillStyle = '#2b1505'; } }
-    g.lineWidth = 8; g.lineCap = 'round'; g.strokeStyle = '#2b1505'; if (this.mood === 'worried') for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * r * 0.5, ey - 28); g.lineTo(s * r * 0.2, ey - 40); g.stroke(); }
-    g.beginPath(); if (talk) { g.ellipse(0, r * 0.38, 24, talk === 1 ? 10 : 20, 0, 0, 7); g.fill(); } else if (this.mood === 'worried') { g.arc(0, r * 0.62, 28, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); } else { g.arc(0, r * 0.18, 36, 0.35, Math.PI - 0.35); g.stroke(); }
-    g.restore();
   }
 }

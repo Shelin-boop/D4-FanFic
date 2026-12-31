@@ -15,6 +15,8 @@ export class Explorer {
     for (let i = 0; i < bvh.count; i++) { const o = i * 12, k = this.cell(T[o] + (T[o + 3] + T[o + 6]) / 3, T[o + 1] + (T[o + 4] + T[o + 7]) / 3, T[o + 2] + (T[o + 5] + T[o + 8]) / 3); const c = this.cells.get(k); if (c) c.push(i); else this.cells.set(k, [i]); if (this.seen[i]) this.zones.add(zone[i]); }
   }
   private cell(x: number, y: number, z: number) { return (Math.floor(x / CELL) + 512) * 1048576 + (Math.floor(y / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512; }
+  /** Has the player seen the walls around this place? */
+  near(p: V3) { for (let i = 0; i < 27; i++) for (const j of this.cells.get(this.cell(p.x + ((i % 3) - 1) * CELL, p.y + ((Math.floor(i / 3) % 3) - 1) * CELL, p.z + (Math.floor(i / 9) - 1) * CELL)) ?? []) if (this.seen[j]) return true; return false; }
   /** Call once per frame while playing. */
   look(p: V3, dt: number) {
     this.t -= dt; if (this.t > 0) return; this.t = 0.1; const b = this.bvh;
