@@ -2,6 +2,7 @@ import { Quat, V3 } from '../core/math';
 import type { Dash } from '../render/dash';
 import type { Governor } from '../render/governor';
 import type { Ev } from '../sim/events';
+import { Kite } from '../sim/kite';
 import type { World } from '../sim/world';
 import { voiceOf } from './chapters';
 import { $, h } from './el';
@@ -67,10 +68,16 @@ export class Hud {
   private told = ''; private pull: HTMLElement | null = null;
   /** What one key does right now: tow line in reach, tow line under load, or whatever the player steers instead of the ship. */
   private prompt(w: World) {
-    const t = (w as any).tow as { near?: unknown; hooked?: boolean; lock?: boolean; strain?: number } | null | undefined, label = w.drone?.label, on = w.player.alive, key = !on ? '' : label ? 'drone:' + label : t?.hooked ? (t.lock ? 'tow' : 'tow:go') : t?.near ? 'tow:hook' : '', now = key && key + this.keyName('tow');
-    if (now !== this.told) { this.told = now; const e = $('prompt'); e.className = now ? 'on' : ''; if (now) { const line = key === 'tow:hook' ? 'Tow line' : key === 'tow:go' ? 'Let go' : ''; this.pull = key.startsWith('tow') && t?.hooked ? h('i') : null; e.replaceChildren(...[this.pull, line ? h('span', {}, h('kbd', {}, this.keyName('tow')), line) : label ? h('span', {}, this.fill(label)) : null].filter((x): x is HTMLElement => !!x)); } }
-    if (this.pull && t?.hooked) { const v = Math.min(1, t.strain ?? 0); this.pull.style.setProperty('--v', v.toFixed(2)); this.pull.className = v > 0.85 ? 'hot' : v > 0.6 ? 'mid' : ''; }
+    const t = (w as any).tow as { near?: unknown; hooked?: boolean; lock?: boolean; strain?: number } | null | undefined, d = w.drone, kite = d instanceof Kite ? d : null, label = d?.label;
+    if (kite !== this.kite) { this.kite = kite; this.fuel = kite?.fuel ?? 1; }
+    const key = !w.player.alive ? '' : kite ? (kite.free ? 'kite:pipe' : 'kite') : label ? 'drone:' + label : t?.hooked ? (t.lock ? 'tow' : 'tow:go') : t?.near ? 'tow:hook' : '', now = key && key + this.keyName('tow') + this.keyName('fire');
+    if (now !== this.told) {
+      this.told = now; const e = $('prompt'), line = (f: string, s: string) => h('span', {}, h('kbd', {}, this.keyName(f)), s); e.className = now ? 'on' : ''; this.pull = kite || t?.hooked ? h('i') : null;
+      if (now) e.replaceChildren(...[this.pull, key === 'tow:hook' ? line('tow', 'Tow line') : key === 'tow:go' ? line('tow', 'Let go') : key === 'kite' ? line('fire', 'Blow it up') : key === 'kite:pipe' ? line('tow', 'Let go of it') : key.startsWith('drone') ? h('span', {}, this.fill(label!)) : null].filter((x): x is HTMLElement => !!x));
+    }
+    if (!this.pull) return; const v = Math.max(0, Math.min(1, kite ? kite.fuel / this.fuel : t?.strain ?? 0)), bad = kite ? 1 - v : v; this.pull.style.setProperty('--v', v.toFixed(2)); this.pull.className = bad > 0.85 ? 'hot' : bad > 0.6 ? 'mid' : '';
   }
+  /** the Kite in flight and the fuel it started with */ private kite: Kite | null = null; private fuel = 1;
 
   frame(dt: number, w: World, third: boolean, help: boolean) {
     this.prompt(w);
