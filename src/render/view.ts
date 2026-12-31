@@ -181,6 +181,12 @@ export class View {
     }
   }
 
+  /** A camera that is not the ship's: sequences, and things the player steers instead of the ship. */
+  eye: { p: V3; q: Quat; fov: number } | null = null; private cineMode = false;
+  cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
+  /** An object for a sequence. The caller places and destroys it. */
+  actor(name: string) { const a = new Actor(this, this.model(name), this.g.app.root); if (name === 'tern') [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)].forEach((p) => a.child(this.models.pod).place(p, new Quat())); return a; }
+
   private effect(kind: string, p: V3, d: V3, size: number) {
     const f = this.fx, R = this.rng, k = f.amount;
     if (kind === 'steam') for (let i = 0; i < 8 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.2 * size), v: d.clone().mul(R.range(2, 7) * size).addS(R.dir(), 0.8 * size), life: R.range(0.7, 1.7), s0: 0.4 * size, s1: 2.2 * size, vr: R.range(-1, 1), r: 0.42, g: 0.44, b: 0.46, a: 0.35, drag: 2.2, grav: -1 });
@@ -192,6 +198,16 @@ export class View {
   }
 
   private due = new Map<object, number>();
+  private beamed = false;
+  /** Visible cones of light under lamps that ask for them. */
+  private cones() {
+    this.beamed = false; const b = this.batch, cam = this.camP; for (const l of this.w.lamps) {
+      const k = (l.beam ?? 0) * l.k * l.dim; if (k < 0.01 || !l.spot || l.p.dist(cam) > l.range + 80) continue;
+      const d = l.spot.clone().norm(), hit = this.w.bvh.cast(l.p, d, l.range) ? this.w.bvh.hitT : l.range, end = l.p.clone().addS(d, hit), w = Math.tan(((l.angle ?? 35) * Math.PI) / 180) * hit, side = sub(cam, l.p).cross(d); if (side.len2() < 1e-4) continue; side.norm();
+      const A = l.p, c = l.color, m = 0.16 * k; for (const [f, g] of [[1, 0.35], [0.62, 0.5], [0.3, 0.6]]) b.fan(FX.glow, A, end, side, 0.12, w * f, c[0] * m * g * 2, c[1] * m * g * 2, c[2] * m * g * 2);
+      b.sprite(FX.flare, A, 0.5 + k * 0.5, 0, c[0] * k * 2, c[1] * k * 2, c[2] * k * 2);
+    }
+  }
   /** Steam, drips, sparks, dust ... of the rooms. */
   private emitters(dt: number) {
     const f = this.fx, R = this.rng, cam = this.camP; for (const e of this.w.emitters) {
@@ -240,31 +256,33 @@ export class View {
     this.g.rig.setPosition(this.camP.x, this.camP.y, this.camP.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w);
     const speedFov = 1 + Math.min(0.14, Math.max(0, p.v.len() + p.push.len() - 30) * 0.003), asp = this.g.canvas.width / this.g.canvas.height;
     const vf = 2 * Math.atan((Math.tan((o.fov * Math.PI) / 360) * 9) / 16) * (180 / Math.PI) * speedFov; this.g.cam.camera!.fov = asp < 1.5 ? vf * 1.1 : vf;
+    const eye = this.eye ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
+    if (eye) { this.camP.copy(eye.p); if (!w.drone || this.eye) this.camQ.copy(eye.q); else this.camQ.copy(eye.q); this.g.rig.setPosition(eye.p.x, eye.p.y, eye.p.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w); this.g.cam.camera!.fov = eye.fov; }
     // eye adaptation between bright and dark zones
     const ex = w.level.zones[w.zone]?.exposure ?? 1; this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
 
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
     this.bank.x += (clamp(lv.y * 0.008 - p.av.x * 0.06, -0.3, 0.3) - this.bank.x) * damp(7, dt); this.bank.z += (clamp(-lv.x * 0.014 - p.av.y * 0.12, -0.5, 0.5) - this.bank.z) * damp(7, dt);
-    this.ship.show(p.alive); this.outside(third); this.cockpit.show(!third && p.alive);
+    this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
     // in the cockpit view the ship is still there for the pool to mirror
     this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
     const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), at = [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)];
     this.pods.forEach((d, i) => d.place(at[i], Quat.axis(0, 1, 0, th.x).mul(Quat.axis(1, 0, 0, -th.y)))); this.ship.light(pos, dt, this.pods);
-    if (!third) {
+    if (inner) {
       const k = o.sway ? 1 : 0; this.sway.x += (clamp(-la.x * 0.00022, -0.02, 0.02) * k - this.sway.x) * damp(8, dt); this.sway.y += (clamp(-la.y * 0.00022, -0.02, 0.02) * k - this.sway.y) * damp(8, dt); this.sway.z += (clamp(-la.z * 0.0002, -0.025, 0.025) * k + p.recoil * 0.008 - this.sway.z) * damp(12, dt);
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
       this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.cockpit.light(pos, dt);
     }
-    this.lampL.enabled = p.lamp && p.alive; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
-    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && !third) this.dashTex.upload(); }
+    this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
+    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
     this.actors(dt, ahead); this.roomLamps(pos);
     // quads
     const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0;
-    this.shots(ahead, emit); this.beam(); this.emitters(dt);
+    this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
-    if (third && p.alive) { const pw = 0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0); this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
+    if ((third || eye) && p.alive && !this.cineMode) { const pw = 0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0); this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
     for (const e of w.enemies) if (e.hp > 0 && e.p.dist(pos) < 120) {
       const f = e.q.fwd(), boss = e.kind === 'head', green = e.kind === 'gardener', c = green ? [1.2, 3, 0.5] : boss ? [4, 0.8, 0.3] : [3.6, 1.7, 0.4], ep = e.p.clone().addS(e.v, ahead);
       if (e.kind !== 'gardener') { const d = ep.clone().addS(e.q.up(), boss ? -2.3 : -1.42); b.sprite(FX.glow, d, (boss ? 1.5 : 0.85) * fl, 0, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); }
@@ -277,7 +295,7 @@ export class View {
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); b.end();
-    const beams = this.searchLights(pos, ahead); this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled, w.sun.v); void root;
+    const beams = this.searchLights(pos, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled, w.sun.v); void root;
     this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
