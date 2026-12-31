@@ -5,12 +5,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { MODELS as COMMON } from './models';
 import { MODELS as ORCHARD } from './orchard';
 import { MODELS as ARRIVALS } from './arrivals';
+import { MODELS as LAUNDRY } from './laundry';
 import { Shape } from './kit';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { LAYER, LayerName } from '../../src/level/layers';
 import { Bvh } from '../../src/core/bvh';
 
-const MODELS = { ...COMMON, ...ORCHARD, ...ARRIVALS };
+const MODELS = { ...COMMON, ...ORCHARD, ...ARRIVALS, ...LAUNDRY };
 interface Out { name: string; pos: Float32Array; nrm: Float32Array; uv: Float32Array; col: Uint8Array; lay: Uint8Array; glow: Uint8Array; l0: number[]; l1: number[]; l2: number[]; pieces: number[]; of: Uint8Array; cut: boolean; glass: boolean }
 const src = process.argv[2], list: Out[] = [];
 
