@@ -17,7 +17,7 @@ import { LevelView } from './level-view';
 import type { Library } from './surfaces';
 import * as Mod from './models';
 import { KINDS, PODS, Rig, buildShips, partsOf } from './own-ship';
-import { FX, fxTexture } from './textures';
+import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
 const TINT = { gold: [1, 0.72, 0.2], aqua: [0.15, 0.95, 1], coral: [1, 0.35, 0.3] } as const;
@@ -29,7 +29,7 @@ export class Actor {
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
-    this.solid = this.mis.filter((_, i) => model[i].part === 'paint' || model[i].part === 'metal'); for (const m of this.solid) m.castShadows = shadow;
+    this.solid = this.mis.filter((_, i) => model[i].part !== 'glow' && model[i].part !== 'glass'); for (const m of this.solid) m.castShadows = shadow;
     for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
   }
   private solid: pc.MeshInstance[];
@@ -80,17 +80,17 @@ export class View {
   /** Ships, machines, lights and instruments: everything that stays when the chapter changes. */
   async build(step: (t: number, s: string) => Promise<void>) {
     this.blank = new pc.Texture(this.g.device, { name: 'blank', width: 512, height: 512, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
-    const dev = this.g.device, hull = this.lib.tex.hull;
-    const mk = (metal: number, gloss: number) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
+    const dev = this.g.device, half = this.lib.half;
+    const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
-    this.mat = { paint: mk(0, 0.8), metal: mk(1, 0.78), glow, glass };
-    await step(0.9, 'Loading ships and machines');
+    this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass };
+    await step(0.9, 'Loading ships and machines'); const t0 = performance.now();
     const M = this.models, put = (n: string, k: Kit) => { M[n] = k.meshes(dev); for (const m of M[n]) (m.mesh as any).incRefCount(); }; // shared by many objects: must survive when the last one of them is removed
     buildShips(put); this.foe.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
-    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror(TINT[t] as any)); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
+    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror(TINT[t] as any)); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry()); console.log('models', Math.round(performance.now() - t0), 'ms', Object.entries(M).map(([n, l]) => n + ' ' + Math.round(l.reduce((s, m) => s + m.mesh.primitive[0].count / 3000, 0)) + 'k').join(', '));
     const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true);
     // light pool: shots, flashes and explosions share these
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
@@ -121,8 +121,8 @@ export class View {
     for (const n of this.own) { for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
-  /** Adds a model that belongs to the chapter. It goes away with it. */
-  put(n: string, k: Kit) { const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
+  /** Adds a model that belongs to the chapter. It goes away with it. A name that every chapter has already stays as it is. */
+  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
   /** Before a chapter is removed: nothing of it may stay in the scene. */
   leave() { this.clear(); }
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }
