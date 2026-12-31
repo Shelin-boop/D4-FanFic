@@ -43,7 +43,7 @@ class Game {
     if (bake.hash !== this.data.level.b.hash()) console.warn('light data does not match the level');
     const lv = new LevelView(this.g, this.data.level, bake, this.data.nav); await lv.build(false, (t, m) => step(0.06 + t * 0.8, m)); this.data.nav.zone;
     this.view = new View(this.g, lv); await this.view.build((t, m) => step(t, m));
-    this.hud = new Hud(this.view.dash); this.hud.keyName = (f) => keyFor(this.s.binds, f as Fn); this.hud.onLine = (who, text, secs) => { if (who === 'biscuit') this.view.dash.talk = secs; this.snd.talk(who, secs); };
+    this.hud = new Hud(this.view.dash); this.hud.keyName = (f) => keyFor(this.s.binds, f as Fn); this.hud.onLine = (who, text, secs) => { if (who === 'biscuit') this.view.dash.talk = secs; };
     addEventListener('resize', () => this.resize()); document.addEventListener('fullscreenchange', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     try { if (this.g.device.gpuProfiler) this.g.device.gpuProfiler.enabled = true; } catch { /* no GPU times then */ }
     const app = this.g.app; app.on('frameupdate', (ms: number) => { this.t0 = performance.now(); this.ms = ms; }); app.on('update', (dt: number) => this.frame(dt)); app.on('frameend', () => { this.cpu = performance.now() - this.t0; });
