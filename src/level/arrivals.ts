@@ -1,6 +1,7 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { M } from './materials';
+import { isProp } from './props';
 import type { Chapter } from './chapter';
 import { ArrivalsScript } from './arrivals-script';
 import type { EmitterDef, LampDef, LevelDef, MirrorDef, PropDef, ThingDef } from './types';
@@ -117,7 +118,7 @@ export function buildArrivals(): LevelDef {
   const q0 = new Quat();
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', inside?: number) => ({ id, name, c, q: Quat.look(axis), hw, hh, mode, inside });
   return {
-    name: 'Arrivals', b, zones, sun, props, signs: SIGN_TEXT,
+    name: 'Arrivals', b, zones, sun, props: props.filter((p) => isProp(p.m)), signs: SIGN_TEXT,
     sky: [1.15, 1.35, 1.7], water: Ay0 + 0.45,
     paths: { dock: dockPath, chute, staff: staffPath, duct },
     start: { p: v3(0, -3, 66), q: q0 },
@@ -173,7 +174,7 @@ export function buildArrivals(): LevelDef {
     rooms: {
       atrium: { c: v3(0, 5, 0), r: 34 }, solarium: { c: v3(SC.x, 4, SC.z), r: 25 }, hall: { c: v3(0, -31, -276), r: 42 },
     },
-    registry: v3(0, -34, -296), workshop: { p: HOOP, q: Quat.look(nZ) }, tags,
+    registry: v3(-5.2, -31.9, -298), workshop: { p: HOOP, q: Quat.look(nZ) }, tags,
   };
 }
 
