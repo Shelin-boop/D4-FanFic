@@ -85,7 +85,7 @@ export class Menus {
   fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }
   /** First page: the browser allows sound and full screen only after a click or a key. */
   gate(done: () => void) {
-    const p = h('p.press', {}, 'Click or press any key'), e = h('div.gate', {}, h('div.sign', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p', {}, 'Spa and Conference Hotel. Under new management.')), p); let over = false;
+    const p = h('p.press', {}, 'Click or press any key'), e = h('div.gate', {}, h('div.sign', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p', {}, 'Spa and Conference Hotel. Open all year.')), p); let over = false;
     const go = () => { if (over) return; over = true; clearInterval(t); removeEventListener('keydown', key, true); removeEventListener('click', go, true); this.a.click(); done(); }, key = (ev: KeyboardEvent) => { if (/^(F\d|Meta|Alt|Control)/.test(ev.key)) return; ev.preventDefault(); ev.stopPropagation(); go(); };
     const pressed = () => (navigator.getGamepads?.() ?? []).some((g) => g?.buttons.some((b) => b.pressed)); let was = pressed();
     const t = window.setInterval(() => { const now = pressed(); if (now && !was) { if ((navigator as any).userActivation?.hasBeenActive ?? true) go(); else p.textContent = 'The browser wants one click or key before it plays sound. After that the gamepad is enough.'; } was = now; }, 50);
@@ -95,7 +95,7 @@ export class Menus {
   /* ------------------------------------------------ title and pause */
   title() {
     const g = this.store.game, n = this.store.p.tags.length, me = () => this.title();
-    this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are all resting. You fly the tug that was sent to look for them.'),
+    this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are resting. It has also ordered a tug, and that is you.'),
       h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
         this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.p.ended ? this.item('Luggage tags', () => this.tagWall(me), `${n} of 63`) : null,
         this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints', { 'data-only': '1' })), null);
@@ -109,7 +109,7 @@ export class Menus {
   }
   pause(w: World | null = null, c: Chapter = 'arrivals') {
     const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
-    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), a.doors() ? this.item('Door log', () => this.doorLog(me)) : null, this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'You lose what you did since then.', 'Go back', a.checkpoint, me)),
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), a.doors() ? this.item('Door log', () => this.doorLog(me)) : null, this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
       this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, 'your last checkpoint is saved')),
       h('div.slip', {}, h('p.no', {}, `Chapter ${ABOUT[c].no}`), h('h3', {}, ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
   }
@@ -160,7 +160,7 @@ export class Menus {
       slip.replaceChildren(h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, open ? a.title : 'No key for this floor yet'), open ? h('p', {}, a.place) : h('p', {}, 'Finish the chapter before it.'), h('dl', {}, ...(b ? [h('dt', {}, 'Best time'), h('dd', {}, `${clock(b.time)} on ${DIFFS[b.diff]?.name ?? ''}`), h('dt', {}, 'Bill'), h('dd', {}, credits(b.bill)), h('dt', {}, 'Your rating'), h('dd', {}, stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : 'none')] : [])));
     };
     const keys = CHAPTERS.map((c) => { const a = ABOUT[c], open = st.isOpen(c), b = h('button.key' + (open ? '' : '.shut') + (c === (st.game?.chapter ?? 'arrivals') ? '.main' : ''), { 'aria-label': open ? `Chapter ${a.no}, ${a.title}` : `Chapter ${a.no}, locked`, onfocus: () => tell(c), onclick: () => { this.a.click(); if (open) this.a.start(c); else tell(c); } }, fob(a.no, !open ? 'shut' : st.p.done.includes(c) ? 'done' : 'open'), h('span', {}, open ? a.title : '')); return b; });
-    this.page('Key board', [h('div.board', {}, ...keys), slip], { back, cls: '.wide', foot: st.p.open.length < CHAPTERS.length ? [this.btn('Hand me all keys', () => this.sure('All keys?', 'You can then start any chapter, but the names and the order give away parts of the story.', 'Hand them over', () => { st.openAll(); this.chapters(back); }, () => this.chapters(back)))] : [] });
+    this.page('Key board', [h('div.board', {}, ...keys), slip], { back, cls: '.wide', foot: st.p.open.length < CHAPTERS.length ? [this.btn('Hand me all keys', () => this.sure('All keys?', 'You can then start any chapter, but the names alone give away parts of the story.', 'Hand them over', () => { st.openAll(); this.chapters(back); }, () => this.chapters(back)))] : [] });
     tell(st.game?.chapter ?? 'arrivals'); if (st.game) (slip as El).append(h('p.fine', {}, 'Playing a chapter from here does not touch your saved game.'));
   }
   tagWall(back: () => void) {
