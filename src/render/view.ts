@@ -301,7 +301,7 @@ export class View {
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); b.end();
     const beams = this.searchLights(pos, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.lv.update(this.t, w, this.camP); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {

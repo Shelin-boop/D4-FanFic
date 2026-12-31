@@ -42,12 +42,8 @@ export const MATS: Mat[] = [
   { name: 'marbleB', tile: 3, albedo: [0.03, 0.02, 0.012], metal: 0, gloss: 0.86 },
   { name: 'concrete', tile: 4, albedo: [0.12, 0.11, 0.1], metal: 0, gloss: 0.3 },
   { name: 'coffer', tile: 3, albedo: [0.18, 0.086, 0.03], metal: 0.1, gloss: 0.55 },
-  { name: 'mosaic', tile: 4, albedo: [0.07, 0.215, 0.231], metal: 0, gloss: 0.8 },
-  { name: 'gold', tile: 2, albedo: [0.55, 0.35, 0.134], metal: 0.65, gloss: 0.7 },
-  { name: 'zellige', tile: 2, albedo: [0.04, 0.208, 0.17], metal: 0, gloss: 0.85 },
-  { name: 'travertine', tile: 4, albedo: [0.653, 0.514, 0.353], metal: 0, gloss: 0.73 },
 ];
-export type MatName = 'panel' | 'tile' | 'brass' | 'dark' | 'teal' | 'hazard' | 'grate' | 'wood' | 'rubber' | 'cloth' | 'leaf' | 'glass' | 'water' | 'sign' | 'warm' | 'cool' | 'red' | 'aqua' | 'amber' | 'case' | 'checker' | 'parquet' | 'carpet' | 'wallpaper' | 'plaster' | 'marbleT' | 'marbleB' | 'concrete' | 'coffer' | 'mosaic' | 'gold' | 'zellige' | 'travertine';
+export type MatName = 'panel' | 'tile' | 'brass' | 'dark' | 'teal' | 'hazard' | 'grate' | 'wood' | 'rubber' | 'cloth' | 'leaf' | 'glass' | 'water' | 'sign' | 'warm' | 'cool' | 'red' | 'aqua' | 'amber' | 'case' | 'checker' | 'parquet' | 'carpet' | 'wallpaper' | 'plaster' | 'marbleT' | 'marbleB' | 'concrete' | 'coffer';
 export const M = Object.fromEntries(MATS.map((m, i) => [m.name, i])) as Record<MatName, number>;
 
 /** Signs share one texture: a column of rows. Index = row. */
