@@ -34,7 +34,7 @@ export function furnish(R: Rooms) {
     for (const [i, x, z] of [[0, 67, 117], [1, 77, 117], [2, 67, 135], [3, 77, 135]] as const) lamp('shed' + i, v3(x, 3.3, z), WARM, 46, 24, { spot: v3(i % 2 ? 0.12 : -0.05, -1, z < 126 ? 0.18 : -0.18), angle: 34, beam: 0.55, cast: i === 0 || i === 3 } as Partial<LampDef>);
     lamp('bench', v3(86.6, -10.4, 128), COOL, 12, 10); lamp('dock', v3(74, -16, 126), GOLD, 10, 9, { flicker: 0.25 });
     emitters.push({ kind: 'dust', p: v3(72, -6, 126), rate: 1.4, size: 1.6 }, { kind: 'steam', p: v3(90.8, -16.5, 112), d: v3(-0.7, 0.7, 0), rate: 0.7 }, { kind: 'drip', p: v3(60, 7.6, 118) }, { kind: 'drip', p: v3(83, 7.6, 132) }, { kind: 'sparks', p: v3(88.4, -14, 129.5), d: v3(-0.5, 0.8, 0), rate: 0.35 });
-    tags.push(v3(91.2, -17.4, 144.2), v3(54.2, -17.2, 116.4), v3(76, 6.4, 136.4));
+    tags.push(v3(90.3, -16.4, 144.4), v3(53.6, -16.4, 117), v3(76, 6.1, 138.6));
   }
 
   /* ---------------------------------------------- corridor */
@@ -51,7 +51,7 @@ export function furnish(R: Rooms) {
     // the card, and what the others have put next to it
     put('table', 72, y, 87.6, 0, { s: 1.2 }); thing('card', 'card', v3(72.05, y + 0.89, 87.6), 0.25); put('flowers', 71.6, y + 0.89, 87.3, 0.3, { s: 0.8 }); put('bottle4', 72.35, y + 0.89, 87.45); put('trunk', 73.2, y, 87.2, 0.2);
     lamp('rest0', v3(66, -11.2, 92.5), WARM, 14, 13); lamp('rest1', v3(78, -11.2, 92.5), WARM, 14, 13); lamp('card', v3(72, -13.6, 88.6), GOLD, 9, 7); hums.push({ what: 'vending', p: v3(82.7, -17, 97.5) });
-    tags.push(v3(60.8, -17.2, 100.2), v3(83, -13.4, 85.6));
+    tags.push(v3(61.6, -16.6, 99.4), v3(83, -13.4, 85.6));
   }
 
   /* ---------------------------------------------- air duct and tasting stairs */
@@ -68,7 +68,7 @@ export function furnish(R: Rooms) {
     const d = y + 0.5 + 2.42; put('register', 3.1, d, 66, 0); put('banker', -3.4, d, 66.2, 0); put('banker', 4.1, d, 66.3, 0); put('books', -2.4, d, 66.3, 0.3); put('menu', -4.1, d, 65.4, 0.5, { s: 0.6 }); put('flowers', 2.2, d, 65.3, 0.4, { s: 0.8 }); put('cup', -1.9, d, 65.2, 0.9); put('typewriter', -2.8, d, 65.2, 0); put('phone', 2.4, d, 66.5, 0.2);
     for (const x of [-9.4, 9.4]) put('poster' + (x < 0 ? 1 : 3), x, y + 4, 91.88, PI, { fixed: true, s: 1.8 }); for (const x of [-15.4, 15.4]) put('banner', x, 7.2, 52.1, 0, { fixed: true, s: 1.7 });
     lamp('desk', v3(0, 6.8, 67), WARM, 90, 32, { spot: v3(0, -1, -0.02), angle: 24, beam: 0.7, cast: true } as Partial<LampDef>); lamp('bell', v3(0, -10.6, 68.6), GOLD, 14, 8); lamp('staffdoor', v3(0, -4, 54.6), GOLD, 16, 12); for (const x of [-12, 12]) lamp('lobby' + x, v3(x, -9.6, 75), WARM, 18, 13); lamp('chand', v3(0, 0.8, 72), WARM, 26, 18);
-    emitters.push({ kind: 'dust', p: v3(0, -6, 70), rate: 2, size: 1.8 }); tags.push(v3(19, -15.2, 53.2), v3(18.6, 7.2, 90.6));
+    emitters.push({ kind: 'dust', p: v3(0, -6, 70), rate: 2, size: 1.8 }); tags.push(v3(16.4, -13.6, 54.6), v3(18, 5.6, 90));
   }
 
   /* ---------------------------------------------- cellar */
@@ -89,7 +89,7 @@ export function furnish(R: Rooms) {
     [0, 4, 8, 12].forEach((j, i) => { void i; const p = at(16.5, j, 16.2); lamp('cellar' + j, p, WARM, 60, 36, { spot: v3(-p.x * 0.012, -1, -p.z * 0.012), angle: 30, beam: 0.45, cast: j === 4 } as Partial<LampDef>); });
     [2, 6, 10, 14].forEach((a, i) => { const p = at(9.5, a, 4.4); lamp('jaw' + i, p, RED, 16, 10); }); lamp('phone', v3(R.phone.x * 1.2, R.phone.y + 1.6, R.phone.z * 1.2), GREEN, 8, 8); lamp('pit', v3(0, -21, 0), AQUA, 30, 22);
     emitters.push({ kind: 'drip', p: v3(6, 22, 5) }, { kind: 'drip', p: v3(-8, 22, -4) }, { kind: 'frost', p: v3(8, -18, 8), size: 3 }, { kind: 'frost', p: v3(-9, -18, -6), size: 3 }, { kind: 'dust', p: v3(0, 8, 0), rate: 2, size: 2.4 }, { kind: 'bubbles', p: v3(3, -23.6, -5), size: 2 });
-    const T = (r: number, j: number, y: number, o: number) => { const p = at(r, j, y, o); tags.push(p); }; T(28.8, 7, -14.6, 5.6); T(18.2, 3, -23.2, 0); hums.push({ what: 'fountain', p: v3(0, -24, 0) });
+    const T = (r: number, j: number, y: number, o: number) => { const p = at(r, j, y, o); tags.push(p); }; T(27.4, 7, -14.4, 5.4); T(17.4, 3, -23.2, 0); hums.push({ what: 'fountain', p: v3(0, -24, 0) });
   }
 
   /* ---------------------------------------------- rooms at the landings: a last look at every floor */

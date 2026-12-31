@@ -63,10 +63,12 @@ export function vault() {
   return k;
 }
 /** Hatch of the vault. Origin in the hinge at the floor, the leaf reaches 2.25 m along +Y when shut, its outside looks to -X. Open, it is the gangway. */
-function hatch() {
-  const k = new Kit(); k.use('metal', [0.4, 0.42, 0.45]).box(v3(0, 1.13, 0), v3(0.09, 1.13, 1.02), 0.05); k.use('metal', BRASS).cyl(v3(0, 0, -1.05), v3(0, 0, 1.05), 0.11, 0.11, 14); k.at(v3(-0.13, 1.25, 0), rz(P / 2), () => k.torus(0.42, 0.05, 28, 8)); for (let i = 0; i < 3; i++) k.at(v3(-0.13, 1.25, 0), rx((i * P) / 3), () => k.box(v3(), v3(0.03, 0.4, 0.035), 0.01));
+function hatch(k = new Kit()) {
+  k.use('metal', [0.4, 0.42, 0.45]).box(v3(0, 1.13, 0), v3(0.09, 1.13, 1.02), 0.05); k.use('metal', BRASS).cyl(v3(0, 0, -1.05), v3(0, 0, 1.05), 0.11, 0.11, 14); k.at(v3(-0.13, 1.25, 0), rz(P / 2), () => k.torus(0.42, 0.05, 28, 8)); for (let i = 0; i < 3; i++) k.at(v3(-0.13, 1.25, 0), rx((i * P) / 3), () => k.box(v3(), v3(0.03, 0.4, 0.035), 0.01));
   k.use('paint', [0.45, 0.07, 0.06]).box(v3(0.1, 1.13, 0), v3(0.015, 1.08, 0.62), 0.005); k.use('metal', BRASS); for (let i = 0; i < 7; i++) k.box(v3(0.115, 0.25 + i * 0.3, 0), v3(0.012, 0.02, 0.62), 0.005); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.ball(v3(-0.1, 0.22 + i * 0.45, s * 0.92), v3(0.04, 0.04, 0.04), 6, 4); return k;
 }
+/** The same hatch for the last sequence: hinge in the origin, the leaf along -Z, carpet side up. */
+function gangway() { const k = new Kit(); k.push(v3(), rx(-P / 2).mul(ry(-P / 2))); hatch(k); k.pop(); return k; }
 /** Tap in the head of a barrel, spout along -Z. */
 function tap() {
   const k = new Kit(); k.use('metal', BRASS).at(v3(0, 0, 0.7), rx(-P / 2), () => k.lathe([[0.5, 0], [0.5, 0.12], [0.22, 0.2], [0.18, 0.9]], 20)); k.cyl(v3(0, 0, -0.2), v3(0, -0.55, -0.35), 0.17, 0.13, 14); k.ball(v3(0, 0, -0.2), v3(0.2, 0.2, 0.2), 12, 8); k.cyl(v3(0, 0.15, -0.15), v3(0, 0.55, -0.15), 0.07, 0.07, 10); k.box(v3(0, 0.6, -0.15), v3(0.45, 0.07, 0.09), 0.04); return k;
@@ -144,7 +146,7 @@ function manager1() { return manager(true); }
 
 /** Own objects of chapter 8, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  vault, hatch, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, phone, link, mark, jet, hoop,
+  vault, hatch: () => hatch(), gangway, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, phone, link, mark, jet, hoop,
   block0: () => block(0), block1: () => block(1), block2: () => block(2), ice0: () => ice(0), ice1: () => ice(1), bush0: () => bush(0), bush1: () => bush(1),
   porter: () => porter(), porterOk: () => calm(porter()), trunk, gardener: () => gardener(), gardenerOk: () => calm(gardener()), hop, hopOk: () => calm(hop()), guard: () => lifeguard(), guardOk: () => calm(lifeguard()),
   manager: manager1, gloveL: () => glove(-1), gloveR: () => glove(1),

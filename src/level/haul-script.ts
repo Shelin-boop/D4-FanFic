@@ -5,7 +5,7 @@ import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
 import { CREW, CUT, R, SEA, TOP, VAULT, Z, aim, places } from './haul';
 
-const G = 'haul.goal.', Y = v3(0, 1, 0), HINGE = v3(-3.92, -5.02, 0);
+const G = 'haul.goal.', Y = v3(0, 1, 0), HINGE = v3(-3.92, -5.02, 0), TURN = Quat.axis(0, 1, 0, 1.45);
 /** Rough length of a beat in seconds. Lines are spoken by the page, the rules only need to know when to go on. */
 const len = (id: string) => beat(id).reduce((a, k) => a + 0.9 + (LINES[k]?.text.split(' ').length ?? 0) * 0.36, 0);
 type Step = { say?: string; ask?: string; then?: (i: number) => void; go?: () => void; wait?: number };
@@ -27,7 +27,7 @@ class Helper {
     const f = l > 6 ? this.v.clone() : sub(to.look, a.p); if (f.len2() > 0.05) a.q.slerp(Quat.look(f.norm()), damp(4, dt));
     a.visible = !this.kid.good; b.visible = this.kid.good; b.p.copy(a.p); b.q.copy(a.q);
     this.brace = Math.max(0, this.brace - dt);
-    if (k) { k.visible = true; const low = this.kid.good ? 1 : 0; a.q.rot(v3(0, -0.1 - low * 0.55, -2.05), k.p).add(a.p); k.q.copy(a.q); }
+    if (k) { k.visible = true; const low = this.kid.good || w.script.stage < 3 ? 1 : 0; a.q.rot(v3(low * 2.3, -0.1 - low * 0.8, -2.05 + low * 1.6), k.p).add(a.p); k.q.copy(a.q); if (low) k.q.mul(TURN); }
   }
 }
 
@@ -45,17 +45,20 @@ export class HaulScript extends ChapterScript {
     const t = new Tow(w, { p: VAULT.p, r: VAULT.r, half: VAULT.half, mass: 1.3, length: 9, thing: 'vault' }); w.tow = t; t.point('load')!.on = false;
     for (const l of this.P.levers) { t.add(l.id, l.p.clone().addS(l.d, 2.35)); t.point(l.id)!.on = false; }
     for (const g of this.P.gates) if (g.id !== 'gate0') w.door(g.id).want = true;
-    w.water('sea').speed = 0.4;
+    w.water('sea').speed = 0.4; w.mute('biscuit');
   }
 
   /* -------------------------------------------------- small helpers */
   private run(...steps: Step[]) { this.plan.push(...steps); }
   private playing() { return this.plan.length > 0 || this.planT > 0; }
+  /** Runs the planned steps one after the other. The page tells when a voice is still talking, without it the length is a guess. */
   private talk(dt: number) {
-    if ((this.planT -= dt) > 0) return; this.planT = 0; const s = this.plan.shift(); if (!s) return; const w = this.w;
-    if (s.say) { w.say(s.say); this.planT = len(s.say) + 0.3; }
+    const w = this.w, talking = (w as { talking?: boolean }).talking; this.planT -= dt; if (this.voice > 0) { this.voice -= dt; if (talking === false && this.voice < this.voiceMax - 0.8) { this.voice = 0; this.planT = Math.min(this.planT, 0.25); } else if (talking && this.planT < 0.1 && this.voice > 0) this.planT = 0.1; }
+    if (this.planT > 0) return; this.planT = 0; const s = this.plan.shift(); if (!s) return;
+    if (s.say) { w.say(s.say); this.planT = len(s.say) + 0.3; this.voice = this.voiceMax = this.planT * 2.2 + 4; }
     if (s.go) s.go(); if (s.wait) this.planT = s.wait; if (s.ask) w.ask(s.ask, (i) => s.then?.(i));
   }
+  private voice = 0; private voiceMax = 0;
   private of(kind: string) { return this.crew.filter((h) => h.kind === kind); }
   private path(s: number) { return this.P.shaft.at(clamp(s, 0, this.P.shaft.len)); }
   private yOf(s: number) { return this.path(s).p.y; }
@@ -66,7 +69,7 @@ export class HaulScript extends ChapterScript {
   target(): V3 | null {
     const w = this.w, P = this.P;
     switch (this.stage) {
-      case 0: return v3(0, -6, 80);
+      case 0: return w.door('hall').mode === 'auto' ? v3(0, -6, 80) : this.did('last') ? this.foe() ?? v3(0, -8, 101) : v3(24, -7, 126);
       case 1: return add(P.bell, v3(0, 1.4, 3.4));
       case 2: return v3(0, -6, 76);
       case 3: return P.phone.clone().addS(sub(P.phone, v3(0, P.phone.y, 0)).norm(), 5);
@@ -98,9 +101,9 @@ export class HaulScript extends ChapterScript {
     const w = this.w, order = ['shed', 'desk', 'vault', 'clamps', 'hook', 'up7', 'up6', 'up5', 'up4', 'up3', 'up2', 'up1', 'sky'], n = order.indexOf(cp); if (n < 0) return;
     this.fired.add('intro'); this.fired.add('dray'); if (n >= 1) this.enterDesk(true);
     if (n >= 2) { this.hire(true); this.to(3); }
-    if (n >= 3) { this.fired.add('fink'); this.startClamps(); }
+    if (n >= 3) { w.mute('biscuit', false); this.fired.add('fink'); this.startClamps(); }
     if (n >= 4) { this.open = [true, true, true, true]; this.ease = [1, 1, 1, 1]; for (let i = 0; i < 4; i++) w.lamp('jaw' + i).on = false; this.startHook(true); }
-    if (n >= 5) { const at = (y: number) => { let lo = 0, hi = this.P.shaft.len; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (this.yOf(m) < y) lo = m; else hi = m; } return lo; }, c = this.P.shaft.closest(w.player.p), here = c.d < 11 && w.player.p.y > 40, s = here ? c.s : [30, 250, 470, at(664), at(890), at(1116), 1300, 1560][n - 5]; if (!here) { w.player.p.copy(this.path(s).p); w.player.q.copy(Quat.look(this.path(s).t, v3(0, 0, 1))); } this.reset(); this.tow.hook('load'); this.startUp(true); this.s = this.best = s; for (const y of ['7', '6', '5', '4', '3', '2', '1']) if (this.zoneS(+y) < s - 5) this.fired.add('up' + y); if (s > 1290) this.torn = true; this.escort(); }
+    if (n >= 5) { const at = (y: number) => { let lo = 0, hi = this.P.shaft.len; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (this.yOf(m) < y) lo = m; else hi = m; } return lo; }, c = this.P.shaft.closest(w.player.p), here = c.d < 11 && w.player.p.y > 40, s = here ? c.s : [30, 250, 470, at(560), at(890), at(1116), 1300, 1560][n - 5]; if (!here) { w.player.p.copy(this.path(s).p); w.player.q.copy(Quat.look(this.path(s).t, v3(0, 0, 1))); } this.reset(); this.tow.hook('load'); this.startUp(true); this.s = this.best = s; for (const y of ['7', '6', '5', '4', '3', '2', '1']) if (this.zoneS(+y) < s - 5) this.fired.add('up' + y); if (s > 1290) this.torn = true; this.escort(); }
   }
   /** arc length where floor k begins */
   private zoneS(k: number) { const y = CUT[7 - k]; let lo = 0, hi = this.P.shaft.len; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (this.yOf(m) < y) lo = m; else hi = m; } return lo; }
@@ -306,14 +309,16 @@ export class HaulScript extends ChapterScript {
       case 0:
         w.goal(G + 'corridor'); this.once('intro', true, () => { w.scene('haul.intro'); w.saveCheck('shed'); }); this.once('dray', this.t > 1.5, () => w.say('haul.dray'));
         this.once('break', w.zone === Z.rest, () => w.say('haul.break'));
-        this.once('last', w.zone === Z.pipe && p.x < 44, () => { w.saveCheck(); w.spawnGroup('last'); w.say('haul.last'); });
+        this.once('last', w.zone === Z.pipe && p.x < 44, () => { w.saveCheck(); w.spawnGroup('last'); w.say('haul.last'); this.said.last = this.t; });
+        // the door gives way when the guards do
+        if (this.did('last')) { this.once('more', w.alive('last') <= 2 && p.z > 104, () => w.spawnGroup('last2', true)); this.once('hall', (this.did('more') && w.alive('last', 'last2') <= 1) || this.t - this.said.last > 90, () => { w.door('hall').mode = 'auto'; w.use('clamp', w.door('hall').c); }); }
         if (w.zone === Z.lock && p.z < 91) { if (!this.did('last')) { this.fired.add('last'); w.say('common.past'); } this.enterDesk(); }
         break;
       case 1: if (w.touching(w.thing('bell'), 0.35)) this.ring(); break;
       case 2: break;
       case 3:
         this.once('in', w.zone === Z.cellar && p.z < 29, () => { w.saveCheck('vault'); w.say('haul.in'); this.said.in = this.t; });
-        this.once('fink', this.did('in') && (p.dist(this.P.phone) < 9.5 || this.t - this.said.in > 40), () => { w.use('phone', this.P.phone); this.run({ wait: 0.5 }, { say: 'haul.fink' }, { wait: 0.6 }, { say: 'haul.coffee' }, { go: () => this.startClamps() }); });
+        this.once('fink', this.did('in') && (p.dist(this.P.phone) < 9.5 || this.t - this.said.in > 40), () => { w.use('phone', this.P.phone); this.run({ wait: 0.5 }, { say: 'haul.fink' }, { wait: 0.6 }, { go: () => w.mute('biscuit', false) }, { say: 'haul.coffee' }, { go: () => this.startClamps() }); });
         break;
       case 4: this.clamps(dt); break;
       case 5: break;

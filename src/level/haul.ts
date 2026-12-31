@@ -99,6 +99,8 @@ function build(): LevelDef {
   for (const x of [-12.5, 12.5]) for (const z of [57.5, 86.5]) { b.lathe(v3(x, K.lo.y, z), [[1.7, 0], [1.7, 1], [1.2, 1.5], [1.1, 21], [1.7, 22.6], [1.9, 25]], 20, [M.brass, M.brass, M.marbleT, M.brass, M.brass]); }
   for (const s of [-1, 1]) for (const z of [57, 66.5, 78, 87]) { if (s < 0 && z === 66.5) continue; const w = v3(s * 20, z === 78 && s > 0 ? -8 : -4, z), q = Quat.look(v3(s, 0, 0)); b.push(w, q); b.box(v3(0, -2.5, 0.15), v3(3.2, 6.4, 0.18), M.marbleB, { faces: 'xXyYZ' }); b.box(v3(0, -9.6, 0.5), v3(3.4, 0.4, 0.5), M.brass, { faces: 'xXZY' }); b.pop(); plate(add(w, v3(-s * 0.3, 2.6, 0)), q, 1.6, 0.22, M.warm); }
   for (const z of [K.lo.z + 0.5, K.hi.z - 0.5]) b.box(v3(0, 8.2, z), v3(20, 0.8, 0.5), M.brass, { faces: 'yzZ' }); for (const x of [-19.5, 19.5]) b.box(v3(x, 8.2, 72), v3(0.5, 0.8, 20), M.brass, { faces: 'yxX' });
+  for (const z of [K.lo.z + 1.35, K.hi.z - 1.35]) b.quad(v3(-18, 7.3, z - 0.3), v3(18, 7.3, z - 0.3), v3(18, 7.3, z + 0.3), v3(-18, 7.3, z + 0.3), { mat: M.warm, collide: false }); for (const x of [-18.7, 18.7]) b.quad(v3(x - 0.3, 7.3, 54), v3(x + 0.3, 7.3, 54), v3(x + 0.3, 7.3, 90), v3(x - 0.3, 7.3, 90), { mat: M.warm, collide: false });
+  for (const z of [K.lo.z + 1.35, K.hi.z - 1.35]) b.box(v3(0, 7.45, z), v3(18.3, 0.12, 0.4), M.brass, { faces: 'xXYzZ', collide: false }); for (const x of [-18.7, 18.7]) b.box(v3(x, 7.45, 72), v3(0.4, 0.12, 18.3), M.brass, { faces: 'xXYzZ', collide: false });
   // desk with the same unreasonably large bell as upstairs
   const deskAt = v3(0, K.lo.y, 66);
   b.lathe(deskAt, [[9, 0], [9, 0.4], [8.6, 0.5], [0.03, 0.5]], 40, [M.brass, M.brass, M.carpet]);
@@ -134,6 +136,7 @@ function build(): LevelDef {
   }
   ring(C, CR, yT, PR, yT, v3(0, 0, 0), { mat: M.checker }); ring(C, PR, yT, PR, yP, mid, { mat: M.concrete }); disc(C, PR, yP, true, M.concrete);
   ring(C, CR, yC, 21, 31, mid, { mat: M.coffer }); ring(C, 21, 31, R, CUT[0], mid, { mat: M.coffer });
+  for (let k = 0; k < 16; k++) { const A = (q: number, rr: number, y: number) => vx(C, rr, y, q); face(A(k, 21.4, 30.4), A(k + 1, 21.4, 30.4), A(k + 1, 20.6, 30.4), A(k, 20.6, 30.4), v3(0, -100, 0), { mat: M.warm, collide: false }); if (k % 2) face(A(k, PR - 0.06, yT - 1.1), A(k + 1, PR - 0.06, yT - 1.1), A(k + 1, PR - 0.06, yT - 1.45), A(k, PR - 0.06, yT - 1.45), mid, { mat: M.aqua, collide: false }); }
   // edge of the pit, gallery with rail
   for (let k = 0; k < 16; k++) {
     const p = vx(C, PR, yT + 0.35, k), q = vx(C, PR, yT + 0.35, k + 1), m = scale(add(p, q), 0.5), l = p.dist(q), Q = Quat.look(sub(m, v3(0, m.y, 0)).norm());
@@ -179,6 +182,7 @@ function build(): LevelDef {
   const dray = v3(74, -9.5, 126);
   b.lathe(v3(dray.x, S.lo.y, dray.z), [[6.5, 0], [6.5, 0.6], [6, 0.8], [0.03, 0.8]], 32, [M.hazard, M.brass, M.grate]); b.lathe(v3(dray.x, S.lo.y, dray.z), [[1.4, 0.8], [1.1, 1.6], [0.8, 5], [1.6, 5.8], [0.03, 5.9]], 20, [M.dark, M.brass, M.dark, M.dark]);
   for (const s of [-1, 1]) { b.box(v3(72, 6.6, 126 + s * 9), v3(20, 0.7, 0.6), M.hazard, { faces: 'yzZ' }); for (let i = 0; i < 4; i++) { const c = v3(57 + i * 10, 3.4, 126 + s * 9); b.lathe(c, [[1.5, 0], [0.4, 0.8], [0.12, 1], [0.05, 3]], 16, [M.brass, M.brass, M.dark], { collide: false }); b.quad(add(c, v3(-0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, 0.8)), add(c, v3(-0.8, 0.12, 0.8)), { mat: M.warm, collide: false }); } }
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = 55.5 + i * 8.2, z = 126 + s * 15.5; b.box(v3(x, 7.6, z), v3(2.7, 0.12, 0.35), M.dark, { faces: 'xXyzZ', collide: false }); b.quad(v3(x - 2.5, 7.45, z - 0.25), v3(x + 2.5, 7.45, z - 0.25), v3(x + 2.5, 7.45, z + 0.25), v3(x - 2.5, 7.45, z + 0.25), { mat: i % 2 ? M.cool : M.warm, collide: false }); }
   b.sign(v3(74, 1.5, S.hi.z - 0.2), nZ, 13, 1.3, sg(3), M.hazard); b.sign(v3(74, -8.6, S.lo.z + 0.25), pZ, 5, 0.7, sg(4));
   // workbench, tyres, shelves
   b.box(v3(88.6, -16.4, 128), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, 128), v3(0.6, 3, 9), M.panel, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, 128), Quat.look(X), 7, 0.25, M.cool, M.dark);
@@ -248,6 +252,7 @@ function build(): LevelDef {
         b.quad(off(-1, j, R - dp), off(-1, j - 1, R - dp), off(1, j - 1, R - dp), off(1, j, R - dp), o);
         b.quad(off(-1, j, R), off(-1, j - 1, R), off(-1, j - 1, R - dp), off(-1, j, R - dp), o); b.quad(off(1, j, R - dp), off(1, j - 1, R - dp), off(1, j - 1, R), off(1, j, R), o);
       }
+      const turn = (i / 3) % 4; for (let q = 0; q < 4; q++) { const j = (q * 4 + turn) % 16, z = R - dp - 0.03, a = (n: number, u: number) => sv(i, j, z).lerp(sv(i, j - 1, z), u).addS(fr[i].t, n * 0.2); if (!open(i, j)) b.quad(a(-1, 0.06), a(-1, 0.94), a(1, 0.94), a(1, 0.06), { mat: w.light, collide: false }); }
     }
     // lights
     if (i % w.every === 1) for (const j of [1 + (i % 2) * 2, 9 + (i % 2) * 2]) if (!open(i, j) && !open(i - 1, j)) onWall(i, j, 1.6, () => { b.box(v3(0, 0, 0.1), v3(0.42, 1.5, 0.12), w.rib, { faces: 'xXyYZ', collide: false }); b.quad(v3(-0.28, -1.35, 0.24), v3(0.28, -1.35, 0.24), v3(0.28, 1.35, 0.24), v3(-0.28, 1.35, 0.24), { mat: w.light, collide: false }); });
@@ -357,7 +362,7 @@ function build(): LevelDef {
   plug(752, 'ice', 0, 0.3, 5.4, 70, false); plug(816, 'ice', 1, 1, 5.6, 70, true);
   plug(1150, 'bush', 0, 0.2, 5.6, undefined, true); plug(1192, 'bush', 1, 0.8, 5.6, undefined, true); plug(1244, 'bush', 2, 1.5, 5.6, undefined, true);
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', up?: V3) => ({ id, name, c, q: Quat.look(axis, up), hw, hh, mode });
-  const gates = [{ id: 'gate0', y: 41 }, { id: 'gate5', y: 640 }, { id: 'gate4', y: 868 }, { id: 'gate3', y: 1094 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
+  const gates = [{ id: 'gate0', y: 41 }, { id: 'gate5', y: 524 }, { id: 'gate4', y: 868 }, { id: 'gate3', y: 1094 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
   cache.p = { shaft, bell, phone, dock: v3(74, -8.6, 126), dray, pad, padR, door0: v3(0, -8, 50.6), levers, arms, landings, gates, ledge: v3(0, yT, 0) };
   const deco = furnish({ dir, shaft, landings, top: TOP, bell, phone, levers }); things.push(...deco.things);
   const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
@@ -370,18 +375,18 @@ function build(): LevelDef {
     navSeeds: [v3(0, -6, 78), v3(14, 4, 14), v3(74, 0, 126), v3(72, -13, 92), v3(20, TOP + 8, 0)],
     navPaths: [pipe, entry, loft, duct, shaft],
     doors: [
-      door('hall', 'Reception, lower level', v3(0, -8, K.hi.z + 1.4), nZ, 6.4, 5.4, 'auto'), door('staff', 'Staff entrance', v3(0, -8, K.lo.z - 1.4), nZ, 5.4, 5.4, 'locked'), door('loft', 'Tasting stairs', v3(K.lo.x - 1.4, 2, 62), nX, 3.6, 3.6, 'locked'),
+      door('hall', 'Reception, lower level', v3(0, -8, K.hi.z + 1.4), nZ, 6.4, 5.4, 'locked'), door('staff', 'Staff entrance', v3(0, -8, K.lo.z - 1.4), nZ, 5.4, 5.4, 'locked'), door('loft', 'Tasting stairs', v3(K.lo.x - 1.4, 2, 62), nX, 3.6, 3.6, 'locked'),
       door('rest', 'Staff room', v3(74, -13, 103.5), nZ, 3, 3, 'auto'), door('duct', 'Air duct, reception', v3(K.hi.x + 1.4, 2, 74), X, 3, 3, 'auto'),
-      ...gates.map((g) => { const f = shaft.at(g.s); return door(g.id, 'Pressure gate', f.p, f.t, 12.2, 12.2, 'locked', pZ); }),
+      ...gates.map((g) => { const f = shaft.at(g.s); return door(g.id, g.id === 'gate0' ? 'Cellar gate' : 'Shaft gate, floor ' + g.id[4], f.p, f.t, 12.2, 12.2, 'locked', pZ); }),
     ],
     boosts: [], obstacles: [], signs: HAUL_SIGNS, props: deco.props, lamps: deco.lamps, emitters: deco.emitters, tags: deco.tags, hums: deco.hums,
     things, waters: [{ id: 'sea', y: -24, box: { c: v3(0, 800, 0), h: v3(90, 860, 90) } }],
-    workshop: { p: v3(87.6, -13.6, 128), q: Quat.look(X) },
+    workshop: { p: v3(64, -8, 138.5), q: Quat.look(nX) },
     crates: [G('ammo', v3(58, -16.9, 136)), G('shield', v3(60.5, -16.9, 138), 1.05, 0.5), G('energy', v3(80, -16.9, 109), 1.05, 0.2)],
     pickups: [{ kind: 'shield' as const, p: v3(30, -9, 126) }, { kind: 'ammo' as const, p: v3(34, -9, 128) }, { kind: 'shield' as const, p: v3(40, -5, 84) }, { kind: 'shield' as const, p: v3(-20, -10, -14) }, { kind: 'energy' as const, p: v3(20, 12, -14) }],
     groups: {
       last: [{ kind: 'porter', p: pipe.at(pipe.len * 0.62).p, guard: 'hall' }, { kind: 'porter', p: pipe.at(pipe.len * 0.8).p, guard: 'hall' }, { kind: 'gardener', p: pipe.at(pipe.len * 0.7).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.76).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.88).p, guard: 'hall' }],
-      angry: [{ kind: 'porter', p: v3(9, -6, 60) }, { kind: 'porter', p: v3(-9, -6, 60) }, { kind: 'gardener', p: v3(12, 0, 62) }, { kind: 'gardener', p: v3(-12, 0, 62) }],
+last2: [{ kind: 'porter', p: pipe.at(pipe.len * 0.93).p, guard: 'hall' }, { kind: 'gardener', p: pipe.at(pipe.len * 0.86).p, guard: 'hall' }, { kind: 'lifeguard', p: pipe.at(pipe.len * 0.9).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.84).p, guard: 'hall' }],
     } as LevelDef['groups'],
     rooms: { lock: { c: v3(0, -5, 72), r: 22 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(74, -8.6, 126), r: 26 }, rest: { c: v3(72, -13, 92), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
   };
