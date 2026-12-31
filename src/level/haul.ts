@@ -91,7 +91,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ reception, lower level */
   b.zone = Z.lock;
-  zones[Z.lock] = { name: 'Reception, lower level', probe: v3(0, -2, 78), exposure: 1.15, gain: 1.6, air: 'station', echo: 'hall', mood: 'quiet' };
+  zones[Z.lock] = { name: 'Reception, lower level', probe: v3(0, -2, 78), exposure: 1.15, gain: 1.6, air: 'station', echo: 'hall', mood: 'hotel' };
   box(K.lo, K.hi, { wall: M.wood, floor: M.checker, ceil: M.coffer }, { Z: [hole(0, -8, K.lo.y, 6.4, 5.4, 1.8)], z: [hole(0, -8, K.lo.y, 5.4, 5.4, 1.8)], x: [hole(62, 2, K.lo.y, 3.6, 3.6, 1.4)], X: [hole(74, 2, K.lo.y, 3, 3, 1)] });
   b.frame(v3(0, -8, K.lo.z), pZ, 5.4, 5.4, 1.8, 0.9, 0.8, M.brass); b.frame(v3(0, -8, K.hi.z), nZ, 6.4, 5.4, 1.8, 0.7, 0.5, M.brass); b.frame(v3(K.lo.x, 2, 62), X, 3.6, 3.6, 1.4, 0.5, 0.5, M.brass); b.frame(v3(K.hi.x, 2, 74), nX, 3, 3, 1, 0.5, 0.5, M.dark);
   b.sign(v3(0, -0.9, K.lo.z + 0.25), pZ, 9, 1, sg(2)); b.sign(v3(0, 3.2, K.lo.z + 0.25), pZ, 17, 1.9, 0);
@@ -111,7 +111,7 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ cellar */
   b.zone = Z.cellar;
   const C = v3(), CR = 30, PR = 19, yT = -16, yP = -28, yC = 24;
-  zones[Z.cellar] = { name: 'Wine cellar', probe: v3(12, -4, 12), exposure: 1.15, gain: 1.6, air: 'vault', echo: 'dome', mood: 'quiet' };
+  zones[Z.cellar] = { name: 'Wine cellar', probe: v3(12, -4, 12), exposure: 1.15, gain: 1.6, air: 'vault', echo: 'dome', mood: 'dark' };
   const PH: Record<number, { y: number; hw: number; hh: number; c: number; mat: number }> = { 12: { y: -8, hw: 5.4, hh: 5.4, c: 1.8, mat: M.brass }, 10: { y: 13.5, hw: 3.6, hh: 3.6, c: 1.4, mat: M.wood } };
   const mid = v3(0, 0, 0);
   for (let j = 0; j < 16; j++) {
@@ -176,7 +176,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ tug shed */
   b.zone = Z.shed;
-  zones[Z.shed] = { name: 'Tug shed', probe: v3(70, -6, 128), exposure: 1.15, gain: 1.8, air: 'hall', echo: 'garage', mood: 'quiet' };
+  zones[Z.shed] = { name: 'Tug shed', probe: v3(70, -6, 128), exposure: 1.15, gain: 1.8, air: 'hall', echo: 'garage', mood: 'calm' };
   box(S.lo, S.hi, { wall: M.concrete, floor: M.grate, ceil: M.dark }, { x: [hole(126, -7, S.lo.y, 6.4, 5.4, 1.8)], z: [hole(74, -13, S.lo.y, 3, 3, 1)] });
   b.frame(v3(S.lo.x, -7, 126), X, 6.4, 5.4, 1.8, 0.8, 0.6, M.hazard); b.frame(v3(74, -13, S.lo.z), pZ, 3, 3, 1, 0.4, 0.4, M.brass);
   const dray = v3(74, -9.5, 126);
@@ -191,7 +191,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ staff room of the porters, and the duct behind it */
   b.zone = Z.rest;
-  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 1.4, air: 'hall', echo: 'room', mood: 'quiet' };
+  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 1.4, air: 'hall', echo: 'room', mood: 'hotel' };
   const T = { lo: v3(60, -18, 84), hi: v3(84, -8, 101) };
   tunnel(b, new Path([v3(74, -13, 106), v3(74, -13, 101)], nZ, nZ, 2.5), { hw: 3, hh: 3, c: 1, floor: M.parquet, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood });
   box(T.lo, T.hi, { wall: M.wallpaper, floor: M.carpet, ceil: M.plaster }, { Z: [hole(74, -13, T.lo.y, 3, 3, 1)], x: [hole(92, -12.6, T.lo.y, 3, 3, 1)] });
@@ -227,7 +227,7 @@ function build(): LevelDef {
     { zone: Z.s1, name: 'Shaft, arrivals', a: M.panel, c: M.wood, rib: M.brass, light: M.warm, every: 3, pipe: M.brass, exposure: 1.1, gain: 1.6 },
     { zone: Z.s0, name: 'Shaft, daylight', a: M.panel, c: M.marbleT, rib: M.brass, light: M.warm, every: 9, pipe: M.brass, exposure: 1, gain: 1.6 },
   ];
-  W.forEach((w, k) => { const m = shaft.pts[ringAt((CUT[k] + CUT[k + 1]) / 2)]; zones[w.zone] = { name: w.name, probe: m.clone(), exposure: w.exposure, gain: w.gain, air: 'shaft', echo: 'tube', mood: 'chase' }; });
+  W.forEach((w, k) => { const m = shaft.pts[ringAt((CUT[k] + CUT[k + 1]) / 2)]; zones[w.zone] = { name: w.name, probe: m.clone(), exposure: w.exposure, gain: w.gain, air: 'shaft', echo: 'tube', mood: 'fight' }; });
   // landings: four sides open into a room, three rings high
   const LAND = [{ n: 7, y: 66, j: 4 }, { n: 6, y: 282, j: 10 }, { n: 5, y: 504, j: 2 }, { n: 4, y: 852, j: 14 }, { n: 3, y: 1070, j: 6 }, { n: 2, y: 1136, j: 12 }, { n: 1, y: 1346, j: 2 }].map((l) => ({ ...l, i: ringAt(l.y) - 1 }));
   const open = (i: number, j: number) => LAND.some((l) => i >= l.i && i < l.i + 3 && [l.j - 1, l.j, l.j + 1, l.j + 2].some((q) => ((q % 16) + 16) % 16 === j));
@@ -309,7 +309,7 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ departures */
   b.zone = Z.top;
   const E = v3(0, TOP, 0), ER = 38, yE = TOP;
-  zones[Z.top] = { name: 'Departures', probe: v3(20, TOP + 6, 12), exposure: 1, gain: 1, sun: { c: v3(0, TOP - 40, 0), h: v3(44, 80, 44) }, air: 'dock', echo: 'dome', mood: 'home', dust: 0.004 };
+  zones[Z.top] = { name: 'Departures', probe: v3(20, TOP + 6, 12), exposure: 1, gain: 1, sun: { c: v3(0, TOP - 40, 0), h: v3(44, 80, 44) }, air: 'dock', echo: 'dome', mood: 'end', dust: 0.004 };
   const eye = v3(0, TOP + 8, 0);
   ring(E, R, yE, 17, yE, eye, { mat: M.brass }); ring(E, 17, yE, 30, yE, eye, { mat: M.marbleT }); ring(E, 30, yE, ER, yE, eye, { mat: M.parquet });
   for (let j = 0; j < 16; j++) {

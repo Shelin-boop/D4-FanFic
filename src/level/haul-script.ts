@@ -40,8 +40,11 @@ export class HaulScript extends ChapterScript {
   private get load() { return this.tow.load; }
   get tow() { return this.w.tow as Tow; }
 
+  /** Music of a room. 'none' is silence. */
+  private mood(zones: number[], m: string) { for (const z of zones) this.w.level.zones[z].mood = m; }
+
   constructor(w: World) {
-    super(w); for (const [kind, n] of CREW) for (let i = 0; i < n; i++) this.crew.push(new Helper(w, kind, i, this.kid));
+    super(w); this.mood([Z.lock], 'hotel'); this.mood([Z.cellar], 'dark'); this.mood([Z.s1, Z.s0], 'fight'); for (const [kind, n] of CREW) for (let i = 0; i < n; i++) this.crew.push(new Helper(w, kind, i, this.kid));
     const t = new Tow(w, { p: VAULT.p, r: VAULT.r, half: VAULT.half, mass: 1.3, length: 9, thing: 'vault' }); w.tow = t; t.point('load')!.on = false;
     for (const l of this.P.levers) { t.add(l.id, l.p.clone().addS(l.d, 2.35)); t.point(l.id)!.on = false; }
     for (const g of this.P.gates) if (g.id !== 'gate0') w.door(g.id).want = true;
@@ -127,8 +130,8 @@ export class HaulScript extends ChapterScript {
     const w = this.w; w.ev.push({ t: 'bell', p: this.P.bell.clone() }); w.stats.bell++; if (this.stage !== 1) return; this.to(2);
     const zones = [Z.pipe, Z.lock];
     this.run({ wait: 1.8 }, { say: 'haul.ring' }, { ask: 'haul.talk1', then: (i) => this.plan.unshift({ say: 'haul.talk1' + 'abc'[i] }, { say: 'haul.why' }) }, { wait: 0.4 }, { ask: 'haul.talk2', then: (i) => this.plan.unshift({ say: 'haul.talk2' + 'abc'[i] }, { say: 'haul.hired' }) },
-      { go: () => { for (const z of zones) w.power(z, 0.35, 3); }, wait: 2.6 }, { say: 'haul.flood' }, { wait: 0.8 }, { ask: 'haul.talk3', then: (i) => this.plan.unshift({ say: 'haul.talk3' + 'abc'[i] }) }, { wait: 0.6 },
-      { go: () => { for (const z of zones) w.power(z, 1, 2.5); this.hire(false); } }, { say: 'haul.staff' });
+      { go: () => { for (const z of zones) w.power(z, 0.35, 3); for (const l of ['desk', 'bell', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 0.3; this.mood([Z.lock], 'none'); }, wait: 2.6 }, { say: 'haul.flood' }, { wait: 0.8 }, { ask: 'haul.talk3', then: (i) => this.plan.unshift({ say: 'haul.talk3' + 'abc'[i] }) }, { wait: 0.6 },
+      { go: () => { for (const z of zones) w.power(z, 1, 2.5); for (const l of ['desk', 'bell', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 1; this.mood([Z.lock, Z.cellar], 'hotel'); this.hire(false); } }, { say: 'haul.staff' });
   }
   /** From here on the staff works for Juno: green lamps, trunks down, the door behind the desk opens. */
   private hire(quiet: boolean) {
