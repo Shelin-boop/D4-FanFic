@@ -368,7 +368,7 @@ function build(): LevelDef {
     th('hatch', 'hatch', v3(0, -60, 0), new Quat(), { shape: { r: 0.5 } }), th('hoop', 'hoop', add(pad, v3(0, 0.7, 0)), new Quat(), { visible: false }),
     ...Array.from({ length: 17 }, (_, i) => th('link' + i, 'link', v3(0, -60, 0), new Quat(), { visible: false })),
     ...CREW.flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => [th(kind + i, kind, v3(0, -60, 0), new Quat(), { visible: false, shape: { r: kind === 'guard' ? 1.7 : 1.3 } }), th(kind + i + 'k', kind + 'Ok', v3(0, -60, 0), new Quat(), { visible: false }), ...(kind === 'porter' ? [th('trunk' + i, 'trunk', v3(0, -60, 0), new Quat(), { visible: false, shape: { h: v3(1.25, 1.35, 0.4) } })] : [])]).flat()),
-    th('manager', 'manager', v3(0, -60, 0), new Quat(), { visible: false }), th('gloveL', 'gloveL', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }), th('gloveR', 'gloveR', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }),
+    th('manager', 'oldmanager', v3(0, -60, 0), new Quat(), { visible: false }), th('gloveL', 'gloveL', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }), th('gloveR', 'gloveR', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }),
     ...Array.from({ length: 5 }, (_, i) => th('block' + i, 'block' + (i % 3), v3(0, -60, 0), new Quat(), { visible: false, shape: { r: 1.5 }, scale: 1.2 })), ...Array.from({ length: 3 }, (_, i) => th('mark' + i, 'mark', v3(0, -60, 0), new Quat(), { visible: false })),
     ...Array.from({ length: 5 }, (_, i) => th('jet' + i, 'jet', v3(0, -60, 0), new Quat(), { visible: false, scale: 14 })),
   ];
