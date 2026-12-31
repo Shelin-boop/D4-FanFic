@@ -4,14 +4,15 @@ import type { World } from '../sim/world';
 
 /** Biscuit at the controls: follows the way to the goal and waits where there is something to shoot or to solve. */
 export class Helper {
-  private path: V3[] = []; private t = 0; private hookT = 0; waiting = ''; /** the ship should pull with all it has */ boost = false; /** the tow line has to be used right now */ hook = false;
+  private path: V3[] = []; private t = 0; private hookT = 0; waiting = ''; /** the ship should pull with all it has */ boost = false; /** the tow line has to be used right now */ hook = false; /** where the player should look right now */ look: V3 | null = null;
   /** Direction to fly, not longer than 1. */
   steer(w: World, dt: number, hurry: boolean): V3 {
-    const p = w.player, go = v3(); this.waiting = ''; this.boost = this.hook = false; this.hookT -= dt; if (!p.alive || w.asking || w.drone) return go;
+    const p = w.player, go = v3(); this.waiting = ''; this.boost = this.hook = false; this.look = null; this.hookT -= dt; if (!p.alive || w.asking || w.drone) return go;
     if (!hurry) for (const e of w.enemies) if (e.hp > 0 && e.mode !== 'leave' && e.p.dist(p.p) < 48 && this.minds(e) && w.bvh.clear(p.p, e.p)) { this.waiting = 'machine'; return go; }
     const aid = w.script.aid(), direct = (g: V3) => { go.copy(g).sub(p.p); const l = go.len(); return l < 0.3 ? go.set(0, 0, 0) : go.mul(Math.min(1, l / 3) / l); };
     if (aid && !hurry) {
       this.boost = !!aid.boost; if (aid.hook && this.hookT <= 0) { this.hook = true; this.hookT = 0.9; }
+      if (aid.shoot && aid.wait) { this.waiting = 'puzzle'; this.look = sub(aid.shoot, p.p); return go; }
       if (aid.shoot) {
         if (this.free(w, p.p, aid.shoot) && aid.shoot.dist(p.p) < 45) { this.waiting = 'puzzle'; this.spot = null; return go; }
         // from here something is in the way: look for the nearest place with a view

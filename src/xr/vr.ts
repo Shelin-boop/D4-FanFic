@@ -5,6 +5,7 @@ import { noInput, type Input, type World } from '../sim/world';
 import { Actor, View } from '../render/view';
 import type { PropSet } from '../render/props';
 import { FX } from '../render/textures';
+import { CREST } from '../level/orchard-crest';
 import { Pilot } from '../sim/pilot';
 import { Helper, lean } from './helper';
 import { menus } from './headset-menu';
@@ -173,6 +174,8 @@ export class Vr {
     const turn = w.turnMirror.bind(w), last = new Map<number, number>(); w.turnMirror = (m) => { const t = this.now; if (t - (last.get(m.i) ?? -9) < 0.8) return; last.set(m.i, t); turn(m); };
     const hit = w.hitThing.bind(w), rest = new Map<string, number>(); w.hitThing = (k, x) => { if (x.mine && k.hp === Infinity && !k.data.float && x.kind !== 'flare') { if (this.now - (rest.get(k.id) ?? -9) < 0.8) return; rest.set(k.id, this.now); } hit(k, x); };
     this.pilot = new Pilot(w); this.rushed = '';
+    // the hedge that makes sense from one spot: looking at it with the head counts as much as pointing at it
+    const own: any = w.script, crest = own.crest?.bind(own); if (crest) own.crest = (dt: number) => { const q = w.player.q, was = q.clone(), F = CREST.F; if (this.eyeQ.fwd().dot(F) > q.fwd().dot(F)) q.copy(this.eyeQ); try { crest(dt); } finally { q.copy(was); } };
   }
   private face(a: number) { this.heading = a; this.blink = 1; }
   /** Takes the place where the player stands right now as the middle of the bridge. */
@@ -229,7 +232,7 @@ export class Vr {
     if (o.turn === 'step') { const v = x || pad.yaw; if (Math.abs(v) > 0.6 && !this.turned) { this.turned = true; this.face(this.heading - Math.sign(v) * o.angle * DEG); R.buzz(0.15, 15); } else if (Math.abs(v) < 0.3) this.turned = false; } else { spin = (x || pad.yaw) * 62 * DEG; this.heading -= spin * dt; }
     // flying: the stick is meant from the bridge, not from the hand
     const d = v3(L.x + pad.side, rise + pad.lift, L.y - pad.fwd), idle = d.len() < 0.08, carried = p.push.len() > 5; if (!idle && this.auto && d.len() > 0.5) { this.auto = false; g.hud.note('You fly.'); }
-    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const way = carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > 38 * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
+    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const view = this.auto ? this.helper.look : null, way = view ? view.norm() : carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > (view ? 12 : 38) * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
     // aiming
     const a = lean(w, this.from, raw); this.on = a.on; this.aim.lerp(a.d, damp(34, dt)).norm(); const f = Math.abs(this.aim.y) > 0.995 ? Quat.look(this.aim, this.eyeQ.fwd()) : Quat.look(this.aim); p.q.copy(f).norm(); this.mine = p.q.clone(); w.camOff.copy(p.q.unrot(sub(this.from, p.p)));
     const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost || (this.auto && this.helper.boost); if (this.auto && this.helper.hook) g.press.tow = true; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
