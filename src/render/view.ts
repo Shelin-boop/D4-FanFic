@@ -319,10 +319,11 @@ export class View {
   force() { for (const l of this.g.app.scene.layers.layerList) for (const m of l.meshInstances ?? []) if (m.cull) { m.cull = false; this.forced.push(m); } }
   private samples: Actor[] = []; private forced: pc.MeshInstance[] = [];
   /** A lamp right next to the ship is turned down, as an eye would do it. Otherwise the cockpit burns out white. */
-  private shy(l: World['lamps'][0], pos: V3) {
-    const d2 = (l.p.x - pos.x) ** 2 + (l.p.y - pos.y) ** 2 + (l.p.z - pos.z) ** 2; if (d2 > 900) return 1;
-    if (l.spot) { const d = Math.sqrt(d2) || 1, c = ((pos.x - l.p.x) * l.spot.x + (pos.y - l.p.y) * l.spot.y + (pos.z - l.p.z) * l.spot.z) / d / (Math.hypot(l.spot.x, l.spot.y, l.spot.z) || 1); if (c < Math.cos((((l.angle ?? 35) + 8) * Math.PI) / 180) && d2 > 1) return 1; }
-    const e = (l.power * l.k * l.dim * 16) / (d2 + 1) * this.exp, x = Math.max(l.color[0], l.color[1], l.color[2]) * e; return x > SHY ? SHY / x : 1;
+  private shy(l: World['lamps'][0], pos: V3) { return this.tame(l.p, l.spot ? l.spot.clone().norm() : null, Math.cos((((l.angle ?? 35) + 8) * Math.PI) / 180), l.power * l.k * l.dim * Math.max(l.color[0], l.color[1], l.color[2]), pos); }
+  /** The same for any light: how much of it is left so that the ship is not blinded. cone: cosine of its half angle */
+  tame(at: V3, dir: V3 | null, cone: number, power: number, pos: V3) {
+    const x = pos.x - at.x, y = pos.y - at.y, z = pos.z - at.z, d2 = x * x + y * y + z * z; if (d2 > 900 || (dir && d2 > 1 && x * dir.x + y * dir.y + z * dir.z < cone * Math.sqrt(d2))) return 1;
+    const e = (power * 16 * this.exp) / (d2 + 1); return e > SHY ? SHY / e : 1;
   }
   private aimQ = new pc.Quat(); private downV = new pc.Vec3(0, -1, 0); private aimV = new pc.Vec3();
 

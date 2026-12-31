@@ -5,7 +5,7 @@ import { Loaded, newWorld } from './sim/create';
 import type { Input, World } from './sim/world';
 
 const DT = 1 / 120;
-export interface BenchRow { name: string; fps: number; p99: number; late: number; cpu: number; gpu: number; room: number; frames: number }
+export interface BenchRow { name: string; fps: number; p99: number; max: number; late: number; cpu: number; gpu: number; room: number; frames: number }
 export interface BenchResult { rows: BenchRow[]; device: string; api: string; refresh: number; text(): string }
 /** The three heaviest places: a crowded atrium, the fast chute, the baggage hall with the boss. */
 export const SCENES: { name: string; until: (w: World) => boolean; setup?: (w: World) => void }[] = [
@@ -36,11 +36,11 @@ export class Bench {
     if (this.t < this.secs) return false;
     if (this.k < SCENES.length - 1) { this.scene(); return true; }
     const s = this.ms.slice().sort((a, b) => a - b), mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), hi = (a: number[]) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.95)] : 0), m = mean(s), g = hi(this.gpu), c = hi(this.cpu);
-    this.rows.push({ name: this.sizes[this.i].name, fps: 1000 / m, p99: s[Math.floor(s.length * 0.99)], late: s.filter((x) => x > 18.5).length / s.length, cpu: mean(this.cpu), gpu: mean(this.gpu), room: g > 0 ? 1000 / Math.max(g, c) : 0, frames: s.length });
+    this.rows.push({ name: this.sizes[this.i].name, fps: 1000 / m, p99: s[Math.floor(s.length * 0.99)], max: s[s.length - 1], late: s.filter((x) => x > 18.5).length / s.length, cpu: mean(this.cpu), gpu: mean(this.gpu), room: g > 0 ? 1000 / Math.max(g, c) : 0, frames: s.length });
     this.i++; this.k = -1; if (this.i >= this.sizes.length) { this.done = true; return false; }
     this.size(); this.scene(); return true;
   }
   result(device: string, api: string, refresh: number): BenchResult {
-    const rows = this.rows; return { rows, device, api, refresh, text: () => ['Tolliver Deep frame rate test', `${device}, ${api}, monitor about ${refresh} Hz`, ...rows.map((r) => `${r.name}: ${r.fps.toFixed(1)} fps average, slowest 1% ${r.p99.toFixed(1)} ms, below 60 fps ${(r.late * 100).toFixed(2)}% of ${r.frames} frames, CPU ${r.cpu.toFixed(2)} ms, GPU ${r.gpu > 0 ? r.gpu.toFixed(2) : '?'} ms, without limit about ${r.room > 0 ? Math.round(r.room) : '?'} fps`), navigator.userAgent].join('\n') };
+    const rows = this.rows; return { rows, device, api, refresh, text: () => ['Tolliver Deep frame rate test', `${device}, ${api}, monitor about ${refresh} Hz`, ...rows.map((r) => `${r.name}: ${r.fps.toFixed(1)} fps average, slowest 1% ${r.p99.toFixed(1)} ms, longest frame ${r.max.toFixed(1)} ms, below 60 fps ${(r.late * 100).toFixed(2)}% of ${r.frames} frames, CPU ${r.cpu.toFixed(2)} ms, GPU ${r.gpu > 0 ? r.gpu.toFixed(2) : '?'} ms, without limit about ${r.room > 0 ? Math.round(r.room) : '?'} fps`), navigator.userAgent].join('\n') };
   }
 }

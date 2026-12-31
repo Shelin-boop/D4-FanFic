@@ -220,7 +220,7 @@ export class Menus {
   benchmark(text: string) { this.show(h('div.banner', {}, h('p', {}, text)), null, false); }
   result(r: BenchResult) {
     const f = (v: number, d = 1) => (v > 0 ? v.toFixed(d) : '?'), late = (v: number) => (v === 0 ? 'none' : (v * 100).toFixed(1) + '%'), t = h('table.res'); t.append(h('tr', {}, ...['Resolution', 'Average', 'Slowest 1%', 'Below 60 fps', 'CPU', 'GPU', 'Without limit'].map((x) => h('th', {}, x))));
-    for (const p of r.rows) t.append(h('tr', {}, h('td', {}, p.name), h('td', {}, f(p.fps, 0) + ' fps'), h('td', {}, f(p.p99) + ' ms'), h('td', {}, late(p.late)), h('td', {}, f(p.cpu) + ' ms'), h('td', {}, f(p.gpu) + ' ms'), h('td', {}, p.room > 0 ? '~' + Math.round(p.room) + ' fps' : '?')));
+    for (const p of r.rows) t.append(h('tr', {}, h('td', {}, p.name), h('td', {}, f(p.fps, 0) + ' fps'), h('td', {}, `${f(p.p99)} ms (longest ${f(p.max)})`), h('td', {}, late(p.late)), h('td', {}, f(p.cpu) + ' ms'), h('td', {}, f(p.gpu) + ' ms'), h('td', {}, p.room > 0 ? '~' + Math.round(p.room) + ' fps' : '?')));
     const b = h('button.main', { onclick: async () => { this.a.click(); const x = r.text(); let ok = false; try { await navigator.clipboard.writeText(x); ok = true; } catch { const a = h('textarea', { value: x }) as HTMLTextAreaElement; document.body.append(a); a.select(); ok = document.execCommand('copy'); a.remove(); } b.textContent = ok ? 'Copied' : 'Could not copy, please take a screenshot'; } }, 'Copy result');
     this.page('Frame rate test', [t, h('p.fine', {}, `${r.device}. ${r.api}. The browser draws at most ${r.refresh} frames per second on this monitor. "Without limit" is an estimate based on the CPU and GPU times.`)], { back: () => this.a.title(), foot: [b] });
   }
