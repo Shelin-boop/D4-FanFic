@@ -5,7 +5,7 @@ import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
 import { CREW, CUT, R, SEA, TOP, VAULT, Z, aim, places } from './haul';
 
-const G = 'haul.goal.', Y = v3(0, 1, 0);
+const G = 'haul.goal.', Y = v3(0, 1, 0), HINGE = v3(-3.92, -5.02, 0);
 /** Rough length of a beat in seconds. Lines are spoken by the page, the rules only need to know when to go on. */
 const len = (id: string) => beat(id).reduce((a, k) => a + 0.9 + (LINES[k]?.text.split(' ').length ?? 0) * 0.36, 0);
 type Step = { say?: string; ask?: string; then?: (i: number) => void; go?: () => void; wait?: number };
@@ -34,6 +34,7 @@ class Helper {
 /** Story, goals and own rules of chapter 8. */
 export class HaulScript extends ChapterScript {
   private P = places(); private kid = { good: false }; crew: Helper[] = []; private plan: Step[] = []; private planT = 0; private n = v3();
+  private hatch = 0;
   /** clamps */ open = [false, false, false, false]; private ease = [0, 0, 0, 0]; private pullT = 0; private wrongT = 0; private clampT = 0; private askPorters = 0;
   /** escape */ s = 0; private best = 0; private hold = 0; private holdY = 0; private tug = 0.62; private dead = 0; private fall: { t: Thing; m: Thing; v: number; wait: number; off: V3 }[] = []; private fallT = 0; private wetT = 0; private torn = false; private settled = 0; private boss: { p: V3; t: number } | null = null; private jets: { t: Thing; life: number }[] = [];
   private get load() { return this.tow.load; }
@@ -98,8 +99,8 @@ export class HaulScript extends ChapterScript {
     this.fired.add('intro'); this.fired.add('dray'); if (n >= 1) this.enterDesk(true);
     if (n >= 2) { this.hire(true); this.to(3); }
     if (n >= 3) { this.fired.add('fink'); this.startClamps(); }
-    if (n >= 4) { this.open = [true, true, true, true]; this.ease = [1, 1, 1, 1]; this.startHook(true); }
-    if (n >= 5) { const at = (y: number) => { let lo = 0, hi = this.P.shaft.len; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (this.yOf(m) < y) lo = m; else hi = m; } return lo; }, s = [30, 250, 470, at(664), at(890), at(1116), 1300, 1560][n - 5]; w.player.p.copy(this.path(s).p); w.player.q.copy(Quat.look(this.path(s).t, v3(0, 0, 1))); this.reset(); this.tow.hook('load'); this.startUp(true); this.s = this.best = s; for (const y of ['7', '6', '5', '4', '3', '2', '1']) if (this.zoneS(+y) < s - 5) this.fired.add('up' + y); if (s > 1290) this.torn = true; this.escort(); }
+    if (n >= 4) { this.open = [true, true, true, true]; this.ease = [1, 1, 1, 1]; for (let i = 0; i < 4; i++) w.lamp('jaw' + i).on = false; this.startHook(true); }
+    if (n >= 5) { const at = (y: number) => { let lo = 0, hi = this.P.shaft.len; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (this.yOf(m) < y) lo = m; else hi = m; } return lo; }, c = this.P.shaft.closest(w.player.p), here = c.d < 11 && w.player.p.y > 40, s = here ? c.s : [30, 250, 470, at(664), at(890), at(1116), 1300, 1560][n - 5]; if (!here) { w.player.p.copy(this.path(s).p); w.player.q.copy(Quat.look(this.path(s).t, v3(0, 0, 1))); } this.reset(); this.tow.hook('load'); this.startUp(true); this.s = this.best = s; for (const y of ['7', '6', '5', '4', '3', '2', '1']) if (this.zoneS(+y) < s - 5) this.fired.add('up' + y); if (s > 1290) this.torn = true; this.escort(); }
   }
   /** arc length where floor k begins */
   private zoneS(k: number) { const y = CUT[7 - k]; let lo = 0, hi = this.P.shaft.len; for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (this.yOf(m) < y) lo = m; else hi = m; } return lo; }
@@ -161,7 +162,7 @@ export class HaulScript extends ChapterScript {
   }
   private release(i: number) {
     const w = this.w, l = this.P.levers[i], t = this.tow; this.open[i] = true; this.pullT = 0; if (t.held === l.id) { t.lock = false; t.release(); } t.point(l.id)!.on = false; w.thing(l.id + 'a').visible = false;
-    w.use('clamp', this.arm(l.arm)); w.fx('sparks', this.arm(l.arm), { size: 2 }); w.fx('dust', this.arm(l.arm), { size: 2 }); w.shake(0.35); this.once('good', true, () => w.say('haul.clamps.good')); w.saveCheck();
+    w.use('clamp', this.arm(l.arm)); w.lamp('jaw' + l.arm).on = false; w.fx('sparks', this.arm(l.arm), { size: 2 }); w.fx('dust', this.arm(l.arm), { size: 2 }); w.shake(0.35); this.once('good', true, () => w.say('haul.clamps.good')); w.saveCheck();
   }
   private arm(a: number) { return scale(this.P.arms[a].d, 4.4).add(v3(0, 1.5, 0)); }
 
@@ -207,7 +208,7 @@ export class HaulScript extends ChapterScript {
     if ((zone === 3 || (this.torn && this.s > this.zoneS(1) + 78)) && pl.alive) pl.boost = Math.min(100, pl.boost + 22 * dt);
     this.sea(dt, sea); this.falling(dt, zone); this.hedge(zone);
     this.once('sky', pl.p.y > 1560, () => { this.run({ say: 'haul.sky' }); w.saveCheck('sky'); });
-    if (pl.p.y > TOP + 6 && l.p.y > TOP + 1) { this.to(7); w.goal(G + 'down'); w.thing('hoop').visible = true; w.saveCheck(); w.say('haul.down'); const r = (i: number, n: number) => { const a = 2.2 + (i / n) * 3.9; return v3(Math.cos(a) * 26, TOP + 3.4, Math.sin(a) * 26); }; this.crew.forEach((h, i) => { const p = r(i, this.crew.length); h.speed = 16; h.post = () => ({ p, look: this.load.p }); }); }
+    if (pl.p.y > TOP + 6 && l.p.y > TOP + 1) { this.to(7); w.goal(G + 'down'); w.thing('hoop').visible = w.thing('hotelglow').visible = true; w.saveCheck(); w.say('haul.down'); const r = (i: number, n: number) => { const a = 2.2 + (i / n) * 3.9; return v3(Math.cos(a) * 26, TOP + 3.4, Math.sin(a) * 26); }; this.crew.forEach((h, i) => { const p = r(i, this.crew.length); h.speed = 16; h.post = () => ({ p, look: this.load.p }); }); }
   }
 
   /** Rises behind the load. Never far away, and never faster than a player who keeps going. */
@@ -265,8 +266,13 @@ export class HaulScript extends ChapterScript {
     if (zone > 3 || zone < 1) return; const w = this.w, y = w.player.p.y;
     for (const t of w.things) if (t.visible && t.data.plug !== undefined && t.id.startsWith('bush') && t.p.y < y + 27 + (t.data.k ?? 0)) { t.visible = t.solid = false; w.fx('dust', t.p, { size: 3 }); w.ev.push({ t: 'fx', kind: 'leaves' as any, p: t.p.clone(), d: v3(0, -1, 0), size: 4 }); w.use('hedgecut', t.p); break; }
   }
+  /** Floors that are under water go out, one after the other. */
+  private dark(y: number) { if (this.stage < 6) return; const w = this.w; for (let k = 0; k < 7; k++) this.once('dark' + k, y > CUT[k + 1] - 60, () => { w.power(Z.s7 + k, 0.12, 3); w.lamp('land' + (7 - k)).on = false; }); this.once('darkcellar', y > 30, () => { w.power(Z.cellar, 0.1, 2); }); }
+  /** A shot opens the tap of a barrel for some seconds. */
+  private taps(dt: number) { if (this.stage > 5) return; const w = this.w; for (const t of w.things) if (t.model === 'tap' && t.data.tap > 0) { const n = t.data.tap, d = t.q.fwd(); t.data.tap -= dt; if (((n * 14) | 0) !== ((t.data.tap * 14) | 0)) w.fx('splash', t.p.clone().addS(d, 0.4).add(v3(0, -0.8, 0)), { d: v3(d.x * 0.5, -1, d.z * 0.5), size: 0.8 }); } }
   hit(t: Thing, s: Shot) {
     const w = this.w; if (!s.mine) return;
+    if (t.model === 'tap') { t.data.tap = 5; w.use('tap', t.p); return; }
     if (t.id === 'bell') { this.ring(); return; }
     if (t.data.plug !== undefined && t.id.startsWith('ice') && t.hp <= 0 && t.visible) { t.visible = t.solid = false; w.fx('shatter', t.p, { size: 4 }); w.use('icebreak', t.p); return; }
     const h = this.crew.find((x) => x.here && (t === x.body || t.id === x.kind + x.i + 'k' || (x.kind === 'porter' && t.id === 'trunk' + x.i))); if (h) { h.v.addS(s.d, 4); this.once('shot', this.stage < 3, () => w.say('haul.shot')); }
@@ -311,6 +317,9 @@ export class HaulScript extends ChapterScript {
     else if (this.stage === 5 && this.load.p.y < -1.2) { this.load.p.y = -1.2; this.load.v.y = Math.max(0, this.load.v.y); }
     if (this.stage >= 8) { this.load.p.lerp(add(this.P.pad, v3(0, 5.45, 0)), damp(5, dt)); this.load.q.slerp(new Quat(), damp(4, dt)); }
     const v = w.thing('vault'); v.p.copy(this.load.p); v.q.copy(this.load.q);
+    // the hatch is part of the vault, the light of its windows goes with it, and so does the shine of the water
+    const h = w.thing('hatch'); this.hatch += ((v.data?.hatch ? 1 : 0) - this.hatch) * damp(1.6, dt); v.q.rot(HINGE, h.p).add(v.p); h.q = v.q.clone().mul(Quat.axis(0, 0, 1, this.hatch * 1.72));
+    w.lamp('vault').p.copy(v.p).add(v3(-1.5, -7.2, 0)); const sea = w.water('sea'), sl = w.lamp('sea'); sl.p.set(this.load.p.x, sea.y + 3.4, this.load.p.z); sl.on = this.stage === 6; this.dark(sea.y); this.taps(dt);
     for (let i = 0; i < LINKS - 1; i++) { const k = w.thing('link' + i); k.visible = t.hooked; if (!t.hooked) continue; const a = t.rope[i], b = t.rope[i + 1], d = sub(b, a), l = d.len(); k.p.copy(a).lerp(b, 0.5); k.q = aim(d); k.scale = l; }
     for (const h of this.crew) h.step(dt, this.n);
     void L; void SEA;

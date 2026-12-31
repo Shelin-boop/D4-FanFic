@@ -56,9 +56,34 @@ export function vault() {
   k.use('metal', GUN); for (let i = 0; i < 4; i++) k.at(v3(), ry((i / 4) * P * 2 + P / 4), () => { k.box(v3(0, -4.3, 2.7), v3(0.16, 0.85, 0.16), 0.04, rx(-0.3)); k.box(v3(0, -5.08, 2.95), v3(0.5, 0.09, 0.4), 0.05); });
   for (let i = 0; i < 4; i++) k.at(v3(), ry((i / 4) * P * 2 + P / 4), () => { k.use('metal', GUN).box(v3(0, 3.35, 3.3), v3(0.75, 0.42, 0.35), 0.08, rx(-0.55)); k.use('paint', ORANGE).box(v3(0, 3.42, 3.62), v3(0.55, 0.1, 0.06), 0.03, rx(-0.55)); });
   for (let i = 0; i < 8; i++) k.at(v3(), ry((i / 8) * P * 2), () => { k.use('metal', STEEL).box(v3(0, 3.75, 3.03), v3(0.09, 0.8, 0.1), 0.03, rx(-0.72)); k.box(v3(0, -3.75, 3.03), v3(0.09, 0.8, 0.1), 0.03, rx(0.72)); });
+  // porch of the hatch, on the side of -X, with the light of the cellar behind it. The hatch itself is a model of its own
+  k.use('metal', GUN).box(v3(-3.15, -2.62, 0), v3(0.75, 0.14, 1.25), 0.06); for (const s of [-1, 1]) k.box(v3(-3.15, -3.85, s * 1.18), v3(0.75, 1.3, 0.12), 0.05); k.box(v3(-3.15, -5.02, 0), v3(0.75, 0.1, 1.25), 0.04);
+  k.use('metal', BRASS); for (const s of [-1, 1]) k.box(v3(-3.92, -3.85, s * 1.08), v3(0.05, 1.2, 0.07), 0.02); k.box(v3(-3.92, -2.7, 0), v3(0.05, 0.07, 1.14), 0.02); k.use('glow', [1, 0.66, 0.32]).box(v3(-2.62, -3.85, 0), v3(0.03, 1.16, 1.05), 0.01); k.use('glow', [1, 0.8, 0.5]).box(v3(-3.2, -2.79, 0), v3(0.45, 0.03, 0.5), 0.01);
   k.use('glow', [1, 0.5, 0.15]); for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * P * 2; k.ball(v3(Math.sin(a) * 2.45, 4.4, Math.cos(a) * 2.45), v3(0.07, 0.07, 0.07), 8, 6); }
   return k;
 }
+/** Hatch of the vault. Origin in the hinge at the floor, the leaf reaches 2.25 m along +Y when shut, its outside looks to -X. Open, it is the gangway. */
+function hatch() {
+  const k = new Kit(); k.use('metal', [0.4, 0.42, 0.45]).box(v3(0, 1.13, 0), v3(0.09, 1.13, 1.02), 0.05); k.use('metal', BRASS).cyl(v3(0, 0, -1.05), v3(0, 0, 1.05), 0.11, 0.11, 14); k.at(v3(-0.13, 1.25, 0), rz(P / 2), () => k.torus(0.42, 0.05, 28, 8)); for (let i = 0; i < 3; i++) k.at(v3(-0.13, 1.25, 0), rx((i * P) / 3), () => k.box(v3(), v3(0.03, 0.4, 0.035), 0.01));
+  k.use('paint', [0.45, 0.07, 0.06]).box(v3(0.1, 1.13, 0), v3(0.015, 1.08, 0.62), 0.005); k.use('metal', BRASS); for (let i = 0; i < 7; i++) k.box(v3(0.115, 0.25 + i * 0.3, 0), v3(0.012, 0.02, 0.62), 0.005); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.ball(v3(-0.1, 0.22 + i * 0.45, s * 0.92), v3(0.04, 0.04, 0.04), 6, 4); return k;
+}
+/** Tap in the head of a barrel, spout along -Z. */
+function tap() {
+  const k = new Kit(); k.use('metal', BRASS).at(v3(0, 0, 0.7), rx(-P / 2), () => k.lathe([[0.5, 0], [0.5, 0.12], [0.22, 0.2], [0.18, 0.9]], 20)); k.cyl(v3(0, 0, -0.2), v3(0, -0.55, -0.35), 0.17, 0.13, 14); k.ball(v3(0, 0, -0.2), v3(0.2, 0.2, 0.2), 12, 8); k.cyl(v3(0, 0.15, -0.15), v3(0, 0.55, -0.15), 0.07, 0.07, 10); k.box(v3(0, 0.6, -0.15), v3(0.45, 0.07, 0.09), 0.04); return k;
+}
+/** A game of chess that two porters have not finished. */
+function chess() {
+  const k = new Kit(); for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) k.use('paint', (x + z) % 2 ? [0.16, 0.08, 0.04] : [0.8, 0.7, 0.52]).box(v3((x - 3.5) * 0.056, 0.012, (z - 3.5) * 0.056), v3(0.028, 0.012, 0.028), 0.001);
+  k.use('paint', [0.3, 0.16, 0.08]).box(v3(0, 0.006, 0), v3(0.25, 0.006, 0.25), 0.004); const r = dice(97);
+  for (let i = 0; i < 19; i++) { const x = Math.floor(r() * 8), z = Math.floor(r() * 8), h = 0.05 + r() * 0.05; k.use('paint', i % 2 ? [0.9, 0.86, 0.76] : [0.09, 0.05, 0.04]).at(v3((x - 3.5) * 0.056, 0.024, (z - 3.5) * 0.056), undefined, () => k.lathe([[0.019, 0], [0.017, 0.012], [0.008, 0.03], [0.007, h * 0.7], [0.013, h * 0.8], [0.01, h], [0.001, h + 0.006]], 9)); } return k;
+}
+/** Get-well card, a hand high, standing open. */
+function card() {
+  const k = new Kit(); for (const s of [-1, 1]) k.at(v3(s * 0.052, 0.13, 0), ry(s * 0.5), () => { k.use('paint', [0.94, 0.9, 0.8]).box(v3(), v3(0.095, 0.13, 0.002), 0.001); });
+  k.at(v3(0.052, 0.13, 0), ry(0.5), () => { k.use('paint', [0.78, 0.13, 0.1]); for (const s of [-1, 1]) k.ball(v3(s * 0.018, 0.035, 0.004), v3(0.026, 0.026, 0.003), 12, 6); k.at(v3(0, 0.012, 0.004), rz(P / 4), () => k.box(v3(), v3(0.026, 0.026, 0.002), 0.001)); k.use('paint', [0.2, 0.16, 0.3]); for (let i = 0; i < 3; i++) k.box(v3(0, -0.045 - i * 0.022, 0.004), v3(0.05 - i * 0.01, 0.003, 0.001), 0.001); }); return k;
+}
+/** The lit windows of the drowned hotel, seen from the dome through 190 m of shaft. */
+function hotelglow() { const k = new Kit(); for (let q = 0; q < 5; q++) { const r = 11 - q * 2.1; k.use('glow', [1 - q * 0.1, 0.66 - q * 0.05, 0.3]); for (let i = 0; i < 16; i++) k.at(v3(0, -q * 1.5, 0), ry((i / 16) * P * 2), () => k.box(v3(0, 0, r), v3(r * 0.13, 0.05, 0.32), 0.02)); } return k; }
 /** Head of one of the four arms, holds the vault. Origin at the pivot, reaches 3 m along -Z. */
 function jaw() {
   const k = new Kit(); k.use('metal', GUN).box(v3(0, 0, -0.9), v3(0.55, 0.6, 1.1), 0.1); k.use('metal', BRASS).cyl(v3(-0.8, 0, 0), v3(0.8, 0, 0), 0.42, 0.42, 18);
@@ -119,7 +144,7 @@ function manager1() { return manager(true); }
 
 /** Own objects of chapter 8, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  vault, jaw, lever, mount, arrow, deskbell: bell, phone, link, mark, jet, hoop,
+  vault, hatch, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, phone, link, mark, jet, hoop,
   block0: () => block(0), block1: () => block(1), block2: () => block(2), ice0: () => ice(0), ice1: () => ice(1), bush0: () => bush(0), bush1: () => bush(1),
   porter: () => porter(), porterOk: () => calm(porter()), trunk, gardener: () => gardener(), gardenerOk: () => calm(gardener()), hop, hopOk: () => calm(hop()), guard: () => lifeguard(), guardOk: () => calm(lifeguard()),
   manager: manager1, gloveL: () => glove(-1), gloveR: () => glove(1),

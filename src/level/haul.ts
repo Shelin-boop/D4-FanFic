@@ -4,6 +4,7 @@ import { M, SIGNS } from './materials';
 import type { LevelDef, PickupKind, ThingDef } from './types';
 import type { Chapter } from './chapter';
 import { HaulScript } from './haul-script';
+import { furnish } from './haul-furnish';
 
 /** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
 const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
@@ -41,7 +42,7 @@ export const places = () => cache.p!;
 function build(): LevelDef {
   const b = new LevelBuilder(), rng = new Rng(1700);
   const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
-  const zones: LevelDef['zones'] = [], props: NonNullable<LevelDef['props']> = [], lamps: NonNullable<LevelDef['lamps']> = [], emitters: NonNullable<LevelDef['emitters']> = [], tags: V3[] = [], hums: { what: string; p: V3 }[] = [];
+  const zones: LevelDef['zones'] = [];
 
   /* ------------------------------------------------------------ helpers */
   /** corner k of a 16-sided ring; side j lies between corners j - 1 and j, its direction is j * 22.5 degrees from +x towards -z */
@@ -342,7 +343,7 @@ function build(): LevelDef {
     th('vault', 'vault', VAULT.p, new Quat(), { shape: { h: v3(3.4, 4.9, 3.4) }, solid: true }), th('bell', 'deskbell', bell, new Quat(), { shape: { r: 1.35 }, solid: true }), th('phone', 'phone', phone, Quat.look(scale(dir(W13), -1)), { shape: { r: 0.6 }, solid: true }),
     ...arms.map(({ a, d }, i) => th('jaw' + i, 'jaw', scale(d, 7).add(v3(0, 1.5, 0)), Quat.look(scale(d, -1)), { shape: { r: 1.2 }, solid: true })),
     ...levers.flatMap((l) => { const q = aim(l.d); return [th(l.id, 'lever', l.p, q, { shape: { r: 0.7 }, solid: true }), th(l.id + 'm', 'mount', l.p, q), th(l.id + 'a', 'arrow', l.p.clone().addS(l.d, 4.2), q, { visible: false })]; }),
-    th('hoop', 'hoop', add(pad, v3(0, 0.7, 0)), new Quat(), { visible: false }),
+    th('hatch', 'hatch', v3(0, -60, 0), new Quat(), { shape: { r: 0.5 } }), th('hoop', 'hoop', add(pad, v3(0, 0.7, 0)), new Quat(), { visible: false }),
     ...Array.from({ length: 17 }, (_, i) => th('link' + i, 'link', v3(0, -60, 0), new Quat(), { visible: false })),
     ...CREW.flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => [th(kind + i, kind, v3(0, -60, 0), new Quat(), { visible: false, shape: { r: kind === 'guard' ? 1.7 : 1.3 } }), th(kind + i + 'k', kind + 'Ok', v3(0, -60, 0), new Quat(), { visible: false }), ...(kind === 'porter' ? [th('trunk' + i, 'trunk', v3(0, -60, 0), new Quat(), { visible: false, shape: { h: v3(1.25, 1.35, 0.4) } })] : [])]).flat()),
     th('manager', 'manager', v3(0, -60, 0), new Quat(), { visible: false }), th('gloveL', 'gloveL', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }), th('gloveR', 'gloveR', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }),
@@ -358,6 +359,7 @@ function build(): LevelDef {
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', up?: V3) => ({ id, name, c, q: Quat.look(axis, up), hw, hh, mode });
   const gates = [{ id: 'gate0', y: 41 }, { id: 'gate5', y: 640 }, { id: 'gate4', y: 868 }, { id: 'gate3', y: 1094 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
   cache.p = { shaft, bell, phone, dock: v3(74, -8.6, 126), dray, pad, padR, door0: v3(0, -8, 50.6), levers, arms, landings, gates, ledge: v3(0, yT, 0) };
+  const deco = furnish({ dir, shaft, landings, top: TOP, bell, phone, levers }); things.push(...deco.things);
   const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
   return {
     name: 'The Long Haul', b, zones, sun, sky: [1.05, 1.3, 1.75] as [number, number, number],
@@ -372,7 +374,7 @@ function build(): LevelDef {
       door('rest', 'Staff room', v3(74, -13, 103.5), nZ, 3, 3, 'auto'), door('duct', 'Air duct, reception', v3(K.hi.x + 1.4, 2, 74), X, 3, 3, 'auto'),
       ...gates.map((g) => { const f = shaft.at(g.s); return door(g.id, 'Pressure gate', f.p, f.t, 12.2, 12.2, 'locked', pZ); }),
     ],
-    boosts: [], obstacles: [], signs: HAUL_SIGNS, props, lamps, emitters, tags, hums,
+    boosts: [], obstacles: [], signs: HAUL_SIGNS, props: deco.props, lamps: deco.lamps, emitters: deco.emitters, tags: deco.tags, hums: deco.hums,
     things, waters: [{ id: 'sea', y: -24, box: { c: v3(0, 800, 0), h: v3(90, 860, 90) } }],
     workshop: { p: v3(87.6, -13.6, 128), q: Quat.look(X) },
     crates: [G('ammo', v3(58, -16.9, 136)), G('shield', v3(60.5, -16.9, 138), 1.05, 0.5), G('energy', v3(80, -16.9, 109), 1.05, 0.2)],
@@ -381,7 +383,7 @@ function build(): LevelDef {
       last: [{ kind: 'porter', p: pipe.at(pipe.len * 0.62).p, guard: 'hall' }, { kind: 'porter', p: pipe.at(pipe.len * 0.8).p, guard: 'hall' }, { kind: 'gardener', p: pipe.at(pipe.len * 0.7).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.76).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.88).p, guard: 'hall' }],
       angry: [{ kind: 'porter', p: v3(9, -6, 60) }, { kind: 'porter', p: v3(-9, -6, 60) }, { kind: 'gardener', p: v3(12, 0, 62) }, { kind: 'gardener', p: v3(-12, 0, 62) }],
     } as LevelDef['groups'],
-    rooms: { lock: { c: v3(0, -5, 72), r: 22 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(72, -6, 126), r: 24 }, rest: { c: v3(72, -13, 92), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
+    rooms: { lock: { c: v3(0, -5, 72), r: 22 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(74, -8.6, 126), r: 26 }, rest: { c: v3(72, -13, 92), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
   };
 }
 export const chapter: Chapter = { id: 'haul', no: 8, title: 'The Long Haul', place: 'Wine cellar and shaft', build, script: (w) => new HaulScript(w) };
