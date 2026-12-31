@@ -98,3 +98,10 @@ test('a fired Kite is steered, explodes and gives the ship back', () => {
   for (let i = 0; i < 90; i++) w.step(DT, noInput()); w.step(DT, { ...noInput(), alt: true }); assert.equal(p.kites, 0); for (let i = 0; i < 60; i++) w.step(DT, noInput()); assert.ok(w.drone); w.step(DT, { ...noInput(), fire: true }); assert.ok(!w.drone, 'fire lets it explode');
   w.drop('kite', p.p, false); w.step(DT, noInput()); assert.equal(p.kites, 1);
 });
+
+test('a half beaten machine loses its hat, once', () => {
+  for (const k of ['porter', 'head', 'gardener', 'bellhop', 'lifeguard', 'manager'] as EnemyKind[]) {
+    const w = world(1), [e] = group(w, [[k, 10, 0, 0]]); e.damage(e.max * 0.4, w.player.p, true, 'gauss'); assert.equal(e.bare, false); e.damage(e.max * 0.2, w.player.p, true, 'hound'); e.damage(e.max * 0.1, w.player.p, true, 'cutter');
+    if (k !== 'manager') assert.equal(e.bare, true); assert.equal(w.ev.filter((x) => x.t === 'hat').length, e.bare ? 1 : 0);
+  }
+});

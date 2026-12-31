@@ -1,22 +1,23 @@
 import { Quat, V3, clamp, cross, v3 } from '../core/math';
+import { UNDER } from './hats';
 import { Kit, Rgb } from './kit';
 import { FX } from './textures';
 import { Actor, type View } from './view';
 
 /** Which piece a triangle belongs to, by its middle. */
-type Cut = (x: number, y: number, z: number) => number;
+type Cut = (x: number, y: number, z: number, part: string) => number;
 const side = (x: number) => (x < 0 ? 0 : 1);
 const CUTS: Record<string, Cut> = {
   // hat, head, arms, skirt, front and back of the jacket
   porter: (x, y, z) => (y > 1.235 ? 0 : y > 0.8 ? 1 : y < -0.98 ? 4 : z < 0.55 && y > -0.62 && (Math.abs(x) > 0.86 || (z < -0.62 && Math.abs(x) > 0.5 && x * x + z * z > 0.9)) ? 2 + side(x) : z < 0 ? 5 : 6),
   // hat, wings, watering can, head, shell in two halves
-  gardener: (x, y, z) => (y > 0.255 && z < 0.3 ? 0 : Math.abs(x) > 0.55 ? 1 + side(x) : y < -0.27 && Math.abs(x) < 0.24 ? 3 : z < -0.34 ? 4 : 5 + side(x)),
+  gardener: (x, y, z, part) => ((part === 'cloth' && y - 0.34 - 0.18 * (z + 0.5) > -0.09 && Math.hypot(x, z + 0.5) < 0.85) || Math.hypot(x + 0.27, y - 0.49, z + 0.74) < 0.21 ? 0 : Math.abs(x) > 0.55 ? 1 + side(x) : y < -0.27 && Math.abs(x) < 0.24 ? 3 : z < -0.34 ? 4 : 5 + side(x)),
   // cap, bell, fans, jacket with tray
   bellhop: (x, y) => (y > 0.5 ? 0 : y > 0.07 ? 1 : Math.abs(x) > 0.42 ? 2 + side(x) : 4),
   // sunshade, head, floats, arms, body
-  lifeguard: (x, y, z) => (y > 1.75 ? 0 : y > 0.98 && Math.abs(x) < 0.62 ? 1 : y < -0.72 ? 2 + side(x) : Math.abs(x) > 0.36 && y > 0.1 ? 4 + side(x) : z < 0.12 ? 6 : 7),
+  lifeguard: (x, y, z, part) => (y > 1.75 || (part === 'cloth' && y > 1.3) ? 0 : y > 0.98 && Math.abs(x) < 0.62 ? 1 : y < -0.72 ? 2 + side(x) : Math.abs(x) > 0.36 && y > 0.1 ? 4 + side(x) : z < 0.12 ? 6 : 7),
   // hat, watch, shoulders, coat in four parts
-  manager: (x, y, z) => (y > 2.2 ? 0 : y > 1.12 ? 1 : y > 0.1 ? 2 + side(x) : z < 0 ? 4 + side(x) : 6),
+  manager: (x, y, z, part) => (y > 2.2 || (part === 'cloth' && y > 1.85) ? 0 : y > 1.12 ? 1 : y > 0.1 ? 2 + side(x) : z < 0 ? 4 + side(x) : 6),
   // lid, front, back, straps with corners
   trunk: (x, y, z) => (y > 1.085 ? 0 : z < -0.1 ? 1 : z > 0.1 ? 2 : 3 + side(x)),
   // ring in five parts, nose, tail, underside
@@ -25,6 +26,7 @@ const CUTS: Record<string, Cut> = {
 CUTS.head = CUTS.porter; CUTS['manager-worn'] = CUTS.manager;
 const eighth: Cut = (x, y, z) => (x < 0 ? 0 : 1) + (y < 0 ? 0 : 2) + (z < 0 ? 0 : 4); CUTS.darter = eighth; CUTS.drayhorse = (x, y, z) => (x < 0 ? 0 : 1) + (z < -0.8 ? 0 : z < 0.8 ? 2 : 4) + (y < 0 ? 0 : 6);
 
+const none = () => ({ pos: [] as number[], nrm: [] as number[], uv: [] as number[], col: [] as number[], idx: [] as number[] });
 interface Part { name: string; at: V3; r: number }
 /** Cuts a finished model into hollow pieces with a dark inside. */
 function cut(k: Kit, f: Cut): { kit: Kit; at: V3; r: number }[] {
@@ -32,7 +34,7 @@ function cut(k: Kit, f: Cut): { kit: Kit; at: V3; r: number }[] {
   for (const [part, b] of Object.entries(k.bufs)) {
     if (!b) continue; const solid = part !== 'glow' && part !== 'glass'; map.clear();
     for (let i = 0; i < b.idx.length; i += 3) {
-      const [A, B, C] = [b.idx[i], b.idx[i + 1], b.idx[i + 2]], m = (o: number) => (b.pos[A * 3 + o] + b.pos[B * 3 + o] + b.pos[C * 3 + o]) / 3, n = f(m(0), m(1), m(2)), p = (out[n] ??= { kit: new Kit(), lo: v3(1e9, 1e9, 1e9), hi: v3(-1e9, -1e9, -1e9) }), t = (p.kit.bufs[part as keyof typeof k.bufs] ??= { pos: [], nrm: [], uv: [], col: [], idx: [] });
+      const [A, B, C] = [b.idx[i], b.idx[i + 1], b.idx[i + 2]], m = (o: number) => (b.pos[A * 3 + o] + b.pos[B * 3 + o] + b.pos[C * 3 + o]) / 3, n = f(m(0), m(1), m(2), part), p = (out[n] ??= { kit: new Kit(), lo: v3(1e9, 1e9, 1e9), hi: v3(-1e9, -1e9, -1e9) }), t = (p.kit.bufs[part as keyof typeof k.bufs] ??= { pos: [], nrm: [], uv: [], col: [], idx: [] });
       const vert = (j: number, inner: boolean) => {
         const key = (j * 16 + n) * 2 + (inner ? 1 : 0), old = map.get(key); if (old !== undefined) return old; const c = t.pos.length / 3, s = inner ? -0.018 : 0, g = inner ? -1 : 1, x = b.pos[j * 3] + b.nrm[j * 3] * s, y = b.pos[j * 3 + 1] + b.nrm[j * 3 + 1] * s, z = b.pos[j * 3 + 2] + b.nrm[j * 3 + 2] * s;
         t.pos.push(x, y, z); t.nrm.push(b.nrm[j * 3] * g, b.nrm[j * 3 + 1] * g, b.nrm[j * 3 + 2] * g); t.uv.push(b.uv[j * 2], b.uv[j * 2 + 1]); if (inner) t.col.push(b.col[j * 4] * 0.16 + 6, b.col[j * 4 + 1] * 0.16 + 6, b.col[j * 4 + 2] * 0.16 + 6, 255); else t.col.push(b.col[j * 4], b.col[j * 4 + 1], b.col[j * 4 + 2], 255);
@@ -69,7 +71,19 @@ export class Debris {
   constructor(private v: View) {}
   build(put: (n: string, k: Kit) => void) { for (const [n, c] of Object.entries(CLOTHES)) put(n, cloth(c)); }
   /** Prepares the pieces of a model that has just been made. */
-  cut(n: string, k: Kit, put: (n: string, k: Kit, dark?: number) => void) { const f = CUTS[n]; if (!f) return; this.parts[n] = cut(k, f).map((p, i) => { const name = `${n}~${i}`; put(name, p.kit, 0); return { name, at: p.at, r: p.r }; }); }
+  cut(n: string, k: Kit, put: (n: string, k: Kit, dark?: number) => void) { const f = CUTS[n]; if (!f) return; this.parts[n] = cut(k, f).map((p, i) => { const name = `${n}~${i}`; put(name, p.kit, 0); return { name, at: p.at, r: p.r }; });
+    // the same machine without its hat: piece 0 is missing, something else is there instead
+    const u = UNDER[n]; if (!u) return; const b = new Kit(), t = u(); put(n + '-top', t); const [top] = cut(t, () => 0); put(n + '-under', top.kit, 0);
+    for (const [part, s] of Object.entries(k.bufs) as [keyof Kit['bufs'], NonNullable<Kit['bufs'][keyof Kit['bufs']]>][]) {
+      const d = (b.bufs[part] = none()), map = new Map<number, number>(), m = (i: number, o: number) => (s.pos[s.idx[i] * 3 + o] + s.pos[s.idx[i + 1] * 3 + o] + s.pos[s.idx[i + 2] * 3 + o]) / 3;
+      const vert = (j: number) => { let c = map.get(j); if (c === undefined) { c = d.pos.length / 3; map.set(j, c); for (let o = 0; o < 3; o++) { d.pos.push(s.pos[j * 3 + o]); d.nrm.push(s.nrm[j * 3 + o]); } d.uv.push(s.uv[j * 2], s.uv[j * 2 + 1]); for (let o = 0; o < 4; o++) d.col.push(s.col[j * 4 + o]); } return c; };
+      for (let i = 0; i < s.idx.length; i += 3) if (f(m(i, 0), m(i, 1), m(i, 2), part)) d.idx.push(vert(s.idx[i]), vert(s.idx[i + 1]), vert(s.idx[i + 2]));
+    }
+    for (const [part, s] of Object.entries(t.bufs) as [keyof Kit['bufs'], NonNullable<Kit['bufs'][keyof Kit['bufs']]>][]) { const d = (b.bufs[part] ??= none()), c = d.pos.length / 3; for (const x of ['pos', 'nrm', 'uv', 'col'] as const) for (const v of s[x]) d[x].push(v); for (const i of s.idx) d.idx.push(i + c); }
+    put(n + '-bare', b, 0); this.parts[n + '-bare'] = [{ name: n + '-under', at: top.at, r: top.r }, ...this.parts[n].slice(1)];
+  }
+  /** One piece flies off, the rest stays: the hat. */
+  lose(model: string, p: V3, q: Quat, v: V3, s = 1) { const x = this.parts[model]?.[0]; if (x) this.add(x.name, q.rot(x.at.clone().mul(s)).add(p), q, v.clone().mul(0.5).add(v3(0, 6.5, 0)).addS(this.v.rng.dir(), 2.4), x.r, { s, spin: 6, drag: 0.8, life: 12 }); }
   clear() { for (const b of this.bits) b.a.destroy(); this.bits = []; }
 
   add(model: string, p: V3, q: Quat, v: V3, r: number, o: { spin?: number; drag?: number; smoke?: number; s?: number; life?: number } = {}) {

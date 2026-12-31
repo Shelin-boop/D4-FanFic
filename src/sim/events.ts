@@ -16,6 +16,8 @@ export type Ev =
   | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark' | 'throw' | 'room'; to?: V3 }
   /** a machine lifts a piece of furniture, and throws it. what: material as in knock and break, size: radius in m */
   | { t: 'lift' | 'toss'; p: V3; what: string; size: number }
+  /** a machine has lost its hat, half of its strength is gone */
+  | { t: 'hat'; p: V3; kind: string }
   /** the aim line of the Lifeguard stands still now */
   | { t: 'lockon'; p: V3 }
   /** a guard wakes up because the ship is close to its door, or calms down again */

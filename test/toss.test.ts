@@ -32,7 +32,7 @@ test('a porter lifts furniture, warns first and hits a ship that stands still', 
   const { w } = make(some(['club', 'case1', 'armchair', 'case2', 'table', 'club', 'armchair', 'case3']), 'porter'), ev = run(w, 60), up = ev.filter((e) => e.t === 'lift'), off = ev.filter((e) => e.t === 'toss');
   if (process.env.SHOW) console.log(up.length, 'lifted', off.length, 'thrown', ev.filter((e) => e.t === 'break').length, 'broken', up.map((u) => u.at.toFixed(1)).join(' '));
   assert.ok(off.length >= 3, `${off.length} thrown`); for (const o of off) { const u = up.filter((x) => x.at <= o.at).pop()!; assert.ok(o.at - u.at > 1.2, 'time to react'); assert.ok(ev.some((x) => x.t === 'warn' && x.move === 'throw' && Math.abs(x.at - u.at) < 0.02)); }
-  assert.ok(ev.filter((e) => e.t === 'hurt' && e.dmg > 11).length >= 2, 'hits'); assert.ok(ev.some((e) => e.t === 'break'), 'something breaks');
+  assert.ok(ev.filter((e) => e.t === 'hurt' && e.dmg > 11 * w.squad.damage).length >= 2, 'hits'); assert.ok(ev.some((e) => e.t === 'break'), 'something breaks');
 });
 test('shot out of its hands it stuns the porter', () => {
   const { w, e } = make(some(['club', 'case1', 'armchair', 'case2']), 'porter'); let held = null as any; run(w, 40, () => { held = w.squad.toss.list.find((l) => !l.fly && l.t < 0.6); return !!held; }); assert.ok(held);
