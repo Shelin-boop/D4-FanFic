@@ -178,7 +178,7 @@ export class LevelView {
 
   private lastDim = new Map<number, number>(); private lastZone = -2;
   /** Water, dimmed rooms, and which rooms can be seen from here. */
-  update(t: number, w?: World) {
+  update(t: number, w?: World, zone = w?.zone ?? -1) {
     for (const p of this.pools) {
       const m = p.mat; m.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); m.update();
       if (p.def && w) { const s = w.waters.find((x) => x.id === p.def!.id); if (s) { p.y = s.y; p.mi!.node.setLocalPosition(0, s.y, 0); } }
@@ -188,7 +188,7 @@ export class LevelView {
       const v = w.dim[z]?.v ?? 1; if (this.lastDim.get(z) === v) continue; this.lastDim.set(z, v); this.dim[z] = v;
       for (const mi of this.zoneMeshes[z] ?? []) { mi.setParameter('uPower', v); const m = mi.material as pc.StandardMaterial; if (m.emissiveIntensity !== 1 || m.emissiveMap) mi.setParameter('material_emissiveIntensity', m.emissiveIntensity * v); if (m.envAtlas) mi.setParameter('material_reflectivity', m.reflectivity * v); }
     }
-    if (w.zone !== this.lastZone) { this.lastZone = w.zone; const sees = this.level.zones[w.zone]?.sees; for (let z = 0; z < this.zoneMeshes.length; z++) { const on = !sees || z === w.zone || sees.includes(z); for (const mi of this.zoneMeshes[z] ?? []) mi.visible = on; } }
+    if (zone !== this.lastZone) { this.lastZone = zone; const sees = this.level.zones[zone]?.sees; for (let z = 0; z < this.zoneMeshes.length; z++) { const on = !sees || z === zone || sees.includes(z); for (const mi of this.zoneMeshes[z] ?? []) mi.visible = on; } }
   }
 
   /** Removes everything that belongs to this chapter. Surfaces and models stay for the next one. */

@@ -33,10 +33,10 @@ export const scenes: Scene[] = [
       { dur: 12, fov: 50, cam: [{ t: 0, p: [2, 9, 21], look: [0, -14, 26] }, { t: 12, p: [1, 6, 22.5], look: [0, -14, 26] }], actors: [at('guest-0', [0.3, 0, 9.6], [0.6, 1.4, 20]), ...standing(26, 5), tug], lamps: warm, lines: [[0.6, 'haul.end.9'], [5, 'haul.end.10'], [7.2, 'haul.end.11']], sounds: [[0, 'water.deep']] },
       { dur: 13, fov: 44, cam: [{ t: 0, p: [-7, 2.4, 20], look: [1.5, 1.7, 8] }, { t: 13, p: [-9, 3.4, 23], look: [1.5, 1.8, 8] }], actors: [at('guest-0', [0.3, 0, 9.6], [0.6, 1.4, 20]), ...standing(26, 5), tug], lamps: warm,
         lines: [[0.8, 'haul.end.12'], [3.4, 'haul.end.13']], ask: 'haul.stars', answer: ['haul.star1', 'haul.star2', 'haul.star3', 'haul.star4', 'haul.star5'] },
-      { dur: 10, fov: 50, fadeOut: 2.5, cam: [{ t: 0, p: [1, 6, 22.5], look: [0, -14, 26] }, { t: 10, p: [0, 11, 24], look: [0, -14, 26] }], actors: [...standing(26, 5), tug], lines: [[1.4, 'haul.goodbye.1']], do: [[5, (w) => { w.lamp('hotel').on = false; }]], sounds: [[5, 'neon.off']] },
+      { dur: 10, fov: 50, fadeOut: 2.5, cam: [{ t: 0, p: [1, 6, 22.5], look: [0, -14, 26] }, { t: 10, p: [0, 11, 24], look: [0, -14, 26] }], actors: [...standing(26, 5), tug], lines: [[1.4, 'haul.goodbye.1']], do: [[5, (w) => { w.lamp('hotel').on = false; w.power(12, 0.08, 3); }], [6.5, (w) => { const g = w.things.find((t) => t.id === 'hotelglow'); if (g) g.visible = false; }]], sounds: [[5, 'neon.off']] },
       // the coffee machine
       { stage: 'void', dur: 12, fov: 32, fadeIn: 2, fadeOut: 2.5, exposure: 1, cam: [{ t: 0, p: [0.5, 1.0, 2.7], look: [0, 0.52, 0] }, { t: 12, p: [0.25, 0.9, 2.2], look: [0, 0.54, 0] }], actors: [{ model: 'coffee', way: [{ t: 0, p: ringP, look: [0, 0, -1] }] }, { model: 'face-happy', talks: 'biscuit', way: [{ t: 0, p: [0, 0.64, 0.17], look: [0, 0.64, -1] }] }, { model: 'boards', way: [{ t: 0, p: ringP, look: [0, 0, -1] }] }],
-        lamps: [{ p: [1.2, 1.9, 1.5], color: [1, 0.78, 0.5], power: 4, range: 6 }, { p: [-1.5, 1.2, 1.2], color: [0.6, 0.75, 1], power: 1.6, range: 5 }], lines: [[3, 'haul.after.1'], [6.4, 'haul.after.2'], [9.4, 'haul.after.3']], sounds: [[2, 'espresso']] },
+        lamps: [{ p: [1.4, 2.2, 1.9], color: [1, 0.78, 0.5], power: 3, range: 7 }, { p: [-1.7, 1.3, 1.6], color: [0.6, 0.75, 1], power: 1.1, range: 6 }], lines: [[3, 'haul.after.1'], [6.4, 'haul.after.2'], [9.4, 'haul.after.3']], sounds: [[2, 'espresso']] },
     ],
   },
   {
