@@ -43,3 +43,4 @@ All scans are in the public domain (CC0). License and link are those recorded wi
 - Gardens, drawn leaf by leaf: `tools/surfaces/garden.py`
 - Baths: `tools/surfaces/baths.py`
 - Laundry: `tools/surfaces/laundry.py`
+- The ground outside the dome, chapter 8: `tools/surfaces/haul.py`
