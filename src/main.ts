@@ -160,7 +160,7 @@ class Game {
   }
 
   private mapData(): MapData | null {
-    const w = this.world, m = this.map; if (!m || !this.data) return null; const p = w.player, marks: MapData['marks'] = [], aid = w.script.aid(), goal = aid?.go ?? aid?.shoot; if (goal) marks.push({ kind: 'goal', p: goal });
+    const w = this.world, m = this.map; if (!m || !this.data) return null; const p = w.player, marks: MapData['marks'] = [], aid = w.script.aid(), goal = aid?.go ?? aid?.shoot ?? w.script.target(); if (goal) marks.push({ kind: 'goal', p: goal });
     for (const d of w.doors) if (m.near(d.c)) marks.push({ kind: d.mode === 'locked' ? 'shut' : 'door', p: d.c });
     if (this.finds) marks.push(...this.finds.marks());
     return { bvh: this.data.solid.bvh, seen: m.seen, zone: this.data.solid.zone, zones: this.data.level.zones.map((z, i) => ({ name: z.name, at: z.probe, on: i === w.zone })), me: { p: p.p, q: p.q }, marks };
@@ -268,7 +268,7 @@ class Game {
     } else if (m === 'play') {
       // mouse first: the picture of this very frame already shows the new direction
       const l = this.ctl.poll(this.input); this.input.alt = this.press.alt; this.input.tow = this.press.tow; this.press.alt = this.press.tow = false; if (this.question) { Object.assign(this.input, noInput()); l.yaw = l.pitch = l.roll = 0; } this.assist.apply(w, this.input, l, dt, s, this.ctl.device); this.map?.look(w.player.p, dt); this.keyList(); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
-      this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help); if (s.shapes) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); if (w.done && (this.endT += dt) > 2.4) this.finish();
+      this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help); if (s.shapes) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); if (w.done && (this.endT += dt) > 2.4 && (!this.speech.busy || this.endT > 15)) this.finish();
     } else { this.view.frame(m === 'pause' ? 0 : dt, 0, s); if (m === 'end') this.hud.speak(dt); }
     const i = this.input; (m === 'bench' || m === 'flight' ? this.arcade : this.snd).frame(dt, w, m === 'play' || (m === 'flight' && !!this.flight), Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));
     const c = this.g.canvas, q = this.g.q.scale; this.hud.perf(this.ms, this.gov, s.fps && (m === 'play' || (m === 'bench' && !!this.bench)), `${Math.round(c.width * q)} x ${Math.round(c.height * q)}`, this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2');

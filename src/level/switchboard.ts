@@ -17,8 +17,8 @@ function build(): LevelDef {
   zones[Z.hall] = { name: 'Telephone exchange', probe: v3(0, 0, 8), exposure: 1.1, gain: 1, sees: [Z.lift, Z.battery, Z.long, Z.calls, Z.log, Z.riser], air: 'relays', echo: 'dome', dust: 0.024 };
   zones[Z.battery] = { name: 'Battery room', probe: v3(BAT.x + 9, -8, BAT.z + 7), exposure: 1.15, gain: 1.7, sees: [Z.hall, Z.calls], air: 'relays', echo: 'hall', dust: 0.02 };
   zones[Z.long] = { name: 'Long Distance', probe: v3(70, 3, -14), exposure: 1.2, gain: 2.6, sees: [Z.hall, Z.calls], air: 'relays', echo: 'tube', dust: 0.02 };
-  zones[Z.calls] = { name: 'Unanswered calls', probe: v3(50, -13, 21), exposure: 1.2, gain: 1.4, sees: [Z.hall, Z.long, Z.battery], air: 'none', echo: 'room', dust: 0.015 };
-  zones[Z.log] = { name: 'Door log', probe: v3(0, -11, -64), exposure: 1.2, gain: 1.6, sees: [Z.hall, Z.lift], air: 'none', echo: 'room', dust: 0.015 };
+  zones[Z.calls] = { name: 'Unanswered calls', probe: v3(50, -13, 21), exposure: 1.2, gain: 1.4, sees: [Z.hall, Z.long, Z.battery], air: 'none', mood: 'none', echo: 'room', dust: 0.015 };
+  zones[Z.log] = { name: 'Door log', probe: v3(0, -11, -64), exposure: 1.2, gain: 1.6, sees: [Z.hall, Z.lift], air: 'none', mood: 'none', echo: 'room', dust: 0.015 };
   zones[Z.riser] = { name: 'Cable riser', probe: P.riser.at(P.riser.len * 0.5).p, exposure: 1.3, gain: 1, sees: [Z.hall, Z.floor], air: 'flood', echo: 'tube', dust: 0.02 };
   zones[Z.floor] = { name: 'Guest floor 4', probe: P.floor.at(P.floor.len * 0.5).p, exposure: 1.2, gain: 1, sees: [Z.riser, Z.stairs], air: 'flood', echo: 'tube', dust: 0.015 };
   zones[Z.stairs] = { name: 'Grand staircase', probe: v3(WELL.x, 185, WELL.z), exposure: 1.2, gain: 1, sees: [Z.floor, Z.main], air: 'flood', echo: 'hall', dust: 0.02 };
