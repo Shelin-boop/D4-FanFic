@@ -19,7 +19,7 @@
   },
   "homepage": "https://github.com/shelin-boop/d4-fanfic#readme",
   "dependencies": {
-    "playcanvas": "^2.25.0"
+    "playcanvas": "2.25.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

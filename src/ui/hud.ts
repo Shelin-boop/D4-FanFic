@@ -16,7 +16,10 @@ export class Hud {
   reset() { this.q.length = 0; this.left = 0; $('say').className = ''; this.now = 0; $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; }
   goal(s: string) { $('goal').textContent = s; $('goal').classList.add('new'); this.goalT = 3; }
   note(s: string) { $('note').textContent = s; $('note').classList.add('on'); this.noteT = 2.2; }
-  say(who: Speaker, text: string, stage: number) {
+  /** Fills in key names: {lamp} becomes the key the player has chosen for the lamp. */
+  keyName: (fn: string) => string = (fn) => fn;
+  say(who: Speaker, line: string, stage: number) {
+    const text = line.replace(/\{(\w+)\}/g, (_, f) => this.keyName(f));
     this.q.push({ who, text, at: this.now, stage });
     // when a lot happens at once, old small talk is dropped instead of running late
     while (this.q.length > 5) this.q.shift();
@@ -43,5 +46,3 @@ export class Hud {
     $('fps').textContent = `${Math.round(gov.fps)} fps`; $('ms').textContent = `${gov.ms.toFixed(1)} ms  worst ${gov.worst.toFixed(1)}\ncpu ${gov.cpu.toFixed(1)}  gpu ${gov.gpu > 0 ? gov.gpu.toFixed(1) : '?'} ms\n${res}  ${api}`;
   }
 }
-
-export const KEYLIST: [string, string][] = [['Mouse', 'Look'], ['W A S D', 'Fly'], ['Space / C', 'Up / down'], ['Q / E', 'Roll'], ['Shift', 'Boost'], ['Left mouse', 'Fire'], ['Right mouse', 'Hound missile'], ['1 / 2 / wheel', 'Cutter / Gauss gun'], ['V', 'Cockpit / outside view'], ['L', 'Lamp'], ['F', 'Flare'], ['B', 'Show me the way'], ['H', 'Hide this list'], ['Esc', 'Pause']];

@@ -1,5 +1,5 @@
-// Offline light baker. Traces sun, light panels and bounced light into a lightmap, plus light probes
-// and reflection cubes. Runs on all CPU cores: npm run bake [-- --rays 160]
+// Offline light baker. Traces light panels and bounced light into a lightmap, plus light probes and
+// reflection cubes. The sun counts for the bounced light only: the game draws it with real shadows. Runs on all CPU cores: npm run bake [-- --rays 160]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ function setup() {
   return { L, b, occ, W, H };
 }
 
-type Shared = { pos: Float32Array; nrm: Float32Array; owner: Int32Array; direct: Float32Array; ddir: Float32Array; total: Float32Array; tdir: Float32Array; ctl: Int32Array };
+type Shared = { pos: Float32Array; nrm: Float32Array; owner: Int32Array; direct: Float32Array; ddir: Float32Array; total: Float32Array; tdir: Float32Array; sun: Float32Array; sdir: Float32Array; ctl: Int32Array };
 const alloc = (n: number, T: any) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT));
 
 function worker() {
@@ -43,12 +43,12 @@ function worker() {
   };
   const S = v3(), D = v3(), O = v3();
   /** direct light at a point; n = null gathers without cosine (for probes) */
-  const direct = (p: V3, n: V3 | null, add: (r: number, g: number, b: number, d: V3) => void) => {
+  const direct = (p: V3, n: V3 | null, add: (r: number, g: number, b: number, d: V3, fromSun?: boolean) => void) => {
     const d = D.copy(sun.d).mul(-1), c = n ? d.dot(n) : 1;
     if (c > 0) {
       let vis = 0;
       for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4, x = Math.cos(a) * sun.spread, y = Math.sin(a) * sun.spread; const q = O.set(d.x + x, d.y, d.z + y).norm(); if (!bvh.ray(p.x, p.y, p.z, q.x, q.y, q.z, 500)) vis += 0.25; }
-      if (vis) add(sun.col[0] * c * vis, sun.col[1] * c * vis, sun.col[2] * c * vis, d);
+      if (vis) add(sun.col[0] * c * vis, sun.col[1] * c * vis, sun.col[2] * c * vis, d, true);
     }
     for (const i of near(p)) {
       const r = rects[i];
@@ -96,7 +96,10 @@ function worker() {
         if (sh.owner[i] < 0) continue;
         P.set(sh.pos[i * 3], sh.pos[i * 3 + 1], sh.pos[i * 3 + 2]); Nn.set(sh.nrm[i * 3], sh.nrm[i * 3 + 1], sh.nrm[i * 3 + 2]);
         let r = 0, g = 0, c = 0, x = 0, y = 0, z = 0;
-        direct(P, Nn, (R, G, Bb, d) => { r += R; g += G; c += Bb; const l = lum(R, G, Bb); x += d.x * l; y += d.y * l; z += d.z * l; });
+        direct(P, Nn, (R, G, Bb, d, fromSun) => {
+          r += R; g += G; c += Bb; const l = lum(R, G, Bb); x += d.x * l; y += d.y * l; z += d.z * l;
+          if (fromSun) { sh.sun.set([R, G, Bb], i * 3); sh.sdir.set([d.x * l, d.y * l, d.z * l], i * 3); }
+        });
         sh.direct[i * 3] = r; sh.direct[i * 3 + 1] = g; sh.direct[i * 3 + 2] = c;
         sh.ddir[i * 3] = x; sh.ddir[i * 3 + 1] = y; sh.ddir[i * 3 + 2] = z;
       }
@@ -136,7 +139,7 @@ function worker() {
         };
         const n = 384, d = v3();
         for (let k = 0; k < n; k++) { const z = 1 - ((k + 0.5) / n) * 2, a = k * 2.39996323, r = Math.sqrt(1 - z * z); d.set(r * Math.cos(a), r * Math.sin(a), z); radiance(P, d.x, d.y, d.z, false); put(C[0], C[1], C[2], d, (4 * Math.PI) / n); }
-        direct(P, null, (r, g, bb, dd) => put(r * Math.PI * 0.8, g * Math.PI * 0.8, bb * Math.PI * 0.8, dd, 1));
+        direct(P, null, (r, g, bb, dd, fromSun) => { if (!fromSun) put(r * Math.PI * 0.8, g * Math.PI * 0.8, bb * Math.PI * 0.8, dd, 1); });
         sh9.set(c, i * 27);
       }
     },
@@ -175,7 +178,7 @@ function worker() {
 async function main() {
   const t0 = Date.now(), log = (s: string) => console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s  ' + s);
   const { L, b, occ, W, H } = setup(), N = W * H, rays = arg('rays', 160);
-  const sh: Shared = { pos: alloc(N * 3, Float32Array), nrm: alloc(N * 3, Float32Array), owner: alloc(N, Int32Array), direct: alloc(N * 3, Float32Array), ddir: alloc(N * 3, Float32Array), total: alloc(N * 3, Float32Array), tdir: alloc(N * 3, Float32Array), ctl: alloc(4, Int32Array) };
+  const sh: Shared = { pos: alloc(N * 3, Float32Array), nrm: alloc(N * 3, Float32Array), owner: alloc(N, Int32Array), direct: alloc(N * 3, Float32Array), ddir: alloc(N * 3, Float32Array), total: alloc(N * 3, Float32Array), tdir: alloc(N * 3, Float32Array), sun: alloc(N * 3, Float32Array), sdir: alloc(N * 3, Float32Array), ctl: alloc(4, Int32Array) };
   sh.owner.fill(-1);
   // surface position of every texel
   let used = 0;
@@ -239,10 +242,11 @@ async function main() {
   };
   for (let i = 0; i < N; i++) {
     if (sh.owner[i] < 0) continue;
-    const o = i * 3, r = sh.total[o], g = sh.total[o + 1], c = sh.total[o + 2];
+    // the game adds the direct sun itself, with moving shadows: only its bounced light is stored
+    const o = i * 3, r = Math.max(0, sh.total[o] - sh.sun[o]), g = Math.max(0, sh.total[o + 1] - sh.sun[o + 1]), c = Math.max(0, sh.total[o + 2] - sh.sun[o + 2]);
     light[i] = f9(r, g, c);
     // dominant direction, pulled towards the normal where light is diffuse
-    let x = sh.tdir[o], y = sh.tdir[o + 1], z = sh.tdir[o + 2];
+    let x = sh.tdir[o] - sh.sdir[o], y = sh.tdir[o + 1] - sh.sdir[o + 1], z = sh.tdir[o + 2] - sh.sdir[o + 2];
     const l = Math.hypot(x, y, z) || 1, lm = r * 0.3 + g * 0.59 + c * 0.11 || 1, k = Math.min(1, l / lm) * 0.85;
     x = (x / l) * k + sh.nrm[o] * (1 - k); y = (y / l) * k + sh.nrm[o + 1] * (1 - k); z = (z / l) * k + sh.nrm[o + 2] * (1 - k);
     const m = Math.hypot(x, y, z) || 1;

@@ -35,7 +35,7 @@ export function buildArrivals(): LevelDef {
 
   /* ------------------------------------------------------------ atrium */
   b.zone = Z.atrium;
-  zones[Z.atrium] = { name: 'Atrium', probe: v3(12, 4, 12), exposure: 1, gain: 1 };
+  zones[Z.atrium] = { name: 'Atrium', probe: v3(12, 4, 12), exposure: 1, gain: 1, sun: { c: v3(0, 10, 0), h: v3(34, 25, 34) } };
   const AR = 32, AS = 2 * AR * Math.tan(Math.PI / 12), Ay0 = -14;
   const portalsA: Record<number, { hw: number; hh: number; c: number }> = {
     0: { hw: 7, hh: 5.5, c: 2 }, 3: { hw: 4, hh: 4, c: 1.2 }, 6: { hw: 6, hh: 6, c: 2 }, 9: { hw: 5.5, hh: 4.5, c: 1.8 },
@@ -76,13 +76,13 @@ export function buildArrivals(): LevelDef {
     b.lathe(z, up ? [[r1, y], [r0, y]] : [[r0, y], [r1, y]], seg, mat, { flat: true });
   const floorR = AR / Math.cos(Math.PI / 12) + 0.1;
   ring12(25, floorR, Ay0, M.wood, true); ring12(15, 25, Ay0, M.tile, true);
-  b.lathe(v3(), [[15, Ay0], [15, Ay0 + 0.9], [14, Ay0 + 0.9], [14, Ay0 + 0.4]], 24, [M.brass, M.tile, M.tile]);
-  b.lathe(v3(), [[14, Ay0 + 0.45], [2.4, Ay0 + 0.45]], 24, M.water, { flat: true });
+  b.lathe(v3(), [[15, Ay0], [15, Ay0 + 0.9], [14, Ay0 + 0.9], [14, Ay0 + 0.4]], 48, [M.brass, M.tile, M.tile]);
+  b.lathe(v3(), [[14, Ay0 + 0.45], [2.4, Ay0 + 0.45]], 48, M.water, { flat: true });
   // balcony ring
   const bi = 24.5;
-  b.lathe(v3(), [[floorR, 6], [bi, 6]], 24, M.tile, { flat: true });
-  b.lathe(v3(), [[bi, 5], [floorR, 5]], 24, M.panel, { flat: true });
-  b.lathe(v3(), [[bi, 6.2], [bi, 5]], 24, M.brass);
+  b.lathe(v3(), [[floorR, 6], [bi, 6]], 48, M.tile, { flat: true });
+  b.lathe(v3(), [[bi, 5], [floorR, 5]], 48, M.panel, { flat: true });
+  b.lathe(v3(), [[bi, 6.2], [bi, 5]], 48, M.brass);
   for (let k = 0; k < 24; k++) {
     const a = ((k + 0.5) / 24) * TAU, d = v3(Math.sin(a), 0, Math.cos(a));
     if (k % 2) planterBox(add(scale(d, bi + 0.7), v3(0, 6.6, 0)), v3(2.9, 0.6, 0.55), Quat.look(d));
@@ -94,10 +94,10 @@ export function buildArrivals(): LevelDef {
   }
   // dome and skylight
   const domeProf: [number, number][] = [[17, 28.5], [22, 26.5], [27.5, 23], [31.2, 19], [floorR, 18]];
-  b.lathe(v3(), domeProf, 24, [M.panel, M.panel, M.panel, M.brass]);
-  b.lathe(v3(), [[18.2, 28.1], [17.9, 27.5], [16.5, 27.7], [16.5, 28.9], [17.2, 28.9]].reverse() as [number, number][], 24, M.brass, {});
+  b.lathe(v3(), domeProf, 48, [M.panel, M.panel, M.panel, M.brass]);
+  b.lathe(v3(), [[18.2, 28.1], [17.9, 27.5], [16.5, 27.7], [16.5, 28.9], [17.2, 28.9]].reverse() as [number, number][], 48, M.brass, {});
   const glass: [number, number][] = [[0.6, 34], [6, 33.4], [11.5, 31.8], [17, 28.5]];
-  b.lathe(v3(), glass, 24, M.glass, { occlude: false });
+  b.lathe(v3(), glass, 48, M.glass, { occlude: false });
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * TAU, d = v3(Math.sin(a), 0, Math.cos(a));
     for (let i = 0; i < glass.length - 1; i++) b.cyl(add(scale(d, glass[i][0]), v3(0, glass[i][1] - 0.1, 0)), add(scale(d, glass[i + 1][0]), v3(0, glass[i + 1][1] - 0.1, 0)), 0.22, 5, M.brass, { collide: false, dens: 1 });
@@ -108,22 +108,22 @@ export function buildArrivals(): LevelDef {
     for (let i = 0; i < domeProf.length - 2; i++) b.cyl(add(scale(d, domeProf[i][0] - 0.1), v3(0, domeProf[i][1] - 0.1, 0)), add(scale(d, domeProf[i + 1][0] - 0.1), v3(0, domeProf[i + 1][1] - 0.1, 0)), 0.45, 6, M.brass, { dens: 1 });
   }
   // central column with hanging gardens
-  b.lathe(v3(), [[3, Ay0], [3, -8], [2.2, -7], [2.2, 20], [3.4, 23], [0.2, 25]], 16, [M.teal, M.brass, M.panel, M.brass, M.brass]);
+  b.lathe(v3(), [[3, Ay0], [3, -8], [2.2, -7], [2.2, 20], [3.4, 23], [0.2, 25]], 32, [M.teal, M.brass, M.panel, M.brass, M.brass]);
   for (const [y, r] of [[-6, 7], [3, 5.6], [12, 4.4]] as const) {
-    b.lathe(v3(), [[2.2, y - 1.6], [r - 0.6, y - 0.5], [r, y], [r, y + 0.7], [r - 0.35, y + 0.7], [r - 0.35, y + 0.35], [2.2, y + 0.35]], 20, [M.panel, M.brass, M.teal, M.brass, M.teal, M.dark]);
+    b.lathe(v3(), [[2.2, y - 1.6], [r - 0.6, y - 0.5], [r, y], [r, y + 0.7], [r - 0.35, y + 0.7], [r - 0.35, y + 0.35], [2.2, y + 0.35]], 40, [M.panel, M.brass, M.teal, M.brass, M.teal, M.dark]);
     for (let i = 0; i < 26; i++) { const a = rng.range(0, TAU), rr = rng.range(2.8, r - 0.8); leaves(v3(Math.sin(a) * rr, y + 0.35, Math.cos(a) * rr), 0.5, 3); }
-    b.lathe(v3(), [[r - 0.9, y - 0.62], [r - 1.4, y - 0.78]].reverse() as [number, number][], 20, M.warm, {});
+    b.lathe(v3(), [[r - 0.9, y - 0.62], [r - 1.4, y - 0.78]].reverse() as [number, number][], 40, M.warm, {});
   }
   // reception desk with an unreasonably large bell
   b.push(v3(17.5, Ay0, 10.1), Quat.look(v3(17.5, 0, 10.1).norm()));
   b.box(v3(0, 1.1, 0), v3(4.2, 1.1, 1.1), M.wood, { faces: 'xXYzZ' });
   b.box(v3(0, 2.3, 0), v3(4.5, 0.12, 1.4), M.brass);
-  b.lathe(v3(0, 2.42, 0), [[1.35, 0], [1.35, 0.15], [1.2, 0.3], [1.05, 0.8], [0.65, 1.2], [0.2, 1.35], [0.2, 1.6], [0.02, 1.62]], 16, M.brass);
+  b.lathe(v3(0, 2.42, 0), [[1.35, 0], [1.35, 0.15], [1.2, 0.3], [1.05, 0.8], [0.65, 1.2], [0.2, 1.35], [0.2, 1.6], [0.02, 1.62]], 32, M.brass);
   b.sign(v3(0, 1.2, 1.15), pZ, 6, 0.8, 9);
   b.pop();
   // floating planters give cover on the open side
   for (const [x, y, z, r] of [[-17, 12, 14, 2.6], [17, 14, -13, 2.6], [-15, -4, -17, 2.4]] as const) {
-    b.lathe(v3(x, y, z), [[0.05, -1.9], [r * 0.7, -1.2], [r, 0], [r, 0.6], [r - 0.3, 0.6], [r - 0.3, 0.3], [0.05, 0.3]], 14, [M.brass, M.teal, M.teal, M.brass, M.teal, M.dark]);
+    b.lathe(v3(x, y, z), [[0.05, -1.9], [r * 0.7, -1.2], [r, 0], [r, 0.6], [r - 0.3, 0.6], [r - 0.3, 0.3], [0.05, 0.3]], 28, [M.brass, M.teal, M.teal, M.brass, M.teal, M.dark]);
     for (let i = 0; i < 12; i++) { const a = rng.range(0, TAU), rr = rng.range(0, r - 0.6); leaves(v3(x + Math.sin(a) * rr, y + 0.3, z + Math.cos(a) * rr), 0.4, 3); }
     b.cyl(v3(x, y + 0.3, z), v3(x * 0.9, 24.5, z * 0.9), 0.08, 4, M.brass, { collide: false, dens: 0.5 });
   }
@@ -170,7 +170,7 @@ export function buildArrivals(): LevelDef {
 
   /* ------------------------------------------------------------ solarium */
   b.zone = Z.solarium;
-  zones[Z.solarium] = { name: 'Solarium', probe: v3(SC.x + 8, 3, SC.z + 8), exposure: 1.15, gain: 3.6 };
+  zones[Z.solarium] = { name: 'Solarium', probe: v3(SC.x + 8, 3, SC.z + 8), exposure: 1.15, gain: 3.6, sun: { c: v3(SC.x, 6, SC.z), h: v3(26, 20, 26) } };
   const SS = 2 * SR * Math.tan(Math.PI / 12), Sy0 = -12, sfr = SR / Math.cos(Math.PI / 12) + 0.1;
   const portalsS: Record<number, { hw: number; hh: number; c: number }> = { 3: { hw: 4, hh: 4, c: 1.2 }, 6: { hw: 3.6, hh: 3.6, c: 1.2 }, 9: portalsA[9] };
   for (let k = 0; k < 12; k++) {
@@ -190,14 +190,14 @@ export function buildArrivals(): LevelDef {
     b.box(v3(0, -3.5, 0), v3(0.7, 8.5, 0.7), M.brass, { faces: 'xXZ' });
     b.pop();
   }
-  b.lathe(SC, [[sfr, Sy0], [9, Sy0]], 24, M.tile, { flat: true });
-  b.lathe(SC, [[9, Sy0], [9, Sy0 + 0.8], [6, Sy0 + 0.8]], 24, [M.brass, M.wood]);
-  b.lathe(SC, [[6, Sy0 + 0.8], [2.2, Sy0 + 1.4], [1.5, Sy0 + 2.4], [1.1, -6.6], [2, -5.6], [2, -5.2], [0.05, -5.2]], 24, [M.dark, M.brass, M.brass, M.brass, M.dark, M.dark]);
+  b.lathe(SC, [[sfr, Sy0], [9, Sy0]], 48, M.tile, { flat: true });
+  b.lathe(SC, [[9, Sy0], [9, Sy0 + 0.8], [6, Sy0 + 0.8]], 48, [M.brass, M.wood]);
+  b.lathe(SC, [[6, Sy0 + 0.8], [2.2, Sy0 + 1.4], [1.5, Sy0 + 2.4], [1.1, -6.6], [2, -5.6], [2, -5.2], [0.05, -5.2]], 48, [M.dark, M.brass, M.brass, M.brass, M.dark, M.dark]);
   const domeS: [number, number][] = [];
   for (let i = 0; i <= 8; i++) { const a = (i / 8) * (Math.PI / 2 - 0.12); domeS.push([Math.cos(a) * (i ? SR : sfr), 5 + Math.sin(a) * 19]); }
-  b.lathe(SC, domeS.slice().reverse(), 24, [M.brass, M.dark, M.dark, M.dark, M.dark, M.dark, M.brass, M.dark]);
-  b.lathe(SC, [[0.05, 24], [domeS[8][0], domeS[8][1]]], 24, M.glass, { occlude: false });
-  b.lathe(SC, [[2.4, 23.9], [2.4, 21.5], [3, 21.5], [3.4, 23.6]].reverse() as [number, number][], 24, M.brass);
+  b.lathe(SC, domeS.slice().reverse(), 48, [M.brass, M.dark, M.dark, M.dark, M.dark, M.dark, M.brass, M.dark]);
+  b.lathe(SC, [[0.05, 24], [domeS[8][0], domeS[8][1]]], 48, M.glass, { occlude: false });
+  b.lathe(SC, [[2.4, 23.9], [2.4, 21.5], [3, 21.5], [3.4, 23.6]].reverse() as [number, number][], 48, M.brass);
   for (let k = 0; k < 12; k++) {
     const a = ((k + 0.5) / 12) * TAU, d = v3(Math.sin(a), 0, Math.cos(a));
     for (let i = 0; i < 7; i++) b.cyl(add(SC, add(scale(d, domeS[i][0] - 0.2), v3(0, domeS[i][1], 0))), add(SC, add(scale(d, domeS[i + 1][0] - 0.2), v3(0, domeS[i + 1][1], 0))), 0.3, 5, M.brass, { dens: 1 });
@@ -210,7 +210,7 @@ export function buildArrivals(): LevelDef {
     b.quad(v3(-4.4, -0.03, -0.35), v3(4.4, -0.03, -0.35), v3(4.4, -0.03, 0.55), v3(-4.4, -0.03, 0.55), { mat: M.warm });
     b.pop(); void u;
   }
-  b.lathe(SC, [[9.03, Sy0 + 0.25], [9.03, Sy0 + 0.5]], 24, M.aqua, { flat: true });
+  b.lathe(SC, [[9.03, Sy0 + 0.25], [9.03, Sy0 + 0.5]], 48, M.aqua, { flat: true });
   // loungers, reserved by towels, no guests in sight
   for (let k = 0; k < 24; k++) {
     if (k % 6 === 0) continue;
@@ -295,8 +295,8 @@ export function buildArrivals(): LevelDef {
   }
   for (const pz of [-264, -276, -288]) b.box(v3(0, H.y1 - 1, pz), v3(hx / 2, 0.8, 0.5), M.dark, { faces: 'yzZ' });
   for (const [lx, lz] of [[-8, -270], [8, -282], [-24, -290], [24, -262], [-24, -260], [24, -292], [0, -258], [-6, -294]] as const) {
-    b.lathe(v3(lx, -25.5, lz), [[2.2, 0], [0.5, 1.1], [0.15, 1.4], [0.05, 7.4]], 12, [M.brass, M.brass, M.dark]);
-    b.lathe(v3(lx, -25.5, lz), [[0.05, 0.9], [2.1, 0.02]], 12, M.rubber, { occlude: false });
+    b.lathe(v3(lx, -25.5, lz), [[2.2, 0], [0.5, 1.1], [0.15, 1.4], [0.05, 7.4]], 24, [M.brass, M.brass, M.dark]);
+    b.lathe(v3(lx, -25.5, lz), [[0.05, 0.9], [2.1, 0.02]], 24, M.rubber, { occlude: false });
     b.quad(v3(lx - 1, -25.2, lz - 1), v3(lx + 1, -25.2, lz - 1), v3(lx + 1, -25.2, lz + 1), v3(lx - 1, -25.2, lz + 1), { mat: M.warm });
   }
   // wall washers
@@ -310,8 +310,8 @@ export function buildArrivals(): LevelDef {
   // two luggage carousels
   for (const [x, z] of [[-10, -278], [11, -268]] as const) {
     const y = H.y0;
-    b.lathe(v3(x, y, z), [[7, 0], [7, 1.2], [6.6, 1.5], [4.2, 1.9], [4, 2.6], [1.5, 3.6], [0.05, 3.7]], 24, [M.dark, M.brass, M.rubber, M.brass, M.dark, M.dark]);
-    b.lathe(v3(x, y, z), [[4.02, 2.3], [3.98, 2.5]], 24, M.aqua, {});
+    b.lathe(v3(x, y, z), [[7, 0], [7, 1.2], [6.6, 1.5], [4.2, 1.9], [4, 2.6], [1.5, 3.6], [0.05, 3.7]], 48, [M.dark, M.brass, M.rubber, M.brass, M.dark, M.dark]);
+    b.lathe(v3(x, y, z), [[4.02, 2.3], [3.98, 2.5]], 48, M.aqua, {});
     for (let i = 0; i < 9; i++) {
       const a = rng.range(0, TAU), s = rng.range(0.5, 0.9);
       b.box(v3(x + Math.sin(a) * 5.4, y + 1.7 + s, z + Math.cos(a) * 5.4), v3(s * 1.3, s, s * 0.5), rng.next() < 0.5 ? M.case : rng.next() < 0.5 ? M.cloth : M.teal, { q: Quat.axis(0, 1, 0, a), faces: 'xXzZY' });
@@ -339,7 +339,7 @@ export function buildArrivals(): LevelDef {
   const door = (id: string, c: V3, axis: V3, hw: number, hh: number, mode: LevelDef['doors'][0]['mode']) => ({ id, c, q: Quat.look(axis), hw, hh, mode });
   return {
     name: 'Arrivals', b, zones, sun,
-    sky: [1.15, 1.35, 1.7],
+    sky: [1.15, 1.35, 1.7], water: Ay0 + 0.45,
     paths: { dock: dockPath, chute, staff, duct },
     start: { p: v3(0, -3, 66), q: q0 },
     exit: { c: v3(0, -32, H.z0 - 24), r: 5 },

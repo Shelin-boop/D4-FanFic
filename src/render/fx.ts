@@ -30,7 +30,7 @@ export class QuadBatch {
   private data: Float32Array; private n = 0; private tiers: { vb: pc.VertexBuffer; mi: pc.MeshInstance; cap: number }[] = [];
   cam = v3(); camR = v3(1); camU = v3(0, 1); dropped = 0;
 
-  constructor(app: pc.AppBase, tex: pc.Texture, max: number, overlay = false) {
+  constructor(app: pc.AppBase, tex: pc.Texture, max: number, overlay = false, layers: number[] = [pc.LAYERID_WORLD]) {
     const dev = app.graphicsDevice;
     const mat = new pc.ShaderMaterial({ uniqueName: 'fxQuad', vertexGLSL: VG, fragmentGLSL: FG, vertexWGSL: VW, fragmentWGSL: FW, attributes: { aPos: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_ATTR10 } });
     mat.blendType = pc.BLEND_PREMULTIPLIED; mat.depthWrite = false; mat.depthTest = !overlay; mat.cull = pc.CULLFACE_NONE; mat.setParameter('fxMap', tex); mat.update();
@@ -46,7 +46,7 @@ export class QuadBatch {
       mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(2000, 2000, 2000));
       const mi = new pc.MeshInstance(mesh, mat); mi.cull = false; mi.visible = false; mi.drawBucket = overlay ? 10 : 200; mis.push(mi); this.tiers.push({ vb, mi, cap });
     }
-    ent.addComponent('render', { meshInstances: mis, castShadows: false }); app.root.addChild(ent);
+    ent.addComponent('render', { meshInstances: mis, castShadows: false, layers }); app.root.addChild(ent);
   }
   begin(cam: V3, r: V3, u: V3) { this.n = 0; this.cam.copy(cam); this.camR.copy(r); this.camU.copy(u); }
 
@@ -80,7 +80,7 @@ export class QuadBatch {
 }
 
 interface Pt { cell: number; p: V3; v: V3; life: number; max: number; s0: number; s1: number; rot: number; vr: number; r: number; g: number; b: number; a: number; drag: number; grav: number; streak: number; fire: boolean }
-export interface LightReq { p: V3; r: number; g: number; b: number; i: number; range: number }
+export interface LightReq { p: V3; r: number; g: number; b: number; i: number; range: number; cast?: boolean }
 interface Flash extends LightReq { life: number; max: number }
 interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number; g: number; b: number }
 
@@ -92,7 +92,7 @@ export class Effects {
     this.pts.push({ v: v3(), life: 0.5, max: 0, s0: 0.3, s1: 0.3, rot: this.rng.range(0, 6.3), vr: 0, r: 1, g: 1, b: 1, a: 0, drag: 1.5, grav: 0, streak: 0, fire: false, ...o, p: o.p.clone() });
     const q = this.pts[this.pts.length - 1]; q.max = q.life;
   }
-  flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number) { this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life }); }
+  flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number, cast = false) { this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life, cast }); }
   mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; }
 
   sparks(p: V3, n: V3 | null, count: number, speed: number, r: number, g: number, b: number, size = 0.035, life = 0.5) {
@@ -103,7 +103,7 @@ export class Effects {
   }
   boom(p: V3, size: number, kind: string) {
     const R = this.rng, k = this.amount;
-    this.flash(p, 1, 0.62, 0.28, 26 * size, 13 + 9 * size, 0.42 + size * 0.1);
+    this.flash(p, 1, 0.62, 0.28, 55 * size, 17 + 10 * size, 0.42 + size * 0.1, true);
     this.add({ cell: FX.glow, p, life: 0.16, s0: size * 3.4, s1: size * 4.6, r: 5, g: 3.6, b: 2 });
     this.add({ cell: FX.ring, p, life: 0.34 + size * 0.06, s0: size * 0.7, s1: size * 5, r: 1.5, g: 0.9, b: 0.5 });
     for (let i = 0; i < 9 * size * k + 3; i++) this.add({ cell: [FX.fire0, FX.fire1, FX.fire2, FX.fire3][i & 3], p: p.clone().addS(R.dir(), size * R.range(0, 0.7)), v: R.dir().mul(size * R.range(1, 6)), life: R.range(0.28, 0.75), s0: size * R.range(0.5, 0.9), s1: size * R.range(1.2, 2), vr: R.range(-2, 2), r: 5.5, g: 2.4, b: 0.75, a: 0.2, drag: 3, fire: true });

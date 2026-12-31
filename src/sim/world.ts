@@ -2,7 +2,7 @@ import { Bvh } from '../core/bvh';
 import { Obb, Quat, Rng, V3, clamp, cross, damp, raySphere, sub, v3 } from '../core/math';
 import type { LevelDef, MirrorDef, PickupKind } from '../level/types';
 import type { Nav } from '../level/nav';
-import { DIFFS, Difficulty, ENEMIES, FLIGHT, Flight, GUNS, SHOTS, ShotKind } from './config';
+import { DIFFS, Difficulty, ENEMIES, FLIGHT, Flight, GUNS, SHOTS, ShotKind, pace } from './config';
 import type { Ev } from './events';
 import { Enemy, Squad } from './enemy';
 import { Script } from './script';
@@ -125,7 +125,7 @@ export class World {
     if (this.bvh.pushOut(p.p, f.radius, n)) this.contact(n, 1, true);
     for (const o of this.obstacles) if (o.c.dist(p.p) < 14) for (const b of o.box) { const d = b.sphere(p.p, f.radius, n); if (d > 0) { p.p.addS(n, d); this.contact(n, 1.4, true); this.hurt(7 * (0.6 + this.diff.damage * 0.4), sub(b.c, p.p), true); p.v.addS(n, 14); } }
     for (const d of this.doors) if (d.open < 0.97 && d.c.dist(p.p) < 12) for (const b of d.boxes) { const e = b.sphere(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); this.contact(n, 0.5, false); } }
-    for (const c of this.crates) if (!c.dead && c.box.c.dist(p.p) < 6) { const e = c.box.sphere(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); if (p.v.len() > 34) this.hitCrate(c, 99); this.contact(n, 0.5, false); } }
+    for (const c of this.crates) if (!c.dead && c.box.c.dist(p.p) < 6) { const e = c.box.sphere(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); if (p.boosting && p.v.len() > f.speed * f.boost * 0.7) this.hitCrate(c, 99); this.contact(n, 0.5, false); } }
     for (const m of this.mirrors) { const d = sub(p.p, m.c), l2 = d.len(); if (l2 < 2.7) { p.p.addS(d, (2.7 - l2) / (l2 || 1)); this.contact(d.norm(), 0.5, false); } }
     for (const e of this.enemies) if (e.hp > 0) { const d = sub(p.p, e.p), l2 = d.len(), r = e.def.r + f.radius; if (l2 < r) { d.mul(1 / (l2 || 1)); p.p.addS(d, (r - l2) * 0.6); e.p.addS(d, -(r - l2) * 0.4); const rel = -(p.v.dot(d) - e.v.dot(d)); if (rel > 8) { this.hurt(rel * 0.18, sub(e.p, p.p)); e.damage(rel * 1.2, this.player.p, false); } e.v.addS(d, -Math.max(0, rel) * 0.6); this.contact(d, 0.4, false); } }
     p.inv = Math.max(0, p.inv - dt); p.recoil *= 1 - damp(14, dt);
@@ -197,7 +197,7 @@ export class World {
   select(g: 'cutter' | 'gauss') { if (this.player.gun !== g) { this.player.gun = g; this.player.cool = Math.max(this.player.cool, 0.08); this.ev.push({ t: 'select', gun: g }); } }
 
   fire(kind: ShotKind, p: V3, d: V3, mine: boolean, owner: Enemy | null = null) {
-    const def = SHOTS[kind], s: Shot = { kind, p: p.clone(), d: d.clone(), speed: def.speed * (mine ? 1 : this.diff.shotSpeed), life: def.life, mine, dmg: def.dmg * (mine ? 1 : this.diff.damage), target: null, stuck: false, id: this.shotId++, owner, seen: false };
+    const def = SHOTS[kind], s: Shot = { kind, p: p.clone(), d: d.clone(), speed: def.speed * (mine ? 1 : this.diff.shotSpeed * pace(this.flight)), life: def.life, mine, dmg: def.dmg * (mine ? 1 : this.diff.damage), target: null, stuck: false, id: this.shotId++, owner, seen: false };
     this.shots.push(s); this.ev.push({ t: 'fire', kind, p: p.clone(), d: d.clone(), mine });
     if (mine && kind !== 'flare') this.squad.noise(p, kind === 'cutter' ? 42 : 60);
     return s;

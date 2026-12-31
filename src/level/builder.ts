@@ -23,7 +23,7 @@ export class LevelBuilder {
   charts: Chart[] = [];
   lights: BakeLight[] = [];
   zone = 0;
-  density = 2.6;
+  density = 3.4;
   atlasW = 2048; atlasH = 0;
   o = v3(); q = new Quat();
   private stack: { o: V3; q: Quat }[] = [];

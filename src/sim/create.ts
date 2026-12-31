@@ -1,6 +1,7 @@
 import { buildArrivals } from '../level/arrivals';
 import { subset } from '../level/world-geo';
 import { Nav } from '../level/nav';
+import { FLIGHT } from './config';
 import { World } from './world';
 
 /** Level data that never changes while playing. Built once, shared by every restart. */
@@ -9,4 +10,4 @@ export function loadLevel() {
   return { level, solid, nav };
 }
 export type Loaded = ReturnType<typeof loadLevel>;
-export const newWorld = (l: Loaded, diff: number, seed = 7) => new World(l.level, l.solid.bvh, l.nav, l.solid.zone, diff, seed);
+export const newWorld = (l: Loaded, diff: number, seed = 7, flight = FLIGHT) => new World(l.level, l.solid.bvh, l.nav, l.solid.zone, diff, seed, flight);

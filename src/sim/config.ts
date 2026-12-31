@@ -7,6 +7,10 @@ export interface Flight {
   accel: number; coast: number; turnRate: number; rollRate: number; turnResponse: number;
   boostDrain: number; boostFill: number;
 }
+/** speed and boost in m/s are the player's choice in the options. The frame rate test always uses the values below. */
+export const withSpeed = (speed: number, boost: number): Flight => ({ ...FLIGHT, speed, strafe: speed * 0.9, boost: Math.max(1, boost / speed) });
+/** How much slower or faster the machines get when the player changes the flight speed, so that dodging stays about as hard. */
+export const pace = (f: Flight) => 0.4 + 0.6 * Math.min(1.3, Math.max(0.5, f.speed / 27));
 export const FLIGHT: Flight = { radius: 1.45, speed: 27, strafe: 24, boost: 1.85, accel: 15.5, coast: 5, turnRate: 2.9, rollRate: 2.6, turnResponse: 30, boostDrain: 26, boostFill: 15 };
 
 export interface Difficulty {

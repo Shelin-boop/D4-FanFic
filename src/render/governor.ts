@@ -1,14 +1,18 @@
 import type { Gfx, Quality } from './gfx';
 
-/** Quality steps, best first. */
+const full: Quality = { scale: 1, bloom: true, msaa: 4, lights: 24, particles: 1, sun: 2048, cast: 2, shafts: 24, mirror: 0.5, ao: true };
+/** The same picture without the expensive light effects. */
+export const PLAIN: Quality = { ...full, sun: 1536, cast: 0, shafts: 0, mirror: 0, ao: false };
+/** Quality steps, best first. The light effects go before the picture gets coarser. */
 export const LADDER: Quality[] = [
-  { scale: 1, bloom: true, msaa: 4, lights: 24, particles: 1 },
-  { scale: 0.9, bloom: true, msaa: 4, lights: 24, particles: 1 },
-  { scale: 0.8, bloom: true, msaa: 4, lights: 20, particles: 0.9 },
-  { scale: 0.72, bloom: true, msaa: 4, lights: 16, particles: 0.8 },
-  { scale: 0.62, bloom: true, msaa: 4, lights: 14, particles: 0.7 },
-  { scale: 0.54, bloom: true, msaa: 2, lights: 10, particles: 0.6 },
-  { scale: 0.45, bloom: false, msaa: 2, lights: 8, particles: 0.5 },
+  full,
+  { ...full, cast: 1, shafts: 16, mirror: 0.35, ao: false },
+  PLAIN,
+  { ...PLAIN, scale: 0.88 },
+  { ...PLAIN, scale: 0.77, lights: 20, particles: 0.9 },
+  { ...PLAIN, scale: 0.66, lights: 16, particles: 0.8, sun: 1024 },
+  { ...PLAIN, scale: 0.55, msaa: 2, lights: 12, particles: 0.6, sun: 1024 },
+  { ...PLAIN, scale: 0.45, msaa: 2, lights: 8, particles: 0.5, sun: 1024, bloom: false },
 ];
 
 /** Watches the frame times and lowers the quality when the target frame rate is not reached. */
@@ -41,7 +45,7 @@ export class Governor {
       if (this.bad >= 2 && this.level < LADDER.length - 1) { this.failed = this.level; this.wait = Math.min(120, this.wait * 1.8); const over = this.gpu > 0 ? this.gpu / goal : mean / goal; this.set(this.level + (over > 1.7 ? 3 : over > 1.3 ? 2 : 1)); }
     } else {
       this.bad = 0; this.good += span; if (this.level === 0) return;
-      const up = LADDER[this.level - 1], cur = LADDER[this.level], cost = (up.scale / cur.scale) ** 2;
+      const up = LADDER[this.level - 1], cur = LADDER[this.level], cost = (up.scale / cur.scale) ** 2 * (up.shafts > cur.shafts ? 1.35 : 1);
       // step back up only when the measured GPU time leaves room for it
       const room = this.gpu > 0 ? this.gpu * cost < goal * 0.78 : this.good > this.wait * 2; if (this.good > (this.level - 1 === this.failed ? this.wait : 4) && room) this.set(this.level - 1);
     }

@@ -1,10 +1,15 @@
 import * as pc from 'playcanvas';
+import { patchFog } from './daylight';
 
 export type Api = 'webgpu' | 'webgl2';
 export interface GfxOptions { api?: Api | 'auto'; }
 
-/** Settings the governor can lower to keep the frame rate up. */
-export interface Quality { scale: number; bloom: boolean; msaa: number; lights: number; particles: number }
+/**
+ * Settings the governor can lower to keep the frame rate up.
+ * sun: size of the sun's shadow map. cast: how many flares and explosions throw shadows. shafts: steps for light
+ * in dust, 0 is off. mirror: size of the image in the pool relative to the screen, 0 is off. ao: darker corners.
+ */
+export interface Quality { scale: number; bloom: boolean; msaa: number; lights: number; particles: number; sun: number; cast: number; shafts: number; mirror: number; ao: boolean }
 
 /**
  * Device, camera rig and post processing.
@@ -14,8 +19,9 @@ export class Gfx {
   app!: pc.AppBase; device!: pc.GraphicsDevice; rig!: pc.Entity; cam!: pc.Entity; frame!: pc.CameraFrame;
   canvas: HTMLCanvasElement;
   api: Api = 'webgl2';
-  q: Quality = { scale: 1, bloom: true, msaa: 4, lights: 24, particles: 1 };
-  fxLayer!: pc.Layer;
+  q: Quality = { scale: 1, bloom: true, msaa: 4, lights: 24, particles: 1, sun: 2048, cast: 2, shafts: 24, mirror: 0.5, ao: true };
+  /** objects seen in the pool, and objects that only throw shadows */
+  mirrorLayer!: pc.Layer; casterLayer!: pc.Layer; lightLayers: number[] = []; onApply: (() => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; }
 
@@ -35,13 +41,16 @@ export class Gfx {
     app.setCanvasFillMode(pc.FILLMODE_NONE); app.setCanvasResolution(pc.RESOLUTION_FIXED, 1280, 720);
     const sc = app.scene;
     sc.clusteredLightingEnabled = true;
-    sc.lighting.shadowsEnabled = false; sc.lighting.cookiesEnabled = false; sc.lighting.areaLightsEnabled = false;
+    sc.lighting.shadowsEnabled = true; sc.lighting.shadowType = pc.SHADOW_PCF3_32F; sc.lighting.shadowAtlasResolution = 2048; sc.lighting.cookiesEnabled = false; sc.lighting.areaLightsEnabled = false;
     sc.lighting.cells = new pc.Vec3(16, 8, 16); sc.lighting.maxLightsPerCell = 24;
     sc.ambientLight = new pc.Color(0, 0, 0);
     sc.lightmapHDR = true;
     // front to back, so hidden surfaces are skipped by the depth test
     const world = sc.layers.getLayerById(pc.LAYERID_WORLD)!;
     world.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
+    this.mirrorLayer = new pc.Layer({ name: 'mirror', opaqueSortMode: pc.SORTMODE_FRONT2BACK }); this.casterLayer = new pc.Layer({ name: 'casters' });
+    sc.layers.push(this.mirrorLayer); sc.layers.push(this.casterLayer); this.lightLayers = [pc.LAYERID_WORLD, this.mirrorLayer.id, this.casterLayer.id];
+    patchFog(this.device);
     this.rig = new pc.Entity('rig'); this.cam = new pc.Entity('camera');
     this.cam.addComponent('camera', { fov: 75, nearClip: 0.06, farClip: 700, clearColor: new pc.Color(0.01, 0.012, 0.016) });
     this.rig.addChild(this.cam); app.root.addChild(this.rig);
@@ -49,6 +58,8 @@ export class Gfx {
     this.frame.rendering.toneMapping = pc.TONEMAP_ACES2;
     this.frame.rendering.samples = 4;
     this.frame.vignette.intensity = 0.35; this.frame.vignette.inner = 0.55; this.frame.vignette.outer = 1.25; this.frame.vignette.curvature = 0.6;
+    const f = this.frame.volumetricFog; f.tint = new pc.Color(1, 1, 1); f.heightFalloff = 0; f.extinction = 0.25; f.anisotropy = 0.35; f.intensity = 1.35; f.ambientIntensity = 0; f.maxDistance = 90; f.scale = 0.5; f.localSteps = 10; f.localIntensity = 2.4;
+    const ao = this.frame.ssao; ao.radius = 1.6; ao.samples = 10; ao.intensity = 0.55; ao.power = 3; ao.minAngle = 12; ao.scale = 0.5;
     this.apply();
     this.resize();
     app.start();
@@ -61,6 +72,9 @@ export class Gfx {
     f.rendering.sharpness = q.scale < 0.99 ? 0.55 : 0;
     f.bloom.intensity = q.bloom ? 0.018 : 0;
     f.bloom.blurLevel = 7;
+    f.volumetricFog.enabled = q.shafts > 0; f.volumetricFog.steps = q.shafts || 4;
+    f.ssao.type = q.ao ? pc.SSAOTYPE_LIGHTING : pc.SSAOTYPE_NONE;
+    this.onApply?.();
     f.update();
   }
 

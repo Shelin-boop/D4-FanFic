@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { bind, defaultBinds, GROUPS, keylist, label, readBinds, type Fn } from '../src/ui/binds';
+
+const FNS = Object.keys(defaultBinds()) as Fn[];
+
+test('every function can be changed on the controls page', () => {
+  assert.deepEqual(GROUPS.flatMap((g) => g[1].map((x) => x[0])).sort(), FNS.slice().sort());
+});
+
+test('the default controls use no input twice', () => {
+  const all = FNS.flatMap((f) => defaultBinds()[f]).filter((c) => c); assert.equal(new Set(all).size, all.length);
+});
+
+test('a key given to another function is taken away from the old one', () => {
+  const b = defaultBinds(); assert.equal(bind(b, 'fwd', 0, 'Space'), 'up'); assert.equal(b.fwd[0], 'Space'); assert.equal(b.up[0], '');
+  assert.equal(bind(b, 'fwd', 1, 'Space'), null); assert.deepEqual(b.fwd.slice(0, 2), ['', 'Space']);
+  assert.equal(bind(b, 'fwd', 1, ''), null); assert.deepEqual(b.fwd.slice(0, 2), ['', '']);
+});
+
+test('damaged settings fall back to the default controls', () => {
+  assert.deepEqual(readBinds(null), defaultBinds()); assert.deepEqual(readBinds({ fwd: 'KeyX', back: ['KeyX', 3, ''], other: ['a', 'b', 'c'] }), defaultBinds());
+  assert.equal(readBinds({ fwd: ['KeyX', '', ''] }).fwd[0], 'KeyX');
+});
+
+test('every default input and the list on the screen have readable names', () => {
+  for (const f of FNS) for (const c of defaultBinds()[f]) if (c) assert.match(label(c), /^[A-Za-z0-9][A-Za-z0-9 -]*$/, c);
+  for (const [k, what] of keylist(defaultBinds())) assert.ok(k && what && !k.includes('?'), what);
+});

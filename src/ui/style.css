@@ -53,13 +53,22 @@ button.main:hover{background:#ffd28a}
 .blurb{min-height:1.7em;margin:.8rem 0 1.5rem;font-size:1.2rem}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 2.6rem;font-size:1.18rem}
 .opts label{display:grid;grid-template-columns:1fr 12.5rem;gap:1rem;align-items:center;min-height:2.4rem}
-.opts output{justify-self:end}
-.opts input[type=range]{width:9rem;accent-color:var(--teal)}
+.opts output{justify-self:end;white-space:nowrap}
+.opts input[type=range]{width:8.4rem;accent-color:var(--teal)}
 .opts input[type=checkbox]{width:1.5rem;height:1.5rem;accent-color:var(--teal);justify-self:start}
 .opts select{background:#0b3a37;border:1px solid #7ff3e255;border-radius:.4rem;padding:.4rem .6rem;width:100%}
 .opts .v{display:flex;gap:.7rem;align-items:center}
 .keys{display:grid;grid-template-columns:repeat(2,auto 1fr);gap:.4rem 1.2rem;margin:0;font-size:1.15rem}
 .keys dt{color:var(--gold);text-align:right}.keys dd{margin:0}
+.wide{width:min(78rem,94vw)}
+.msg{min-height:1.5em;margin:0;font-size:1.15rem;color:var(--teal)}
+.binds{width:100%;border-collapse:collapse;font-size:1.12rem}
+.binds th{text-align:left;font-weight:600;color:var(--gold);padding:1rem .5rem .35rem 0}
+.binds td{padding:.18rem .5rem .18rem 0}.binds td:first-child{width:34%}
+.bind{width:100%;padding:.42rem .7rem;font-size:1.08rem;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bind.wait{background:var(--teal);color:var(--ink);border-color:var(--teal)}
+.stay{position:sticky;bottom:-2.4rem;margin:1.4rem -3rem -2.4rem;padding:.7rem 3rem 1.2rem;background:#041615}
+.stay .row{margin-top:.5rem}
 .bill{background:#fbf3df;color:#2b2013;border-radius:.3rem;width:min(52rem,92vw);padding:2.4rem 3rem;box-shadow:0 1.4rem 4rem #000a}
 .bill h2{color:#7a4a12;margin-bottom:.2rem}
 .bill p{font-size:1.2rem;margin:.2rem 0 1.2rem;line-height:1.4}

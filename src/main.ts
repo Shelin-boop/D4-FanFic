@@ -1,4 +1,6 @@
 import { Bench } from './bench';
+import { Flight } from './flight';
+import { Festive } from './render/festive';
 import { Sound } from './audio/audio';
 import { v3, Quat } from './core/math';
 import { decodeBake } from './level/bakefile';
@@ -6,10 +8,11 @@ import { Gfx } from './render/gfx';
 import { Governor, LADDER } from './render/governor';
 import { LevelView } from './render/level-view';
 import { View } from './render/view';
-import { DIFFS } from './sim/config';
+import { DIFFS, withSpeed } from './sim/config';
 import { Loaded, loadLevel, newWorld } from './sim/create';
 import { World, noInput } from './sim/world';
 import { Hud, $ } from './ui/hud';
+import { Fn, keyFor, readLayout } from './ui/binds';
 import { Controls, Action } from './ui/input';
 import { Menus } from './ui/menus';
 import { hooks } from './dev-hooks';
@@ -17,16 +20,16 @@ import { loadSettings, saveSettings } from './ui/settings';
 
 declare const DEV: boolean;
 const DT = 1 / 120;
-type Mode = 'load' | 'title' | 'play' | 'pause' | 'end' | 'bench';
+type Mode = 'load' | 'title' | 'play' | 'pause' | 'end' | 'bench' | 'flight';
 
 class Game {
-  s = loadSettings(); g = new Gfx($<HTMLCanvasElement>('c')); gov = new Governor(this.g); snd = new Sound(); view!: View; hud!: Hud; world!: World; data!: Loaded; mode: Mode = 'load'; menus: Menus; ctl: Controls; input = noInput(); bench: Bench | null = null;
+  s = loadSettings(); g = new Gfx($<HTMLCanvasElement>('c')); gov = new Governor(this.g); snd = new Sound(); view!: View; hud!: Hud; world!: World; data!: Loaded; mode: Mode = 'load'; menus: Menus; ctl: Controls; input = noInput(); bench: Bench | null = null; flight: Flight | null = null;
   private acc = 0; private endT = 0; private cycleT = 0; private t0 = 0; private cpu = 0; private ms = 16.7; private starting = false;
 
   constructor() {
     this.snd.volume = this.s.volume; this.snd.music = this.s.music;
-    this.menus = new Menus(this.s, { play: () => this.begin(true), resume: () => this.go(), restart: () => this.begin(true), checkpoint: () => { this.world.backToCheck(); void this.go(); }, title: () => this.title(), bench: () => this.test(), changed: (k) => this.changed(k), click: () => { this.snd.start(); this.snd.play('ui', 0.5); }, info: () => this.info() });
-    this.ctl = new Controls(this.g.canvas, this.s); this.ctl.onAction = (a) => this.action(a); this.ctl.onLost = () => this.pause();
+    this.menus = new Menus(this.s, { play: () => this.begin(true), resume: () => this.go(), restart: () => this.begin(true), checkpoint: () => { this.world.backToCheck(); void this.go(); }, title: () => this.title(), bench: () => this.test(), flight: () => void this.christmas(), changed: (k) => this.changed(k), click: () => { this.snd.start(); this.snd.play('ui', 0.5); }, info: () => this.info(), fullscreen: (on) => this.fullscreen(on), listen: (k, f) => this.ctl.listen(k, f) });
+    this.ctl = new Controls(this.g.canvas, this.s); this.ctl.onAction = (a) => this.action(a); this.ctl.onLost = () => this.pause(); void readLayout().then(() => this.menus.help());
   }
 
   async boot() {
@@ -39,7 +42,7 @@ class Game {
     if (bake.hash !== this.data.level.b.hash()) console.warn('light data does not match the level');
     const lv = new LevelView(this.g, this.data.level, bake, this.data.nav); await lv.build(false, (t, m) => step(0.06 + t * 0.8, m)); this.data.nav.zone;
     this.view = new View(this.g, lv); await this.view.build((t, m) => step(t, m));
-    this.hud = new Hud(this.view.dash); this.hud.onLine = (who, text, secs) => { if (who === 'biscuit') this.view.dash.talk = secs; this.snd.talk(who, text.length); };
+    this.hud = new Hud(this.view.dash); this.hud.keyName = (f) => keyFor(this.s.binds, f as Fn); this.hud.onLine = (who, text, secs) => { if (who === 'biscuit') this.view.dash.talk = secs; this.snd.talk(who, text.length); };
     addEventListener('resize', () => this.resize()); document.addEventListener('fullscreenchange', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     try { if (this.g.device.gpuProfiler) this.g.device.gpuProfiler.enabled = true; } catch { /* no GPU times then */ }
     const app = this.g.app; app.on('frameupdate', (ms: number) => { this.t0 = performance.now(); this.ms = ms; }); app.on('update', (dt: number) => this.frame(dt)); app.on('frameend', () => { this.cpu = performance.now() - this.t0; });
@@ -66,23 +69,38 @@ class Game {
   private changed(k: string) {
     if (k === 'volume' || k === 'music') { this.snd.volume = this.s.volume; this.snd.music = this.s.music; this.snd.levels(); }
     if (k === 'target') this.gov.goal(this.s.target); if (k === 'quality') this.quality(); if (k === 'diff' && this.mode === 'pause') this.world.diff = DIFFS[this.s.diff];
+    if ((k === 'speed' || k === 'boost') && this.world && this.mode === 'pause') this.world.flight = withSpeed(this.s.speed, this.s.boost);
     if (k === 'fullscreen' && !this.s.fullscreen && document.fullscreenElement) void document.exitFullscreen();
   }
 
-  title() { this.mode = 'title'; this.bench = null; this.quality(); this.ctl.unlock(); $('hud').hidden = true; this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); this.menus.title(); }
-  begin(fresh: boolean) { if (fresh) { this.world = newWorld(this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6)); this.view.start(this.world); this.hud.reset(); this.acc = 0; this.endT = 0; } void this.go(); }
+  /** Menu item: also remembers the choice, otherwise the next "Continue" would switch it back. */
+  private fullscreen(on: boolean) { this.s.fullscreen = on; saveSettings(this.s); if (on) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* not allowed here */ }); else if (document.fullscreenElement) void document.exitFullscreen(); }
+
+  title() { this.mode = 'title'; this.bench = null; this.flight = null; this.view.festive = null; this.ctl.watching = false; this.quality(); this.ctl.unlock(); $('hud').hidden = true; this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); this.menus.title(); }
+  begin(fresh: boolean) { if (fresh) { this.world = newWorld(this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), withSpeed(this.s.speed, this.s.boost)); this.view.start(this.world); this.hud.reset(); this.acc = 0; this.endT = 0; } void this.go(); }
   async go() {
     if (this.starting) return; this.starting = true; this.snd.start(); this.ctl.clear();
-    if (this.s.fullscreen && !document.fullscreenElement) { this.ctl.hush(true); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await (navigator as any).keyboard?.lock?.(['Escape']); } catch { this.ctl.hush(false); /* plays in the window then */ } }
+    if (this.s.fullscreen && !document.fullscreenElement) { this.ctl.hush(true); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await (navigator as any).keyboard?.lock?.(this.lockKeys()); } catch { this.ctl.hush(false); /* plays in the window then */ } }
     await this.ctl.lock(); this.menus.close(); $('hud').hidden = false; this.g.canvas.focus(); this.mode = 'play'; this.ctl.active = true; this.starting = false;
     setTimeout(() => { if (this.mode === 'play' && !this.ctl.locked) this.hud.note('Click to take control'); }, 700);
   }
+  /** Keys the browser would otherwise take in full screen: Esc, and Ctrl combinations when Ctrl is a flight key. */
+  private lockKeys() { const all = Object.values(this.s.binds).flat().filter((c) => /^(Key|Digit|Control|Tab|Space)/.test(c)); return all.some((c) => c.startsWith('Control')) ? ['Escape', ...all] : ['Escape']; }
   pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; this.menus.pause(); }
   test() { this.snd.start(); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await new Promise((r) => setTimeout(r, 400)); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
 
+  /** The computer flies the route of the frame rate test through a decorated hotel. */
+  async christmas() {
+    this.snd.start(); this.mode = 'flight'; $('hud').hidden = true; this.menus.benchmark('Hanging up the lights');
+    if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } }
+    await new Promise((r) => setTimeout(r, 300)); if ((this.mode as Mode) !== 'flight') return; this.resize(); this.view.festive = new Festive(this.data.level); this.ctl.watching = true;
+    this.flight = new Flight(this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(`Christmas flight. ${keyFor(this.s.binds, 'view')} changes the view, Esc brings you back.`); setTimeout(() => { if (this.mode === 'flight') this.menus.close(); }, 5000);
+  }
+
   private action(a: Action) {
     const s = this.s, w = this.world, p = w?.player;
-    if (a === 'pause') { if (this.mode === 'play') this.pause(); else if (this.mode === 'bench') this.title(); else if (!this.menus.escape() && this.mode === 'pause') void this.go(); return; }
+    if (a === 'pause') { if (this.mode === 'play') this.pause(); else if (this.mode === 'bench' || this.mode === 'flight') this.title(); else if (!this.menus.escape() && this.mode === 'pause') void this.go(); return; }
+    if (this.mode === 'flight' && a === 'view') s.third = !s.third;
     if (this.mode !== 'play') return;
     switch (a) {
       case 'gun1': w.select('cutter'); break; case 'gun2': w.select('gauss'); break;
@@ -102,18 +120,20 @@ class Game {
         if (b.done) { this.menus.result(b.result(this.device(), this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2', this.gov.refresh)); this.bench = null; this.world = newWorld(this.data, s.diff); this.view.start(this.world); this.mode = 'title'; this.quality(); return; }
         this.run(dt, () => b.input()); this.view.frame(dt, this.acc, { third: false, fov: s.fov, sway: true, shake: true });
       }
+    } else if (m === 'flight') {
+      const f = this.flight; if (!f) this.view.title(dt, 52); else { f.frame(dt); this.run(dt, () => f.input()); this.view.frame(dt, this.acc, s); }
     } else if (m === 'play') {
       // mouse first: the picture of this very frame already shows the new direction
-      const l = this.ctl.poll(this.input); w.look(l.yaw, l.pitch, 0); w.turn(this.input, dt, s.level); this.run(dt, () => this.input);
+      const l = this.ctl.poll(this.input); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
       this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help); if (w.done && (this.endT += dt) > 2.4) { this.mode = 'end'; this.ctl.unlock(); $('hud').hidden = true; this.menus.bill(w); }
     } else this.view.frame(m === 'pause' ? 0 : dt, 0, s);
-    const i = this.input; this.snd.frame(dt, w, m === 'play', Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));
+    const i = this.input; this.snd.frame(dt, w, m === 'play' || (m === 'flight' && !!this.flight), Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));
     const c = this.g.canvas, q = this.g.q.scale; this.hud.perf(this.ms, this.gov, s.fps && (m === 'play' || (m === 'bench' && !!this.bench)), `${Math.round(c.width * q)} x ${Math.round(c.height * q)}`, this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2');
   }
   private run(dt: number, input: () => import('./sim/world').Input) {
     const w = this.world; this.acc += Math.min(dt, 0.1); while (this.acc >= DT) { this.acc -= DT; w.step(DT, input()); }
     for (const e of w.ev) {
-      this.view.handle(e, this.s.shake); if (this.mode === 'bench') continue; this.snd.handle(e, w);
+      this.view.handle(e, this.s.shake); if (this.mode === 'bench') continue; this.snd.handle(e, w); if (this.mode === 'flight') continue;
       if (e.t === 'say') this.hud.say(e.who, e.text, w.script.stage); else if (e.t === 'goal') this.hud.goal(e.text); else if (e.t === 'hurt') this.hud.hurt(e.d, w.player.q, e.dmg); else if (e.t === 'empty') this.hud.note(e.gun === 'cutter' ? 'Cutter is recharging' : 'Out of ammunition');
       else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full' }[e.kind] ?? '');
     }

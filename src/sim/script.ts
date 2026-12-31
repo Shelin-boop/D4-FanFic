@@ -76,7 +76,7 @@ export class Script {
       }
       case 4:
         this.setGoal('Follow the dark duct to the baggage hall');
-        this.once('d', w.zone === 5, () => { w.saveCheck(); w.spawnGroup('duct'); if (!w.player.lamp) w.say('biscuit', "It's dark in here. Press L for the lamp or F for a flare."); w.say('concierge', 'I have turned the lights down. Some of our staff are waiting for you in there.'); });
+        this.once('d', w.zone === 5, () => { w.saveCheck(); w.spawnGroup('duct'); if (!w.player.lamp) w.say('biscuit', "It's dark in here. Press {lamp} for the lamp or {flare} for a flare."); w.say('concierge', 'I have turned the lights down. Some of our staff are waiting for you in there.'); });
         if (w.zone === 6 && p.z < -252) { this.to(5); this.wave = 1; w.saveCheck(); w.spawnGroup('hall'); w.say('juno', 'Look at all these suitcases. They all have name tags, 63 of them.'); w.say('concierge', 'Please do not touch the luggage.'); }
         break;
       case 5: {

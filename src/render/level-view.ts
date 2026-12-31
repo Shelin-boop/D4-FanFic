@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS, M } from '../level/materials';
 import { Bake, PROBE_CUBE, fromHalf, toHalf } from '../level/bakefile';
+import { Daylight, LIT, SUNLIT } from './daylight';
 import { Gfx, lin } from './gfx';
 import { PAINTED, TexSet, leafTexture, paint, signTexture, skyCube } from './textures';
 import type { Nav } from '../level/nav';
@@ -25,7 +26,7 @@ export class LevelView {
   mats: pc.StandardMaterial[] = [];
   water!: pc.StandardMaterial;
   zoneMeshes: pc.MeshInstance[][] = [];
-  light!: pc.Texture; dir!: pc.Texture;
+  light!: pc.Texture; dir!: pc.Texture; day!: Daylight;
   sh: Float32Array; private count: number;
 
   constructor(private gfx: Gfx, public level: LevelDef, private bake: Bake, private nav: Nav) {
@@ -61,7 +62,7 @@ export class LevelView {
     // one mesh per zone and surface
     const groups = new Map<string, number[]>();
     for (let t = 0; t < b.triMat.length; t++) { const k = b.triZone[t] + ':' + b.triMat[t]; let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(t); }
-    const remap = new Int32Array(b.pos.length / 3);
+    const remap = new Int32Array(b.pos.length / 3), leaves: pc.MeshInstance[] = [];
     for (const [k, tris] of groups) {
       const [zone, mi] = k.split(':').map(Number);
       remap.fill(-1);
@@ -83,15 +84,20 @@ export class LevelView {
       if (!MATS[mi].emit && MATS[mi].kind !== 'glass' && MATS[mi].kind !== 'sign') {
         const names = (pc.MeshInstance as any).lightmapParamNames as string[];
         inst.setParameter(names[0], this.light); inst.setParameter(names[1], this.dir);
-        const a = inst as any; a.mask = pc.MASK_AFFECT_LIGHTMAPPED;
+        const a = inst as any;
         a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM);
       }
       const e = new pc.Entity(MATS[mi].name + zone);
-      e.addComponent('render', { meshInstances: [inst], castShadows: false });
+      e.addComponent('render', { meshInstances: [inst], castShadows: false, layers: zone === 1 && MATS[mi].kind !== 'water' ? [pc.LAYERID_WORLD, this.gfx.mirrorLayer.id] : [pc.LAYERID_WORLD] });
+      inst.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0); // after addComponent, which resets it
       this.root.addChild(e);
+      if (MATS[mi].kind === 'leaf') { inst.castShadows = true; leaves.push(inst); }
       (this.zoneMeshes[zone] ??= []).push(inst);
     }
     this.gfx.app.root.addChild(this.root);
+    this.gfx.casterLayer.addShadowCasters(leaves);
+    this.day = new Daylight(this.gfx, this.level); if (this.water) this.day.pool(this.water, this.level.water);
+    this.gfx.onApply = () => this.day.apply(); this.gfx.apply();
   }
 
   private cache = new Map<string, pc.StandardMaterial>();
@@ -130,6 +136,6 @@ export class LevelView {
   }
 
   update(t: number) {
-    if (this.water) { this.water.normalMapOffset.set(t * 0.012, t * 0.02); this.water.update(); }
+    if (this.water) { this.water.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); this.water.update(); }
   }
 }

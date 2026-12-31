@@ -1,5 +1,5 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
-import { ENEMIES, EnemyDef, SHOTS } from './config';
+import { ENEMIES, EnemyDef, SHOTS, pace } from './config';
 import type { World } from './world';
 
 export type Mode = 'idle' | 'fight' | 'search' | 'retreat';
@@ -123,7 +123,7 @@ export class Enemy {
     const w = this.w, D = w.diff, d = this.def; this.hitT -= dt; this.phase += dt;
     this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = D.think * w.rng.range(0.85, 1.2) * (this.p.dist(w.player.p) > 90 ? 3 : 1); this.think(); }
     // movement
-    const want = this.a.set(0, 0, 0); let speed = d.speed * (this.mode === 'idle' ? 0.35 : this.mode === 'retreat' ? 1.15 : 1) * (0.85 + D.flank * 0.25);
+    const want = this.a.set(0, 0, 0); let speed = d.speed * (this.mode === 'idle' ? 0.35 : this.mode === 'retreat' ? 1.15 : 1) * (0.85 + D.flank * 0.25) * pace(w.flight);
     if (this.hasGoal) {
       const nav = w.nav;
       // cut corners: head for the furthest point of the path that is in sight
@@ -177,7 +177,7 @@ export class Enemy {
     if (this.warnT > 0) { this.warnT -= dt; if (this.warnT <= 0) { this.burst = d.burst; this.burstT = 0; } return; }
     if (this.burst > 0) {
       this.burstT -= dt; if (this.burstT > 0) return; this.burstT = d.gap; this.burst--;
-      const f = this.q.fwd(), o = this.p.clone().addS(f, d.r + 0.2), pl = w.player, sp = SHOTS[d.shot].speed * D.shotSpeed;
+      const f = this.q.fwd(), o = this.p.clone().addS(f, d.r + 0.2), pl = w.player, sp = SHOTS[d.shot].speed * D.shotSpeed * pace(w.flight);
       const tgt = (this.sees ? pl.p : this.known).clone(), l = tgt.dist(o); if (this.sees) tgt.addS(pl.v, (l / sp) * D.lead).addS(pl.push, (l / sp) * D.lead);
       const dir = sub(tgt, o).norm(); if (dir.dot(f) < 0.55) { this.burst = 0; return; }
       const err = D.aimErr * (this.firstShot && D.react >= 0.5 ? 3.2 : 1); if (this.burst === 0) this.firstShot = false;

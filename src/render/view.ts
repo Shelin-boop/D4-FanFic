@@ -4,6 +4,8 @@ import type { Enemy } from '../sim/enemy';
 import type { Ev } from '../sim/events';
 import type { World } from '../sim/world';
 import { Dash } from './dash';
+import { LIT, SUNLIT } from './daylight';
+import { Festive, hat } from './festive';
 import { Effects, LightReq, QuadBatch } from './fx';
 import { Gfx } from './gfx';
 import { Kit, Part } from './kit';
@@ -17,23 +19,29 @@ const TINT = { gold: [1, 0.72, 0.2], aqua: [0.15, 0.95, 1], coral: [1, 0.35, 0.3
 /** A movable object: meshes, its own light probe and reflections. */
 class Actor {
   e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  constructor(private v: View, model: Model, parent: pc.GraphNode) {
+  private casts = false;
+  constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) this.mis.push(new pc.MeshInstance(m.mesh, v.mat[m.part]));
-    this.e.addComponent('render', { meshInstances: this.mis, castShadows: false }); (parent as pc.Entity).addChild(this.e);
-    for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh);
+    this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
+    this.solid = this.mis.filter((_, i) => model[i].part === 'paint' || model[i].part === 'metal'); for (const m of this.solid) m.castShadows = shadow;
+    for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
   }
-  child(model: Model) { return new Actor(this.v, model, this.e); }
+  private solid: pc.MeshInstance[];
+  /** Throws shadows or not. The list of casters is kept by hand, because the same mesh is also in the layer of the pool. */
+  cast(on: boolean) { for (const k of this.kids) k.cast(on); on = on && this.shadow; if (on === this.casts) return; this.casts = on; const l = this.v.casters; if (on) l.addShadowCasters(this.solid); else l.removeShadowCasters(this.solid); }
+  private kids: Actor[] = [];
+  child(model: Model) { const k = new Actor(this.v, model, this.e); this.kids.push(k); return k; }
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
   light(p: V3, dt: number, kids: Actor[] = []) {
     this.t -= dt; if (this.t > 0 && !this.fresh) return; this.t = 0.05;
     const z = this.v.lv.sample(p, this.sh, this.fresh ? 1 : 0.35); this.fresh = false;
     for (const k of [this, ...kids]) {
       if (k !== this) k.sh.set(this.sh);
-      for (const m of k.mis) { m.setParameter('ambientSH[0]', k.sh); if (k.zone !== z) m.setParameter('texture_envAtlas', this.v.lv.env[z]); } k.zone = z;
+      for (const m of k.mis) { m.setParameter('ambientSH[0]', k.sh); if (k.zone !== z) { m.setParameter('texture_envAtlas', this.v.lv.env[z]); m.mask = LIT | (this.v.lv.level.zones[z].sun ? SUNLIT : 0); } } k.zone = z;
     }
   }
-  show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; }
-  destroy() { this.e.destroy(); }
+  show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
+  destroy() { this.cast(false); this.e.destroy(); }
 }
 
 export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake: boolean }
@@ -47,9 +55,11 @@ export class View {
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
   private lights: pc.Entity[] = []; lampL!: pc.Entity; private req: LightReq[] = []; private rng = new Rng(5);
   camP = v3(); camQ = new Quat(); private sway = v3(); private tilt = v3(); private shakeA = 0; private thirdT = 0; private camBack = 6.4; private bank = v3(); private lastV = v3(); private t = 0; private exp = 1; private dashT = 0; private tracers: { a: V3; b: V3; t: number }[] = []; private emitAcc = 0;
-  hitMark = 0; flashHurt = 0;
+  hitMark = 0; flashHurt = 0; /** Christmas decorations, only for the extra on the title screen */ festive: Festive | null = null;
 
-  constructor(private g: Gfx, public lv: LevelView) {}
+  /** layers of a normal object, and the layer that throws shadows */
+  seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; private search: pc.Entity[] = []; private inside: boolean | null = null;
+  constructor(private g: Gfx, public lv: LevelView) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   async build(step: (t: number, s: string) => Promise<void>) {
     const dev = this.g.device, hull = this.lv.tex.hull ?? paint(dev, 'hull');
@@ -59,19 +69,22 @@ export class View {
     this.mat = { paint: mk(0, 0.8), metal: mk(1, 0.78), glow, glass };
     await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit) => { M[n] = k.meshes(dev); for (const m of M[n]) (m.mesh as any).incRefCount(); }; // shared by many objects: must survive when the last one of them is removed
-    put('tern', Mod.tern()); put('pod', Mod.ternPod()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
+    put('tern', Mod.tern()); put('pod', Mod.ternPod()); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
     for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror(TINT[t] as any)); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry()); put('cockpit', Mod.cockpit());
-    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144); this.over = new QuadBatch(this.g.app, tex, 512, true);
+    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true);
     // light pool: shots, flashes and explosions share these
-    for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
-    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 13, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
+    for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
+    // two more for flares and explosions that throw shadows, and the search lights of the machines
+    for (let i = 0; i < 2; i++) { const e = new pc.Entity('o' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.omni.push(e); }
+    for (let i = 0; i < 5; i++) { const e = new pc.Entity('s' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.9, 0.7), intensity: 5, range: 30, innerConeAngle: 6, outerConeAngle: 15, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.search.push(e); }
+    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 42, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
     this.ship = new Actor(this, M.tern, this.g.app.root); for (let i = 0; i < 3; i++) this.pods.push(this.ship.child(M.pod));
-    this.cockpit = new Actor(this, M.cockpit, this.g.cam);
+    this.cockpit = new Actor(this, M.cockpit, this.g.cam, false);
     const sm = new pc.StandardMaterial(); sm.useLighting = false; sm.useSkybox = false; sm.diffuse = new pc.Color(0, 0, 0); sm.emissive = new pc.Color(1, 1, 1); sm.emissiveMap = this.dashTex; sm.emissiveIntensity = 1.15; sm.opacityMap = this.dashTex; sm.opacityMapChannel = 'a'; sm.alphaTest = 0.5; sm.update();
     const screen = (u0: number, u1: number, p: V3, q: Quat, w: number) => { const h = (w * this.dash.h) / ((u1 - u0) * this.dash.w), m = new pc.Mesh(dev); m.setPositions([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]); m.setNormals([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]); m.setUvs(0, [u0, 1, u1, 1, u1, 0, u0, 0]); m.setIndices([0, 1, 2, 0, 2, 3]); m.update(); const e = new pc.Entity(); e.addComponent('render', { meshInstances: [new pc.MeshInstance(m, sm)], castShadows: false }); e.setLocalPosition(p.x, p.y, p.z); e.setLocalRotation(q.x, q.y, q.z, q.w); this.cockpit.e.addChild(e); this.screens.push(e); };
     const rx = Quat.axis(1, 0, 0, -0.5), ry = (s: number) => Quat.axis(0, 1, 0, -s * 0.32).mul(Quat.axis(1, 0, 0, -0.42));
@@ -157,12 +170,12 @@ export class View {
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
     this.bank.x += (clamp(lv.y * 0.008 - p.av.x * 0.06, -0.3, 0.3) - this.bank.x) * damp(7, dt); this.bank.z += (clamp(-lv.x * 0.014 - p.av.y * 0.12, -0.5, 0.5) - this.bank.z) * damp(7, dt);
-    this.ship.show(third && p.alive); this.cockpit.show(!third && p.alive);
-    if (third) {
-      this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
-      const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), at = [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)];
-      this.pods.forEach((d, i) => d.place(at[i], Quat.axis(0, 1, 0, th.x).mul(Quat.axis(1, 0, 0, -th.y)))); this.ship.light(pos, dt, this.pods);
-    } else {
+    this.ship.show(p.alive); this.outside(third); this.cockpit.show(!third && p.alive);
+    // in the cockpit view the ship is still there for the pool to mirror
+    this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
+    const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), at = [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)];
+    this.pods.forEach((d, i) => d.place(at[i], Quat.axis(0, 1, 0, th.x).mul(Quat.axis(1, 0, 0, -th.y)))); this.ship.light(pos, dt, this.pods);
+    if (!third) {
       const k = o.sway ? 1 : 0; this.sway.x += (clamp(-la.x * 0.00022, -0.02, 0.02) * k - this.sway.x) * damp(8, dt); this.sway.y += (clamp(-la.y * 0.00022, -0.02, 0.02) * k - this.sway.y) * damp(8, dt); this.sway.z += (clamp(-la.z * 0.0002, -0.025, 0.025) * k + p.recoil * 0.008 - this.sway.z) * damp(12, dt);
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
       this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.cockpit.light(pos, dt);
@@ -187,18 +200,37 @@ export class View {
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
-    this.fx.step(dt); this.fx.draw(b); b.end();
-    this.reticle(dt, F, R, U); this.assignLights(pos); void root;
+    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); b.end();
+    const beams = this.searchLights(pos, ahead); this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled); void root;
     this.lv.update(this.t); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+  }
+
+  private outside(on: boolean) {
+    if (this.inside === !on) return; this.inside = !on; for (const a of [this.ship, ...this.pods]) { a.e.render!.layers = on ? this.seen : [this.g.mirrorLayer.id]; a.cast(on); }
+  }
+
+  /** Search lights on the front of the closest machines, in rooms without a skylight. */
+  private searchLights(pos: V3, ahead: number) {
+    const w = this.w, dark = w.zone !== 1; let n = 0;
+    if (dark) {
+      const near = w.enemies.filter((e) => e.hp > 0 && e.p.dist(pos) < 75).sort((a, b) => a.p.dist(pos) - b.p.dist(pos));
+      for (const e of near) {
+        if (n >= this.search.length) break; const L = this.search[n++], l = L.light!, boss = e.kind === 'head', c = e.warnT > 0 ? [1, 0.55, 0.3] : e.kind === 'gardener' ? [0.85, 1, 0.65] : [1, 0.92, 0.74];
+        const at = e.p.clone().addS(e.v, ahead).addS(e.q.fwd(), e.def.r * 0.9), q = e.q.clone().mul(Quat.axis(1, 0, 0, Math.PI / 2));
+        if (!L.enabled) L.enabled = true; L.setPosition(at.x, at.y, at.z); L.setRotation(q.x, q.y, q.z, q.w); l.color.set(c[0], c[1], c[2]); l.color = l.color; l.intensity = boss ? 9 : 5; l.range = boss ? 42 : 30;
+      }
+    }
+    for (let i = n; i < this.search.length; i++) if (this.search[i].enabled) this.search[i].enabled = false;
+    return n > 0;
   }
 
   /** Title picture: the ship waits in the atrium while the camera drifts around it. */
   title(dt: number, fov: number) {
     const w = this.w, p = v3(11.5, 4.2, 15.5); this.t += dt; this.req.length = 0; const t = this.t, bob = v3(p.x, p.y + Math.sin(t * 0.9) * 0.25, p.z);
-    this.cockpit.show(false); this.ship.show(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)].forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
+    this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)].forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
     const a = 0.62 + Math.sin(t * 0.11) * 0.2, c = v3(p.x + Math.sin(a) * 8, p.y + 0.9 + Math.sin(t * 0.17) * 0.4, p.z + Math.cos(a) * 8), q = Quat.look(p.clone().sub(c).norm()).mul(Quat.axis(0, 1, 0, 0.4));
     this.camP.copy(c); this.camQ.copy(q); this.g.rig.setPosition(c.x, c.y, c.z); this.g.rig.setRotation(q.x, q.y, q.z, q.w); this.g.cam.camera!.fov = fov; this.exp = 1; this.g.app.scene.exposure = 1; this.lampL.enabled = false;
-    this.actors(dt, 0); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); this.assignLights(c); this.lv.update(t);
+    this.actors(dt, 0); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, 1, false); this.lv.update(t);
   }
 
   private actors(dt: number, ahead: number) {
@@ -206,11 +238,11 @@ export class View {
     for (const e of w.enemies) {
       let f = this.foes.get(e);
       if (e.hp <= 0) { if (f) { f.a.destroy(); f.cases.forEach((c) => c.destroy()); this.foes.delete(e); } continue; }
-      if (!f) { const a = new Actor(this, M[e.kind], root); f = { a, cases: e.cases.map(() => new Actor(this, M.trunk, root)), extra: [], rot: 0 }; if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75); if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.extra.push(a.child(M.shears)); this.foes.set(e, f); }
+      if (!f) { const a = new Actor(this, M[e.kind], root); f = { a, cases: e.cases.map(() => new Actor(this, M.trunk, root)), extra: [], rot: 0 }; if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75); if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.extra.push(a.child(M.shears)); if (this.festive && e.kind !== 'gardener') { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.extra.push(h); } this.foes.set(e, f); }
       const ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v);
       f.a.place(ep, e.q.clone().mul(Quat.axis(0, 0, 1, clamp(-lv.x * 0.022, -0.5, 0.5))).mul(Quat.axis(1, 0, 0, clamp(lv.z * 0.014, -0.3, 0.3)))); f.a.light(ep, dt, [...f.cases, ...f.extra]);
       e.cases.forEach((c, i) => { f!.cases[i].show(c.hp > 0); if (c.hp > 0) { f!.cases[i].place(c.box.c.clone().addS(e.v, ahead), c.box.q); f!.cases[i].e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.35, c.box.h.z / 0.4); } });
-      if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(this.t * (e.warnT > 0 ? 24 : 5))) * 0.35; f.extra.forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
+      if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(this.t * (e.warnT > 0 ? 24 : 5))) * 0.35; f.extra.slice(0, 2).forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
     }
     for (const [e, f] of this.foes) if (!w.enemies.includes(e)) { f.a.destroy(); f.cases.forEach((c) => c.destroy()); this.foes.delete(e); }
     for (const k of w.pickups) { let a = this.items.get(k); if (k.taken) { if (a) { a.destroy(); this.items.delete(k); } continue; } if (!a) { a = new Actor(this, M['p-' + k.kind], root); this.items.set(k, a); } a.place(v3(k.p.x, k.p.y + Math.sin(this.t * 2 + k.home.x) * 0.15, k.p.z), Quat.axis(0, 1, 0, this.t * 1.4 + k.home.z)); if (k.v.len2() > 0.05 || a.fresh) a.light(k.p, dt); }
@@ -229,7 +261,7 @@ export class View {
         case 'cutter': b.streak(FX.beam, tail(2.6), p, 0.17, 0.9, 4.4, 3.8); b.sprite(FX.glow, p, 0.42, 0, 0.5, 2.6, 2.3); this.req.push({ p, r: 0.2, g: 1, b: 0.85, i: 2.2, range: 9 }); break;
         case 'gauss': b.streak(FX.beam, tail(11), p, 0.12, 2, 4, 7); this.req.push({ p, r: 0.4, g: 0.7, b: 1, i: 2.4, range: 9 }); break;
         case 'hound': { const e = tail(0.55), k = 0.8 + Math.sin(t * 60) * 0.2; b.sprite(FX.glow, e, 0.75 * k, 0, 5, 2.4, 0.8); b.streak(FX.streak, tail(2.3), e, 0.17, 5, 2.8, 1.2); this.req.push({ p: e, r: 1, g: 0.6, b: 0.25, i: 5, range: 13 }); if (emit) this.fx.add({ cell: FX.smoke, p: e, v: this.rng.dir().mul(0.4), life: 0.9, s0: 0.14, s1: 0.65, r: 0.25, g: 0.24, b: 0.24, a: 0.45, drag: 1 }); break; }
-        case 'flare': { const k = Math.min(1, s.life) * (0.85 + Math.sin(t * 23 + s.id) * 0.1); b.sprite(FX.flare, p, 0.8 * k, t * 2, 4 * k, 3 * k, 1.6 * k); this.req.push({ p, r: 1, g: 0.78, b: 0.45, i: 7 * k, range: 24 }); if (emit && this.rng.next() < 0.25) this.fx.sparks(p, null, 1, 4, 5, 3.4, 1.4); break; }
+        case 'flare': { const k = Math.min(1, s.life) * (0.85 + Math.sin(t * 23 + s.id) * 0.1); b.sprite(FX.flare, p, 0.8 * k, t * 2, 4 * k, 3 * k, 1.6 * k); this.req.push({ p, r: 1, g: 0.78, b: 0.45, i: 62 * k, range: 34, cast: true }); if (emit && this.rng.next() < 0.25) this.fx.sparks(p, null, 1, 4, 5, 3.4, 1.4); break; }
         case 'bolt': { const k = 1 + Math.sin(t * 40 + s.id) * 0.15; b.sprite(FX.glow, p, 0.95 * k, 0, 4.4, 1.5, 0.35); b.sprite(FX.dot, p, 0.2, 0, 7, 5, 2.4); b.streak(FX.streak, tail(1.8), p, 0.28, 3, 0.9, 0.2); this.req.push({ p, r: 1, g: 0.4, b: 0.1, i: 3.2, range: 10 }); break; }
         case 'thorn': b.streak(FX.beam, tail(1.5), p, 0.15, 2.2, 5, 0.7); b.sprite(FX.glow, p, 0.4, 0, 1, 2.8, 0.3); this.req.push({ p, r: 0.4, g: 1, b: 0.15, i: 1.4, range: 7 }); break;
         case 'parcel': b.sprite(FX.glow, p, 1.5 + Math.sin(t * 20) * 0.2, 0, 4.6, 0.8, 0.3); b.sprite(FX.hex, p, 0.7, t * 2, 5, 1.6, 0.6); if (emit) this.fx.add({ cell: FX.smoke, p, life: 0.8, s0: 0.3, s1: 0.8, r: 0.3, g: 0.12, b: 0.1, a: 0.4 }); this.req.push({ p, r: 1, g: 0.2, b: 0.08, i: 5, range: 13 }); break;
@@ -268,10 +300,13 @@ export class View {
   }
 
   private assignLights(pos: V3) {
-    for (const f of this.fx.flashes) this.req.push({ p: f.p, r: f.r, g: f.g, b: f.b, i: f.i * Math.pow(f.life / f.max, 1.5), range: f.range });
+    for (const f of this.fx.flashes) this.req.push({ p: f.p, r: f.r, g: f.g, b: f.b, i: f.i * Math.pow(f.life / f.max, 1.5), range: f.range, cast: f.cast });
     const score = (l: LightReq) => (l.i * l.range) / (30 + (l.p.x - pos.x) ** 2 + (l.p.y - pos.y) ** 2 + (l.p.z - pos.z) ** 2); const n = Math.min(this.lights.length, this.g.q.lights);
     if (this.req.length > n) this.req.sort((a, b) => score(b) - score(a));
-    for (let i = 0; i < this.lights.length; i++) { const e = this.lights[i], r = i < n ? this.req[i] : undefined; if (!r) { if (e.enabled) e.enabled = false; continue; } if (!e.enabled) e.enabled = true; e.setPosition(r.p.x, r.p.y, r.p.z); const l = e.light!; l.color.set(Math.sqrt(r.r), Math.sqrt(r.g), Math.sqrt(r.b)); l.color = l.color; l.intensity = r.i * 0.14; l.range = r.range; }
+    // the strongest flares and explosions get the lights that throw shadows
+    const put = (e: pc.Entity, r: LightReq | undefined) => { if (!r) { if (e.enabled) e.enabled = false; return; } if (!e.enabled) e.enabled = true; e.setPosition(r.p.x, r.p.y, r.p.z); const l = e.light!; l.color.set(Math.sqrt(r.r), Math.sqrt(r.g), Math.sqrt(r.b)); l.color = l.color; l.intensity = r.i * 0.14; l.range = r.range; };
+    const strong = this.req.filter((r) => r.cast && r.i > 0.5).sort((a, b) => score(b) - score(a)).slice(0, this.g.q.cast); this.omni.forEach((e, i) => put(e, strong[i]));
+    const rest = strong.length ? this.req.filter((r) => !strong.includes(r)) : this.req; for (let i = 0; i < this.lights.length; i++) put(this.lights[i], i < n ? rest[i] : undefined);
   }
 }
 void ({} as Part);
