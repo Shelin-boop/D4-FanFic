@@ -10,5 +10,6 @@ await build({ entryPoints: files.map((f) => 'test/' + f), bundle: true, platform
 const run = (list, env, more = []) => spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...rest, ...more, ...list.map((f) => '.cache/test/' + f.replace('.ts', '.js'))], { stdio: 'inherit', env: { ...process.env, ...env } }).status ?? 1;
 let bad = run(files, { TIMES: files.length > 1 ? '0' : '1' });
 // Several files at once slow each other down, so the time per step is measured afterwards, one file after the other.
-if (files.length > 1 && !rest.length) bad = run(files.filter((f) => /^(arrivals|orchard|laundry|cold|baths|switchboard|black|haul|machines)\./.test(f)), { TIMES: '1' }, ['--test-concurrency=1', '--test-name-pattern=can be finished, Regular|every machine can be beaten']) || bad;
+const timed = files.filter((f) => /^(arrivals|orchard|laundry|cold|baths|switchboard|black|haul|machines)\./.test(f));
+if (files.length > 1 && timed.length && !rest.length) bad = run(timed, { TIMES: '1' }, ['--test-concurrency=1', '--test-name-pattern=can be finished, Regular|every machine can be beaten']) || bad;
 process.exit(bad);
