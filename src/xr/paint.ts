@@ -54,7 +54,7 @@ attribute vec3 aPos; uniform mat4 matrix_viewProjection; uniform vec3 uEye; vary
 void main(void) { vDir = aPos; gl_Position = matrix_viewProjection * vec4(uEye + aPos * 9.0, 1.0); }`;
 const SHADE_F = `
 varying vec3 vDir; uniform vec3 uLook; uniform vec4 uShade; uniform vec3 uInk;
-void main(void) { float c = dot(normalize(vDir), uLook), k = max(uShade.x, uShade.y * (1.0 - smoothstep(uShade.z, uShade.w, c))); gl_FragColor = vec4(uInk * k, k); }`;
+void main(void) { float c = dot(normalize(vDir), uLook), k = max(uShade.x, uShade.y * (1.0 - smoothstep(uShade.z, uShade.w, c))); k = 1.0 - pow(1.0 - min(k, 1.0), 2.2); gl_FragColor = vec4(uInk * k, k); }`;
 /** A ball around the head between the world and the bridge. Darkens the edge of the view, or everything. */
 export class Shade {
   e = new pc.Entity('shade'); private m: pc.ShaderMaterial; private v = new Float32Array(4); private eye = new Float32Array(3); private look = new Float32Array(3);
@@ -63,7 +63,7 @@ export class Shade {
     for (let j = 0; j < r; j++) for (let i = 0; i < s; i++) { const k = j * (s + 1) + i; idx.push(k, k + 1, k + s + 1, k + 1, k + s + 2, k + s + 1); }
     const mesh = new pc.Mesh(app.graphicsDevice); mesh.setPositions(pos); mesh.setIndices(idx); mesh.update();
     this.m = new pc.ShaderMaterial({ uniqueName: 'vrShade', vertexGLSL: SHADE_V, fragmentGLSL: SHADE_F, attributes: { aPos: pc.SEMANTIC_POSITION } } as any); this.m.blendType = pc.BLEND_PREMULTIPLIED; this.m.depthTest = false; this.m.depthWrite = false; this.m.cull = pc.CULLFACE_NONE; this.m.setParameter('uInk', [0.004, 0.012, 0.012]);
-    const mi = new pc.MeshInstance(mesh, this.m); mi.cull = false; this.e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: [layer] }); app.root.addChild(this.e); this.set(0, 0, 60);
+    const mi = new pc.MeshInstance(mesh, this.m); mi.cull = false; this.e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: [layer] }); this.set(0, 0, 60);
   }
   /** Red instead of black, 0..1, for hits. */
   ink(red: number) { this.m.setParameter('uInk', [0.004 + red * 0.9, 0.012 * (1 - red), 0.012 * (1 - red)]); }

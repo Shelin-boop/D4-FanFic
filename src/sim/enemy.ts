@@ -1,6 +1,6 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import type { EnemyKind, SpawnDef } from '../level/types';
-import { ENEMIES, EnemyDef, GUARD, SHOTS, ShotKind, pace } from './config';
+import { ENEMIES, EnemyDef, GUARD, SHOTS, ShotKind, pace, HEAT } from './config';
 import { Toss } from './toss';
 import type { Door, World } from './world';
 
@@ -22,7 +22,7 @@ export class Enemy {
   /** the door it defends, null: attacks everywhere */
   post: Door | null = null; onDuty = true; angryT = -99; private dutyT = -99;
   /** seconds: covered in foam, blinded by a flare */
-  foam = 0; blind = 0; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
+  foam = 0; blind = 0; /** has lost its hat */ bare = false; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
 
   constructor(protected w: World, public kind: EnemyKind, p: V3, public group: string, public spec: Partial<SpawnDef> = {}) {
     this.def = ENEMIES[kind]; this.p = p.clone(); this.home = p.clone(); this.max = this.hp = this.def.hp * w.diff.hp;
@@ -54,6 +54,7 @@ export class Enemy {
     this.hp -= d; this.hitT = 0.12;
     if (byShot && !this.sees) { this.known.copy(from); this.seenT = this.w.time - 0.1; if (this.mode === 'idle') this.mode = 'fight'; this.hasGoal = false; }
     if (this.hp <= 0) this.die();
+    else if (!this.bare && this.hp < this.max * 0.5) { this.bare = true; this.w.ev.push({ t: 'hat', p: this.p.clone(), kind: this.kind }); if (!this.warnT && !this.burst) this.fireT = Math.max(this.fireT, 0.8); }
   }
   hitCase(c: Case, d: number) { if (this.post) this.anger(); c.hp -= d; if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
   protected die() {
@@ -241,7 +242,12 @@ export class Enemy {
 /** Shares sightings within a group and decides who may attack. */
 export class Squad {
   budget = 1; toss: Toss; /** ring of the Bellhops: axis, angle, time until the next dive */ ring = { axis: v3(0, 0, -1), a: 0, next: 0, diving: 0 }; private t = 0; private turnT = 0; private calls: { e: Enemy; at: number; p: V3 }[] = [];
+  private lost = 0; private streak = 0; private spot = v3();
   constructor(private w: World) { this.toss = new Toss(w); }
+
+  /** Damage of the machines right now: difficulty, chapter, and a little less for somebody who keeps losing ships at the same checkpoint. No Refunds means what it says. */
+  get damage() { const w = this.w, h = HEAT[w.chapter.id]?.[0] ?? 1; return w.diff.damage * h * (w.diff.attackers > 4 ? 1 : Math.max(0.55, 1 - 0.15 * Math.max(0, this.streak - 1))); }
+  get attackers() { return Math.min(this.w.diff.attackers, HEAT[this.w.chapter.id]?.[1] ?? 9); }
 
   noise(p: V3, r: number) { for (const e of this.w.enemies) if (e.hp > 0 && e.mode === 'idle' && e.p.dist(p) < r && (e.p.dist(p) < r * 0.5 || this.w.bvh.clear(e.p, p))) e.hear(p, this.w.diff.react + 0.2); }
   alert(by: Enemy) { const k = this.w.diff.talk; if (!k) return; for (const e of this.w.enemies) if (e !== by && e.hp > 0 && e.mode !== 'fight' && e.p.dist(by.p) < 60) this.calls.push({ e, at: this.w.time + k, p: this.w.player.p.clone() }); }
@@ -249,7 +255,7 @@ export class Squad {
   doorBetween(a: V3, b: V3) { const d = sub(b, a), l = d.len(); d.mul(1 / (l || 1)); for (const o of this.w.doors) if (o.open < 0.85) for (const x of o.boxes) if (x.ray(a, d, l) < l) return true; return false; }
 
   step(dt: number) {
-    const w = this.w; this.budget = Math.min(1, this.budget + dt * 50); this.toss.step(dt);
+    const w = this.w; if (w.stats.deaths > this.lost) { this.lost = w.stats.deaths; this.streak = this.spot.dist(w.check.p) < 1 ? this.streak + 1 : 1; this.spot.copy(w.check.p); } this.budget = Math.min(1, this.budget + dt * 50); this.toss.step(dt);
     for (let i = this.calls.length - 1; i >= 0; i--) if (this.calls[i].at <= w.time) { const c = this.calls[i]; this.calls.splice(i, 1); if (c.e.hp > 0) { c.e.hear(c.p, 0); if (c.e.mode === 'search') c.e.hasGoal = false; } }
     this.bells(dt); this.t -= dt; this.turnT -= dt; if (this.t > 0) return; this.t = 0.25;
     const f = w.enemies.filter((e) => e.hp > 0 && e.mode === 'fight' && e.kind !== 'bellhop');
@@ -257,7 +263,7 @@ export class Squad {
     let n = 0; for (const e of w.enemies) if (e.token && e.hp > 0) { if (e.mode !== 'fight') e.token = false; else n++; }
     // whoever sees the player, is close and has waited longest gets the next turn
     const wait = f.filter((e) => !e.token && e.sees).sort((a, b) => a.fireT - b.fireT + (a.p.dist(w.player.p) - b.p.dist(w.player.p)) * 0.03);
-    while (n < w.diff.attackers && wait.length) { wait.shift()!.token = true; n++; }
+    while (n < this.attackers && wait.length) { wait.shift()!.token = true; n++; }
     let press = f.some((e) => e.role === 'press');
     for (const e of f) {
       const old = e.role;

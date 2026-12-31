@@ -3,7 +3,7 @@ import { bellhop, fan, glove, lifeguard, manager } from '../render/foe-models';
 import { Kit, Rgb } from '../render/kit';
 import { gardener, porter, trunk } from '../render/models';
 
-const BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.55, 0.57, 0.6], GUN: Rgb = [0.2, 0.21, 0.24], WHITE: Rgb = [0.92, 0.9, 0.85], RED: Rgb = [0.75, 0.1, 0.07], DARK: Rgb = [0.05, 0.05, 0.06], WARM: Rgb = [1, 0.72, 0.38], ROBE: Rgb = [0.93, 0.91, 0.86], ICE: Rgb = [0.62, 0.82, 0.95], GREEN: Rgb = [0.2, 0.42, 0.16], ORANGE: Rgb = [0.93, 0.36, 0.1];
+const BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.55, 0.57, 0.6], GUN: Rgb = [0.2, 0.21, 0.24], WHITE: Rgb = [0.92, 0.9, 0.85], RED: Rgb = [0.75, 0.1, 0.07], DARK: Rgb = [0.05, 0.05, 0.06], WARM: Rgb = [1, 0.72, 0.38], ROBE: Rgb = [0.93, 0.91, 0.86], GREEN: Rgb = [0.2, 0.42, 0.16], ORANGE: Rgb = [0.93, 0.36, 0.1];
 const P = Math.PI, rx = (a: number) => Quat.axis(1, 0, 0, a), ry = (a: number) => Quat.axis(0, 1, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 /** steady random numbers, so that a model looks the same every time */
 const dice = (s: number) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -85,7 +85,7 @@ function card() {
   k.at(v3(0.052, 0.13, 0), ry(0.5), () => { k.use('paint', [0.78, 0.13, 0.1]); for (const s of [-1, 1]) k.ball(v3(s * 0.018, 0.035, 0.004), v3(0.026, 0.026, 0.003), 12, 6); k.at(v3(0, 0.012, 0.004), rz(P / 4), () => k.box(v3(), v3(0.026, 0.026, 0.002), 0.001)); k.use('paint', [0.2, 0.16, 0.3]); for (let i = 0; i < 3; i++) k.box(v3(0, -0.045 - i * 0.022, 0.004), v3(0.05 - i * 0.01, 0.003, 0.001), 0.001); }); return k;
 }
 /** The lit windows of the drowned hotel, seen from the dome through 190 m of shaft. */
-function hotelglow() { const k = new Kit(); for (let q = 0; q < 5; q++) { const r = 11 - q * 2.1; k.use('glow', [1 - q * 0.1, 0.66 - q * 0.05, 0.3]); for (let i = 0; i < 16; i++) k.at(v3(0, -q * 1.5, 0), ry((i / 16) * P * 2), () => k.box(v3(0, 0, r), v3(r * 0.13, 0.05, 0.32), 0.02)); } return k; }
+function hotelglow() { const k = new Kit(); for (let q = 0; q < 5; q++) { const r = 11 - q * 2.1; k.use('glow', [1 - q * 0.1, 0.66 - q * 0.05, 0.3]); for (let i = 0; i < 16; i++) k.at(v3(0, -q * 3.4, 0), ry((i / 16) * P * 2), () => k.box(v3(0, 0, r), v3(r * 0.13, 0.05, 0.32), 0.02)); } return k; }
 /** Head of one of the four arms, holds the vault. Origin at the pivot, reaches 3 m along -Z. */
 function jaw() {
   const k = new Kit(); k.use('metal', GUN).box(v3(0, 0, -0.9), v3(0.55, 0.6, 1.1), 0.1); k.use('metal', BRASS).cyl(v3(-0.8, 0, 0), v3(0.8, 0, 0), 0.42, 0.42, 18);
@@ -125,17 +125,32 @@ function block(n: number) {
 }
 /** Warning light that shows where something is about to fall. */
 function mark() { const k = new Kit(); k.use('glow', [1, 0.16, 0.05]).torus(2.6, 0.06, 40, 6); k.torus(1.9, 0.04, 36, 6); for (let i = 0; i < 4; i++) k.at(v3(), ry((i * P) / 2), () => k.box(v3(0, 0, 2.6), v3(0.06, 0.05, 0.5), 0.02)); return k; }
-/** Lump of ice about 1 m in radius. */
+/** Lump of ice about 1 m in radius: a cloudy core and crystals that grow out of it. */
 function ice(n: number) {
-  const k = new Kit(), r = dice(77 + n * 31); k.uvs = 0.9;
-  for (let i = 0; i < 7; i++) { const a = r() * P * 2, e = (r() - 0.5) * 2; k.use(i % 3 === 2 ? 'glass' : 'paint', [ICE[0] + r() * 0.2, ICE[1] + r() * 0.1, 0.98]); k.at(v3(Math.cos(a) * 0.32, e * 0.3, Math.sin(a) * 0.32), rx(r() * 3).mul(rz(r() * 3)), () => k.lathe([[0.001, -0.62], [0.36, -0.36], [0.44, 0.2], [0.26, 0.55], [0.001, 0.72]], 6, 0, P * 2, false)); }
+  const k = new Kit(), r = dice(77 + n * 31), N = 14, M = 9; k.uvs = 0.05;
+  const g: V3[][] = []; for (let y = 0; y <= M; y++) { g.push([]); for (let x = 0; x < N; x++) { const a = ((x + (y % 2) * 0.5) / N) * P * 2, e = (y / M - 0.5) * P, q = 0.62 + (y === 0 || y === M ? 0 : r() * 0.2); g[y].push(v3(Math.cos(e) * Math.cos(a) * q, Math.sin(e) * q, Math.cos(e) * Math.sin(a) * q)); } }
+  const shade = (y: number) => { const l = 0.8 + 0.12 * (y / M) + r() * 0.08; k.use('enamel', [l * 0.7, l * 0.94, l * 1.04]); };
+  for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) { const a = g[y][x], b = g[y][(x + 1) % N], c = g[y + 1][(x + 1) % N], d = g[y + 1][x]; shade(y); k.tri(a, d, c); shade(y); k.tri(a, c, b); }
+  for (let i = 0; i < 34; i++) { // crystals: six-sided, cut off at a slant
+    const u = 1 - (2 * (i + 0.5)) / 34, a = i * 2.39996 + r(), q = Math.sqrt(1 - u * u), d = v3(q * Math.cos(a) + (r() - 0.5) * 0.5, u + (r() - 0.5) * 0.5, q * Math.sin(a) + (r() - 0.5) * 0.5).norm(), L = 0.42 + r() * r() * 0.62, w = 0.07 + r() * 0.1, clear = i % 4 === 1, l = 0.86 + r() * 0.14;
+    k.use(clear ? 'glass' : 'enamel', clear ? [0.7, 0.92, 1] : [l * 0.78, l * 0.97, l * 1.05]); k.at(d.clone().mul(0.4), Quat.look(d).mul(rx(-P / 2)).mul(ry(r() * 3)), () => k.lathe([[w * 0.8, 0], [w, L * 0.55], [w * 0.86, L * 0.86], [w * 0.2, L], [0.001, L * 1.01]], 6, 0, P * 2, false));
+  }
+  k.use('glow', [0.16, 0.34, 0.42]); for (let i = 0; i < 5; i++) { const a = r() * 6.3, e = r() - 0.5; k.ball(v3(Math.cos(a) * 0.68, e, Math.sin(a) * 0.68), v3(0.05, 0.05, 0.05), 6, 4); }
   return k;
 }
 /** Ball of branches and leaves about 1 m in radius. */
 function bush(n: number) {
   const k = new Kit(), r = dice(5 + n * 41);
   k.use('paint', [0.25, 0.15, 0.07]); for (let i = 0; i < 6; i++) { const a = r() * P * 2, e = (r() - 0.5) * 2.4; k.cyl(v3(-Math.cos(a) * 0.9, -e * 0.4, -Math.sin(a) * 0.9), v3(Math.cos(a) * 0.9, e * 0.4, Math.sin(a) * 0.9), 0.05, 0.035, 6); }
-  for (let i = 0; i < 150; i++) { const u = r() * 2 - 1, a = r() * P * 2, q = Math.sqrt(1 - u * u), d = v3(q * Math.cos(a), u, q * Math.sin(a)), R = 0.55 + r() * 0.42; k.use('paint', [0.12 + r() * 0.14, 0.32 + r() * 0.26, 0.08 + r() * 0.08]); k.at(d.clone().mul(R), Quat.look(d).mul(rz(r() * 6)), () => { const s = 0.16 + r() * 0.12; k.tri(v3(-s * 0.55, 0, 0), v3(s * 0.55, 0, 0), v3(0, s * 1.7, 0.08)); k.tri(v3(s * 0.55, 0, 0), v3(-s * 0.55, 0, 0), v3(0, s * 1.7, 0.08)); }); }
+  // leaves: pointed, folded along the middle, lighter towards the outside
+  for (let i = 0; i < 520; i++) {
+    const u = r() * 2 - 1, a = r() * P * 2, q = Math.sqrt(1 - u * u), d = v3(q * Math.cos(a), u, q * Math.sin(a)), R = 0.5 + Math.sqrt(r()) * 0.46, l = 0.8 + (R - 0.5) * 2.2, y = r();
+    k.use('hide', [(0.1 + y * 0.16) * l, (0.36 + r() * 0.2) * l, (0.06 + y * 0.05) * l]); k.at(d.clone().mul(R), Quat.look(d).mul(rz(r() * 6)).mul(rx(-0.5 + r() * 0.7)), () => {
+      const L = 0.2 + r() * 0.12, w = L * 0.24, f = w * 0.55, A = v3(0, 0, 0), T = v3(0, L, 0.03), m = [v3(-w, L * 0.32, -f), v3(-w * 0.72, L * 0.68, -f * 0.7), v3(w, L * 0.32, -f), v3(w * 0.72, L * 0.68, -f * 0.7)];
+      for (const [x, y, z] of [[A, m[0], m[1]], [A, m[1], T], [A, m[3], m[2]], [A, T, m[3]]]) { k.tri(x, y, z); k.tri(x, z, y); }
+    });
+  }
+  for (let i = 0; i < 9; i++) { const u = r() * 2 - 1, a = r() * P * 2, q = Math.sqrt(1 - u * u), d = v3(q * Math.cos(a), u, q * Math.sin(a)); k.use('enamel', i % 3 ? [1, 0.5, 0.08] : [0.98, 0.96, 0.9]); k.ball(d.mul(0.9), i % 3 ? v3(0.055, 0.055, 0.055) : v3(0.035, 0.035, 0.035), 10, 7); }
   void GREEN; return k;
 }
 /** Water shooting out of a burst wall, 1 m long along -Z, gets wider. */

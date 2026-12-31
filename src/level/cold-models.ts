@@ -13,28 +13,33 @@ function hook(k: Kit, y0: number) {
   k.use('metal', GUN).box(v3(0, 5.85, 0), v3(0.16, 0.2, 0.3), 0.03); for (const s of [-1, 1]) for (const z of [-0.2, 0.2]) k.cyl(v3(s * 0.12, 6.05, z), v3(s * 0.3, 6.05, z), 0.14, 0.14, 12);
 }
 /** wrapped side of beef: nobody has to look at meat */
-function side() {
+function side(drop = false) {
   const k = new Kit(); k.use('paint', LINEN).at(v3(), undefined, () => k.lathe([[0.05, -1.95], [0.42, -1.8], [0.72, -1.25], [0.86, -0.5], [0.78, 0.3], [0.6, 1], [0.4, 1.55], [0.18, 1.85], [0.05, 1.95]], 18), v3(1.05, 1, 0.68));
   k.use('paint', ROPE); for (const [y, r] of [[-1.35, 0.7], [-0.6, 0.87], [0.15, 0.82], [0.85, 0.66], [1.5, 0.43]]) k.at(v3(0, y, 0), rx(0.05), () => k.torus(r, 0.035, 22, 5), v3(1.05, 1, 0.69)); k.cyl(v3(0, -1.9, 0.33), v3(0, -0.5, 0.6), 0.03, 0.03, 5).cyl(v3(0, -0.5, 0.6), v3(0, 1.6, 0.27), 0.03, 0.03, 5);
-  k.use('paint', FROST).at(v3(0.02, 1.35, 0), undefined, () => k.lathe([[0.52, 0], [0.42, 0.28], [0.2, 0.56], [0.06, 0.64]], 14), v3(1.02, 1, 0.72)); k.use('paint', [0.16, 0.3, 0.55]).box(v3(0.1, -0.2, 0.6), v3(0.22, 0.3, 0.012), 0.004, rz(0.08)); hook(k, 1.95); return k;
+  k.use('paint', FROST).at(v3(0.02, 1.35, 0), undefined, () => k.lathe([[0.52, 0], [0.42, 0.28], [0.2, 0.56], [0.06, 0.64]], 14), v3(1.02, 1, 0.72)); k.use('paint', [0.16, 0.3, 0.55]).box(v3(0.1, -0.2, 0.6), v3(0.22, 0.3, 0.012), 0.004, rz(0.08)); if (!drop) hook(k, 1.95); return k;
 }
-function ham() {
+function ham(drop = false) {
   const k = new Kit(); k.use('paint', [0.62, 0.32, 0.2]).lathe([[0.03, -1.25], [0.5, -1.12], [0.88, -0.6], [0.92, -0.1], [0.66, 0.55], [0.3, 1.05], [0.17, 1.35], [0.2, 1.5], [0.03, 1.56]], 20); k.use('paint', LINEN);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * P * 2, q = (r: number, y: number, t: number) => v3(Math.sin(a + t) * r, y, Math.cos(a + t) * r); const pts = [q(0.52, -1.12, 0), q(0.92, -0.6, 0.25), q(0.95, -0.1, 0.5), q(0.7, 0.55, 0.75), q(0.33, 1.05, 1)], m = [q(0.52, -1.12, 0), q(0.92, -0.6, -0.25), q(0.95, -0.1, -0.5), q(0.7, 0.55, -0.75), q(0.33, 1.05, -1)]; for (const L of [pts, m]) for (let j = 0; j < 4; j++) k.cyl(L[j], L[j + 1], 0.022, 0.022, 4, false); }
-  k.use('paint', FROST).lathe([[0.72, 0.5], [0.42, 0.95], [0.22, 1.25]], 14); hook(k, 1.6); return k;
+  k.use('paint', FROST).lathe([[0.72, 0.5], [0.42, 0.95], [0.22, 1.25]], 14); if (!drop) hook(k, 1.6); return k;
 }
 /** frozen tuna, hung by its tail */
-function tuna() {
+function tuna(drop = false) {
   const k = new Kit(), body: [number, number][] = [[0.02, -2], [0.2, -1.8], [0.5, -1.2], [0.66, -0.4], [0.6, 0.4], [0.38, 1.1], [0.13, 1.6], [0.09, 1.75]];
   k.use('metal', [0.36, 0.46, 0.56]).at(v3(), undefined, () => k.lathe(body, 20, P * 0.42, P * 1.58), v3(0.72, 1, 1)); k.use('paint', [0.85, 0.9, 0.93]).at(v3(), undefined, () => k.lathe(body, 20, -P * 0.42, P * 0.42), v3(0.72, 1, 1));
   k.use('paint', [0.2, 0.27, 0.34]); k.at(v3(0, 1.72, 0), ry(P / 2), () => k.plate([[0, -0.1], [0.72, 0.42], [0.86, 0.75], [0.3, 0.34], [0, 0.22], [-0.3, 0.34], [-0.86, 0.75], [-0.72, 0.42]], 0.03));
   k.at(v3(0, 0.2, -0.55), ry(P / 2), () => k.plate([[0, -0.5], [0.42, 0.25], [0.5, 0.5], [0, 0.1]], 0.02)); k.use('paint', [0.9, 0.75, 0.2]); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) k.at(v3(0, 0.7 + i * 0.18, s * (0.47 - i * 0.07)), ry(P / 2), () => k.plate([[0, 0], [-s * 0.16, 0.14], [0, 0.1]], 0.012));
   for (const s of [-1, 1]) { k.use('paint', [0.05, 0.06, 0.07]).ball(v3(s * 0.2, -1.55, 0.05), v3(0.05, 0.085, 0.085), 10, 6); k.use('paint', [0.2, 0.27, 0.34]).at(v3(s * 0.43, -0.75, 0.1), rz(s * 0.35), () => k.plate(s > 0 ? [[0, 0], [0.12, 0.1], [0.1, 0.95]] : [[0, 0], [-0.1, 0.95], [-0.12, 0.1]], 0.02)); }
-  k.use('paint', FROST).at(v3(), undefined, () => k.lathe([[0.45, 0.95], [0.2, 1.52], [0.14, 1.6]], 12), v3(0.74, 1, 1.02)); hook(k, 1.9); return k;
+  k.use('paint', FROST).at(v3(), undefined, () => k.lathe([[0.45, 0.95], [0.2, 1.52], [0.14, 1.6]], 12), v3(0.74, 1, 1.02)); if (!drop) hook(k, 1.9); return k;
 }
-function links() {
+function links(drop = false) {
   const k = new Kit(); for (let s = 0; s < 3; s++) for (let i = 0; i < 7; i++) { const a = s * 2.1 + i * 0.4, y = 1.35 - i * 0.47, r = 0.16 + Math.sin((i / 6) * P) * 0.32; k.use('paint', i % 2 ? [0.58, 0.24, 0.16] : [0.66, 0.31, 0.2]).at(v3(Math.sin(a) * r, y, Math.cos(a) * r), rz(Math.sin(a) * 0.35).mul(rx(-Math.cos(a) * 0.3)), () => k.ball(v3(), v3(0.125, 0.25, 0.125), 10, 8)); }
-  k.use('paint', FROST).ball(v3(0, 1.55, 0), v3(0.3, 0.14, 0.3), 12, 6); hook(k, 1.6); return k;
+  k.use('paint', FROST).ball(v3(0, 1.55, 0), v3(0.3, 0.14, 0.3), 12, 6); if (!drop) hook(k, 1.6); return k;
+}
+/** icicle that can fall: one big one and some small ones around its root. Origin in the middle */
+function icicle(l: number, r0: number, seed: number) {
+  const k = new Kit(), r = new Rng(seed), one = (x: number, z: number, q: number, h: number, c: Rgb) => k.use('metal', c).at(v3(x, l / 2, z), rx(P), () => k.lathe([[q * 1.05, -0.05], [q * 0.92, h * 0.16], [q * 0.74, h * 0.2], [q * 0.7, h * 0.38], [q * 0.5, h * 0.44], [q * 0.44, h * 0.64], [q * 0.22, h * 0.72], [0.01, h]], 11));
+  one(0, 0, r0, l, [0.62, 0.86, 0.96]); for (let i = 0; i < 5; i++) { const a = i * 1.26 + r.range(-0.3, 0.3); one(Math.sin(a) * r0 * 0.95, Math.cos(a) * r0 * 0.95, r0 * r.range(0.25, 0.45), l * r.range(0.22, 0.55), [0.7, 0.9, 0.98]); } k.use('paint', FROST).at(v3(0, l / 2, 0), undefined, () => k.lathe([[r0 * 1.12, -0.12], [r0 * 0.9, 0.05], [0.02, 0.08]], 11)); return k;
 }
 /** neon tube with its housing. up: rods to the ceiling */
 function tube(up: number) {
@@ -103,7 +108,7 @@ function teddy() {
 
 /** Own objects of chapter 4, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  side, ham, tuna, links, tube: () => tube(0), tubehung: () => tube(11), icewall, grille, bolt, bigfan, slip, drawing, teddy,
+  side: () => side(), ham: () => ham(), tuna: () => tuna(), links: () => links(), sideD: () => side(true), hamD: () => ham(true), tunaD: () => tuna(true), linksD: () => links(true), icicle0: () => icicle(3, 0.36, 4), icicle1: () => icicle(5, 0.52, 8), tube: () => tube(0), tubehung: () => tube(11), icewall, grille, bolt, bigfan, slip, drawing, teddy,
   bell0: () => bell(0), bell1: () => bell(1), bell2: () => bell(2), bell3: () => bell(3), shape0: () => shape(0), shape1: () => shape(1), shape2: () => shape(2), shape3: () => shape(3),
   tub0: () => tub([0.95, 0.5, 0.62], [0.7, 0.12, 0.2]), tub1: () => tub([0.96, 0.9, 0.68], [0.35, 0.2, 0.1]), tub2: () => tub([0.55, 0.88, 0.72], [0.16, 0.09, 0.05]), tub3: () => tub([0.3, 0.17, 0.1], [0.85, 0.7, 0.5]),
 };

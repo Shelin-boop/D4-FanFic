@@ -3,7 +3,9 @@ import { Quat, V3, clamp, damp, sub, v3 } from '../core/math';
 import { DIFFS } from '../sim/config';
 import { noInput, type Input, type World } from '../sim/world';
 import { Actor, View } from '../render/view';
+import type { PropSet } from '../render/props';
 import { FX } from '../render/textures';
+import { Pilot } from '../sim/pilot';
 import { Helper, lean } from './helper';
 import { menus } from './headset-menu';
 import { SCREENS, bridge, line, pointer } from './models';
@@ -13,6 +15,8 @@ import { Hand, Tracking, yawOf } from './pose';
 import { TOUR, readVr, tourFlight, writeVr } from './tour';
 
 /** Height of the eyes above the middle of the ship, and of somebody who stands on the bridge. */
+/** Passages against the clock: Biscuit flies them, at this speed (m/s). The player can take over at any time. */
+const RUSH: Record<string, number> = { 'haul.goal.up': 14, 'laundry.goal.run': 13, 'switchboard.goal.climb': 12 };
 const EYE = 0.22, STAND = 1.64, DEG = Math.PI / 180, MAXPUSH = 15;
 const turnY = (a: number) => Quat.axis(0, 1, 0, a);
 /** What the texts of the game call the buttons. */
@@ -24,8 +28,8 @@ const KEYS: Record<string, string> = { fire: 'the trigger', fire2: 'the grip but
  */
 export class Vr {
   o = readVr(); app!: pc.AppBase; view!: View; active = false; t = new Tracking(); page!: PageBoard; stats = { page: 0 };
-  /** the bridge: origin on its floor */ private base!: pc.Entity; private inner!: Actor; private lampR!: Actor; private lampL!: Actor; private ray!: Actor;
-  private words!: Board; private strip!: Board; private card!: Board; private caption!: Board; private dot!: Board; private shade!: Shade;
+  /** the bridge: origin on its floor */ private base!: pc.Entity; private own!: pc.Entity; private inner!: Actor; private lampR!: Actor; private lampL!: Actor; private ray!: Actor;
+  private words!: Board; private strip!: Board; private card!: Board; private caption!: Board; private dot!: Board; private slip!: Board; private portrait!: Board; private faceT = 0; private shade!: Shade;
   private layerShade!: pc.Layer; private layerBridge!: pc.Layer; private world: number[] = [];
   private cinema!: pc.Entity; private cinemaFrame!: pc.CameraFrame; private film!: pc.Texture; private filmMat!: pc.ShaderMaterial; private filmE!: pc.Entity; private theatre = false; private shown = '';
   /** where the ship is in this picture, and where its bow points */ private at = v3(); heading = 0; private zero = { x: 0, z: 0, yaw: 0, eye: STAND, set: false }; private low = 0;
@@ -38,7 +42,7 @@ export class Vr {
 
   /* ------------------------------------------------ before the start */
   private settle() {
-    const s = this.g.s; Object.assign(s, { api: 'webgl2', fullscreen: false, third: false, sway: false, shake: false, level: false, aim: 'off', help: false, fps: false, faces: false, quality: 'full' });
+    const s = this.g.s; Object.assign(s, { api: 'webgl2', fullscreen: false, third: false, sway: false, shake: false, level: false, aim: 'off', help: false, fps: false, captions: false, shapes: false, quality: 'full' });
     if (!localStorage.getItem('tolliver-deep')) s.text = 1.35; Object.defineProperty(s, 'diff', { get: () => TOUR, set: () => { /* there is only one here */ }, enumerable: true });
     // Chrome may call a covered window hidden while the headset is running
     Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
@@ -54,7 +58,7 @@ export class Vr {
       this.layerShade = new pc.Layer({ name: 'vr-shade' }); this.layerBridge = new pc.Layer({ name: 'vr-bridge', clearDepthBuffer: true });
       const im = L.getLayerById(pc.LAYERID_IMMEDIATE)!, k = L.getOpaqueIndex(im); L.insertOpaque(this.layerBridge, k); L.insertTransparent(this.layerBridge, k + 1); L.insertOpaque(this.layerShade, k); L.insertTransparent(this.layerShade, k + 1);
       g.lightLayers = [...g.lightLayers, this.layerBridge.id]; g.cam.camera.layers = [...this.world, this.layerShade.id, this.layerBridge.id];
-      (app as any).xr = new pc.XrManager(app); this.base = new pc.Entity('bridge', app); this.cinema = new pc.Entity('cinema', app); this.filmE = new pc.Entity('film', app); app.root.addChild(this.base);
+      (app as any).xr = new pc.XrManager(app); this.base = new pc.Entity('bridge', app); this.cinema = new pc.Entity('cinema', app); this.filmE = new pc.Entity('film', app);       const own = (this.own = new pc.Entity('headset', app)); app.root.addChild(own); own.addChild(this.base);
       let auto = app.autoRender; Object.defineProperty(app, 'autoRender', { get: () => this.active || auto, set: (v) => { auto = v; } });
       app.xr!.on('update', (f: XRFrame) => { const sp = (app.xr as any)._referenceSpace; if (sp) this.t.read(f, sp); }); app.on('frameupdate', (ms: number) => { this.dt = Math.min(0.05, ms / 1000); this.now = performance.now() / 1000; }); app.on('framerender', () => this.after());
       app.xr!.on('end', () => this.left());
@@ -64,30 +68,31 @@ export class Vr {
 
   /** Bridge, hands, boards and the cinema. */
   private furnish(v: View) {
-    this.view = v; const app = this.app, dev = app.graphicsDevice, B = this.layerBridge.id, V = v as any; V.cockpit.e.enabled = false;
+    this.view = v; const app = this.app, dev = app.graphicsDevice, B = this.layerBridge.id, V = v as any;
     const make = (kit: ReturnType<typeof bridge>, parent: pc.Entity) => { const a = new Actor(v, kit.meshes(dev), parent, false); a.e.render!.layers = [B]; return a; };
-    this.inner = make(bridge(), this.base); this.inner.place = () => { /* the bridge never sways */ }; this.inner.show = () => { /* and never goes away */ }; V.cockpit = this.inner;
+    this.inner = make(bridge(), this.base); this.inner.place = () => { /* the bridge never sways */ }; this.inner.show = () => { /* and never goes away */ }; for (const r of Object.values(V.rigs) as any[]) { r.cockpit.show(false); r.cockpit.e.enabled = false; r.cockpit = this.inner; } V.cockpit = this.inner;
     (V.screens as pc.Entity[]).forEach((s, i) => { this.inner.e.addChild(s); s.render!.layers = [B]; const S = SCREENS[i]; s.setLocalPosition(S.p.x, S.p.y, S.p.z); s.setLocalRotation(S.q.x, S.q.y, S.q.z, S.q.w); });
-    this.lampL = make(pointer([1, 0.66, 0.25]), app.root as any); this.lampR = make(pointer(), app.root as any);
+    this.lampL = make(pointer([1, 0.66, 0.25]), this.own); this.lampR = make(pointer(), this.own);
     // the own lamp shines from the hand: it must not blind the player by lighting the rail
     v.lampL.light!.layers = v.lampL.light!.layers.filter((l) => l !== B);
     for (const m of V.over.tiers) m.mi.drawBucket = 90; const over = app.root.findByName('overlay') as pc.Entity; over.render!.layers = [this.layerShade.id];
-    this.shade = new Shade(app, this.layerShade.id);
+    const mon = V.monitor, node = mon.node as pc.Entity, mf = mon.frame.bind(mon); node.reparent(this.base); node.render!.layers = [B]; node.setLocalPosition(0.92, 1.72, -0.86); node.setLocalEulerAngles(4, -44, 0); mon.frame = (...a: any[]) => { const q = this.g.g.q, k = q.mirror; if (this.active) q.mirror = 1; mf(...a); q.mirror = k; };
+    this.shade = new Shade(app, this.layerShade.id); this.own.addChild(this.shade.e);
     const put = (b: Board, p: V3, rx = 0, ry = 0) => { this.base.addChild(b.e); b.e.setLocalPosition(p.x, p.y, p.z); b.e.setLocalEulerAngles(rx, ry, 0); return b; };
     this.words = put(new Board(app, B, 1536, 400, 1.72, 0.448, 0.5, 8), v3()); this.strip = put(new Board(app, B, 1280, 160, 0.72, 0.09, 0, 4), v3(0, 1.225, -0.925), -28); this.card = put(new Board(app, B, 900, 1040, 0.45, 0.52, 0, 4), v3(-1.2, 1.4, -0.72), -4, 59); this.caption = put(new Board(app, B, 2048, 640, 4.4, 1.375, 0.45, 8), v3());
-    this.dot = put(new Board(app, B, 64, 64, 0.026, 0.026, 0, 30), v3()); const d = this.dot.paint('x')!; d.fillStyle = '#04110f'; d.beginPath(); d.arc(32, 32, 30, 0, 7); d.fill(); d.fillStyle = '#7ff3e2'; d.beginPath(); d.arc(32, 32, 21, 0, 7); d.fill(); this.dot.sent(); this.dot.mat.depthTest = false; this.dot.mat.update();
-    this.ray = make(line(), app.root as any);
+    this.slip = put(new Board(app, B, 900, 560, 0.5, 0.311, 0, 6), v3(0.98, 1.3, -1.05), -6, -42); this.portrait = put(new Board(app, B, 256, 256, 0.24, 0.24, 0, 9), v3()); this.dot = put(new Board(app, B, 64, 64, 0.026, 0.026, 0, 30), v3()); const d = this.dot.paint('x')!; d.fillStyle = '#04110f'; d.beginPath(); d.arc(32, 32, 30, 0, 7); d.fill(); d.fillStyle = '#7ff3e2'; d.beginPath(); d.arc(32, 32, 21, 0, 7); d.fill(); this.dot.sent(); this.dot.mat.depthTest = false; this.dot.mat.update();
+    this.ray = make(line(), this.own);
     this.page = new PageBoard(app, B, 2.5); this.base.addChild(this.page.e); this.page.onDraw = (ms) => { this.stats.page = ms; };
     // cinema: a second camera draws the world onto a screen in front of the bridge
     this.film = new pc.Texture(dev, { name: 'film', width: 1920, height: 1080, format: pc.PIXELFORMAT_SRGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
-    this.cinema.addComponent('camera', { layers: this.world, priority: -3, fov: 50, nearClip: 0.06, farClip: 700, clearColor: new pc.Color(0.01, 0.012, 0.016), renderTarget: new pc.RenderTarget({ name: 'film', colorBuffer: this.film, depth: false, flipY: true } as any) }); app.root.addChild(this.cinema);
+    this.cinema.addComponent('camera', { layers: this.world, priority: -3, fov: 50, nearClip: 0.06, farClip: 700, clearColor: new pc.Color(0.01, 0.012, 0.016), renderTarget: new pc.RenderTarget({ name: 'film', colorBuffer: this.film, depth: false, flipY: true } as any) }); this.own.addChild(this.cinema);
     const F = (this.cinemaFrame = new pc.CameraFrame(app, this.cinema.camera!)); F.rendering.toneMapping = pc.TONEMAP_ACES2; F.rendering.samples = 4; F.bloom.intensity = 0.018; F.bloom.blurLevel = 7; F.vignette.intensity = 0.35; F.vignette.inner = 0.55; F.vignette.outer = 1.25; F.vignette.curvature = 0.6; F.update(); this.cinema.enabled = false;
-    this.filmMat = pictureMaterial(this.film); this.filmMat.blendType = pc.BLEND_NONE; this.filmMat.depthWrite = true; this.filmMat.update(); const mi = new pc.MeshInstance(board(dev, 4.8, 2.7, 0.5), this.filmMat); mi.cull = false; mi.drawBucket = 120; this.filmE.addComponent('render', { meshInstances: [mi], castShadows: false, layers: [B] }); this.base.addChild(this.filmE); this.filmE.enabled = false;
+    this.filmMat = pictureMaterial(this.film); this.filmMat.blendType = pc.BLEND_NONE; this.filmMat.depthWrite = true; this.filmMat.update(); const mi = new pc.MeshInstance(board(dev, 5.7, 3.206, 0.62), this.filmMat); mi.cull = false; mi.drawBucket = 120; this.filmE.addComponent('render', { meshInstances: [mi], castShadows: false, layers: [B] }); this.base.addChild(this.filmE); this.filmE.enabled = false;
   }
 
   /** The picture is made by the game as always, only from another place. */
   private patchView() {
-    const me = this, P = View.prototype as any, build = P.build, frame = P.frame, title = P.title, start = P.start, reticle = P.reticle;
+    const me = this, P = View.prototype as any, build = P.build, frame = P.frame, title = P.title, start = P.start, reticle = P.reticle, furnish = P.furnish;
     P.build = async function (this: View, step: any) { await build.call(this, step); me.furnish(this); };
     P.start = function (this: View, w: World) { start.call(this, w); me.fresh(w); };
     P.frame = function (this: any, dt: number, ahead: number, o: any) {
@@ -99,6 +104,12 @@ export class Vr {
     P.title = function (this: any, dt: number, fov: number) {
       if (!me.active) { title.call(this, dt, fov); return; }
       me.screening(false); me.at.set(16.3, 3.3, 20.6); me.heading = Math.atan2(16.3 - 11.5, 20.6 - 15.5) + 0.36; me.seat(); const free = me.facing(this); try { title.call(this, dt, fov); } finally { free(); }
+    };
+    // furniture is only drawn where somebody looks: both eyes together, or the camera of the sequence
+    P.furnish = function (this: any, dt: number, zone: number = this.w.zone) {
+      if (!me.active) { furnish.call(this, dt, zone); return; } let c: any = me.cinema.camera, px = 540 / Math.tan((me.g.g.cam.camera.fov * DEG) / 2);
+      if (me.theatre) me.film1(this.camP, this.camQ, me.g.g.cam.camera.fov); else { const e = me.eyeP.clone().addS(me.eyeQ.fwd(), -0.12), q = me.eyeQ; me.wideV.setTRS(new pc.Vec3(e.x, e.y, e.z), new pc.Quat(q.x, q.y, q.z, q.w), pc.Vec3.ONE).invert(); me.wideP.setPerspective(116, 1.12, 0.05, 700); me.wide.camera.viewProjectionMatrix.mul2(me.wideP, me.wideV); c = me.wide; px = 860; }
+      (this.props as PropSet).frame(dt, zone, this.camP, c, px);
     };
     P.reticle = function (this: any, dt: number, F: V3, R: V3, U: V3) { if (me.active) me.mark(this, dt); else reticle.call(this, dt, F, R, U); };
   }
@@ -117,7 +128,7 @@ export class Vr {
     // the ears are where the head is
     for (const n of ['frame', 'handle']) { const f = g.snd[n].bind(g.snd); g.snd[n] = (...a: any[]) => { const x = a[1] as World | null; if (!this.active || !x) return f(...a); const q = x.player.q.clone(); x.player.q.copy(this.eyeQ); try { return f(...a); } finally { x.player.q.copy(q); } }; }
     const warm = g.warm.bind(g); g.warm = async (step: any) => { this.warming = true; try { await warm(step); } finally { this.warming = false; } };
-    g.menus.gate = (done: () => void) => { this.done = done; g.hud.keyName = (f: string) => KEYS[f] ?? f; g.menus.close(); this.door(); };
+    g.menus.gate = (done: () => void) => { this.done = done; g.hud.keyName = (f: string) => KEYS[f] ?? f; g.key = (f: string) => this.short(f); g.menus.close(); this.door(); };
   }
 
   /* ------------------------------------------------ putting the headset on */
@@ -144,6 +155,8 @@ export class Vr {
       } } as any);
     });
   }
+  /** One or two words for the instruments. */
+  private short(f: string) { const L = this.o.left; return ({ gun1: L ? 'X' : 'A', gun2: L ? 'X' : 'A', cycle: L ? 'X' : 'A', fire2: 'Grip', kite: L ? 'Right grip' : 'Left grip', tow: L ? 'Right grip' : 'Left grip', flare: 'Stick click', fire: 'Trigger' } as Record<string, string>)[f] ?? KEYS[f] ?? f; }
   private rest() { if (this.g.mode === 'play') this.g.pause(); }
   private left() { this.active = false; this.g.g.cam.setLocalPosition(0, 0, 0); this.g.g.cam.setLocalRotation(0, 0, 0, 1); this.screening(false); this.rest(); this.g.g.resize(); this.door('Welcome back. The game waits where you left it.'); (this.cover.querySelector('#vrgo') as HTMLButtonElement).disabled = false; }
 
@@ -156,6 +169,10 @@ export class Vr {
   /* ------------------------------------------------ where everything is */
   private fresh(w: World) {
     w.flight = tourFlight(this.o); w.diff = DIFFS[TOUR]; for (const c of w.level.currents ?? []) c.speed = Math.min(c.speed, MAXPUSH); this.heading = yawOf(w.player.q); this.mine = null; this.auto = false; this.blink = 1; this.at.copy(w.player.p);
+    // a mirror turns once and then rests, so that a held trigger does not spin it past the right place
+    const turn = w.turnMirror.bind(w), last = new Map<number, number>(); w.turnMirror = (m) => { const t = this.now; if (t - (last.get(m.i) ?? -9) < 0.8) return; last.set(m.i, t); turn(m); };
+    const hit = w.hitThing.bind(w), rest = new Map<string, number>(); w.hitThing = (k, x) => { if (x.mine && k.hp === Infinity && !k.data.float && x.kind !== 'flare') { if (this.now - (rest.get(k.id) ?? -9) < 0.8) return; rest.set(k.id, this.now); } hit(k, x); };
+    this.pilot = new Pilot(w); this.rushed = '';
   }
   private face(a: number) { this.heading = a; this.blink = 1; }
   /** Takes the place where the player stands right now as the middle of the bridge. */
@@ -174,7 +191,9 @@ export class Vr {
 
   /** Sequences, and things the player steers from afar, play on a screen. */
   private screening(on: boolean) { if (on === this.theatre) return; this.theatre = on; this.blink = 1; }
-  private shoot(p: V3, q: Quat, fov: number) { this.cinema.setPosition(p.x, p.y, p.z); this.cinema.setRotation(q.x, q.y, q.z, q.w); this.cinema.camera!.fov = fov; this.seat(); }
+  private wide = { camera: { viewProjectionMatrix: new pc.Mat4() } }; private wideV = new pc.Mat4(); private wideP = new pc.Mat4();
+  private film1(p: V3, q: Quat, fov: number) { this.cinema.setPosition(p.x, p.y, p.z); this.cinema.setRotation(q.x, q.y, q.z, q.w); const c = this.cinema.camera!, m = this.g.g.cam.camera as pc.CameraComponent; c.fov = fov; if (c.farClip !== m.farClip) { c.nearClip = m.nearClip; c.farClip = m.farClip; c.clearColor = m.clearColor; } }
+  private shoot(p: V3, q: Quat, fov: number) { this.film1(p, q, fov); this.seat(); }
   private torch(v: any, w: World) {
     if (!v.lampL.enabled) return; const f = this.aim, p = this.from.clone().addS(f, 0.35), q = Quat.look(f).mul(Quat.axis(1, 0, 0, Math.PI / 2)); void w; v.lampL.setPosition(p.x, p.y, p.z); v.lampL.setRotation(q.x, q.y, q.z, q.w);
   }
@@ -200,7 +219,9 @@ export class Vr {
     if (!this.latch && L.hit(1)) { if (w.tow) g.press.tow = true; else if (p.kites > 0) g.press.alt = true; } if (!w.tow && !p.kites && !this.latch && L.grip > 0.5) i.fire2 = true;
     if (R.hit(4)) g.action('cycle'); if (R.hit(5)) g.action('crumbs'); if (R.hit(3)) g.action('flare'); if (L.hit(4)) g.action('lamp'); if (L.hit(3)) { this.auto = !this.auto; g.hud.note(this.auto ? 'Biscuit flies. You shoot.' : 'You fly.'); }
 
+    if (w.goalId !== this.rushed) { const was = RUSH[this.rushed], now = RUSH[w.goalId]; this.rushed = w.goalId; if (was !== now) { w.flight = tourFlight({ ...o, speed: Math.max(o.speed, now ?? 0) }); if (now && !this.auto) { this.auto = true; g.hud.note('Biscuit flies. You shoot.'); } else if (was && !now && this.auto) { this.auto = false; g.hud.note('You fly.'); } } }
     if (w.drone) { // steered from afar, seen on the screen
+      if (this.auto && Math.hypot(L.x, L.y, R.x, R.y) > 0.5) { this.auto = false; g.hud.note('You fly.'); } this.mine = p.q.clone(); if (this.auto) { Object.assign(i, noInput()); (this.pilot as any).drive(dt, i); return still; }
       i.fwd = -L.y; i.side = L.x; i.yaw = R.x * 0.55; i.pitch = R.y * 0.45; i.lift = 0; this.mine = p.q.clone(); w.camOff.set(0, 0.32, 0); return still;
     }
     // turning
@@ -211,16 +232,18 @@ export class Vr {
     let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const way = carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > 38 * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
     // aiming
     const a = lean(w, this.from, raw); this.on = a.on; this.aim.lerp(a.d, damp(34, dt)).norm(); const f = Math.abs(this.aim.y) > 0.995 ? Quat.look(this.aim, this.eyeQ.fwd()) : Quat.look(this.aim); p.q.copy(f).norm(); this.mine = p.q.clone(); w.camOff.copy(p.q.unrot(sub(this.from, p.p)));
-    const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
+    const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost || (this.auto && this.helper.boost); if (this.auto && this.helper.hook) g.press.tow = true; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
+    // on a line that is tied to the building the slow ship pulls as hard as the fast one
+    const line: any = w.tow; w.flight.accel = line?.hooked && line.held !== 'load' ? 16 : 5;
     // the edge of the view closes with speed and turning
     const v = p.v.len() + p.push.len(), want = p.alive ? o.tunnel * clamp((v - 1.5) / 8, 0, 1) * 0.92 + (spin ? o.tunnel * 0.4 : 0) : 0; this.edge += (Math.min(0.97, want) - this.edge) * damp(want > this.edge ? 5 : 2.5, dt);
     return still;
   }
-  private autoTurn = 0;
+  private autoTurn = 0; private pilot!: Pilot; private rushed = '';
 
   /** Hands in menus, questions and sequences. */
   private point() {
-    const g = this.g, L = this.move, R = this.turn, t = this.t, pg = this.page, any = [L, R].some((h) => [0, 1, 3, 4, 5].some((b) => h.hit(b))); this.edge *= 0.9;
+    const g = this.g, L = this.move, R = this.turn, t = this.t, pg = this.page, any = [L, R].some((h) => [0, 1, 4, 5].some((b) => h.hit(b))); this.edge *= 0.9;
     if (g.mode === 'scene' && !g.question) { if (any) g.ctl.onMenu('ok'); return; }
     const d = this.sight(), h = t.hands[this.aimHand]; this.aim.copy(d); let u = 0, v = 0, on = false;
     if (pg.open && pg.ready) {
@@ -250,43 +273,51 @@ export class Vr {
   /* ------------------------------------------------ last step before the picture */
   private after() {
     if (!this.active || !this.view) return; const g = this.g, w = g.world as World, dt = this.dt, load = g.mode === 'load', play = g.mode === 'play', L = this.move, now = performance.now();
+    if (!this.own.enabled) this.own.enabled = true; // sequences outside the hotel switch everything off
     this.seat(); this.watchSpeed(dt); if (L.held(5, now) > 0.8 && !this.paused) { this.paused = true; this.center(); this.seat(); this.blink = 1; L.buzz(0.5, 60); } else if (!L.down(5)) this.paused = false;
     const cine = this.theatre && !load; this.look(load || cine ? 'inside' : 'all'); this.cinema.enabled = cine || (load && this.warming); if (load && this.warming) { const v: any = this.view; this.cinema.setPosition(v.camP.x, v.camP.y, v.camP.z); this.cinema.setRotation(v.camQ.x, v.camQ.y, v.camQ.z, v.camQ.w); }
     const ex = this.app.scene.exposure, eye = this.eye; for (const b of [this.words, this.strip, this.card, this.caption, this.dot]) b.exposure(ex); this.filmMat.setParameter('uExposure', ex); this.page.exposure(ex);
-    this.filmE.enabled = cine; if (cine) { this.filmE.setLocalPosition(0, eye + 0.12, -4.4); this.filmMat.setParameter('uGain', clamp(1 - (+$('fade').style.opacity || 0), 0, 1)); }
+    this.filmE.enabled = cine; if (cine) { this.filmE.setLocalPosition(0, eye + 0.3, -4.4); this.filmMat.setParameter('uGain', clamp(1 - (+$('fade').style.opacity || 0), 0, 1)); }
 
     // hands
     for (const [i, a] of [this.lampL, this.lampR].entries()) { const h = this.t.hands[i]; a.e.enabled = h.on; if (h.on) { const p = this.out(h.rp), q = this.rigQ.clone().mul(h.rq); a.e.setLocalPosition(p.x, p.y, p.z); a.e.setLocalRotation(q.x, q.y, q.z, q.w); a.light(this.at, dt); } } this.inner.light(this.at, dt);
 
     // menus and questions
-    const ask = !$('ask').hidden, menu = $('screen').childElementCount > 0, root = ask ? $('ask') : menu ? $('screen') : null; this.page.show(root); this.page.frame(now, load); this.page.e.setLocalPosition(0, eye - 0.06, -2.2);
-    const hit = !!root && this.reach > 0 && !play; this.dot.e.enabled = hit || (ask && this.reach > 0); this.ray.e.enabled = !!root && this.t.hands[this.aimHand].on; if (this.ray.e.enabled) { const l = this.reach || 1.4, q = Quat.look(this.aim); this.ray.e.setLocalPosition(this.from.x, this.from.y, this.from.z); this.ray.e.setLocalRotation(q.x, q.y, q.z, q.w); this.ray.e.setLocalScale(1, 1, l); this.ray.light(this.at, dt); } if (this.dot.e.enabled) { const p = this.from.clone().addS(this.aim, this.reach - 0.01); this.dot.e.setPosition(p.x, p.y, p.z); }
+    const ask = !!g.question, root = $('screen').childElementCount > 0 ? $('screen') : null; this.page.show(root); this.page.frame(now, load); this.page.e.setLocalPosition(0, eye - 0.06, -2.2);
+    this.dot.e.enabled = !!root && this.reach > 0 && (!play || ask); this.ray.e.enabled = !!root && this.t.hands[this.aimHand].on; if (this.ray.e.enabled) { const l = this.reach || 1.4, q = Quat.look(this.aim); this.ray.e.setLocalPosition(this.from.x, this.from.y, this.from.z); this.ray.e.setLocalRotation(q.x, q.y, q.z, q.w); this.ray.e.setLocalScale(1, 1, l); this.ray.light(this.at, dt); } if (this.dot.e.enabled) { const p = this.from.clone().addS(this.aim, this.reach - 0.01); this.dot.e.setPosition(p.x, p.y, p.z); }
 
     this.texts(play, cine, !!root, eye);
 
     // darkness: soft when a menu is open, complete when the ship is lost or the player jumps
-    this.blink = Math.max(0, this.blink - dt * 5.5); const dead = play && !w.player.alive, all = load || cine ? 1 : dead ? 0.985 : g.mode === 'title' || g.mode === 'gate' ? 0.45 : root ? (ask ? 0.72 : 0.94) : 0; this.dark += (all - this.dark) * damp(all > this.dark ? 9 : 6, dt); if (load || cine) this.dark = 1;
+    this.blink = Math.max(0, this.blink - dt * 5.5); const dead = play && !w.player.alive, all = load || cine ? 1 : dead ? 0.985 : g.mode === 'title' || g.mode === 'gate' ? 0.2 : root ? (ask ? 0.45 : 0.82) : 0; this.dark += (all - this.dark) * damp(all > this.dark ? 9 : 6, dt); if (load || cine) this.dark = 1;
     this.red = Math.max(0, Math.max(this.red - dt * 2, ((this.view as any).flashHurt ?? 0) * 0.55)); this.shade.ink(this.red); this.shade.set(Math.max(this.dark, Math.min(1, this.blink * 1.4)), play && !dead ? Math.max(this.edge, this.red) : 0, 47 - this.edge * 13); this.shade.place(this.eyeP, this.eyeQ.fwd());
   }
 
   /** Subtitles, goal, hints. The words come from the page of the flat game, so nothing is written twice. */
   private texts(play: boolean, cine: boolean, menu: boolean, eye: number) {
     const text = (id: string) => $(id).textContent ?? '', hud = !$('hud').hidden, F = '"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif', serif = getComputedStyle(document.body).fontFamily || 'sans-serif', size = this.g.s.subSize as number;
-    const say = hud && $('say').className ? [text('who'), text('line')] : null, note = hud && $('note').classList.contains('on') ? text('note') : '', dead = hud && !$('dead').hidden; const lines = dead ? ['', 'Ship lost. A replacement is on its way.'] : say;
+    const H = this.g.hud, say = H.now && $('say').classList.contains('on') ? [text('who'), text('line')] : null, pull = hud && $('prompt').classList.contains('on') ? text('prompt') : '', note = hud && $('note').classList.contains('on') ? text('note') : pull ? this.hint(pull) : '', dead = hud && !$('dead').hidden; const lines = dead ? ['', 'Ship lost. A replacement is on its way.'] : say, who = say ? getComputedStyle($('say')).getPropertyValue('--who') : '';
     // subtitles follow the head slowly when it turns far away from them
     const yaw = yawOf(turnY(-this.heading).mul(this.eyeQ)), off = Math.atan2(Math.sin(yaw - this.wordYaw), Math.cos(yaw - this.wordYaw)); if (Math.abs(off) > 0.42) this.wordYaw += (off - Math.sign(off) * 0.34) * damp(3, this.dt); if (cine) this.wordYaw = 0;
-    const W = this.words, r = cine ? 3.6 : 2.2, k = cine ? 1.55 : 1; W.e.enabled = !!(lines || note) && (!menu || cine); if (W.e.enabled) {
-      W.e.setLocalPosition(-Math.sin(this.wordYaw) * r, eye - (cine ? 1.32 : 0.56), -Math.cos(this.wordYaw) * r); W.e.setLocalEulerAngles(cine ? -14 : -14, (this.wordYaw * 180) / Math.PI, 0); W.e.setLocalScale(k, k, k);
+    const W = this.words, r = cine ? 3.5 : 2.2, k = cine ? 1.75 : 1; W.e.enabled = !!(lines || note) && (!menu || cine || !!this.g.question); if (W.e.enabled) {
+      W.e.setLocalPosition(-Math.sin(this.wordYaw) * r, eye - (cine ? 1.42 : 0.5), -Math.cos(this.wordYaw) * r); W.e.setLocalEulerAngles(cine ? -14 : -14, (this.wordYaw * 180) / Math.PI, 0); W.e.setLocalScale(k, k, k);
       const c = W.paint([lines?.join('|'), note, size].join('#')); if (c) {
-        let y = W.ph - 14; if (lines) { const px = Math.round(50 * size); c.font = `500 ${px}px ${serif}`; const l = wrap(c, lines[1], W.pw - 130), lh = px * 1.26, h = l.length * lh + (lines[0] ? px * 0.86 : 0) + 34, w = Math.min(W.pw - 8, Math.max(...l.map((x) => c.measureText(x).width), 260) + 84); c.fillStyle = 'rgba(3,12,12,.8)'; c.beginPath(); c.roundRect((W.pw - w) / 2, y - h, w, h, 18); c.fill(); let b = y - h + 14; c.textAlign = 'center'; if (lines[0]) { c.fillStyle = '#ffc066'; c.font = `600 ${Math.round(px * 0.66)}px ${serif}`; b += px * 0.72; c.fillText(lines[0], W.pw / 2, b); } c.fillStyle = '#f4fffc'; c.font = `500 ${px}px ${serif}`; for (const x of l) { b += lh; c.fillText(x, W.pw / 2, b - px * 0.12); } y -= h + 14; }
+        let y = W.ph - 14; if (lines) { const px = Math.round(58 * size); c.font = `500 ${px}px ${serif}`; const l = wrap(c, lines[1], W.pw - 130), lh = px * 1.26, h = l.length * lh + (lines[0] ? px * 0.86 : 0) + 34, w = Math.min(W.pw - 8, Math.max(...l.map((x) => c.measureText(x).width), 260) + 84); this.box = { w: w / W.pw, y: 0.5 - (y - h / 2) / W.ph }; c.fillStyle = 'rgba(3,12,12,.8)'; c.beginPath(); c.roundRect((W.pw - w) / 2, y - h, w, h, 18); c.fill(); let b = y - h + 14; c.textAlign = 'center'; if (lines[0]) { c.fillStyle = who || '#ffc066'; c.font = `600 ${Math.round(px * 0.66)}px ${serif}`; b += px * 0.72; c.fillText(lines[0], W.pw / 2, b); } c.fillStyle = '#f4fffc'; c.font = `500 ${px}px ${serif}`; for (const x of l) { b += lh; c.fillText(x, W.pw / 2, b - px * 0.12); } y -= h + 14; }
         if (note && y > 60) { c.textAlign = 'center'; c.font = `600 40px ${serif}`; const w = c.measureText(note).width + 60; c.fillStyle = 'rgba(3,12,12,.7)'; c.beginPath(); c.roundRect((W.pw - w) / 2, y - 62, w, 62, 14); c.fill(); c.fillStyle = '#ffd99a'; c.fillText(note, W.pw / 2, y - 18); } W.sent();
       }
     }
+    // portrait of the speaker, left of the words
+    const f = this.portrait, on1 = !!say && W.e.enabled && this.g.s.faces; f.e.enabled = on1; if (on1) { f.e.setLocalPosition(0, 0, 0); const q = W.e.getLocalRotation(), o = q.transformVector(new pc.Vec3(-(this.box.w * W.w * k) / 2 - 0.15 * k, this.box.y * W.h * k, 0.03 + 0.09 * this.box.w * this.box.w)), b = W.e.getLocalPosition(); f.e.setLocalPosition(b.x + o.x, b.y + o.y, b.z + o.z); f.e.setLocalRotation(q); f.e.setLocalScale(k, k, k); if ((this.faceT -= this.dt) <= 0) { this.faceT = 1 / 24; const c = f.paint(String(this.now)); if (c) { c.save(); c.beginPath(); c.roundRect(4, 4, 248, 248, 30); c.fillStyle = '#04201e'; c.fill(); c.clip(); c.drawImage(H.face, 0, 0, 256, 256); c.restore(); f.sent(); } } }
+    // a luggage tag that was found
+    const T1 = $('found'), S1 = this.slip; S1.e.enabled = hud && T1.className === 'on'; if (S1.e.enabled) { const p = [...T1.querySelectorAll('p,h3')].map((e) => e.textContent ?? ''), c = S1.paint(p.join('|')); if (c) { c.fillStyle = '#f0e6cf'; c.beginPath(); c.roundRect(6, 6, 888, 548, 26); c.fill(); c.fillStyle = '#0b2a28'; c.beginPath(); c.arc(450, 52, 20, 0, 7); c.fill(); c.textAlign = 'left'; c.fillStyle = '#8a5a1c'; c.font = `500 38px ${serif}`; c.fillText(p[0], 56, 128); c.fillStyle = '#1d2a2b'; c.font = `600 66px ${serif}`; c.fillText(p[1] ?? '', 56, 208, 780); c.font = `500 40px ${serif}`; c.fillText(p[2] ?? '', 56, 268); let y = 340; for (const l of wrap(c, p[3] ?? '', 780).slice(0, 4)) { c.fillText(l, 56, y); y += 52; } S1.sent(); } }
     const goal = play ? text('goal') : ''; this.strip.e.enabled = !!goal; if (goal) { const n = $('goal').classList.contains('new'), c = this.strip.paint(goal + n + this.auto); if (c) { const S = this.strip; c.fillStyle = n ? '#0d4a45' : '#04201e'; c.beginPath(); c.roundRect(4, 4, S.pw - 8, S.ph - 8, 22); c.fill(); c.strokeStyle = '#1b6a62'; c.lineWidth = 4; c.stroke(); let px = 56; do { c.font = `600 ${px}px ${F}`; px -= 3; } while (c.measureText(goal).width > S.pw - 70 && px > 26); const l = c.measureText(goal).width > S.pw - 70 ? wrap(c, goal, S.pw - 70) : [goal]; c.fillStyle = '#eafffb'; c.textAlign = 'center'; c.textBaseline = 'middle'; l.slice(0, 2).forEach((x, i) => c.fillText(x, S.pw / 2, S.ph / 2 + (i - (Math.min(2, l.length) - 1) / 2) * (px + 10))); S.sent(); } }
     this.card.e.enabled = this.o.card && play; if (this.card.e.enabled) { const c = this.card.paint('card' + this.o.left + this.o.turn); if (c) this.drawCard(c, F); }
     // titles and the hint how to skip belong to the cinema
-    const T = $('card'), on = cine && T.classList.contains('on'), skip = cine && $('cine').classList.contains('hint'), C = this.caption; C.e.enabled = on || skip; if (C.e.enabled) { C.e.setLocalPosition(0, eye + 0.1, -4.1); const c = C.paint([on ? T.textContent : '', skip].join('#')); if (c) { c.textAlign = 'center'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 24; c.fillStyle = '#fff3df'; if (on) { c.font = `600 150px ${serif}`; c.fillText(T.children[0].textContent ?? '', C.pw / 2, 300); c.font = `500 62px ${serif}`; c.fillStyle = '#ffd99a'; c.fillText(T.children[1].textContent ?? '', C.pw / 2, 400); } if (skip) { c.font = `500 46px ${serif}`; c.fillStyle = '#eafffb'; c.fillText('Press again to skip', C.pw / 2, 610); } c.shadowBlur = 0; C.sent(); } }
+    const T = $('card'), on = cine && T.classList.contains('on'), skip = cine && $('cine').classList.contains('hint'), C = this.caption; C.e.enabled = on || skip; if (C.e.enabled) { C.e.setLocalPosition(0, eye + 0.25, -4.1); const c = C.paint([on ? T.textContent : '', skip].join('#')); if (c) { c.textAlign = 'center'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 24; c.fillStyle = '#fff3df'; if (on) { c.font = `600 150px ${serif}`; c.fillText(T.children[0].textContent ?? '', C.pw / 2, 300); c.font = `500 62px ${serif}`; c.fillStyle = '#ffd99a'; c.fillText(T.children[1].textContent ?? '', C.pw / 2, 400); } if (skip) { c.font = `500 46px ${serif}`; c.fillStyle = '#eafffb'; c.fillText('Press again to skip', C.pw / 2, 610); } c.shadowBlur = 0; C.sent(); } }
   }
+  private box = { w: 1, y: 0 };
+  /** The prompt of the flat game puts the button in front of the words. */
+  private hint(t: string) { const k = this.g.hud.keyName('tow'); return t.startsWith(k) ? `${t.slice(k.length)}: ${k}` : t; }
   private drawCard(c: CanvasRenderingContext2D, F: string) {
     const S = this.card, [a, b] = this.o.left ? ['RIGHT HAND', 'LEFT HAND'] : ['LEFT HAND', 'RIGHT HAND']; c.fillStyle = '#04201ef0'; c.beginPath(); c.roundRect(6, 6, S.pw - 12, S.ph - 12, 24); c.fill(); c.strokeStyle = '#1b6a62'; c.lineWidth = 6; c.stroke(); let y = 84;
     const head = (t: string) => { c.font = `700 50px ${F}`; c.fillStyle = '#ffc066'; c.fillText(t, 50, y); y += 60; }, row = (k: string, v: string) => { c.font = `700 42px ${F}`; c.fillStyle = '#7ff3e2'; c.fillText(k, 50, y); c.font = `500 42px ${F}`; c.fillStyle = '#eafffb'; c.fillText(v, 330, y); y += 55; };
@@ -298,4 +329,4 @@ export class Vr {
   save() { writeVr(this.o); if (this.g.world) this.g.world.flight = tourFlight(this.o); }
 }
 
-const $ = (id: string) => document.getElementById(id)!;
+const none = document.createElement('div'), $ = (id: string) => document.getElementById(id) ?? none;
