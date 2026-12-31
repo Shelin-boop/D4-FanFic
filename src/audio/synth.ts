@@ -1,4 +1,4 @@
-// All sounds are calculated here from sine waves and noise. No recordings, nothing borrowed.
+// Generates all sound effects and instruments from sine waves and noise.
 export const RATE = 44100;
 type Gen = (t: number, i: number) => number;
 const TAU = Math.PI * 2;

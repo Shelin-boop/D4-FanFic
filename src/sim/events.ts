@@ -2,7 +2,7 @@ import type { V3 } from '../core/math';
 import type { ShotKind } from './config';
 
 export type Speaker = 'biscuit' | 'concierge' | 'juno';
-/** What happened during a step. Sound and visuals are driven by these, the simulation never waits for them. */
+/** Things that happened during a step, for sound, effects and the HUD. */
 export type Ev =
   | { t: 'fire'; kind: ShotKind; p: V3; d: V3; mine: boolean }
   | { t: 'impact'; kind: ShotKind; p: V3; n: V3; on: 'wall' | 'machine' | 'case' | 'ship' | 'mirror' | 'thing' }

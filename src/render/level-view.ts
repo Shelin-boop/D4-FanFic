@@ -37,17 +37,17 @@ export class LevelView {
   /** Builds everything; yields between steps so that the loading screen can move. */
   async build(half: boolean, step: (t: number, s: string) => Promise<void>) {
     const { device } = this.gfx, b = this.level.b, bake = this.bake;
-    for (let i = 0; i < PAINTED.length; i++) { await step(i / PAINTED.length * 0.6, 'Polishing the brass'); this.tex[PAINTED[i]] = paint(device, PAINTED[i], half); }
-    await step(0.62, 'Watering the plants');
+    for (let i = 0; i < PAINTED.length; i++) { await step(i / PAINTED.length * 0.6, 'Making the textures'); this.tex[PAINTED[i]] = paint(device, PAINTED[i], half); }
+    await step(0.62, 'Loading the light');
     const lm = { width: bake.w, height: bake.h, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR };
     this.light = new pc.Texture(device, { ...lm, name: 'lightmap', format: pc.PIXELFORMAT_RGBA16F, levels: [unpack(bake.light, bake.w, this.level)] as any });
     this.dir = new pc.Texture(device, { ...lm, name: 'lightdir', format: pc.PIXELFORMAT_RGBA8, levels: [bake.dir] });
     const sign = signTexture(device), leaf = leafTexture(device);
-    await step(0.66, 'Hanging up the sky');
+    await step(0.66, 'Loading the reflections');
     // reflections: one prefiltered atlas per zone from the baked cubes
     const S = PROBE_CUBE, fs = S * S;
     for (let z = 0; z < this.level.zones.length; z++) {
-      await step(0.68 + z * 0.02, 'Cleaning the mirrors');
+      await step(0.68 + z * 0.02, 'Loading the reflections');
       const faces: Uint16Array[] = [], gain = this.level.zones[z].gain, hv = (h: number) => (gain === 1 ? h : toHalf(fromHalf(h) * gain));
       for (let f = 0; f < 6; f++) { const o = (z * 6 + f) * fs * 3, d = new Uint16Array(fs * 4); for (let i = 0; i < fs; i++) { d[i * 4] = hv(bake.cubes[o + i * 3]); d[i * 4 + 1] = hv(bake.cubes[o + i * 3 + 1]); d[i * 4 + 2] = hv(bake.cubes[o + i * 3 + 2]); d[i * 4 + 3] = 0x3c00; } faces.push(d); }
       const cube = new pc.Texture(device, { name: 'cube' + z, width: S, height: S, cubemap: true, format: pc.PIXELFORMAT_RGBA16F, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] as any });

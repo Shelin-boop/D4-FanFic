@@ -153,7 +153,7 @@ export class World {
       this.ev.push({ t: 'boom', p: p.p.clone(), size: 3.4, kind: 'ship' }, { t: 'dead' });
     }
   }
-  /** Chosen in the pause menu: same as losing the ship, without the bill for it. */
+  /** "Back to last checkpoint" in the pause menu. Does not count as a lost ship. */
   backToCheck() { if (!this.done) this.respawn(); }
   private respawn() {
     const p = this.player; p.p.copy(this.check.p); p.q.copy(this.check.q); p.v.set(0, 0, 0); p.push.set(0, 0, 0); p.av.set(0, 0, 0);

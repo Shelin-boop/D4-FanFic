@@ -193,7 +193,7 @@ export class Enemy {
   }
 }
 
-/** Shares knowledge and hands out turns, so that a group works together and stays readable. */
+/** Shares sightings within a group and decides who may attack. */
 export class Squad {
   budget = 1; private t = 0; private turnT = 0; private calls: { e: Enemy; at: number; p: V3 }[] = [];
   constructor(private w: World) {}

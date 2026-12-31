@@ -8,7 +8,7 @@ const LOUD: Record<string, number> = { cutter: 1.1, gauss: 1.15, hound: 0.9, fla
 const PROG = [[5, 15, 19, 20, 24], [1, 15, 17, 20, 24], [-2, 13, 17, 20, 24], [0, 13, 16, 19, 22], [5, 15, 19, 20, 24], [-4, 15, 19, 22, 24], [-5, 13, 17, 19, 22], [0, 13, 16, 19, 22]];
 const TUNE = [24, -1, 27, 29, -1, 32, -1, 29, 25, -1, 24, -1, 20, -1, -1, -1, 22, -1, 25, 27, -1, 29, -1, 25, 24, -1, 22, -1, 19, -1, -1, -1];
 
-/** Sound effects in the room, engine, and a lounge band that gets nervous when machines attack. */
+/** Sound effects, engine and music. The music switches to a faster layer during fights. */
 export class Sound {
   ctx: AudioContext | null = null; private buf: Record<string, AudioBuffer> = {}; private master!: GainNode; private sfx!: GainNode; private wet!: GainNode; private mus!: GainNode; private calm!: GainNode; private heat!: GainNode;
   private hum!: { g: GainNode; s: AudioBufferSourceNode }; private air!: { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode }; private last: Record<string, number> = {}; private next = 0; private step = 0; private hot = 0; private babble = 0; private who = 'biscuit'; private conv: ConvolverNode[] = []; private zone = -1; private convG: GainNode[] = [];
@@ -27,7 +27,7 @@ export class Sound {
     for (const [k, d] of Object.entries(this.raw!)) { const b = c.createBuffer(1, d.length, RATE); b.copyToChannel(d as Float32Array<ArrayBuffer>, 0); this.buf[k] = b; }
     const gain = (v: number, to: AudioNode) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.16; 
-    // last stage: anything above 0.7 is bent softly below 1, so that a big fight never crackles
+    // last stage: anything above 0.7 is bent softly below 1, to avoid clipping in big fights
     const soft = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); }
     const half = c.createGain(); half.gain.value = 0.5; soft.curve = cv; comp.connect(half); half.connect(soft); soft.connect(c.destination);
     this.master = gain(this.volume * 0.8, comp); this.sfx = gain(1, this.master); this.wet = gain(0.3, this.master); this.mus = gain(this.music * 0.5, this.master); this.calm = gain(1, this.mus); this.heat = gain(0, this.mus);
@@ -74,7 +74,7 @@ export class Sound {
       case 'complete': v('solved', 1.1, 0.75); break;
     }
   }
-  /** Characters do not have voice actors. They chirp, each in their own way. */
+  /** Short tones instead of voices. Every character has its own pitch. */
   talk(who: string, len: number) { this.who = who; this.babble = Math.min(16, Math.ceil(len / 6)); }
 
   frame(dt: number, w: World | null, playing: boolean, thrust: number) {

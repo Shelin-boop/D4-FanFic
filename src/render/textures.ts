@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import { SIGNS } from '../level/materials';
 
-// All surfaces are painted by code at load time: nothing to download, nothing borrowed.
+// Generates all textures when the game loads.
 
 const fract = (x: number) => x - Math.floor(x);
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);

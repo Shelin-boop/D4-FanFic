@@ -27,7 +27,7 @@ export class Hud {
     this.now += dt; if (this.goalT > 0 && (this.goalT -= dt) <= 0) $('goal').classList.remove('new'); if (this.noteT > 0 && (this.noteT -= dt) <= 0) $('note').classList.remove('on');
     if (this.left > 0) { this.left -= dt; if (this.left <= 0) $('say').className = ''; } else if (this.q.length) {
       let n = this.q.shift()!; const st = w.script.stage; while (((this.now - n.at > 4 && n.stage < st) || this.now - n.at > 16) && this.q.length) n = this.q.shift()!;
-      if (n.stage < st && this.now - n.at > 9) return; // the moment has passed
+      if (n.stage < st && this.now - n.at > 9) return;
       this.left = Math.max(2.4, 1 + n.text.length * 0.052); $('who').textContent = NAMES[n.who]; $('line').textContent = n.text; $('say').className = 'on ' + n.who; this.onLine(n.who, n.text, this.left);
     }
     for (const k of ['l', 'r', 't', 'b'] as const) { this.dmg[k] = Math.max(0, this.dmg[k] - dt * 1.7); const e = $('d' + k), v = this.dmg[k].toFixed(2); if (e.style.opacity !== v) e.style.opacity = v; }

@@ -57,7 +57,7 @@ export class View {
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
     this.mat = { paint: mk(0, 0.8), metal: mk(1, 0.78), glow, glass };
-    await step(0.9, 'Unpacking the staff');
+    await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit) => { M[n] = k.meshes(dev); for (const m of M[n]) (m.mesh as any).incRefCount(); }; // shared by many objects: must survive when the last one of them is removed
     put('tern', Mod.tern()); put('pod', Mod.ternPod()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');

@@ -14,15 +14,15 @@ const SCENES: { name: string; until: (w: World) => boolean; setup?: (w: World) =
   { name: 'hall', until: (w) => w.script.stage === 5, setup: (w) => { w.spawnGroup('hall2', true); w.spawnGroup('boss', true); } },
 ];
 
-/** The same computer-flown flight at three picture sizes. Quality steps stay switched off, so nothing is hidden. */
+/** Flies the same route at three resolutions, with automatic quality turned off. */
 export class Bench {
   private i = 0; private k = -1; private t = 0; private ms: number[] = []; private cpu: number[] = []; private gpu: number[] = []; world!: World; private pilot!: Pilot; rows: BenchRow[] = []; done = false; private sizes: { name: string; scale: number }[] = [];
   constructor(private g: Gfx, private data: Loaded, private begin: (w: World) => void, private secs = 8) {
     const W = g.canvas.width, H = g.canvas.height, add = (h: number, n: string) => { const s = h / H; if (s < 0.97) this.sizes.push({ name: `${n} ${Math.round(W * s)} x ${h}`, scale: s }); };
-    this.sizes.push({ name: `Full screen ${W} x ${H}`, scale: 1 }); add(1440, 'QHD size'); add(1080, 'Full HD size'); if (this.sizes.length < 2) this.sizes.push({ name: `Two thirds ${Math.round(W * 0.67)} x ${Math.round(H * 0.67)}`, scale: 0.67 });
+    this.sizes.push({ name: `Full screen ${W} x ${H}`, scale: 1 }); add(1440, 'QHD'); add(1080, 'Full HD'); if (this.sizes.length < 2) this.sizes.push({ name: `Two thirds ${Math.round(W * 0.67)} x ${Math.round(H * 0.67)}`, scale: 0.67 });
     this.size(); this.scene();
   }
-  get label() { return `Frame rate test ${this.i * 3 + this.k + 1} of ${this.sizes.length * 3}: ${this.sizes[this.i].name}. The computer is flying.`; }
+  get label() { return `Frame rate test ${this.i * 3 + this.k + 1} of ${this.sizes.length * 3}: ${this.sizes[this.i].name}. The computer flies.`; }
   private size() { Object.assign(this.g.q, LADDER[0], { scale: this.sizes[this.i].scale }); this.g.apply(); this.ms = []; this.cpu = []; this.gpu = []; }
   /** Plays forward without pictures until the interesting place is reached. */
   private scene() {
@@ -41,6 +41,6 @@ export class Bench {
     this.size(); this.scene(); return true;
   }
   result(device: string, api: string, refresh: number): BenchResult {
-    const rows = this.rows; return { rows, device, api, refresh, text: () => ['Tolliver Deep frame rate test', `${device}, ${api}, monitor about ${refresh} Hz`, ...rows.map((r) => `${r.name}: ${r.fps.toFixed(1)} fps average, slowest 1% ${r.p99.toFixed(1)} ms, below 60 fps ${(r.late * 100).toFixed(2)}% of ${r.frames} frames, processor ${r.cpu.toFixed(2)} ms, graphics ${r.gpu > 0 ? r.gpu.toFixed(2) : '?'} ms, room for about ${r.room > 0 ? Math.round(r.room) : '?'} fps`), navigator.userAgent].join('\n') };
+    const rows = this.rows; return { rows, device, api, refresh, text: () => ['Tolliver Deep frame rate test', `${device}, ${api}, monitor about ${refresh} Hz`, ...rows.map((r) => `${r.name}: ${r.fps.toFixed(1)} fps average, slowest 1% ${r.p99.toFixed(1)} ms, below 60 fps ${(r.late * 100).toFixed(2)}% of ${r.frames} frames, CPU ${r.cpu.toFixed(2)} ms, GPU ${r.gpu > 0 ? r.gpu.toFixed(2) : '?'} ms, without limit about ${r.room > 0 ? Math.round(r.room) : '?'} fps`), navigator.userAgent].join('\n') };
   }
 }

@@ -31,9 +31,9 @@ class Game {
 
   async boot() {
     const bar = this.menus.loading(), step = async (t: number, m: string) => { bar(t, m); await new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); }); };
-    await step(0.02, 'Opening the shutters');
+    await step(0.02, 'Starting the graphics');
     await this.g.init({ api: this.s.api }); this.g.app.autoRender = false;
-    await step(0.05, 'Unrolling the carpets'); this.data = loadLevel(); this.snd.prepare();
+    await step(0.05, 'Loading the level'); this.data = loadLevel(); this.snd.prepare();
     const b64 = $('light').textContent!.trim(), s = atob(b64), raw = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) raw[i] = s.charCodeAt(i); $('light').remove();
     const bake = decodeBake(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     if (bake.hash !== this.data.level.b.hash()) console.warn('light data does not match the level');
@@ -43,7 +43,7 @@ class Game {
     addEventListener('resize', () => this.resize()); document.addEventListener('fullscreenchange', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     try { if (this.g.device.gpuProfiler) this.g.device.gpuProfiler.enabled = true; } catch { /* no GPU times then */ }
     const app = this.g.app; app.on('frameupdate', (ms: number) => { this.t0 = performance.now(); this.ms = ms; }); app.on('update', (dt: number) => this.frame(dt)); app.on('frameend', () => { this.cpu = performance.now() - this.t0; });
-    await step(0.96, 'Counting the frames of your monitor'); await this.countRefresh(); await step(0.97, 'Warming up the kitchen'); await this.warm(step); this.resize();
+    await step(0.96, 'Checking the monitor'); await this.countRefresh(); await step(0.97, 'Preparing the shaders'); await this.warm(step); this.resize();
     app.autoRender = true; this.title();
   }
   /** Frame distance without any drawing shows the refresh rate of the monitor. */
@@ -54,12 +54,12 @@ class Game {
     const c = v3(0, 6, 24); p.p.copy(c); p.q.copy(Quat.look(v3(0, 0, -1))); p.lamp = true; let x = -6; for (const k of ['porter', 'gardener', 'head'] as const) { const e = w.spawn(k, v3((x += 4), 6, 8), 'warm'); w.fire('bolt', e.p, v3(0, 0, 1), false); } w.fire('hound', v3(1, 5, 14), v3(0, 0, -1), true); w.fire('flare', v3(2, 5, 14), v3(0, 0, -1), true);
     for (const e of w.enemies) e.step(DT); this.view.handle({ t: 'boom', p: v3(0, 6, 10), size: 2, kind: 'machine' }, false); for (const e of w.ev) this.view.handle(e, false);
     const draw = async (third: boolean, m: string) => { this.view.frame(1 / 60, 0, { ...o, third }); this.g.app.renderNextFrame = true; await step(0.98, m); };
-    await draw(false, 'Warming up the kitchen'); await draw(true, 'Warming up the kitchen'); w.enemies.length = 0; w.shots.length = 0;
-    for (const z of this.data.level.zones) { p.p.copy(z.probe); for (const d of [v3(0, 0, -1), v3(0, 0, 1)]) { p.q.copy(Quat.look(d)); await draw(false, 'Turning on the lights'); } }
+    await draw(false, 'Preparing the shaders'); await draw(true, 'Preparing the shaders'); w.enemies.length = 0; w.shots.length = 0;
+    for (const z of this.data.level.zones) { p.p.copy(z.probe); for (const d of [v3(0, 0, -1), v3(0, 0, 1)]) { p.q.copy(Quat.look(d)); await draw(false, 'Preparing the shaders'); } }
   }
 
   resize() { this.g.resize(); this.gov.goal(this.s.target); }
-  private info() { const d: any = this.g.device, c = this.g.canvas; return `${this.device()}, ${d.isWebGPU ? 'WebGPU' : 'WebGL 2'}, ${c.width} x ${c.height}, monitor in the browser about ${this.gov.refresh} Hz. Automatic quality holds ${this.gov.target} fps and never plans below 60. A change of the graphics interface needs a reload of the page.`; }
+  private info() { const d: any = this.g.device, c = this.g.canvas; return `${this.device()}, ${d.isWebGPU ? 'WebGPU' : 'WebGL 2'}, ${c.width} x ${c.height}, ${this.gov.refresh} Hz. Automatic quality aims for ${this.gov.target} fps. Reload the page after changing the graphics API.`; }
   private device() { const d: any = this.g.device, i = d.gpuAdapter?.info; return (i ? [i.vendor, i.architecture, i.description].filter(Boolean).join(' ') : d.unmaskedRenderer) || 'Unknown graphics card'; }
 
   private quality() { const q = this.s.quality; this.gov.enabled = q === 'auto'; this.gov.set(q === 'fast' ? 4 : q === 'full' ? 0 : this.gov.level); }
@@ -75,10 +75,10 @@ class Game {
     if (this.starting) return; this.starting = true; this.snd.start(); this.ctl.clear();
     if (this.s.fullscreen && !document.fullscreenElement) { this.ctl.hush(true); try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await (navigator as any).keyboard?.lock?.(['Escape']); } catch { this.ctl.hush(false); /* plays in the window then */ } }
     await this.ctl.lock(); this.menus.close(); $('hud').hidden = false; this.g.canvas.focus(); this.mode = 'play'; this.ctl.active = true; this.starting = false;
-    setTimeout(() => { if (this.mode === 'play' && !this.ctl.locked) this.hud.note('Click to take the controls'); }, 700);
+    setTimeout(() => { if (this.mode === 'play' && !this.ctl.locked) this.hud.note('Click to take control'); }, 700);
   }
   pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; this.menus.pause(); }
-  test() { this.snd.start(); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test flight'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await new Promise((r) => setTimeout(r, 400)); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
+  test() { this.snd.start(); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await new Promise((r) => setTimeout(r, 400)); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
 
   private action(a: Action) {
     const s = this.s, w = this.world, p = w?.player;

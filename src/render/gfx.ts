@@ -3,7 +3,7 @@ import * as pc from 'playcanvas';
 export type Api = 'webgpu' | 'webgl2';
 export interface GfxOptions { api?: Api | 'auto'; }
 
-/** Quality ladder. Graphics gives way to speed: the governor walks down this list, never the frame rate. */
+/** Settings the governor can lower to keep the frame rate up. */
 export interface Quality { scale: number; bloom: boolean; msaa: number; lights: number; particles: number }
 
 /**
@@ -39,7 +39,7 @@ export class Gfx {
     sc.lighting.cells = new pc.Vec3(16, 8, 16); sc.lighting.maxLightsPerCell = 24;
     sc.ambientLight = new pc.Color(0, 0, 0);
     sc.lightmapHDR = true;
-    // opaque front to back: hidden surfaces cost almost nothing
+    // front to back, so hidden surfaces are skipped by the depth test
     const world = sc.layers.getLayerById(pc.LAYERID_WORLD)!;
     world.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
     this.rig = new pc.Entity('rig'); this.cam = new pc.Entity('camera');

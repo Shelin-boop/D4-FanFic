@@ -1,6 +1,6 @@
 import type { Gfx, Quality } from './gfx';
 
-/** Steps from full picture to fastest picture. The frame rate is never what gives way. */
+/** Quality steps, best first. */
 export const LADDER: Quality[] = [
   { scale: 1, bloom: true, msaa: 4, lights: 24, particles: 1 },
   { scale: 0.9, bloom: true, msaa: 4, lights: 24, particles: 1 },
@@ -11,7 +11,7 @@ export const LADDER: Quality[] = [
   { scale: 0.45, bloom: false, msaa: 2, lights: 8, particles: 0.5 },
 ];
 
-/** Measures frames and holds the target frame rate by lowering the picture quality early enough. */
+/** Watches the frame times and lowers the quality when the target frame rate is not reached. */
 export class Governor {
   level = 0; enabled = true; refresh = 60; fps = 60; ms = 16.7; worst = 16.7; gpu = 0; cpu = 0; target = 60;
   private win: number[] = []; private all: number[] = []; private bad = 0; private good = 0; private wait = 8; private hold = 1.5; private failed = -1; private t = 0;

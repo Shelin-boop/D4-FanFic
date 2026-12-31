@@ -79,7 +79,7 @@ export function hound() {
   const k = new Kit();
   k.at(v3(), rx(-P / 2), () => { k.use('paint', WHITE).lathe([[0.1, -0.5], [0.12, 0.25]], 12); k.use('paint', ORANGE).lathe([[0.12, 0.25], [0.1, 0.42], [0.04, 0.55], [0.001, 0.58]], 12); k.use('metal', GUN).lathe([[0.05, -0.56], [0.1, -0.5]], 10); });
   for (let i = 0; i < 4; i++) k.at(v3(0, 0, 0.36), rz((i * P) / 2 + P / 4), () => k.use('paint', NAVY).push(v3(0.1, 0, 0), rx(P / 2)).plate([[0, -0.12], [0.17, -0.04], [0.17, 0.1], [0, 0.12]].map(([a, b]) => [a, b]) as [number, number][], 0.012).pop());
-  // two small ears, because it is a Hound
+  // ears
   k.use('paint', NAVY); for (const s of [-1, 1]) k.at(v3(s * 0.07, 0.1, -0.22), rz(-s * 0.5), () => k.plate([[-0.04, 0], [0.04, 0], [0, 0.13]], 0.015));
   return k;
 }
