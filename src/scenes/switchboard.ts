@@ -5,7 +5,8 @@ import type { Actor, Lamp, P3, Scene } from './types';
 /** Everything here is relative to the wall of the door log: its middle is the origin, +Z points into the room. */
 const SHIP: P3 = [0, -0.7, 10];
 const ship: Actor = { model: 'tern', way: [{ t: 0, p: SHIP, look: [0, 0, 0] }] };
-const glow: Lamp[] = [{ p: [-3, 0, 3], color: [1, 0.66, 0.3], power: 6, range: 14 }, { p: [3, 1, 3], color: [1, 0.66, 0.3], power: 6, range: 14 }];
+/** What the wall throws back onto the ship */
+const glow: Lamp[] = [{ p: [-3.5, 1.6, 7.4], color: [1, 0.7, 0.36], power: 3, range: 7 }];
 
 const BLUE: P3 = [0.12, 0.42, 0.55];
 export const scenes: Scene[] = [
@@ -16,15 +17,15 @@ export const scenes: Scene[] = [
   {
     id: 'switchboard.log', anchor: () => ({ p: v3(0, -10.7, -77.9), q: new Quat() }), music: 'log',
     shots: [
-      { dur: 11, fov: 50, fadeIn: 0.6, cam: [{ t: 0, p: [4.2, 1.5, 15], look: [-0.6, 0.6, 0] }, { t: 11, p: [2.9, 0.9, 13], look: [-0.4, 0.6, 0] }], actors: [ship], lamps: glow, lines: [[1.2, 'switchboard.log.1'], [6, 'switchboard.log.2']], sounds: [[0, 'flaps.run'], [5.4, 'flaps.stop']] },
+      { dur: 11, fov: 50, fadeIn: 0.6, cam: [{ t: 0, p: [5.6, 2.2, 18.5], look: [-0.8, 0.2, 0] }, { t: 11, p: [4, 1.4, 16.2], look: [-0.5, 0.3, 0] }], actors: [ship], lamps: glow, lines: [[1.2, 'switchboard.log.1'], [6, 'switchboard.log.2']], sounds: [[0, 'flaps.run'], [5.4, 'flaps.stop']] },
       // along one row: time, door, water
-      { dur: 12, fov: 34, cam: [{ t: 0, p: [-5.4, -1, 5], look: [-5.6, -1.2, 0] }, { t: 7, p: [4.6, -1, 4.6], look: [4.8, -1.2, 0] }, { t: 12, p: [5, -2.6, 4.4], look: [5.2, -2.8, 0] }], lamps: glow, lines: [[0.6, 'switchboard.log.3'], [6, 'switchboard.log.4']], sounds: [[7, 'flaps.one'], [8.6, 'flaps.one'], [10.2, 'flaps.one']] },
+      { dur: 12, fov: 34, cam: [{ t: 0, p: [-5.4, -1, 5], look: [-5.6, -1.2, 0] }, { t: 7, p: [4.6, -1, 4.6], look: [4.8, -1.2, 0] }, { t: 12, p: [5, -2.6, 4.4], look: [5.2, -2.8, 0] }], lines: [[0.6, 'switchboard.log.3'], [6, 'switchboard.log.4']], sounds: [[7, 'flaps.one'], [8.6, 'flaps.one'], [10.2, 'flaps.one']] },
       // up to the first row
-      { dur: 11, fov: 36, cam: [{ t: 0, p: [-3, -0.6, 7], look: [-2.6, 0.2, 0] }, { t: 4, p: [-3.6, 2.6, 5.6], look: [-3, 3.7, 0] }, { t: 11, p: [0.8, 3, 5.2], look: [0.8, 3.8, 0] }], lamps: glow, lines: [[0.4, 'switchboard.log.5'], [4.2, 'switchboard.log.6']], do: [[1.8, (w) => (w.script as unknown as { wall?(page: string): void }).wall?.('first')]], sounds: [[1.8, 'flaps.run'], [3.3, 'flaps.stop']] },
+      { dur: 11, fov: 36, cam: [{ t: 0, p: [-3, -0.6, 7], look: [-2.6, 0.2, 0] }, { t: 4, p: [-3.6, 2.6, 5.6], look: [-3, 3.7, 0] }, { t: 11, p: [0.8, 3, 5.2], look: [0.8, 3.8, 0] }], lines: [[0.4, 'switchboard.log.5'], [4.2, 'switchboard.log.6']], do: [[1.8, (w) => (w.script as unknown as { wall?(page: string): void }).wall?.('first')]], sounds: [[1.8, 'flaps.run'], [3.3, 'flaps.stop']] },
       // the window of the cockpit, amber light on it
       { dur: 11, fov: 30, cam: [{ t: 0, p: [1.9, 0.3, 5.6], look: [0, -0.45, 9.6] }, { t: 11, p: [1.3, 0.1, 6.1], look: [0, -0.4, 9.6] }], actors: [ship], lamps: [{ p: [-1.5, 0.8, 6.6], color: [1, 0.66, 0.3], power: 2.2, range: 7 }], lines: [[1.6, 'switchboard.log.7'], [6, 'switchboard.log.8']] },
       // small in front of the whole wall
-      { dur: 15, fov: 56, fadeOut: 0.4, cam: [{ t: 0, p: [0, 1.6, 16], look: [0, 0.2, 0] }, { t: 15, p: [0, 2.6, 18.5], look: [0, 0.1, 0] }], actors: [ship], lamps: glow, lines: [[1.4, 'switchboard.log.9'], [6.4, 'switchboard.log.10']], sounds: [[10.5, 'water.drip'], [12.4, 'water.drip'], [13.6, 'water.creak']] },
+      { dur: 15, fov: 56, fadeOut: 0.4, cam: [{ t: 0, p: [0, 2.2, 17.5], look: [0, 0, 0] }, { t: 15, p: [0, 4, 21], look: [0, 0.2, 0] }], actors: [ship], lamps: glow, lines: [[1.4, 'switchboard.log.9'], [6.4, 'switchboard.log.10']], sounds: [[10.5, 'water.drip'], [12.4, 'water.drip'], [13.6, 'water.creak']] },
     ],
   },
   {

@@ -42,7 +42,7 @@ export interface LevelDef {
   b: LevelBuilder;
   zones: ZoneDef[];
   /** direction of the sunlight. Without a sun: straight down, and no light of kind 'sun' in the builder */
-  sun: V3; sky: RGB;
+  sun: V3; sky: RGB; /** brightness of the blue haze at the horizon, 1 = as seen from the atrium */ haze?: number;
   /** height of a still water surface made of the material 'water' */ water?: number;
   paths: Record<string, Path>;
   start: { p: V3; q: Quat };

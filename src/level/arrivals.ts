@@ -1,13 +1,14 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { M } from './materials';
+import { isProp } from './props';
 import type { Chapter } from './chapter';
 import { ArrivalsScript } from './arrivals-script';
 import type { EmitterDef, LampDef, LevelDef, MirrorDef, PropDef, ThingDef } from './types';
 import { dock } from './arrivals-dock';
 import { SC, SR, beach, portalsS } from './arrivals-beach';
 import { H, HOOP, LOST, baggage, lift, pipes, staff } from './arrivals-hall';
-import { AR, Ay0, atrium, bar, portalsA } from './arrivals-atrium';
+import { AR, Ay0, GUEST, ROOM, atrium, bar, guestRoom, portalsA } from './arrivals-atrium';
 import { Room, SIGN_TEXT, TAU, Z, side } from './arrivals-kit';
 
 
@@ -33,7 +34,7 @@ export function buildArrivals(): LevelDef {
   /* ------------------------------------------------------------ atrium */
   b.zone = Z.atrium;
   zones[Z.atrium] = { name: 'Atrium', air: 'ice', echo: 'hall', dust: 0.011, probe: v3(12, 4, 12), exposure: 1, gain: 1, sun: { c: v3(0, 10, 0), h: v3(34, 25, 34) } };
-  atrium(room, leaves); bar(room);
+  atrium(room, leaves); bar(room); guestRoom(room);
 
   /* ------------------------------------------------------------ dock */
   b.zone = Z.dock;
@@ -108,6 +109,7 @@ export function buildArrivals(): LevelDef {
 
   // centre lines through the side rooms: nodes for the machines and light probes for the furniture
   const rooms = [1, 2, 4, 5, 7, 8, 10, 11].map((k) => { const { d } = side(k), y = Ay0 + 3.2; return new Path([add(scale(d, 27), v3(0, y, 0)), add(scale(d, k === 11 ? 43 : 36.5), v3(0, y, 0))], d, d, 2); });
+  { const d = side(ROOM).d; rooms.push(new Path([add(GUEST, add(scale(d, -4), v3(0, 2.3, 0))), add(GUEST, add(scale(d, 6), v3(0, 2.4, 0)))], d, d, 2)); }
   rooms.push(new Path([add(LOST, v3(0, 3.4, 4)), add(LOST, v3(0, 4.6, -13))], nZ, nZ, 2));
 
   // luggage tags hang in the air, off the direct way
@@ -116,7 +118,7 @@ export function buildArrivals(): LevelDef {
   const q0 = new Quat();
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', inside?: number) => ({ id, name, c, q: Quat.look(axis), hw, hh, mode, inside });
   return {
-    name: 'Arrivals', b, zones, sun, props, signs: SIGN_TEXT,
+    name: 'Arrivals', b, zones, sun, props: props.filter((p) => isProp(p.m)), signs: SIGN_TEXT,
     sky: [1.15, 1.35, 1.7], water: Ay0 + 0.45,
     paths: { dock: dockPath, chute, staff: staffPath, duct },
     start: { p: v3(0, -3, 66), q: q0 },
@@ -172,7 +174,7 @@ export function buildArrivals(): LevelDef {
     rooms: {
       atrium: { c: v3(0, 5, 0), r: 34 }, solarium: { c: v3(SC.x, 4, SC.z), r: 25 }, hall: { c: v3(0, -31, -276), r: 42 },
     },
-    registry: v3(0, -34, -296), workshop: { p: HOOP, q: Quat.look(nZ) }, tags,
+    registry: v3(-5.2, -31.9, -298), workshop: { p: HOOP, q: Quat.look(nZ) }, tags,
   };
 }
 

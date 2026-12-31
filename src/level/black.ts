@@ -1,7 +1,7 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Opt, Path, TunnelStyle, oct, tunnel } from './builder';
 import type { Chapter } from './chapter';
-import { M, SIGNS, addMat } from './materials';
+import { M, MATS, SIGNS, addMat } from './materials';
 import type { LampDef, LevelDef, PropDef, ThingDef } from './types';
 import { BlackScript, WATCH } from './black-script';
 
@@ -10,10 +10,13 @@ export const ZB = { hangar: 0, gallery: 1, pumps: 2, culvert: 3, mess: 4, lab: 5
 
 // paint of a public building from the sixties, sixty years later
 const S = {
-  paint: addMat('plaster', 'b7green', { tint: [0.34, 0.52, 0.42], gloss: 0.5 }),
-  cream: addMat('plaster', 'b7cream', { tint: [0.62, 0.62, 0.52] }),
-  iron: addMat('dark', 'b7iron', { tint: [1.5, 1.35, 1.2] }),
-  pump: addMat('dark', 'b7pump', { tint: [1.5, 3.4, 2.6], metal: 0.2 }),
+  con: addMat('concrete', 'b7con', { tint: [2.7, 2.75, 2.8], gloss: 0.42 }),
+  paint: addMat('concrete', 'b7green', { tint: [1.25, 2.5, 2.1], gloss: 0.55 }),
+  cream: addMat('concrete', 'b7cream', { tint: [4.3, 4.4, 3.7], gloss: 0.5 }),
+  iron: addMat('dark', 'b7iron', { tint: [2.3, 2.15, 1.95] }),
+  deck: addMat('grate', 'b7deck', { tint: [2.4, 2.4, 2.3] }),
+  beam: addMat('dark', 'b7beam', { tint: [2.7, 3, 3.1], metal: 0.25 }),
+  pump: addMat('dark', 'b7pump', { tint: [2.2, 5, 4], metal: 0.15 }),
   rust: addMat('concrete', 'b7rust', { tint: [1.5, 0.72, 0.42] }),
   tube: addMat('cool', 'b7tube', { emit: [3.4, 5.4, 5.9] }),
   sick: addMat('cool', 'b7sick', { emit: [5.2, 7.2, 4.6] }),
@@ -66,11 +69,28 @@ function build(): LevelDef {
   const pipe = (pts: V3[], r: number, mat: number, seg = 10, collide = true) => {
     for (let i = 0; i < pts.length - 1; i++) { b.cyl(pts[i], pts[i + 1], r, seg, mat, { dens: 1.6, collide }); const d = sub(pts[i + 1], pts[i]).norm(); if (i > 0) { const e = sub(pts[i], pts[i - 1]).norm(); disc(add(pts[i], scale(e, r * 0.9)), e, r * 1.12, seg); disc(add(pts[i], scale(d, -r * 0.9)), scale(d, -1), r * 1.12, seg); b.cyl(add(pts[i], scale(e, -r * 1.1)), add(pts[i], scale(e, r * 0.9)), r * 1.12, seg, S.iron, { dens: 1.2, collide }); b.cyl(add(pts[i], scale(d, -r * 0.9)), add(pts[i], scale(d, r * 1.1)), r * 1.12, seg, S.iron, { dens: 1.2, collide }); } }
   };
+  /** Soft light without a source in the picture: what comes in from everywhere else. */
+  const fill = (c: V3, u: V3, v: V3, n: V3, col: [number, number, number]) => b.lights.push({ kind: 'rect', c, u, v, n, col });
   const flange = (p: V3, d: V3, r: number) => b.cyl(add(p, scale(d, -0.14)), add(p, scale(d, 0.14)), r * 1.3, 12, S.iron, { dens: 1, collide: false });
   /** Emergency strip: a thin line of light. The hotel never got around to removing them. */
-  const strip = (a: V3, e: V3, n: V3, mat: number, h = 0.07) => { const u = sub(e, a).norm(), v = cross(n, u).norm(); b.quad(add(a, scale(v, -h)), add(e, scale(v, -h)), add(e, scale(v, h)), add(a, scale(v, h)), { mat, collide: false, occlude: false, dens: 1.2 }); };
+  const strip = (a: V3, e: V3, n: V3, mat: number, h = 0.1) => { const u = sub(e, a).norm(), v = cross(n, u).norm(); b.quad(add(a, scale(v, -h)), add(e, scale(v, -h)), add(e, scale(v, h)), add(a, scale(v, h)), { mat, collide: false, occlude: false, dens: 1.2 }); };
   /** Lines of light along the foot of a wall, with gaps where lamps have died. */
   const foot = (a: V3, e: V3, n: V3, mat: number, len = 4, gap = 3, dead = 0.25) => { const l = a.dist(e), u = sub(e, a).norm(); for (let t = 1; t + len < l; t += len + gap) if (rng.next() > dead) strip(add(a, scale(u, t)).addS(n, 0.12), add(a, scale(u, t + len)).addS(n, 0.12), n, mat); };
+  /** Wall lamp behind bars: a pool of light around it. mat null: dead. */
+  const bulk = (p: V3, n: V3, mat: number | null, k = 1) => {
+    b.push(p, Quat.look(scale(n, -1))); b.box(v3(0, 0, 0.12), v3(0.46 * k, 0.3 * k, 0.14), S.iron, { faces: 'xXyY', collide: false, dens: 1.5 });
+    b.quad(v3(-0.4 * k, -0.24 * k, 0.2), v3(0.4 * k, -0.24 * k, 0.2), v3(0.4 * k, 0.24 * k, 0.2), v3(-0.4 * k, 0.24 * k, 0.2), { mat: mat ?? M.rubber, collide: false, occlude: false, dens: 2 });
+    for (const x of [-0.2, 0, 0.2]) b.box(v3(x * k, 0, 0.29), v3(0.022, 0.3 * k, 0.022), S.iron, { faces: 'xXZ', collide: false, occlude: false, dens: 1 }); b.box(v3(0, 0, 0.29), v3(0.46 * k, 0.022, 0.022), S.iron, { faces: 'yYZ', collide: false, occlude: false, dens: 1 });
+    b.pop();
+  };
+  /** Yard lamp: an arm out of the wall, a tin hood, and a round pool of light on the wall below. */
+  const hood = (p: V3, n: V3, mat: number | null, k = 1) => {
+    b.push(p, Quat.look(scale(n, -1))); b.cyl(v3(0, 0.3, 0), v3(0, 0.42, 0.75 * k), 0.045, 6, S.iron, { collide: false, dens: 1.2 }); b.box(v3(0, 0.3, 0.04), v3(0.14, 0.2, 0.05), S.iron, { faces: 'xXyYZ', collide: false, dens: 1.2 });
+    b.push(v3(0, 0.3, 0.85 * k), Quat.axis(1, 0, 0, 0.32)); b.lathe(v3(), [[0.52 * k, -0.22], [0.44 * k, -0.06], [0.16 * k, 0.12], [0.03, 0.2]], 14, S.pump, { collide: false, occlude: false, dens: 1.6 }); b.lathe(v3(), [[0.03, 0.17], [0.14 * k, 0.1], [0.42 * k, -0.08], [0.52 * k, -0.22]].reverse().map(([a, c]) => [a, c] as [number, number]).reverse(), 14, S.cream, { collide: false, occlude: false, dens: 1.6 });
+    b.quad(v3(-0.22 * k, -0.1, -0.22 * k), v3(0.22 * k, -0.1, -0.22 * k), v3(0.22 * k, -0.1, 0.22 * k), v3(-0.22 * k, -0.1, 0.22 * k), { mat: mat ?? M.rubber, collide: false, occlude: false, dens: 2, light: false });
+    if (mat !== null) fill(b.w(v3(0, -0.12, 0)), b.q.rot(v3(0.24 * k, 0, 0)), b.q.rot(v3(0, 0, 0.24 * k)), b.q.rot(v3(0, -1, 0)), MATS[mat].emit!.map((c) => c * 3.6) as [number, number, number]);
+    b.pop(); b.pop();
+  };
   const crateBox = (x: number, y: number, z: number, s: number, yaw: number, mat = M.case) => b.box(v3(x, y + s, z), v3(s, s, s), mat, { faces: 'xXzZY', q: Quat.axis(0, 1, 0, yaw) });
   const cut = (p: Path, i0: number, i1: number): Path => Object.assign(Object.create(Path.prototype), { pts: p.pts.slice(i0, i1 + 1), tan: p.tan.slice(i0, i1 + 1), s: p.s.slice(i0, i1 + 1).map((s) => s - p.s[i0]), len: p.s[i1] - p.s[i0] });
 
@@ -82,19 +102,19 @@ function build(): LevelDef {
     const arch: [number, number][] = []; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI; arch.push([Math.cos(a) * W, T + Math.sin(a) * 9]); }
     wall(v3(W, F, z0), pZ, z1 - z0, 4, [], { mat: S.paint }); wall(v3(W, F + 4, z0), pZ, z1 - z0, T - F - 4, [], { mat: S.cream });
     wall(v3(-W, F, z1), nZ, z1 - z0, 4, [], { mat: S.paint }); wall(v3(-W, F + 4, z1), nZ, z1 - z0, T - F - 4, [], { mat: S.cream });
-    for (let i = 0; i < N; i++) b.quad(v3(arch[i][0], arch[i][1], z0), v3(arch[i][0], arch[i][1], z1), v3(arch[i + 1][0], arch[i + 1][1], z1), v3(arch[i + 1][0], arch[i + 1][1], z0), { mat: M.concrete });
+    for (let i = 0; i < N; i++) b.quad(v3(arch[i][0], arch[i][1], z0), v3(arch[i][0], arch[i][1], z1), v3(arch[i + 1][0], arch[i + 1][1], z1), v3(arch[i + 1][0], arch[i + 1][1], z0), { mat: S.con });
     // north wall with the way out, south wall with the sea gate
-    wall(v3(-W, F, z0), X, W * 2, T - F, [{ u: 28, v: 5.5, hw: 4.5, hh: 4.5, c: 1.2 }], { mat: M.concrete });
-    wall(v3(W, F, z1), nX, W * 2, T - F, [], { mat: M.concrete });
-    b.poly(v3(0, 0, z0), X, Y, arch, { mat: M.concrete }); b.poly(v3(0, 0, z1), nX, Y, arch, { mat: M.concrete });
+    wall(v3(-W, F, z0), X, W * 2, T - F, [{ u: 28, v: 5.5, hw: 4.5, hh: 4.5, c: 1.2 }], { mat: S.con });
+    wall(v3(W, F, z1), nX, W * 2, T - F, [], { mat: S.con });
+    b.poly(v3(0, 0, z0), X, Y, arch, { mat: S.con }); b.poly(v3(0, 0, z1), nX, Y, arch, { mat: S.con });
     b.frame(v3(8, -4.5, z0), pZ, 4.5, 4.5, 1.2, 0.6, 0.4, M.hazard);
     // floor: concrete, and a launch basin in front of the sea gate
     const E = 8, D = -14;
-    b.wall(v3(-W, F, E), X, nZ, W * 2, E - z0, null, { mat: M.concrete }); b.wall(v3(-W, D, z1), X, nZ, W * 2, z1 - E, null, { mat: S.rust });
-    b.wall(v3(-W, D, E), X, Y, W * 2, F - D, null, { mat: M.concrete }); b.wall(v3(W, D, E), pZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(-W, D, z1), nZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(W, D, z1), nX, Y, W * 2, F - D, null, { mat: S.rust });
+    b.wall(v3(-W, F, E), X, nZ, W * 2, E - z0, null, { mat: S.con }); b.wall(v3(-W, D, z1), X, nZ, W * 2, z1 - E, null, { mat: S.rust });
+    b.wall(v3(-W, D, E), X, Y, W * 2, F - D, null, { mat: S.con }); b.wall(v3(W, D, E), pZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(-W, D, z1), nZ, Y, z1 - E, F - D, null, { mat: S.rust }); b.wall(v3(W, D, z1), nX, Y, W * 2, F - D, null, { mat: S.rust });
     b.box(v3(0, F + 0.12, E + 0.25), v3(W, 0.12, 0.3), M.hazard, { faces: 'zZY' });
     // a slipway out of the water, where Juno wakes up
-    b.quad(v3(-14, D, 22), v3(-4, D, 22), v3(-4, F + 0.02, 8), v3(-14, F + 0.02, 8), { mat: M.grate });
+    b.quad(v3(-14, D, 22), v3(-4, D, 22), v3(-4, F + 0.02, 8), v3(-14, F + 0.02, 8), { mat: S.deck });
     b.poly(v3(-14, 0, 0), pZ, Y, [[22, D], [8, D], [8, F]].map(([p, q]) => [p, q] as [number, number]).reverse(), { mat: S.rust }); b.poly(v3(-4, 0, 0), nZ, Y, [[-22, D], [-8, D], [-8, F]], { mat: S.rust });
     // sea gate: a round steel plate with spokes, water finds its way in
     b.push(v3(0, -3.5, z1), Quat.look(pZ));
@@ -105,9 +125,11 @@ function build(): LevelDef {
     b.pop();
     // ribs of the vault
     for (let z = z0 + 5; z < z1 - 2; z += 8.4) {
-      for (let i = 0; i < N; i++) { const p = arch[i], q = arch[i + 1], m = v3((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z), l = Math.hypot(q[0] - p[0], q[1] - p[1]) / 2; b.box(m, v3(l + 0.1, 0.55, 0.5), M.concrete, { faces: 'yYzZ', q: Quat.axis(0, 0, 1, Math.atan2(q[1] - p[1], q[0] - p[0])), dens: 2 }); }
-      for (const s of [-1, 1]) b.box(v3(s * (W - 0.35), (F + T) / 2, z), v3(0.45, (T - F) / 2, 0.5), M.concrete, { faces: 'xXzZ', dens: 2 });
+      for (let i = 0; i < N; i++) { const p = arch[i], q = arch[i + 1], m = v3((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z), l = Math.hypot(q[0] - p[0], q[1] - p[1]) / 2; b.box(m, v3(l + 0.1, 0.55, 0.5), S.con, { faces: 'yYzZ', q: Quat.axis(0, 0, 1, Math.atan2(q[1] - p[1], q[0] - p[0])), dens: 2 }); }
+      for (const s of [-1, 1]) b.box(v3(s * (W - 0.35), (F + T) / 2, z), v3(0.45, (T - F) / 2, 0.5), S.con, { faces: 'xXzZ', dens: 2 });
     }
+    for (const [s, z, m] of [[-1, -16.8, S.tube], [-1, -8.4, null], [-1, 0, S.tube], [-1, 14, S.sick], [1, -8.4, S.tube], [1, 0, null], [1, 8.6, S.tube], [1, 17, S.sick]] as const) hood(v3(s * W, -1.9, z), v3(-s, 0, 0), m, 1.2);
+    hood(v3(-3, 2.8, z0), pZ, S.tube, 1.2); hood(v3(-14, 2.4, z0), pZ, null, 1.2); hood(v3(15.5, -1.8, z0), pZ, S.tube, 1.1);
     // crane rail with trolley and hook over the ship
     for (const s of [-1, 1]) b.box(v3(s * 13, 5.2, 0), v3(0.25, 0.4, 25.9), S.iron, { faces: 'xXyY', dens: 1 });
     b.box(v3(0, 5.8, -13), v3(13.4, 0.45, 0.6), M.hazard, { faces: 'xXyYzZ', dens: 1.5 }); b.box(v3(6, 5, -13), v3(1.1, 0.5, 1), S.iron, {}); b.cyl(v3(6, 0.4, -13), v3(6, 4.6, -13), 0.05, 5, M.rubber, { collide: false, dens: 0.6 }); b.box(v3(6, 0.1, -13), v3(0.25, 0.4, 0.25), M.hazard, {});
@@ -123,6 +145,8 @@ function build(): LevelDef {
     b.sign(v3(8, 1.9, z0 + 0.35), pZ, 5, 0.7, sg(2), S.iron); b.sign(v3(-8, -1.5, z0 + 0.35), pZ, 12, 1.1, sg(3), S.iron); b.sign(v3(-8, 0.4, z0 + 0.35), pZ, 10, 0.8, sg(0), S.iron); b.sign(v3(-W + 0.35, -3.4, -14), X, 8, 0.7, sg(10), S.iron);
     foot(v3(W, F + 0.5, z0), v3(W, F + 0.5, E), nX, S.tube, 3, 3.5); foot(v3(-W, F + 0.5, E), v3(-W, F + 0.5, z0), X, S.tube, 3, 3.5); foot(v3(-W, D + 0.6, z1), v3(-W, D + 0.6, E), X, S.sick, 3, 4, 0); foot(v3(W, D + 0.6, E), v3(W, D + 0.6, z1), nX, S.sick, 3, 4, 0); foot(v3(-13, T - 0.6, z0), v3(3, T - 0.6, z0), pZ, S.tube, 3, 5, 0);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, e = a + 0.3; strip(v3(Math.cos(a) * 7.9, -3.5 + Math.sin(a) * 7.9, z1 - 0.15), v3(Math.cos(e) * 7.9, -3.5 + Math.sin(e) * 7.9, z1 - 0.15), nZ, S.core, 0.1); }
+    // the sea behind the gate, cold daylight that is none, and something from the ceiling
+    fill(v3(0, -2, z1 - 1.6), v3(10, 0, 0), v3(0, 7, 0), nZ, [0.088, 0.374, 0.572]); fill(v3(0, 8, -8), v3(9, 0, 0), v3(0, 0, 14), v3(0, -1, 0), [0.088, 0.1496, 0.1804]);
     // workbench with the workshop, shelves, drums
     b.box(v3(16.8, F + 1, -15), v3(1.2, 0.08, 4), M.wood, {}); for (const z of [-18.5, -11.5]) b.box(v3(16.8, F + 0.46, z), v3(1.1, 0.46, 0.1), S.iron, {});
     b.box(v3(19.4, F + 3.2, -15), v3(0.12, 1.4, 4), S.iron, { faces: 'xyYzZ' }); tube(v3(18.2, F + 4.9, -15), pZ, 1.4, S.sick);
@@ -135,17 +159,17 @@ function build(): LevelDef {
     hums.push({ what: 'pump', p: v3(8, -8, -30) }, { what: 'drip', p: v3(-6, F, 10) });
     things.push({ id: 'darter', p: AT.ship.clone(), q: Quat.axis(0, 1, 0, 0.35), shape: { r: 1.6 }, model: 'darter', solid: false, glow: 0.2 }, { id: 'sheet', p: AT.ship.clone(), q: Quat.axis(0, 1, 0, 0.35), shape: { r: 2 }, model: 'sheet', solid: false });
     // what the crew left behind
-    prop('typewriter', 16.6, F + 1.08, -13, 1.4); prop('cup', 16.5, F + 1.08, -16.4, 0.4); prop('bottle2', 17.4, F + 1.08, -16.8); prop('radio' in {} ? 'radio' : 'stereo', 17.3, F + 1.08, -14.4, 1.7); prop('paper', 16.3, F + 1.08, -15.2, 0.3); prop('paper', 16.7, F + 1.08, -15.5, 1.1);
+    prop('typewriter', 16.6, F + 1.08, -13, 1.4); prop('cup', 16.5, F + 1.08, -16.4, 0.4); prop('bottle2', 17.4, F + 1.08, -16.8); prop('stereo', 17.3, F + 1.08, -14.4, 1.7); prop('paper', 16.3, F + 1.08, -15.2, 0.3); prop('paper', 16.7, F + 1.08, -15.5, 1.1);
     prop('stool', 15, F, -14.2, 0.2); prop('extinguisher', 13.2, F, -25.4); prop('bucket', -6, F, 2.2); prop('bucket', 3.2, F, -3.1); prop('helmet', -16.9, F + 3.4, -20.1, 0.5); prop('hatstand', 11.6, F, -24.8);
   }
 
   /* ------------------------------------------------------------ 1 gallery, with a window into the pump room */
   b.zone = ZB.gallery;
-  zones[ZB.gallery] = { name: 'Gallery', air: 'station', echo: 'tube', dust: 0.022, probe: v3(-6, -4.5, -39), exposure: 1.7, gain: 2 };
-  const corridor: TunnelStyle = { hw: 4.5, hh: 4.5, c: 1.2, floor: M.grate, low: S.paint, side: S.cream, high: S.cream, ceil: M.concrete };
+  zones[ZB.gallery] = { name: 'Gallery', air: 'station', echo: 'tube', dust: 0.022, probe: v3(-6, -4.5, -39), exposure: 1.7, gain: 3 };
+  const corridor: TunnelStyle = { hw: 4.5, hh: 4.5, c: 1.2, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con };
   const entry = new Path([v3(8, -4.5, -26), v3(8, -4.5, -34)], nZ, nZ, 2);
   tunnel(b, entry, corridor);
-  room(-30, 14, -9, 0, -44, -34, { wall: S.cream, floor: M.grate, ceil: M.concrete }, { s: [{ u: 6, v: 4.5, hw: 4.5, hh: 4.5, c: 1.2 }], n: [{ u: 6, v: 4.5, hw: 4, hh: 4, c: 1.2 }, { u: 26, v: 4.6, hw: 8, hh: 2.6, c: 0.4 }] });
+  room(-30, 14, -9, 0, -44, -34, { wall: S.cream, floor: S.deck, ceil: S.con }, { s: [{ u: 6, v: 4.5, hw: 4.5, hh: 4.5, c: 1.2 }], n: [{ u: 6, v: 4.5, hw: 4, hh: 4, c: 1.2 }, { u: 26, v: 4.6, hw: 8, hh: 2.6, c: 0.4 }] });
   tunnel(b, new Path([v3(-24, -4.5, -44), v3(-24, -4.5, -46)], nZ, nZ, 2), { ...corridor, hw: 4, hh: 4, floor: M.hazard, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   tunnel(b, new Path([v3(-4, -4.4, -44), v3(-4, -4.4, -46)], nZ, nZ, 2), { ...corridor, hw: 8, hh: 2.6, c: 0.4, floor: S.iron, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   b.quad(v3(-12, -7, -45), v3(4, -7, -45), v3(4, -1.8, -45), v3(-12, -1.8, -45), { mat: M.glass, occlude: false }); b.quad(v3(4, -7, -45.05), v3(-12, -7, -45.05), v3(-12, -1.8, -45.05), v3(4, -1.8, -45.05), { mat: M.glass, occlude: false });
@@ -158,17 +182,20 @@ function build(): LevelDef {
   for (const [x, z, s, r] of [[12, -42.6, 0.8, 0.2], [12.4, -35.6, 0.6, 0.6], [-28.6, -35.6, 0.9, 0.3]] as const) crateBox(x, -9, z, s, r);
   emitters.push({ kind: 'drip', p: v3(-2, -0.2, -40) }, { kind: 'drip', p: v3(-20, -0.2, -37) });
 
+  hood(v3(-7, -3.6, -34), nZ, S.sick, 0.8); hood(v3(-17, -3.6, -34), nZ, null, 0.8); hood(v3(-27, -3.6, -34), nZ, S.sick, 0.8); bulk(v3(14, -4.4, -39), nX, S.tube, 0.7); bulk(v3(-30, -5.6, -39), X, S.tube, 0.6);
+  fill(v3(-8, -0.6, -39), v3(20, 0, 0), v3(0, 0, 3.6), v3(0, -1, 0), [0.018, 0.0236, 0.0176]);
+
   /* ------------------------------------------------------------ 2 pump room */
   b.zone = ZB.pumps;
-  zones[ZB.pumps] = { name: 'Pump room', air: 'station', echo: 'hall', dust: 0.026, probe: v3(-4, -10, -76), exposure: 1.7, gain: 2.2 };
+  zones[ZB.pumps] = { name: 'Pump room', air: 'station', echo: 'hall', dust: 0.026, probe: v3(-4, -10, -76), exposure: 1.7, gain: 3 };
   const P = { x0: -34, x1: 30, y0: -24, y1: 4, z0: -106, z1: -46 }, pumps: [number, number][] = [[-17, -63], [9, -63], [-17, -87], [9, -87]];
   {
-    room(P.x0, P.x1, P.y0, P.y1, P.z0, P.z1, { wall: M.concrete, floor: M.concrete, ceil: M.concrete }, {
+    room(P.x0, P.x1, P.y0, P.y1, P.z0, P.z1, { wall: S.con, floor: S.con, ceil: S.con }, {
       s: [{ u: P.x1 + 24, v: 19.5, hw: 4, hh: 4, c: 1.2 }, { u: P.x1 + 4, v: 19.6, hw: 8, hh: 2.6, c: 0.4 }], n: [{ u: 16 - P.x0, v: 8, hw: 4.5, hh: 4.5, c: 1.2 }], w: [{ u: P.z1 + 62, v: 3.4, hw: 3, hh: 3, c: 0.8 }] });
     // painted band and coping on the walls
     for (const [c, h] of [[v3(P.x0 + 0.1, -22, -84), v3(0.1, 2, 18)], [v3(P.x1 - 0.1, -22, -76), v3(0.1, 2, 29.9)], [v3(-11, -22, P.z0 + 0.1), v3(22, 2, 0.1)]] as const) b.box(c, h, S.paint, { faces: 'xXzZY', dens: 1.6 });
     for (const [px, pz] of pumps) {
-      b.lathe(v3(px, P.y0, pz), [[6.2, 0], [6.2, 1], [5.4, 1.4], [5.4, 9], [5.8, 9.2], [5.8, 10], [5.4, 10.2], [5, 13.4], [3.4, 15.6], [1.6, 16.4], [1.6, 28]], 28, [M.concrete, M.concrete, S.pump, S.iron, S.iron, S.iron, S.pump, S.pump, S.pump, S.rust], { dens: 2.4 });
+      b.lathe(v3(px, P.y0, pz), [[6.2, 0], [6.2, 1], [5.4, 1.4], [5.4, 9], [5.8, 9.2], [5.8, 10], [5.4, 10.2], [5, 13.4], [3.4, 15.6], [1.6, 16.4], [1.6, 28]], 28, [S.con, S.con, S.pump, S.iron, S.iron, S.iron, S.pump, S.pump, S.pump, S.rust], { dens: 2.4 });
       for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; b.box(v3(px + Math.sin(a) * 5.75, P.y0 + 9.6, pz + Math.cos(a) * 5.75), v3(0.16, 0.6, 0.16), S.iron, { faces: 'xXzZY', collide: false, dens: 1 }); }
       const s = px < 0 ? -1 : 1, z = pz; pipe([v3(px + s * 5, -19, z), v3(px + s * 9.5, -19, z), v3(px + s * 9.5, -8, z), v3(px < 0 ? P.x0 + 0.1 : P.x1 - 0.1, -8, z)], 0.9, S.pump, 12); flange(v3(px + s * 7, -19, z), X, 0.9); flange(v3(px + s * 9.5, -14, z), Y, 0.9);
       b.box(v3(px, P.y0 + 4, pz + 5.5), v3(1.1, 0.8, 0.3), S.iron, { faces: 'xXyYZ', dens: 2 }); b.quad(v3(px - 0.7, P.y0 + 3.8, pz + 5.82), v3(px - 0.4, P.y0 + 3.8, pz + 5.82), v3(px - 0.4, P.y0 + 4.1, pz + 5.82), v3(px - 0.7, P.y0 + 4.1, pz + 5.82), { mat: rng.next() < 0.5 ? S.red : S.sick, collide: false });
@@ -178,19 +205,22 @@ function build(): LevelDef {
     foot(v3(P.x1, -5.5, P.z0), v3(P.x1, -5.5, P.z1), nX, S.tube, 3, 9, 0.2); foot(v3(P.x0, -5.5, P.z1), v3(P.x0, -5.5, P.z0), X, S.tube, 3, 9, 0.2); foot(v3(P.x1, 3, P.z1), v3(P.x0, 3, P.z1), nZ, S.tube, 3, 9, 0.2); foot(v3(P.x0, 3, P.z0), v3(P.x1, 3, P.z0), pZ, S.tube, 3, 9, 0.2);
     // catwalks between the pumps: cover from above and below
     const walk = (x0: number, x1: number, z0: number, z1: number, y: number) => {
-      const c = v3((x0 + x1) / 2, y, (z0 + z1) / 2), h = v3((x1 - x0) / 2, 0.15, (z1 - z0) / 2); b.box(c, h, M.grate, { dens: 2 });
+      const c = v3((x0 + x1) / 2, y, (z0 + z1) / 2), h = v3((x1 - x0) / 2, 0.15, (z1 - z0) / 2); b.box(c, h, S.deck, { dens: 2 });
       const long = h.x > h.z; for (const s of [-1, 1]) { const o = long ? v3(0, 1.1, s * (h.z - 0.05)) : v3(s * (h.x - 0.05), 1.1, 0), e = long ? v3(h.x, 0.05, 0.05) : v3(0.05, 0.05, h.z); b.box(add(c, o), e, M.hazard, { dens: 1, collide: false }); b.box(add(c, add(o, v3(0, -0.5, 0))), scale(e, 1).clone(), S.iron, { dens: 1, collide: false }); const n = Math.round((long ? h.x : h.z) / 2); for (let i = 0; i <= n; i++) { const t = (i / n) * 2 - 1; b.box(add(c, add(o, long ? v3(t * h.x, -0.5, 0) : v3(0, -0.5, t * h.z))), v3(0.05, 0.55, 0.05), S.iron, { faces: 'xXzZ', collide: false, dens: 1 }); } }
     };
     walk(-7, -1, -105.9, -46.1, -7.2); walk(-1, 24, -77.5, -72.5, -7.2); walk(-33.9, -7, -77.5, -72.5, -7.2);
     for (const z of [-54, -75, -98]) for (const x of [-6.6, -1.4]) b.cyl(v3(x, P.y0, z), v3(x, -7.3, z), 0.3, 8, S.iron, { dens: 1.2 });
+    fill(v3(-2, 1.6, -76), v3(30, 0, 0), v3(0, 0, 28), v3(0, -1, 0), [0.0983, 0.1685, 0.1357]); fill(v3(P.x1 - 0.6, -13, -76), v3(0, 0, 26), v3(0, 8, 0), nX, [0.0936, 0.1989, 0.1989]); fill(v3(P.x0 + 0.6, -13, -80), v3(0, 0, 22), v3(0, 8, 0), X, [0.1989, 0.1217, 0.0562]);
+    for (const [x, y, z, n, m] of [[P.x1, -15, -52, nX, S.sick], [P.x1, -15, -75, nX, S.sick], [P.x1, -15, -97, nX, null], [P.x0, -15, -72, X, S.sick], [P.x0, -15, -99, X, S.sick], [-20, -15, P.z0, pZ, S.sick], [5, -15, P.z0, pZ, S.sick], [26, -15, P.z0, pZ, S.tube], [12, -15, P.z1, nZ, S.sick], [-28, -17, P.z1, nZ, null], [-14, -17, P.z1, nZ, S.sick], [P.x1, -3, -62, nX, S.tube], [P.x0, -3, -86, X, S.tube]] as const) hood(v3(x, y + 1, z), n, m, 1.5);
+    for (const [px, pz] of pumps) for (const a of [0.8, 3.9]) { const d = v3(Math.sin(a), 0, Math.cos(a)); bulk(add(v3(px, P.y0 + 11.2, pz), scale(d, 5.25)), v3(d.x, 0.35, d.z).norm(), a < 1 ? S.sick : null, 0.6); }
     // big mains under the ceiling
     pipe([v3(P.x0 + 0.1, -1, -52), v3(P.x1 - 0.1, -1, -52)], 1.5, S.rust, 14); pipe([v3(P.x0 + 0.1, -1, -99), v3(P.x1 - 0.1, -1, -99)], 1.5, S.rust, 14); for (const x of [-24, -10, 6, 20]) for (const z of [-52, -99]) flange(v3(x, -1, z), X, 1.5);
-    for (let z = -100; z < -48; z += 8.7) b.box(v3(-2, 3.4, z), v3(31.9, 0.6, 0.4), M.concrete, { faces: 'yzZ', dens: 1.5 });
+    for (let z = -100; z < -48; z += 8.7) b.box(v3(-2, 3.4, z), v3(31.9, 0.6, 0.4), S.con, { faces: 'yzZ', dens: 1.5 });
     // settling tanks and crates on the floor, with room to hide behind
     for (const [x, z, h, d] of [[23, -57, 3.2, 5], [-29, -78, 2.6, 4], [23, -78, 3, 3.5], [-4, -100, 2, 2.4]] as const) { b.box(v3(x, P.y0 + h, z), v3(4, h, d), S.pump, { faces: 'xXzZY', dens: 2, top: S.iron }); b.box(v3(x, P.y0 + h * 2 + 0.1, z), v3(4.15, 0.12, d + 0.15), S.iron, { dens: 1.5 }); }
     for (const [x, z, s, r] of [[-31, -50, 1.2, 0.1], [-28.4, -49, 0.9, 0.5], [27, -103, 1.2, 0], [27, -100, 0.9, 0.4], [0, -50, 1, 0.6]] as const) crateBox(x, P.y0, z, s, r);
     b.frame(v3(16, -16, P.z0), pZ, 4.5, 4.5, 1.2, 0.7, 0.5, M.hazard); b.frame(v3(-24, -4.5, P.z1), nZ, 4, 4, 1.2, 0.5, 0.4, M.hazard); b.frame(v3(-4, -4.4, P.z1), nZ, 8, 2.6, 0.4, 0.35, 0.3, S.iron); b.frame(v3(P.x0, -20.6, -62), X, 3, 3, 0.8, 0.4, 0.3, S.rust);
-    b.box(v3(-24, -8.8, P.z1 - 3), v3(4.4, 0.15, 3), M.grate, {});
+    b.box(v3(-24, -8.8, P.z1 - 3), v3(4.4, 0.15, 3), S.deck, {});
     b.sign(v3(16, -9.6, P.z0 + 0.4), pZ, 7, 0.9, sg(6), S.iron); tube(v3(16, -8.6, P.z0 + 0.6), X, 1.4, S.tube); b.box(v3(-4, 1, P.z0 + 0.3), v3(0.5, 0.25, 0.25), S.red, { faces: 'xXyYZ' }); b.box(v3(P.x1 - 0.3, -3, -76), v3(0.25, 0.25, 0.5), S.red, { faces: 'xyYzZ' });
     tube(v3(-26, 2.7, -60), X, 1.6, S.tube); tube(v3(20, 2.7, -92), X, 1.6, S.tube); tube(v3(-4, 2.7, -76), X, 1.6, null);
     // old ceiling lamps, each with a switch on a wall somewhere else
@@ -209,33 +239,35 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ 3 culvert, the second way */
   b.zone = ZB.culvert;
   const culvert = new Path([v3(P.x0, -20.6, -62), v3(-41, -21.5, -64), v3(-47, -24.5, -78), v3(-46, -26, -98), v3(-40, -23, -114), v3(-30, -20, -122)], nX, X, 2.1);
-  zones[ZB.culvert] = { name: 'Culvert', air: 'duct', echo: 'tube', dust: 0.024, probe: culvert.at(culvert.len * 0.5).p, exposure: 2, gain: 3 };
-  tunnel(b, culvert, { hw: 3, hh: 3, c: 0.8, floor: S.rust, low: S.rust, side: M.concrete, high: M.concrete, ceil: M.concrete, strip: { mat: S.red, every: 14, on: 1, phase: 5 }, rib: { mat: S.iron, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: -2.4, b: 1.7, r: 0.22, mat: S.pump }, { a: 2.5, b: 1.2, r: 0.16, mat: S.rust }] });
+  zones[ZB.culvert] = { name: 'Culvert', air: 'duct', echo: 'tube', dust: 0.024, probe: culvert.at(culvert.len * 0.5).p, exposure: 2, gain: 2.5 };
+  tunnel(b, culvert, { hw: 3, hh: 3, c: 0.8, floor: S.rust, low: S.rust, side: S.con, high: S.con, ceil: S.con, strip: { mat: S.red, every: 15, on: 1, phase: 3 }, rib: { mat: S.iron, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: -2.4, b: 1.7, r: 0.22, mat: S.pump }, { a: 2.5, b: 1.2, r: 0.16, mat: S.rust }] });
+
+  for (let i = 0; i < 5; i++) { const a = culvert.at(10 + i * 15), n = cross(a.t, Y).norm().mul(i % 2 ? 1 : -1); bulk(a.p.clone().addS(n, -2.95).addS(Y, 0.6), n, S.tube, 0.45); fill(a.p.clone().addS(n, -2.6).addS(Y, 0.6), Y.clone().mul(0.25), a.t.clone().mul(0.25), n, [9, 14, 15]); }
 
   /* ------------------------------------------------------------ 4 canteen, the side room */
   b.zone = ZB.mess;
-  zones[ZB.mess] = { name: 'Canteen', air: 'station', echo: 'room', dust: 0.02, probe: v3(-19, -18, -122), exposure: 1.5, gain: 1.6 };
+  zones[ZB.mess] = { name: 'Canteen', air: 'station', echo: 'room', dust: 0.02, probe: v3(-19, -18, -122), exposure: 1.5, gain: 2.4 };
   {
     const F = -24.2, T = -15, x0 = -30, x1 = -8, z0 = -131, z1 = -113;
-    const low = 0; void low;
-    room(x0, x1, F, T, z0, z1, { wall: S.cream, floor: M.checker, ceil: M.concrete }, { w: [{ u: z1 + 122, v: -20 - F, hw: 3, hh: 3, c: 0.8 }], n: [{ u: 14, v: -20 - F, hw: 3.4, hh: 3.4, c: 1 }] });
+    room(x0, x1, F, T, z0, z1, { wall: S.cream, floor: M.checker, ceil: S.con }, { w: [{ u: z1 + 122, v: -20 - F, hw: 3, hh: 3, c: 0.8 }], n: [{ u: 14, v: -20 - F, hw: 3.4, hh: 3.4, c: 1 }] });
     b.frame(v3(x0, -20, -122), X, 3, 3, 0.8, 0.35, 0.3, S.iron); b.frame(v3(-16, -20, z0), pZ, 3.4, 3.4, 1, 0.4, 0.3, S.iron);
     // one table laid for nine
     b.box(v3(-14, F + 0.95, -121), v3(1.2, 0.07, 5), M.wood, { dens: 5 }); for (const z of [-125.4, -121, -116.6]) b.box(v3(-14, F + 0.44, z), v3(0.9, 0.44, 0.08), S.iron, { faces: 'xXzZ' });
-    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const z = -124.6 + i * 2.4; prop('sidechair', -14 + s * 2, F, z, s > 0 ? Math.PI / 2 : -Math.PI / 2); prop('plate' in {} ? 'plate' : 'coupe', -14 + s * 0.75, F + 1.02, z - 0.3); prop('cloche', -14 + s * 0.7, F + 1.02, z + 0.15); }
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const z = -124.6 + i * 2.4; prop('sidechair', -14 + s * 2, F, z, s > 0 ? Math.PI / 2 : -Math.PI / 2); prop('coupe', -14 + s * 0.75, F + 1.02, z - 0.3); prop('cloche', -14 + s * 0.7, F + 1.02, z + 0.15); }
     prop('sidechair', -14, F, -114.8, 0); prop('bottle1', -14, F + 1.02, -120.2); prop('bottle3', -13.8, F + 1.02, -122.6); prop('tablelamp', -14, F + 1.02, -118.6); prop('cake', -14, F + 1.02, -121.4);
     for (const z of [-128.6, -116.2]) prop('counter', -28.8, F, z, Math.PI / 2, { fixed: true }); prop('espresso', -28.9, F + 1.12, -128.6, Math.PI / 2); prop('vending', -10, F, -130.2, 0); prop('cabinet', -24, F, -113.5, Math.PI); prop('shelfB', -22, F, -113.4, Math.PI); prop('gramophone', -27.4, F, -114.4, 2.4); prop('clock', -19, F + 7, -113.2, Math.PI, { fixed: true }); prop('poster3', -8.1, F + 4.5, -118, -Math.PI / 2, { fixed: true }); prop('poster1', -8.1, F + 4.5, -126, -Math.PI / 2, { fixed: true }); prop('duck', -28.8, F + 1.12, -116.4, 1);
     b.sign(v3(-23, -17, z1 - 0.35), nZ, 8, 0.75, sg(3), S.iron); b.sign(v3(-16, -15.75, z0 + 0.3), pZ, 5, 0.55, sg(7), S.iron);
     tube(v3(-14, T - 0.3, -121), pZ, 1.4, S.bulb); tube(v3(-24, T - 0.3, -121), pZ, 1.4, null);
+    fill(v3(-19, T - 0.4, -122), v3(9, 0, 0), v3(0, 0, 7), v3(0, -1, 0), [0.017, 0.013, 0.0085]);
     lamps.push({ id: 'table', p: v3(-14, F + 2.6, -118.8), color: [1, 0.75, 0.45], power: 2.5, range: 9, flicker: 0.1 });
     hums.push({ what: 'clock', p: v3(-19, F + 7, -113.2) });
   }
   const back = new Path([v3(-16, -20, -131), v3(-13.4, -18.6, -141.6), v3(-4, -16, -146)], nZ, X, 2);
-  tunnel(b, back, { hw: 3.4, hh: 3.4, c: 1, floor: M.grate, low: S.paint, side: S.cream, high: S.cream, ceil: M.concrete, strip: { mat: S.tube, every: 6, on: 1, phase: 3 } });
+  tunnel(b, back, { hw: 3.4, hh: 3.4, c: 1, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con, strip: { mat: S.tube, every: 6, on: 1, phase: 3 } });
 
   /* ------------------------------------------------------------ 5 laboratory */
   b.zone = ZB.lab;
-  zones[ZB.lab] = { name: 'Laboratory', air: 'station', echo: 'dome', dust: 0.016, probe: v3(24, -14, -138), exposure: 1.35, gain: 1.5 };
+  zones[ZB.lab] = { name: 'Laboratory', air: 'station', echo: 'dome', dust: 0.016, probe: v3(24, -14, -138), exposure: 1.35, gain: 1.1 };
   const L = AT.lab, LR = 20, LS = 2 * LR * Math.tan(Math.PI / 12), Ly = -26;
   tunnel(b, new Path([v3(16, -16, P.z0), v3(16, -16, L.z + LR)], nZ, nZ, 2), { ...corridor, strip: { mat: S.tube, every: 5, on: 1, phase: 2 }, rib: { mat: S.iron, every: 3, depth: 0.3, width: 0.5 } });
   {
@@ -257,11 +289,11 @@ function build(): LevelDef {
         b.box(v3(0, 5.6, 1.4), v3(4.9, 0.2, 1.4), S.iron, { dens: 1.5 }); b.box(v3(0, -10, 1.1), v3(5, 0.4, 1.1), S.paint, { faces: 'xXYZ', dens: 2 });
         b.pop();
       }
-      const e = a + Math.PI / 12, cd = v3(Math.sin(e), 0, Math.cos(e)); b.push(add(add(L, scale(cd, LR / Math.cos(Math.PI / 12) - 0.35)), v3(0, 0, 0)), Quat.look(cd)); b.box(v3(0, -1, 0), v3(0.6, 9, 0.6), M.concrete, { faces: 'xXZ' }); b.pop();
+      const e = a + Math.PI / 12, cd = v3(Math.sin(e), 0, Math.cos(e)); b.push(add(add(L, scale(cd, LR / Math.cos(Math.PI / 12) - 0.35)), v3(0, 0, 0)), Quat.look(cd)); b.box(v3(0, -1, 0), v3(0.6, 9, 0.6), S.con, { faces: 'xXZ' }); b.pop();
     }
     const fr = LR / Math.cos(Math.PI / 12) + 0.1, C = v3(L.x, 0, L.z);
     b.lathe(C, [[fr, Ly], [9, Ly]], 36, M.checker, { flat: true }); b.lathe(C, [[9, Ly], [9, Ly + 0.5], [0.05, Ly + 0.5]], 36, [M.hazard, S.iron], { dens: 2.6 });
-    const dome: [number, number][] = [[0.05, 1.5], [8, 0.4], [14.5, -2.6], [18.6, -5.6], [fr, -8]]; b.lathe(C, dome, 36, [S.iron, M.concrete, M.concrete, M.concrete]);
+    const dome: [number, number][] = [[0.05, 1.5], [8, 0.4], [14.5, -2.6], [18.6, -5.6], [fr, -8]]; b.lathe(C, dome, 36, [S.iron, S.con, S.con, S.con]);
     for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU, d = v3(Math.sin(a), 0, Math.cos(a)); for (let i = 1; i < 4; i++) b.cyl(add(C, add(scale(d, dome[i][0] - 0.2), v3(0, dome[i][1], 0))), add(C, add(scale(d, dome[i + 1][0] - 0.3), v3(0, dome[i + 1][1], 0))), 0.35, 6, S.iron, { dens: 1 }); }
     b.lathe(C, [[6.3, 0.6], [6.3, -0.2], [6.6, -0.1], [6.6, 0.6]], 36, [S.iron, S.tube, S.iron], { dens: 1.5 });
     // plinth of the station model, desks and shelves around it
@@ -270,24 +302,25 @@ function build(): LevelDef {
     for (const [k, m] of [[1.45, 'typewriter'], [2.5, 'globe'], [4.4, 'stereo'], [5.2, 'galvano']] as const) { const d = v3(Math.sin(k), 0, Math.cos(k)), p = add(C, scale(d, 13)); b.push(v3(p.x, Ly, p.z), Quat.look(d)); b.box(v3(0, 1, 0), v3(2, 0.07, 0.9), M.wood, { dens: 3 }); for (const s of [-1, 1]) b.box(v3(s * 1.7, 0.47, 0), v3(0.25, 0.47, 0.8), S.iron, { faces: 'xXzZ', dens: 2 }); b.pop(); prop(m, p.x, m === 'globe' ? Ly : Ly + 1.07, p.z + (m === 'globe' ? 2.2 : 0), k); prop('paper', p.x + 0.7, Ly + 1.07, p.z, k); prop('banker', p.x - 0.9, Ly + 1.07, p.z, k); const s = add(p, scale(d, -1.7)); prop('stool', s.x, Ly, s.z, k); }
     b.sign(v3(16, -10.2, L.z - LR + 0.35), pZ, 5, 0.7, sg(9), S.iron); b.sign(v3(16, -10.4, L.z + LR - 0.35), nZ, 9, 0.8, sg(0), S.iron);
     for (const k of [1, 4, 7, 10]) { const a = (k * Math.PI) / 6, d = v3(Math.sin(a), 0, Math.cos(a)); b.sign(add(add(L, scale(d, LR - 0.35)), v3(0, 6.9, 0)), scale(d, -1), 6, 0.55, sg(8), S.iron); }
+    fill(v3(L.x, -5, L.z), v3(8, 0, 0), v3(0, 0, 8), v3(0, -1, 0), [0.012, 0.03, 0.036]);
     lamps.push({ id: 'labA', p: v3(L.x, -6, L.z), color: [0.45, 0.85, 1], power: 3, range: 18, spot: v3(0, -1, 0), angle: 30 });
   }
 
   /* ------------------------------------------------------------ 6 the shaft */
   b.zone = ZB.well;
-  zones[ZB.well] = { name: 'Shaft 1', air: 'shaft', echo: 'dome', dust: 0.028, probe: v3(28, -46, -190), exposure: 1.8, gain: 2.2 };
+  zones[ZB.well] = { name: 'Shaft 1', air: 'shaft', echo: 'dome', dust: 0.028, probe: v3(28, -46, -190), exposure: 1.8, gain: 2.6 };
   const WC = AT.well, WR = 28, N = 20, WS = 2 * WR * Math.tan(Math.PI / N), Wy = -92;
-  tunnel(b, new Path([v3(16, -16, L.z - LR), v3(16, -16, WC.z + WR)], nZ, nZ, 2), { hw: 3.8, hh: 4, c: 1.2, floor: M.grate, low: S.paint, side: S.cream, high: S.cream, ceil: M.concrete });
+  tunnel(b, new Path([v3(16, -16, L.z - LR), v3(16, -16, WC.z + WR)], nZ, nZ, 2), { hw: 3.8, hh: 4, c: 1.2, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
   {
     const dir = (deg: number) => { const a = (deg * Math.PI) / 180; return v3(Math.sin(a), 0, Math.cos(a)); };
     for (let k = 0; k < N; k++) {
       const d = dir(k * 18), u = cross(Y, d).mul(-1), o = add(WC, scale(d, WR)).addS(u, -WS / 2);
       for (const [y0, y1] of [[Wy, -70], [-70, -48], [-48, -26], [-26, -6], [-6, 2]]) {
         const h: Hole | null = k === 0 && y0 === -26 ? { u: WS / 2, v: 10, hw: 3.8, hh: 4, c: 1.2 } : k === 10 && y0 === Wy ? { u: WS / 2, v: 12, hw: 3.8, hh: 3.8, c: 1.2 } : null;
-        b.wall(add(o, v3(0, y0, 0)), u, Y, WS, y1 - y0, h, { mat: y0 > -30 ? M.concrete : k % 2 ? M.concrete : S.rust, dens: 2.4 });
+        b.wall(add(o, v3(0, y0, 0)), u, Y, WS, y1 - y0, h, { mat: y0 > -30 ? S.con : k % 2 ? S.con : S.rust, dens: 2.4 });
       }
     }
-    const fr = WR / Math.cos(Math.PI / N) + 0.1; b.lathe(WC, [[fr, Wy], [0.05, Wy]], 40, M.concrete, { flat: true, dens: 1.5 }); b.lathe(WC, [[0.05, 2], [fr, 2]], 40, M.concrete, { flat: true, dens: 1.5 });
+    const fr = WR / Math.cos(Math.PI / N) + 0.1; b.lathe(WC, [[fr, Wy], [0.05, Wy]], 40, S.con, { flat: true, dens: 1.5 }); b.lathe(WC, [[0.05, 2], [fr, 2]], 40, S.con, { flat: true, dens: 1.5 });
     // ten ribs like steel beams: the wide flange throws the shadow, holes in the web lead to the next one
     const levels = [-27, -41, -55, -69], FL = 3.8, FR = 20.6;
     for (let j = 0; j < 10; j++) {
@@ -296,10 +329,10 @@ function build(): LevelDef {
         const hole = { u: (WR - FR) / 2 + 0.1, v: y0 === Wy ? 13 : 7, hw: 2.7, hh: 2.7, c: 0.8 };
         const o = (s: number) => add(add(WC, scale(d, s > 0 ? FR : WR + 0.2)), v3(0, y0, 0)).addS(t, s * 0.5);
         // from the left and from the right
-        b.wall(o(1), d, Y, WR + 0.2 - FR, y1 - y0, { ...hole, u: hole.u }, { mat: S.iron, dens: 2 }); b.wall(o(-1), scale(d, -1), Y, WR + 0.2 - FR, y1 - y0, { ...hole, u: WR + 0.2 - FR - hole.u }, { mat: S.iron, dens: 2 });
+        b.wall(o(1), d, Y, WR + 0.2 - FR, y1 - y0, { ...hole, u: hole.u }, { mat: S.beam, dens: 2 }); b.wall(o(-1), scale(d, -1), Y, WR + 0.2 - FR, y1 - y0, { ...hole, u: WR + 0.2 - FR - hole.u }, { mat: S.beam, dens: 2 });
         const m = add(add(WC, scale(d, FR + hole.u)), v3(0, y0 + hole.v, 0)); shaftWays.push(new Path([m.clone().addS(t, -5), m.clone().addS(t, 5)], t, t, 2)); tunnel(b, new Path([m.clone().addS(t, -0.5), m.clone().addS(t, 0.5)], t, t, 1), { hw: 2.7, hh: 2.7, c: 0.8, floor: M.hazard, low: M.hazard, side: M.hazard, high: M.hazard, ceil: M.hazard });
         const yl = y0 === Wy ? -79 : (y0 + y1) / 2; for (const s of [-1, 1]) { const q = add(add(WC, scale(d, 27.2)), v3(0, 0, 0)).addS(t, s * 0.58); strip(add(q, v3(0, yl - 4, 0)), add(q, v3(0, yl + 4, 0)), scale(t, s), j === 5 ? S.sick : S.tube, 0.07); }
-        b.push(add(WC, scale(d, FR)), Quat.look(d)); b.box(v3(0, (y0 + y1) / 2, 0), v3(FL, (y1 - y0) / 2, 0.3), S.iron, { faces: 'xXzZ', dens: 2 }); b.pop();
+        b.push(add(WC, scale(d, FR)), Quat.look(d)); b.box(v3(0, (y0 + y1) / 2, 0), v3(FL, (y1 - y0) / 2, 0.3), S.beam, { faces: 'xXzZ', dens: 2 }); b.pop();
       }
     }
     // landings between the ribs, each with other gaps, and safety nets in the middle: one sees all the way down but has to fly around
@@ -307,7 +340,7 @@ function build(): LevelDef {
     levels.forEach((y, n) => {
       for (let j = 0; j < 10; j++) if (!gaps[n].includes(j)) {
         const a0 = ((j * 36 - 9) * Math.PI) / 180, a1 = ((j * 36 + 27) * Math.PI) / 180;
-        b.lathe(WC, [[WR + 0.4, y], [FR - 0.4, y], [FR - 0.4, y - 0.5], [WR + 0.4, y - 0.5]], 4, [M.grate, S.iron, M.concrete], { a0, a1, dens: 2 });
+        b.lathe(WC, [[WR + 0.4, y], [FR - 0.4, y], [FR - 0.4, y - 0.5], [WR + 0.4, y - 0.5]], 4, [S.deck, S.iron, S.con], { a0, a1, dens: 2 });
       } else {
         const m = add(WC, add(scale(dir(j * 36 + 9), 24.6), v3(0, y, 0))); shaftWays.push(new Path([add(m, v3(0, 6, 0)), add(m, v3(0, -6, 0))], v3(0, -1, 0), v3(0, -1, 0), 2));
         const a0 = ((j * 36 - 9) * Math.PI) / 180, a1 = ((j * 36 + 27) * Math.PI) / 180; b.lathe(WC, [[FR + 0.1, y], [FR - 0.4, y], [FR - 0.4, y - 0.5], [FR + 0.1, y - 0.5], [FR + 0.1, y]], 4, [M.hazard, S.iron, M.hazard, S.iron], { a0, a1, dens: 2 });
@@ -321,6 +354,10 @@ function build(): LevelDef {
     b.lathe(WC, [[3, Wy], [3, lan[1] - 3], [3.8, lan[1] - 2.6], [3.8, lan[1] - 2.2]], 20, [S.iron, S.iron, M.hazard], { dens: 1.6 }); b.lathe(WC, [[3.8, lan[1] + 2.2], [3.8, lan[1] + 2.6], [3, lan[1] + 3], [3, lan[0] - 3], [3.8, lan[0] - 2.6], [3.8, lan[0] - 2.2]], 20, [M.hazard, S.iron, S.iron, S.iron, M.hazard], { dens: 1.6 }); b.lathe(WC, [[3.8, lan[0] + 2.2], [3.8, lan[0] + 2.6], [3, lan[0] + 3], [3, 2]], 20, [M.hazard, S.iron, S.iron], { dens: 1.6 });
     for (const y of lan) { b.lathe(WC, [[3.8, y - 2.2], [0.05, y - 2.2]], 20, S.iron, { flat: true, dens: 1.6 }); b.lathe(WC, [[0.05, y + 2.2], [3.8, y + 2.2]], 20, S.iron, { flat: true, dens: 1.6 }); b.lathe(WC, [[3.7, y - 2.2], [3.7, y + 2.2]], 20, M.glass, { occlude: false, dens: 1 }); for (let i = 0; i < 10; i++) { const p = add(WC, scale(dir(i * 36), 3.75)); b.cyl(add(p, v3(0, y - 2.2, 0)), add(p, v3(0, y + 2.2, 0)), 0.08, 5, S.iron, { collide: false, dens: 1 }); } }
     lan.forEach((y, i) => { things.push({ id: 'lens' + i, p: v3(WC.x, y, WC.z), shape: { r: 1.6 }, model: 'lens', solid: false, glow: 1 }); lamps.push({ id: 'beam' + i, p: v3(WC.x, y, WC.z), color: [1, 0.94, 0.78], power: 60, range: 44, spot: v3(0, 0, 1), angle: 13, cast: i === 0, beam: 1 }); });
+    // deep blue from the middle: the beams stand dark against it, what lies behind them stays in the shade
+    fill(add(WC, v3(0, 1.4, 0)), v3(18, 0, 0), v3(0, 0, 18), v3(0, -1, 0), [0.0563, 0.1197, 0.2323]);
+    for (const y of [-14, -26, -43, -52, -76]) for (let i = 0; i < 5; i++) { const d = dir(i * 72 + 18); fill(add(add(WC, scale(d, 4.4)), v3(0, y, 0)), scale(cross(Y, d), 2.4), v3(0, 5, 0), d, [0.2112, 0.4752, 0.88]); }
+    for (const [j, y] of [[0, -12], [2, -12], [5, -12], [8, -12], [1, -33], [4, -33], [7, -33], [9, -33], [0, -47], [3, -47], [6, -47], [8, -47], [2, -61], [5, -61], [7, -61], [9, -61], [1, -78], [3, -78], [6, -78], [8, -78]] as const) { const d = dir(j * 36 + 9); hood(add(add(WC, scale(d, 27.8)), v3(0, y, 0)), scale(d, -1), (j * 3 + y) % 4 === 0 ? S.sick : S.tube, 1.4); }
     // struts from the column to the wall, pipes down the wall, sparse lamps
     for (const [y, a] of [[-20, 40], [-20, 220], [-48, 100], [-48, 280], [-76, 10], [-76, 190]] as const) { const d = dir(a); b.cyl(add(add(WC, scale(d, 2.9)), v3(0, y, 0)), add(add(WC, scale(d, 20.4)), v3(0, y + 2, 0)), 0.45, 8, S.iron, { dens: 1.4 }); }
     for (const a of [18, 126, 234, 306]) { const p = add(WC, scale(dir(a), 27.2)); pipe([add(p, v3(0, Wy, 0)), add(p, v3(0, 2, 0))], 0.3, S.pump, 8); }
@@ -332,12 +369,12 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 7 the last door */
   b.zone = ZB.lock;
-  zones[ZB.lock] = { name: 'Vault access', air: 'station', echo: 'room', dust: 0.022, probe: v3(18, -74, -252), exposure: 1.6, gain: 2 };
+  zones[ZB.lock] = { name: 'Vault access', air: 'station', echo: 'room', dust: 0.022, probe: v3(18, -74, -252), exposure: 1.6, gain: 3 };
   const stairs = new Path([v3(16, -80, WC.z - WR), v3(16, -79.6, -232), v3(16, -76.5, -239), v3(16, -76, -243)], nZ, nZ, 1.6);
-  tunnel(b, stairs, { hw: 3.8, hh: 3.8, c: 1.2, floor: M.concrete, low: S.paint, side: S.cream, high: S.cream, ceil: M.concrete });
-  for (let i = 0; i < 9; i++) { const z = -231.6 - i * 0.95, y = -83.4 + i * 0.46; b.box(v3(16, y, z), v3(2.6, 0.24, 0.52), M.concrete, { faces: 'xXYZ', dens: 2 }); }
+  tunnel(b, stairs, { hw: 3.8, hh: 3.8, c: 1.2, floor: S.con, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
+  for (let i = 0; i < 9; i++) { const z = -231.6 - i * 0.95, y = -83.4 + i * 0.46; b.box(v3(16, y, z), v3(2.6, 0.24, 0.52), S.con, { faces: 'xXYZ', dens: 2 }); }
   {
-    room(5, 27, -82, -67, -264, -243, { wall: M.concrete, floor: M.grate, ceil: M.concrete }, { s: [{ u: 11, v: 6, hw: 3.8, hh: 3.8, c: 1.2 }], n: [{ u: 11, v: 6, hw: 5, hh: 5, c: 1 }] });
+    room(5, 27, -82, -67, -264, -243, { wall: S.con, floor: S.deck, ceil: S.con }, { s: [{ u: 11, v: 6, hw: 3.8, hh: 3.8, c: 1.2 }], n: [{ u: 11, v: 6, hw: 5, hh: 5, c: 1 }] });
     for (const [c, h] of [[v3(5.1, -80, -253.5), v3(0.1, 2, 10.5)], [v3(26.9, -80, -253.5), v3(0.1, 2, 10.5)]] as const) b.box(c, h, S.paint, { faces: 'xXY', dens: 2 });
     b.frame(v3(16, -76, -264), pZ, 5, 5, 1, 0.9, 0.8, M.hazard); b.frame(v3(16, -76, -243), nZ, 3.8, 3.8, 1.2, 0.5, 0.3, S.iron);
     b.sign(v3(16, -69, -263.6), pZ, 10, 1, sg(1), S.iron); b.sign(v3(5.35, -73, -259.6), X, 4.6, 0.5, sg(11), S.iron);
@@ -346,6 +383,7 @@ function build(): LevelDef {
     foot(v3(27, -81.5, -264), v3(27, -81.5, -243), nX, S.tube, 3, 3.5, 0); foot(v3(5, -81.5, -243), v3(5, -81.5, -264), X, S.tube, 3, 3.5, 0); foot(v3(5, -67.5, -264), v3(27, -67.5, -264), pZ, S.sick, 3, 4, 0);
     // lever stand
     b.box(v3(6.2, -79.6, -259.6), v3(0.9, 2.3, 2.2), S.iron, { faces: 'XzZY', dens: 3 }); tube(v3(6.4, -72, -259.6), pZ, 1.3, S.bulb);
+    fill(v3(16, -67.8, -253.5), v3(9, 0, 0), v3(0, 0, 9), v3(0, -1, 0), [0.0188, 0.0158, 0.0138]);
     b.box(v3(16, -67.4, -253), v3(1.2, 0.15, 0.4), S.iron, {}); b.box(v3(26.7, -70, -247), v3(0.2, 0.25, 0.45), S.red, { faces: 'xyYzZ' });
     things.push({ id: 'gate', p: AT.gate.clone(), shape: { h: v3(5.2, 5.2, 0.5) }, model: 'gate', solid: true, data: { open: 0 } }, { id: 'lever', p: AT.lever.clone(), q: Quat.look(nX), shape: { r: 1 }, model: 'lever', solid: false }, { id: 'socket', p: AT.socket.clone(), q: Quat.look(nX), shape: { r: 0.7 }, model: 'socket', solid: false, glow: 1 }, { id: 'face', p: AT.socket.clone(), q: Quat.look(nX), shape: { r: 0.4 }, model: 'face', solid: false, visible: false, glow: 1 });
     lamps.push({ id: 'lever', p: v3(8.4, -72.6, -259.6), color: [1, 0.8, 0.5], power: 3, range: 12 }, { id: 'biscuit', p: v3(8, -76, -258.6), color: [0.4, 1, 0.55], power: 1.6, range: 7, on: false });
@@ -355,23 +393,25 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 8 behind the door: bare tunnel, hotel carpet */
   b.zone = ZB.runner;
-  zones[ZB.runner] = { name: 'Behind the door', air: 'none', echo: 'tube', dust: 0.018, probe: v3(16, -76, -289), exposure: 1.5, gain: 1.7 };
-  tunnel(b, new Path([v3(16, -76, -264), v3(16, -76, -278)], nZ, nZ, 2), { hw: 5, hh: 5, c: 1, floor: M.concrete, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
+  zones[ZB.runner] = { name: 'Behind the door', air: 'none', echo: 'tube', dust: 0.018, probe: v3(16, -76, -289), exposure: 1.5, gain: 3.5 };
+  tunnel(b, new Path([v3(16, -76, -264), v3(16, -76, -278)], nZ, nZ, 2), { hw: 5, hh: 5, c: 1, floor: S.con, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   const FK = { hw: 4, hh: 3.8, c: 1 };
-  room(4, 28, -82, -69, -300, -278, { wall: M.concrete, floor: M.concrete, ceil: M.concrete }, { s: [{ u: 12, v: 6, hw: 5, hh: 5, c: 1 }], e: [{ u: 11, v: 6, ...FK }], w: [{ u: 11, v: 6, ...FK }] });
+  room(4, 28, -82, -69, -300, -278, { wall: S.con, floor: S.con, ceil: S.con }, { s: [{ u: 12, v: 6, hw: 5, hh: 5, c: 1 }], e: [{ u: 11, v: 6, ...FK }], w: [{ u: 11, v: 6, ...FK }] });
   b.box(v3(16, -69.4, -278.4), v3(0.6, 0.12, 0.3), S.tube, { faces: 'xXyZz' }); b.box(v3(16, -72, -299.8), v3(0.4, 0.25, 0.2), S.red, { faces: 'xXyYZ' });
   for (const [x, z, s, r] of [[7, -297, 1.1, 0.2], [6.6, -294, 0.8, 0.5], [25.6, -298, 0.9, 0.1]] as const) crateBox(x, -82, z, s, r);
   foot(v3(4, -81.5, -300), v3(28, -81.5, -300), pZ, S.tube, 3, 4, 0); foot(v3(28, -81.5, -278), v3(21.5, -81.5, -278), nZ, S.tube, 3, 4, 0); foot(v3(10.5, -81.5, -278), v3(4, -81.5, -278), nZ, S.tube, 3, 4, 0);
+  fill(v3(16, -69.8, -289), v3(10, 0, 0), v3(0, 0, 9), v3(0, -1, 0), [0.0924, 0.1214, 0.1518]);
+  bulk(v3(28, -73, -297), nX, S.tube, 0.7); bulk(v3(4, -73, -281), X, S.tube, 0.7);
   // the wrong way: 25 m to a wall of rubble
   const dead = new Path([v3(4, -76, -289), v3(-8, -76.6, -291), v3(-18, -78, -299)], nX, v3(-0.75, -0.1, -0.65).norm(), 2.2);
-  tunnel(b, dead, { ...FK, floor: M.concrete, low: M.concrete, side: M.concrete, high: M.concrete, ceil: M.concrete, rib: { mat: S.rust, every: 4, depth: 0.3, width: 0.5 } });
-  { const e = dead.pts[dead.pts.length - 1], t = dead.tan[dead.tan.length - 1], r = cross(t, Y).norm(), u = cross(r, t); b.poly(e, r, u, oct(FK.hw, FK.hh, FK.c), { mat: S.rust }); for (let i = 0; i < 16; i++) { const s = rng.range(0.6, 1.5); b.box(add(e, scale(t, -rng.range(0.3, 3.6))).addS(r, rng.range(-3.2, 3.2)).addS(u, -3.4 + rng.range(0, 2.4)), v3(s, s * 0.7, s), M.concrete, { q: Quat.axis(rng.next(), rng.next(), rng.next(), rng.range(0, 2)).norm(), dens: 2 }); } }
+  tunnel(b, dead, { ...FK, floor: S.con, low: S.con, side: S.con, high: S.con, ceil: S.con, rib: { mat: S.rust, every: 4, depth: 0.3, width: 0.5 } });
+  { const e = dead.pts[dead.pts.length - 1], t = dead.tan[dead.tan.length - 1], r = cross(t, Y).norm(), u = cross(r, t); b.poly(e, r, u, oct(FK.hw, FK.hh, FK.c), { mat: S.rust }); for (let i = 0; i < 16; i++) { const s = rng.range(0.6, 1.5); b.box(add(e, scale(t, -rng.range(0.3, 3.6))).addS(r, rng.range(-3.2, 3.2)).addS(u, -3.4 + rng.range(0, 2.4)), v3(s, s * 0.7, s), S.con, { q: Quat.axis(rng.next(), rng.next(), rng.next(), rng.range(0, 2)).norm(), dens: 2 }); } }
   const way = new Path([v3(28, -76, -289), v3(44, -77, -294), v3(54, -79, -312), v3(52, -82, -338), v3(38, -85, -356), v3(28, -88, -378), v3(34, -91, -404), v3(48, -93, -424), v3(50, -95, -450), v3(40, -96, -474), v3(38, -96, -500)], X, nZ, 2.2);
   {
     // from raw concrete to a hotel corridor, step by step
     const n = way.pts.length - 1, A = Math.round(n * 0.4), B = Math.round(n * 0.7);
-    tunnel(b, cut(way, 0, A), { ...FK, floor: M.concrete, low: M.concrete, side: M.concrete, high: M.concrete, ceil: M.concrete, rib: { mat: S.rust, every: 5, depth: 0.3, width: 0.5 }, pipes: [{ a: 3.2, b: 2.6, r: 0.25, mat: S.pump }, { a: -3.3, b: 2.5, r: 0.18, mat: S.rust }] });
-    tunnel(b, cut(way, A, B), { ...FK, floor: M.concrete, low: M.coffer, side: S.cream, high: M.concrete, ceil: M.concrete, rib: { mat: M.wood, every: 5, depth: 0.25, width: 0.4 } });
+    tunnel(b, cut(way, 0, A), { ...FK, floor: S.con, low: S.con, side: S.con, high: S.con, ceil: S.con, rib: { mat: S.rust, every: 5, depth: 0.3, width: 0.5 }, pipes: [{ a: 3.2, b: 2.6, r: 0.25, mat: S.pump }, { a: -3.3, b: 2.5, r: 0.18, mat: S.rust }] });
+    tunnel(b, cut(way, A, B), { ...FK, floor: S.con, low: M.coffer, side: S.cream, high: S.con, ceil: S.con, rib: { mat: M.wood, every: 5, depth: 0.25, width: 0.4 } });
     tunnel(b, cut(way, B, n), { ...FK, floor: M.parquet, low: M.coffer, side: M.wallpaper, high: M.wallpaper, ceil: M.plaster, rib: { mat: M.brass, every: 6, depth: 0.2, width: 0.3 } });
     // the carpet: hotel runners, laid end to end and not quite straight
     let i = 0; const at = (k: number, x: number, y: number) => { const p = way.pts[k], t = way.tan[k], r = cross(t, Y).norm(), u = cross(r, t); return p.clone().addS(r, x).addS(u, y); };
@@ -389,13 +429,13 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 9 the light of the vault */
   b.zone = ZB.vault;
-  zones[ZB.vault] = { name: 'Vault', air: 'vault', echo: 'room', dust: 0.016, probe: v3(38, -95, -510), exposure: 1.1, gain: 1 };
+  zones[ZB.vault] = { name: 'Vault', air: 'vault', echo: 'room', dust: 0.016, probe: v3(38, -95, -510), exposure: 1.1, gain: 0.5 };
   room(26, 50, -101, -88, -522, -500, { wall: M.wallpaper, floor: M.parquet, ceil: M.plaster }, { s: [{ u: 12, v: 5, ...FK }] });
   b.frame(v3(38, -96, -500), nZ, FK.hw, FK.hh, FK.c, 0.4, 0.3, M.brass);
   {
     // the round window: from here on it is chapter 8
-    b.push(v3(38, -94.6, -522), Quat.look(nZ)); const ring = (r: number, z: number) => Array.from({ length: 32 }, (_, i) => [Math.cos((i / 32) * TAU) * r, Math.sin((i / 32) * TAU) * r] as [number, number]).map((p) => p) as [number, number][]; void ring;
-    b.poly(v3(0, 0, 0.35), X, Y, ring(4.6, 0), { mat: S.home }); for (let i = 0; i < 32; i++) { const a = (i / 32) * TAU, e = ((i + 1) / 32) * TAU, p = (r: number, t: number, z: number) => v3(Math.cos(t) * r, Math.sin(t) * r, z); b.quad(p(5.6, a, 0.9), p(5.6, e, 0.9), p(4.6, e, 0.9), p(4.6, a, 0.9), { mat: M.brass }); b.quad(p(5.6, a, 0), p(5.6, e, 0), p(5.6, e, 0.9), p(5.6, a, 0.9), { mat: M.brass }); b.quad(p(4.6, e, 0.35), p(4.6, a, 0.35), p(4.6, a, 0.9), p(4.6, e, 0.9), { mat: M.brass }); }
+    b.push(v3(38, -94.6, -522), Quat.look(nZ));
+    for (let i = 0; i < 32; i += 2) { const q = (k: number) => v3(Math.cos((k / 32) * TAU) * 4.6, Math.sin((k / 32) * TAU) * 4.6, 0.35); b.quad(v3(0, 0, 0.35), q(i), q(i + 1), q(i + 2), { mat: S.home }); } for (let i = 0; i < 32; i++) { const a = (i / 32) * TAU, e = ((i + 1) / 32) * TAU, p = (r: number, t: number, z: number) => v3(Math.cos(t) * r, Math.sin(t) * r, z); b.quad(p(5.6, a, 0.9), p(5.6, e, 0.9), p(4.6, e, 0.9), p(4.6, a, 0.9), { mat: M.brass }); b.quad(p(5.6, a, 0), p(5.6, e, 0), p(5.6, e, 0.9), p(5.6, a, 0.9), { mat: M.brass }); b.quad(p(4.6, e, 0.35), p(4.6, a, 0.35), p(4.6, a, 0.9), p(4.6, e, 0.9), { mat: M.brass }); }
     for (const s of [0, 1]) b.box(v3(0, 0, 0.6), s ? v3(0.14, 4.6, 0.12) : v3(4.6, 0.14, 0.12), M.brass, { faces: 'xXyYZ', dens: 2 }); b.pop();
     prop('palm', 28.4, -101, -503, 0.4); prop('palm', 47.6, -101, -503, 2); prop('sofa', 29, -101, -512, Math.PI / 2); prop('sofa', 47, -101, -512, -Math.PI / 2); prop('rug', 38, -101, -511, 0, { s: 2 }); prop('cart', 45, -101, -519.6, 0.5); prop('coffee', 31, -101, -512, Math.PI / 2);
   }
@@ -418,7 +458,7 @@ function build(): LevelDef {
     pickups: [{ kind: 'shield', p: v3(-2, -21, -52) }, { kind: 'shield', p: v3(-16, -21, -118) }, { kind: 'shield', p: v3(24, -22, -146) }, { kind: 'shield', p: v3(-3, -38, -212) }, { kind: 'shield', p: v3(33, -66, -186) }, { kind: 'shield', p: v3(24, -79, -254) }],
     rooms: { ship: { c: AT.ship.clone(), r: 4 }, gallery: { c: v3(-4, -4.5, -39), r: 14 }, pumpsIn: { c: v3(-24, -4.5, -50), r: 6 }, pumpGate: { c: v3(16, -16, -102), r: 7 }, mess: { c: v3(-19, -19, -122), r: 11 }, lab: { c: L.clone(), r: 17 }, wellIn: { c: v3(16, -16, -176), r: 6 }, wellOut: { c: v3(16, -80, -225), r: 6 }, lock: { c: AT.hover.clone(), r: 9 }, fork: { c: AT.fork.clone(), r: 9 } },
     tags: [v3(18.6, -8.2, -19.6), v3(-18.6, -13, 24), v3(-27.4, -7.6, -42.4), v3(-32, -22.6, -47.6), v3(28.4, -22.4, -61.5), v3(-28.6, -22, -129.6), v3(31.5, -24.4, -158), v3(42.4, -53.4, -200), v3(-8.6, -90.2, -192), v3(22.4, -80.6, -262), v3(-12.5, -79, -294)],
-    workshop: { p: v3(16, -7.2, -15), q: Quat.look(X) },
+    workshop: { p: v3(13.2, -5.2, -14), q: Quat.look(nZ) },
     signs: OWN,
   };
 }

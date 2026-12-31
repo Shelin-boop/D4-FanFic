@@ -46,7 +46,7 @@ export function things(): ThingDef[] {
   // the great dial
   ghost('plate', 'dialPlate', DIAL, { tint: [1, 0.8, 0.5], glow: 0.35 }); l.push({ id: 'rose', model: 'dial', p: v3(DIAL.x, DIAL.y, DIAL.z - 0.35), shape: { h: v3(6.6, 6.6, 0.45) }, solid: true });
   // chandeliers: the chain can be shot
-  HALOS.forEach((z, i) => { l.push({ id: 'halo' + i, model: 'halo', p: v3(0, 11, z), shape: { r: 1.1 }, solid: true, hp: 60, tint: [1, 0.72, 0.4], glow: 0.05 }); ghost('chain' + i, 'chain', v3(0, 11, z)); });
+  HALOS.forEach((z, i) => { l.push({ id: 'halo' + i, model: 'halo', p: v3(0, 11, z), shape: { r: 1.1 }, solid: true, hp: 60, tint: [1, 0.72, 0.4], glow: 0.05 }); ghost('chain' + i, 'chain', v3(0, 11, z)); l.push({ id: 'link' + i, p: v3(0, 24.5, z), shape: { h: v3(0.45, 11.5, 0.45) }, solid: false, data: { halo: i } }); });
   l.push({ id: 'cabin', model: 'cabin', p: CABIN, shape: { h: v3(1.7, 2.3, 1.7) }, solid: true, glow: 1 });
   return l;
 }

@@ -6,7 +6,7 @@ import type { OrchardScript } from '../src/level/orchard-script';
 import { DIFFS } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
 import { noInput, type World } from '../src/sim/world';
-import { chapterTests, load, settle } from './play';
+import { chapterTests, finish, load, settle } from './play';
 
 // geometry, light, way to the exit and a complete run by the computer pilot on all difficulties
 chapterTests('orchard');
@@ -44,4 +44,16 @@ for (const i of [1, 3]) test(`orchard: the quiet way works without a shot, ${DIF
   assert.ok(w.done, `stuck in stage ${w.script.stage} at ${w.player.p.x.toFixed(0)}, ${w.player.p.y.toFixed(0)}, ${w.player.p.z.toFixed(0)}`);
   assert.equal(w.stats.shots, 0); assert.ok(said.filter((x) => x === 'common.past').length >= 3, 'remarks: ' + said.join());
   assert.ok(!w.campaign.doors.some((d) => ['walk', 'arbor', 'laundry'].includes(d.id)), 'a guarded door was opened');
+});
+
+for (const [name, p] of [['terraces', new V3(0, 0, 40)], ['walk', new V3(0, -7, -84)], ['crest', new V3(16, -7, -200)], ['nursery', new V3(38, -5, -243)], ['out', new V3(38, -7, -320)]] as const)
+  test(`orchard: a saved game continues at "${name}"`, () => { finish('orchard', { jump: { name, p } }); });
+
+test('orchard: fruit falls, floats or comes to rest, valves and the sun answer', () => {
+  const w = newWorld(load('orchard'), 1, 3), fruit = w.things.filter((t) => t.id.startsWith('fruit')); assert.ok(fruit.length > 20);
+  w.player.p.set(0, 2, 30); w.step(DT, noInput()); for (const t of fruit) w.hitThing(t, { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any);
+  for (let i = 0; i < 30 * 120; i++) { w.step(DT, noInput()); w.ev.length = 0; }
+  for (const t of fruit) { assert.ok(t.p.y < -10 && t.p.y > -17, `${t.id} hangs at ${t.p.y.toFixed(1)}`); assert.equal(t.data.on, 'rest', `${t.id} is still moving at ${t.p.x.toFixed(1)}, ${t.p.y.toFixed(1)}, ${t.p.z.toFixed(1)}`); }
+  const valve = w.thing('valveB'), rain = w.emitters.filter((e) => e.id === 'valveB'); assert.ok(rain.length && rain.every((e) => !e.on)); w.hitThing(valve, { mine: true, d: new V3(1, 0, 0), dmg: 1 } as any); for (let i = 0; i < 240; i++) w.step(DT, noInput()); assert.ok(rain.every((e) => e.on));
+  const sun = w.sun.v; w.hitThing(w.thing('sun'), { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any); for (let i = 0; i < 240; i++) w.step(DT, noInput()); assert.ok(w.sun.v < sun * 0.3); for (let i = 0; i < 12 * 120; i++) w.step(DT, noInput()); assert.ok(w.sun.v > 0.99);
 });

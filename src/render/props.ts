@@ -157,7 +157,7 @@ export class PropSet {
 
   private planes = new Float32Array(24); private near: PropItem[] = []; private far: PropItem[] = [];
   /** Once per picture: what has moved, what is visible, and how close it is. px: picture height divided by twice the tangent of half the view angle. */
-  frame(dt: number, cam: V3, camera: pc.CameraComponent, px: number) {
+  frame(dt: number, zone: number, cam: V3, camera: pc.CameraComponent, px: number) {
     const w = this.w; if (!w) return; const list = w.props.list;
     for (let i = this.of.length; i < list.length; i++) { this.adopt(list[i], i); this.blockOf[i] = null; }
     for (const p of w.props.awake) this.moving.add(list.indexOf(p));
@@ -166,9 +166,9 @@ export class PropSet {
     this.crumble(dt);
     const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? new pc.Mat4().mul2(camera.projectionMatrix, camera.viewMatrix).data, P = this.planes;
     for (let k = 0; k < 6; k++) { const s = k & 1 ? -1 : 1, a = k >> 1, x = vp[3] + s * vp[a], y = vp[7] + s * vp[4 + a], z = vp[11] + s * vp[8 + a], d = vp[15] + s * vp[12 + a], l = 1 / (Math.hypot(x, y, z) || 1); P[k * 4] = x * l; P[k * 4 + 1] = y * l; P[k * 4 + 2] = z * l; P[k * 4 + 3] = d * l; }
-    const sees = w.level.zones[w.zone]?.sees; let drawn = 0; const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
+    const sees = w.level.zones[zone]?.sees; let drawn = 0; const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
     for (const g of this.groups.values()) {
-      let a = 0, b = 0; const hid = sees && g.zone !== OUT && g.zone !== w.zone && !sees.includes(g.zone); if (!hid) for (const it of g.items) {
+      let a = 0, b = 0; const hid = sees && g.zone !== OUT && g.zone !== zone && !sees.includes(g.zone); if (!hid) for (const it of g.items) {
         if (!it.on) continue; const c = it.c, d = c.dist(cam), r = it.r; if (d > r) { const size = (r * px) / d; if (size < GONE * detail) continue; let out = false; for (let k = 0; k < 24 && !out; k += 4) if (P[k] * c.x + P[k + 1] * c.y + P[k + 2] * c.z + P[k + 3] < -r) out = true; if (out) continue; if (size < NEAR * detail) { this.far[b++] = it; continue; } }
         this.near[a++] = it;
       }

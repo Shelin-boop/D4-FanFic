@@ -49,7 +49,13 @@ function grille() {
   k.use('metal', [0.7, 0.55, 0.25]); for (const x of [-1, 1]) for (const y of [-1, 1]) k.cyl(v3(x * 2.7, y * 2.7, 0.1), v3(x * 2.7, y * 2.7, 0.2), 0.09, 0.09, 8); return k;
 }
 
+/** Wheel of a water valve, turns around z */
+function valve() {
+  const k = new Kit(); k.use('paint', [0.72, 0.08, 0.05]); k.push(v3(), Quat.axis(1, 0, 0, Math.PI / 2)); k.torus(0.95, 0.1, 36, 10); k.pop(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; k.cyl(v3(Math.sin(a) * 0.12, Math.cos(a) * 0.12, 0), v3(Math.sin(a) * 0.93, Math.cos(a) * 0.93, 0), 0.075, 0.06, 8); }
+  k.use('metal', [0.7, 0.55, 0.25]); k.cyl(v3(0, 0, -0.7), v3(0, 0, 0.16), 0.13, 0.13, 12); k.cyl(v3(0, 0, -0.08), v3(0, 0, 0.1), 0.24, 0.2, 14); return k;
+}
+
 /** Own objects of chapter 2, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), plug, grille, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = new Kit(); k.use('paint', [0.95, 0.42, 0.04]); k.ball(v3(), v3(0.46, 0.44, 0.46), 18, 10); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
+  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), plug, grille, valve, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = new Kit(); k.use('paint', [0.95, 0.42, 0.04]); k.ball(v3(), v3(0.46, 0.44, 0.46), 18, 10); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
 };
