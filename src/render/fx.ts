@@ -8,7 +8,7 @@ uniform mat4 matrix_viewProjection; varying vec2 vUv; varying vec4 vCol; varying
 void main(void) { gl_Position = matrix_viewProjection * vec4(aPos, 1.0); vUv = aUv; vCol = aCol; vPos = aPos; }`;
 const FG = `
 varying vec2 vUv; varying vec4 vCol; varying vec3 vPos; uniform sampler2D fxMap; uniform vec4 uEye;
-void main(void) { vec4 t = texture2D(fxMap, vUv); float k = uEye.w > 0.0 && vCol.a > 0.001 ? smoothstep(uEye.w * 0.6, uEye.w, distance(vPos, uEye.xyz)) : 1.0; gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a) * k; }`;
+void main(void) { vec4 t = texture2D(fxMap, vUv); float d = distance(vPos, uEye.xyz), k = uEye.w <= 0.0 ? 1.0 : vCol.a > 0.001 ? smoothstep(uEye.w * 0.6, uEye.w, d) : smoothstep(0.35, 1.25, d); gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a) * k; }`;
 // the engine reads these declarations line by line: exactly one per line
 const VW = `
 attribute aPos: vec3f;
@@ -26,12 +26,12 @@ varying vPos: vec3f;
 uniform uEye: vec4f;
 var fxMap: texture_2d<f32>;
 var fxMapSampler: sampler;
-@fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput { var output: FragmentOutput; let t: vec4f = textureSample(fxMap, fxMapSampler, input.vUv); let k: f32 = select(1.0, smoothstep(uniform.uEye.w * 0.6, uniform.uEye.w, distance(input.vPos, uniform.uEye.xyz)), uniform.uEye.w > 0.0 && input.vCol.a > 0.001); output.color = vec4f(t.rgb * input.vCol.rgb, t.a * input.vCol.a) * k; return output; }`;
+@fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput { var output: FragmentOutput; let t: vec4f = textureSample(fxMap, fxMapSampler, input.vUv); let d: f32 = distance(input.vPos, uniform.uEye.xyz); let k: f32 = select(1.0, select(smoothstep(0.35, 1.25, d), smoothstep(uniform.uEye.w * 0.6, uniform.uEye.w, d), input.vCol.a > 0.001), uniform.uEye.w > 0.0); output.color = vec4f(t.rgb * input.vCol.rgb, t.a * input.vCol.a) * k; return output; }`;
 
 /** Draws any number of glowing or smoky quads in one draw call. */
 export class QuadBatch {
   private data: Float32Array; private n = 0; private tiers: { vb: pc.VertexBuffer; mi: pc.MeshInstance; cap: number }[] = [];
-  private mat!: pc.ShaderMaterial; private eye = new Float32Array(4); /** smoke closer than this to the camera is invisible, so that it never hides the instruments */ near = 0;
+  private mat!: pc.ShaderMaterial; private eye = new Float32Array(4); /** smoke closer than this to the camera is invisible, so that it never hides the instruments. Light (a = 0) fades out in the last meter, or a shot that starts at the ship would cover half the picture */ near = 0;
   cam = v3(); camR = v3(1); camU = v3(0, 1); dropped = 0;
 
   constructor(app: pc.AppBase, tex: pc.Texture, max: number, overlay = false, layers: number[] = [pc.LAYERID_WORLD]) {
