@@ -148,7 +148,7 @@ export class OrchardScript extends ChapterScript {
   private shirt(dt: number) {
     const w = this.w, p = w.player.p;
     if (!this.shirtOpen) {
-      if (w.zone !== Z.nursery) return; this.shirtT += dt;
+      if (w.zone !== Z.nursery) return; this.shirtT += dt; this.once('shirt', this.did('last') && this.shirtT > 9, () => w.say('orchard.shirt'));
       this.once('s1', this.shirtT > 75, () => w.say('orchard.crest.h1')); this.once('s2', this.shirtT > 150, () => w.say('orchard.crest.h2')); if (this.shirtT > 240) this.shirtFit = 9;
       this.shirtFit = this.align(SHIRT, 'shirt', this.shirtFit, dt);
       if (this.shirtFit > 1) { this.shirtOpen = 1e-3; w.campaign.facts.shirt = 1; w.saveCheck('nursery'); const at = p.clone().addS(SHIRT.F, 18); w.ev.push({ t: 'solved', p: at }, { t: 'bell', p: at }); }
