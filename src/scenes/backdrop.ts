@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { Rng, type V3 } from '../core/math';
 import { LIT } from '../render/daylight';
 import type { Gfx } from '../render/gfx';
+import { paint } from '../render/textures';
 import type { Scene, Stage } from './types';
 
 const HALF1 = 0x3c00;
@@ -20,7 +21,7 @@ const shine = (l: Look, x: number, y: number, z: number, k: number) => {
 /** Everything around a sequence that does not play in a room: stars, sun, soft light and reflections. */
 export class Backdrop {
   root = new pc.Entity('backdrop'); private sun = new pc.Entity('scene-sun'); private stars: pc.Entity | null = null;
-  private sets = new Map<Stage, { env: pc.Texture; sh: Float32Array }>(); private clip: [number, number] | null = null; stage: Stage = 'level';
+  private sets = new Map<Stage, { env: pc.Texture; sh: Float32Array }>(); private clip: [number, number, pc.Color] | null = null; stage: Stage = 'level';
   constructor(private g: Gfx) {
     this.sun.addComponent('light', { type: 'directional', intensity: 0, castShadows: true, shadowType: pc.SHADOW_PCF5_32F, shadowResolution: 2048, shadowDistance: 240, numCascades: 2, shadowBias: 0.2, normalOffsetBias: 0.1, layers: g.lightLayers });
     this.sun.light!.light.mask = LIT; this.root.addChild(this.sun); this.root.enabled = false; g.app.root.addChild(this.root);
@@ -56,9 +57,15 @@ export class Backdrop {
   }
   set(stage: Stage, sun?: Scene['sun']) {
     this.stage = stage; const cam = this.g.cam.camera!, on = stage !== 'level'; this.root.enabled = on;
-    if (on && !this.clip) this.clip = [cam.nearClip, cam.farClip]; if (!on && this.clip) { [cam.nearClip, cam.farClip] = this.clip; this.clip = null; }
+    if (on && !this.clip) { this.clip = [cam.nearClip, cam.farClip, cam.clearColor.clone()]; cam.clearColor = new pc.Color(0, 0, 0); } if (!on && this.clip) { [cam.nearClip, cam.farClip, cam.clearColor] = this.clip; this.clip = null; }
     if (!on) return; const space = stage === 'space'; if (space) { this.stars ??= this.field(); cam.nearClip = 0.3; cam.farClip = 60000; } else { cam.nearClip = 0.05; cam.farClip = 400; } if (this.stars) this.stars.enabled = space;
     const L = this.sun.light!; L.enabled = !!sun; if (sun) { L.color = new pc.Color(sun.color[0], sun.color[1], sun.color[2]).gamma(); L.intensity = sun.power; this.sun.setRotation(new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), new pc.Vec3(sun.d[0], sun.d[1], sun.d[2]).normalize())); }
+  }
+  private skins = new Map<string, pc.StandardMaterial>();
+  /** Natural surfaces for the outside, instead of the painted metal of ships and machines. */
+  skin(model: string, paintMat: pc.StandardMaterial) {
+    const kind = { ice: 'snow', shaft: 'ice', planet: 'plain' }[model]; if (!kind) return null; let m = this.skins.get(kind); if (m) return m; const t = kind === 'plain' ? null : paint(this.g.device, kind);
+    m = paintMat.clone(); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t?.color ?? null as any; m.normalMap = t?.normal ?? null as any; m.glossMap = t?.orm ?? null as any; m.glossMapChannel = 'g'; m.gloss = t ? 1 : 0.1; m.bumpiness = 0.9; m.update(); this.skins.set(kind, m); return m;
   }
   frame(cam: V3) { this.stars?.setPosition(cam.x, cam.y, cam.z); }
 }
