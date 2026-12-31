@@ -18,7 +18,7 @@ const inside = (b: Box, p: V3) => p.x > b.lo.x && p.x < b.hi.x && p.y > b.lo.y &
  */
 export class Lighter {
   p: V3; v = v3(); d = v3(0, 0, -1); mode: Mode = 'round'; t = 0; notice = 0; sees = false; inCone = false; glim: Glim | null = null; dwell = 0;
-  last = v3(); private i = 0; private path: V3[] = []; private pathT = 0; private warn = 0; private fireT = 1; private blindT = 0; private los = false; private n = v3(); private sway: number; private tick: number;
+  last = v3(); private i = 0; private path: V3[] = []; private pathT = 0; private warn = 0; private fireT = 1; private blindT = 0; private los = false; private heard = false; private n = v3(); private sway: number; private tick: number;
   lamp: Lamp; thing: Thing; eye: Thing;
   constructor(private w: World, private night: Night, public def: WatchDef, k: number) {
     this.p = (def.post?.p ?? def.route![0]).clone(); if (def.post) this.d.copy(def.post.look).norm(); this.lamp = w.lamp(def.id); this.thing = w.thing(def.id); this.eye = w.thing(def.id + 'eye'); this.sway = k * 1.7; this.tick = k;
@@ -44,6 +44,7 @@ export class Lighter {
       // every light has to be out: lamps and flares come before ships
       if (!this.glim && (this.mode !== 'chase' || this.t > 0.4)) { const g = N.pick(this); if (g) { this.glim = g; this.dwell = 0; this.set('glim'); if (g.flare) N.lured(this); } }
     }
+    if (this.notice > 0.45 && !this.heard) { this.heard = true; w.use('watch.see', this.p); } else if (this.notice < 0.1 && this.heard && this.mode !== 'chase') { this.heard = false; w.use('watch.lost', this.p); }
     this.move(dt, l); this.show(dt);
   }
   private set(m: Mode) { if (this.mode === 'glim' && m !== 'glim') this.glim = null; this.mode = m; this.t = 0; this.path.length = 0; this.pathT = 0; }
@@ -94,7 +95,7 @@ export class Lighter {
       this.warn -= dt; if (this.warn > 0) return;
       if (!this.inCone) { this.fireT = 0.4; return; }
       const o = this.p.clone().addS(this.d, 1.7), t = pl.p.clone().addS(pl.v, (l / 44) * D.lead * 0.8), r = w.rng, e = D.aimErr;
-      const n = 2 + Math.round(D.flank * 2), side = cross(this.d, v3(0, 1, 0)).norm(); for (let i = 0; i < n; i++) w.fire('bolt', o.clone().addS(side, (i - (n - 1) / 2) * 0.7), sub(t, o).norm().add(v3(r.range(-e, e), r.range(-e, e), r.range(-e, e))).norm(), false);
+      const n = 2, side = cross(this.d, v3(0, 1, 0)).norm(); for (let i = 0; i < n; i++) w.fire('bolt', o.clone().addS(side, (i - (n - 1) / 2) * 0.7), sub(t, o).norm().add(v3(r.range(-e, e), r.range(-e, e), r.range(-e, e))).norm(), false);
       this.fireT = 1.25; return;
     }
     this.fireT -= dt * D.rate; if (this.fireT <= 0 && this.sees) { this.warn = 0.7 - D.flank * 0.25; w.ev.push({ t: 'warn', p: this.p.clone(), kind: 'watch' }); }
@@ -144,6 +145,6 @@ export class Night {
     for (const L of this.lamps) { const l = w.lamp(L.id); if (l.on && l.p.dist(pl.p) < 11 && w.bvh.clear(l.p, pl.p)) near = 1; }
     this.lit = pl.alive && (pl.lamp || pl.boosting || this.shotT > 0 || near > 0 || this.inBeam >= 0);
     for (const m of this.men) if (m.p.dist(pl.p) < 110) m.step(dt);
-    const cone = this.men.some((m) => m.inCone), worst = this.men.reduce((a, m) => Math.max(a, m.notice), 0), v = Math.max(cone ? 0.8 : this.lit ? 0.5 : 0.06, worst); this.meter += (v - this.meter) * damp(9, dt);
+    const cone = this.men.some((m) => m.inCone), worst = this.men.reduce((a, m) => Math.max(a, m.notice), 0), v = this.chased ? 1 : Math.max(cone ? 0.7 : this.lit ? 0.4 : 0, worst * 0.94); this.meter += (v - this.meter) * damp(9, dt);
   }
 }
