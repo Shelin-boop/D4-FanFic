@@ -125,6 +125,7 @@ export class BathsScript extends ChapterScript {
         if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish();
         break;
     }
+    { const c = w.water('change'); c.y = c.to = hall.y; }
     this.columns(dt); this.depth(dt); this.extras(dt);
     if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
   }
@@ -132,7 +133,7 @@ export class BathsScript extends ChapterScript {
   /** The lights go to night: only the lamps under water and on the gallery stay on. */
   private night(quick = false) {
     const w = this.w; w.power(ZONE.bath, 0.16, quick ? 0.1 : 4); w.sunlight(0, quick ? 0.1 : 4); for (const l of w.lamps) if (l.id.startsWith('night')) l.on = true;
-    if (quick) return; this.to(S.night); w.say('baths.night'); w.use('lights-off', v3(0, 25, 0)); w.spawnGroup('manager', true); this.boss = w.enemies.find((e) => e.kind === 'manager') ?? null;
+    if (quick) { w.dim[ZONE.bath].v = 0.16; w.sun.v = 0; return; } this.to(S.night); w.say('baths.night'); w.use('lights-off', v3(0, 25, 0)); w.spawnGroup('manager', true); this.boss = w.enemies.find((e) => e.kind === 'manager') ?? null;
   }
   /** The Night Manager has had enough. The upper gate lets it out and closes behind it. */
   leaves(e: Enemy) { if (e.kind !== 'manager') return; const d = this.w.door('gate'); d.want = true; d.open = Math.max(d.open, 0.52); }
@@ -236,7 +237,7 @@ export class BathsScript extends ChapterScript {
     for (const f of this.fish) {
       const d = f.data.swim as { a: number; b: number; y: number; h: number; s: number; o: number; c: V3; w: number; off: V3 }, at = (k: number) => { const c = Math.cos(k); return v3(d.c.x + c * d.a + d.off.x, d.y + d.h * (c * c) + Math.sin(k * 3 + d.o) * d.w + d.off.y, d.c.z + Math.sin(k) * d.b + d.off.z); };
       const k = d.o + t * d.s, p = at(k), q = at(k + Math.sign(d.s) * 0.02), dir = sub(q, p).norm(); f.p.copy(p); const wag = Math.sin(t * (6 / f.scale) + d.o * 9) * 0.07;
-      f.q = Quat.look(dir).mul(Quat.axis(0, 1, 0, (f.data.head as number) + wag));
+      f.q = Quat.look(dir).mul(Quat.axis(0, 1, 0, Math.PI / 2 + wag)); if (f.data.flat) f.q.mul(Quat.axis(1, 0, 0, Math.PI / 2 + Math.sin(t * 0.7 + d.o) * 0.16)); // their heads are at +x, the manta lies flat
     }
   }
 
