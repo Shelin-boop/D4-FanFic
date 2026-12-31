@@ -60,7 +60,7 @@ export class Shape {
   cushion(c: V3, h: V3, puff = 0.35, q = new Quat(), n = 8) {
     this.at(c.x, c.y, c.z, q); const k = 0.42;
     const sp = (x: number, e: number) => Math.sign(x) * Math.pow(Math.abs(x), e);
-    this.grid((u, v) => { const a = -u * TAU, b = (v - 0.5) * Math.PI, cb = sp(Math.cos(b), k); const x = sp(Math.cos(a), k) * cb, z = sp(Math.sin(a), k) * cb, y = sp(Math.sin(b), 0.75), f = 1 - puff * 0.35 * (x * x + z * z); return v3(x * h.x * (1 - puff * 0.06 * y * y), y * h.y * f, z * h.z * (1 - puff * 0.06 * y * y)); }, n * 4, n, (h.x + h.z) * 4, (h.y + Math.min(h.x, h.z)) * 2, true);
+    this.grid((u, v) => { const a = -u * TAU, b = (v - 0.5) * Math.PI, cb = sp(Math.cos(b), k); const x = sp(Math.cos(a), k) * cb, z = sp(Math.sin(a), k) * cb, y = sp(Math.sin(b), 0.75), f = 1 - puff * 0.35 * (x * x + z * z); return v3(x * h.x * (1 - puff * 0.06 * y * y), y * h.y * f, z * h.z * (1 - puff * 0.06 * y * y)); }, n * 4, n, (h.x + h.z) * 4, (h.y + Math.min(h.x, h.z)) * 2);
     return this.end();
   }
   /** Turned part around the y axis. prof: [radius, y] from bottom to top. Edges sharper than 40 degrees stay sharp. */
@@ -89,7 +89,7 @@ export class Shape {
   }
   /** Copies finished positions: cap vertices must not go through the transform twice. */
   private rawFix(to: number[], from: number) { to.forEach((t, j) => { for (let k = 0; k < 3; k++) this.pos[t * 3 + k] = this.pos[(from + j) * 3 + k]; }); }
-  ball(c: V3, r: number | V3, su = 16, sv = 10) { const h = typeof r === 'number' ? v3(r, r, r) : r; this.at(c.x, c.y, c.z); this.grid((u, v) => { const a = -u * TAU, b = (v - 0.5) * Math.PI, k = Math.cos(b); return v3(Math.cos(a) * k * h.x, Math.sin(b) * h.y, Math.sin(a) * k * h.z); }, su, sv, TAU * h.x, Math.PI * h.y, true); return this.end(); }
+  ball(c: V3, r: number | V3, su = 16, sv = 10) { const h = typeof r === 'number' ? v3(r, r, r) : r; this.at(c.x, c.y, c.z); this.grid((u, v) => { const a = -u * TAU, b = (v - 0.5) * Math.PI, k = Math.cos(b); return v3(Math.cos(a) * k * h.x, Math.sin(b) * h.y, Math.sin(a) * k * h.z); }, su, sv, TAU * h.x, Math.PI * h.y); return this.end(); }
   torus(c: V3, R: number, r: number, su = 28, sv = 10, q = new Quat()) { this.at(c.x, c.y, c.z, q); const p: V3[] = []; for (let i = 0; i < su; i++) { const a = (i / su) * TAU; p.push(v3(Math.sin(a) * R, 0, Math.cos(a) * R)); } this.tube(p, r, sv, true); return this.end(); }
   /** Flat outline in x and y, given a thickness along z, front at +z. Counter-clockwise. */
   plate(pts: [number, number][], z0: number, z1: number, o: { sides?: boolean; back?: boolean; sharp?: boolean } = {}) {
