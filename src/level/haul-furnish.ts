@@ -74,7 +74,7 @@ export function furnish(R: Rooms) {
     for (const s of [-1, 1]) { put('cart', s * 9.6, y, 60.4, s * 0.6); luggage(s * 11.6, y, 59, s * 0.3); } put('postbox', 18.8, y, 63.6, -H); put('hatstand', -18.6, y, 62.6); put('umbrellas', -18.7, y, 61.6); put('vending', -19.2, y, 87.4, H);
     const d = y + 0.5 + 2.42; put('register', 3.1, d, 66, 0); put('banker', -3.4, d, 66.2, 0); put('banker', 4.1, d, 66.3, 0); put('books', -2.4, d, 66.3, 0.3); put('menu', -4.1, d, 65.4, 0.5, { s: 0.6 }); put('flowers', 2.2, d, 65.3, 0.4, { s: 0.8 }); put('cup', -1.9, d, 65.2, 0.9); put('typewriter', -2.8, d, 65.2, 0); put('phone', 2.4, d, 66.5, 0.2);
     for (const x of [-9.4, 9.4]) put('poster' + (x < 0 ? 1 : 3), x, y + 4, 91.88, PI, { fixed: true, s: 1.8 }); for (const x of [-15.4, 15.4]) put('banner', x, 7.2, 52.1, 0, { fixed: true, s: 1.7 });
-    lamp('desk', v3(0, 6.8, 67), WARM, 90, 32, { spot: v3(0, -1, -0.02), angle: 24, beam: 0.7, cast: true } as Partial<LampDef>); lamp('bell', v3(0, -10.6, 68.6), GOLD, 14, 8); lamp('staffdoor', v3(0, -4, 54.6), GOLD, 16, 12); for (const x of [-12, 12]) lamp('lobby' + x, v3(x, -9.6, 75), WARM, 18, 13); lamp('chand', v3(0, 0.8, 72), WARM, 26, 18);
+    lamp('desk', v3(0, 6.8, 67), WARM, 90, 32, { spot: v3(0, -1, -0.02), angle: 24, beam: 0.7, cast: true } as Partial<LampDef>); lamp('bell', v3(0, -10.6, 68.6), GOLD, 14, 8); lamp('voice', v3(0, 0.6, 55.4), GOLD, 46, 17); lamp('staffdoor', v3(0, -4, 54.6), GOLD, 16, 12); for (const x of [-12, 12]) lamp('lobby' + x, v3(x, -9.6, 75), WARM, 18, 13); lamp('chand', v3(0, 0.8, 72), WARM, 26, 18);
     emitters.push({ kind: 'dust', p: v3(0, -6, 70), rate: 2, size: 1.8 }); tags.push(v3(16.4, -13.6, 54.6), v3(18, 5.6, 90));
   }
 
@@ -94,6 +94,7 @@ export function furnish(R: Rooms) {
     // the tasting that has been going on for nineteen days: a long table right below the vault
     for (const j of [13, 15]) { const c = at(23, j, -16); grp(c.x, -16, c.z, 1.6, () => { for (let i = -1; i <= 1; i++) { P('counter', 23, j, -16, i * 2, 0, { fixed: true }); P(pick('bottle1', 'bottle2', 'bottle3'), 23, j, -14.9, i * 2 + 0.3); P('coupe', 23.1, j, -14.9, i * 2 - 0.2); P('coupe', 22.9, j, -14.9, i * 2 - 0.5); } P('cloche', 23, j, -14.9, 2.6); }); }
     [0, 4, 8, 12].forEach((j, i) => { void i; const p = at(16.5, j, 16.2); lamp('cellar' + j, p, WARM, 60, 36, { spot: v3(-p.x * 0.012, -1, -p.z * 0.012), angle: 30, beam: 0.45, cast: j === 4 } as Partial<LampDef>); });
+    R.levers.forEach((l, i) => { const c = Math.hypot(l.p.x, l.p.z); lamp('lever' + i, v3(l.p.x * (1 - 3.4 / c), l.p.y + 2.2, l.p.z * (1 - 3.4 / c)), GOLD, 13, 8); });
     [2, 6, 10, 14].forEach((a, i) => { const p = at(9.5, a, 4.4); lamp('jaw' + i, p, RED, 16, 10); }); lamp('phone', v3(R.phone.x * 1.2, R.phone.y + 1.6, R.phone.z * 1.2), GREEN, 8, 8); lamp('pit', v3(0, -21, 0), AQUA, 30, 22);
     emitters.push({ kind: 'drip', p: v3(6, 22, 5) }, { kind: 'drip', p: v3(-8, 22, -4) }, { kind: 'frost', p: v3(8, -18, 8), size: 3 }, { kind: 'frost', p: v3(-9, -18, -6), size: 3 }, { kind: 'dust', p: v3(0, 8, 0), rate: 2, size: 2.4 }, { kind: 'bubbles', p: v3(3, -23.6, -5), size: 2 });
     const T = (r: number, j: number, y: number, o: number) => { const p = at(r, j, y, o); tags.push(p); }; T(27.4, 7, -14.4, 5.4); T(17.4, 3, -23.2, 0); hums.push({ what: 'fountain', p: v3(0, -24, 0) });

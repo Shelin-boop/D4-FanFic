@@ -17,7 +17,8 @@ export function rows(w: World) { const l = w.campaign.doors, n = l.length; retur
 export type Page = 'off' | 'doors' | 'first' | 'mad';
 /** What the wall shows. 'doors': the newest doors, 'first': what stood there before we came, 'mad': the water is in the walls. */
 export function page(w: World, p: Page): string[] {
-  const N = WALL.rows - 1, l = rows(w), pad = (a: string[]) => [HEAD, ...a, ...Array<string>(Math.max(0, N - a.length)).fill('')];
-  if (p === 'off') return Array<string>(WALL.rows).fill(''); if (p === 'doors') return pad(l.slice(-N)); if (p === 'first') return pad([...FIRST, ...l.slice(0, N - 3)]);
+  // the newest door stands at the bottom. A short list (chapter started from the key board) stands where the sequence reads along
+  const N = WALL.rows - 1, l = rows(w), none = (n: number) => Array<string>(Math.max(0, n)).fill(''), pad = (a: string[], top = 0) => [HEAD, ...none(top), ...a, ...none(N - top - a.length)];
+  if (p === 'off') return Array<string>(WALL.rows).fill(''); if (p === 'doors') return pad(l.slice(-N), l.length < 4 ? 10 : Math.max(0, 12 - l.length)); if (p === 'first') return pad([...FIRST, ...l.slice(0, N - 3)]);
   return Array.from({ length: WALL.rows }, (_, i) => Array.from({ length: WALL.cols }, (_, k) => 'ACEHKMORTWX0123456789 .-'[(i * 31 + k * 17 + ((i * k) % 7) * 5) % 24]).join(''));
 }

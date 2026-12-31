@@ -23,13 +23,15 @@ export class Monitor {
     const plain = (r: number, gr: number, b: number) => { const m = new pc.StandardMaterial(); m.useLighting = false; m.useSkybox = false; m.diffuse = new pc.Color(0, 0, 0); m.emissive = new pc.Color(r, gr, b); return m; };
     const brass = plain(0.42, 0.3, 0.15), dark = plain(0.03, 0.05, 0.05); brass.update(); dark.update(); Object.assign(this.pic, { useLighting: false, useSkybox: false }); this.pic.diffuse = new pc.Color(0, 0, 0); this.pic.emissive = new pc.Color(1, 1, 1); this.pic.emissiveMap = this.tex; this.pic.update();
     this.can.width = 512; this.can.height = 40; this.label = new pc.Texture(d, { name: 'monitor-text', width: 512, height: 40, format: pc.PIXELFORMAT_SRGBA8, mipmaps: false }); this.label.setSource(this.can); const lm = plain(1, 1, 1); lm.emissiveMap = this.label; lm.emissiveIntensity = 1.1; lm.update();
-    const w = 0.44, h = (w * H) / W, th = (w * 40) / 512; this.node.addComponent('render', { meshInstances: [quad(0, -th / 2, -0.002, w + 0.03, h + th + 0.03, brass), quad(0, -th / 2, -0.001, w + 0.012, h + th + 0.012, dark), quad(0, 0, 0, w, h, this.pic, !d.isWebGPU ? false : true), quad(0, -h / 2 - th / 2, 0, w, th, lm, true)], castShadows: false, layers: [own.id] });
-    this.node.setLocalPosition(0.7, 0.36, -1.02); this.node.setLocalEulerAngles(8, -22, 0); this.node.enabled = false; g.cam.addChild(this.node);
+    const w = 0.41, h = (w * H) / W, th = (w * 40) / 512; this.node.addComponent('render', { meshInstances: [quad(0, -th / 2, -0.002, w + 0.03, h + th + 0.03, brass), quad(0, -th / 2, -0.001, w + 0.012, h + th + 0.012, dark), quad(0, 0, 0, w, h, this.pic, !d.isWebGPU ? false : true), quad(0, -h / 2 - th / 2, 0, w, th, lm, true)], castShadows: false, layers: [own.id] });
+    this.node.setLocalPosition(0.755, -0.005, -1.02); this.node.setLocalEulerAngles(0, -24, 0); // below the box with the subtitles, above the instruments
+    this.node.enabled = false; g.cam.addChild(this.node);
   }
   private write(t: string, dot: boolean) {
     const key = t + dot; if (key === this.text) return; this.text = key; const c = this.can.getContext('2d')!; c.fillStyle = '#04100f'; c.fillRect(0, 0, 512, 40); c.fillStyle = dot ? '#ff4a2a' : '#5a1a10'; c.beginPath(); c.arc(24, 20, 8, 0, 7); c.fill();
     c.font = '600 25px "Barlow","Arial Narrow",sans-serif'; c.fillStyle = '#7ff3e2'; c.textBaseline = 'middle'; c.fillText(t, 44, 21); this.label.upload();
   }
+  /** covers the right side of the window at the moment */ get on() { return this.node.enabled; }
   frame(w: World, t: number, dt: number, show: boolean) {
     const m = show && this.g.q.mirror > 0 ? w.script.monitor() : null; this.k += ((m ? 1 : 0) - this.k) * damp(6, dt); const on = this.k > 0.02;
     if (this.node.enabled !== on) this.node.enabled = on; if (!on || !m) { if (this.cam.enabled) this.cam.enabled = false; if (on) this.node.setLocalScale(this.k, this.k, this.k); return; }

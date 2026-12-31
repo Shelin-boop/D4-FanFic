@@ -102,7 +102,8 @@ export class Tow {
       const share = heavy ? 0.2 : 1, rel = (heavy ? l.v.dot(n) : 0) - pl.v.dot(n);
       pl.p.addS(n, over * share); if (heavy) l.p.addS(n, -over * (1 - share));
       if (rel > 0) { pl.v.addS(n, rel * share); if (heavy) l.v.addS(n, -rel * (1 - share)); }
-      force = heavy ? 0.45 + rel * 0.25 + Math.abs(l.v.len()) * 0.02 : clamp(0.35 + rel * 0.35, 0, 1);
+      // at a fixed point it counts how much of the engine pulls: half throttle is enough for the clamps, whatever speed is set in the options
+      force = heavy ? 0.45 + rel * 0.25 + Math.abs(l.v.len()) * 0.02 : clamp(0.35 + (0.55 * rel) / (damp(w.flight.accel, dt) * w.flight.speed), 0, 1);
     }
     this.strain += (clamp(force, 0, 1) - this.strain) * damp(force > this.strain ? 7 : 2.5, dt);
     if (!heavy) return;

@@ -72,7 +72,7 @@ export class World {
   things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
   /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
   /** furniture */ props: Props;
-  /** a voice is speaking or waiting, set by the page once per picture; undefined in tests */ talking: boolean | undefined = undefined;
+  /** a voice is speaking or waiting, set by the page once per picture; undefined in tests */ talking: boolean | undefined = undefined; /** who is speaking right now */ speaker: string | null = null;
   /** text on the displays of the chapter, rev goes up with every change */ screens: Record<string, { lines: string[]; rev: number }> = {};
   /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
   /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
@@ -148,7 +148,7 @@ export class World {
     c.time += this.time; if (SHIPS[this.ship].gauss) c.carry = { ammo: p.ammo, hounds: p.hounds, kites: p.kites, shield: Math.min(100, (p.shield / p.max) * 100) }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
   }
   /** Continues a saved game: the script brings the chapter to this checkpoint, the ship stands where it was. */
-  resume(name: string) { const a = this.campaign.at, c = this.check; if (a) { c.p.set(...a.p); c.q.copy(new Quat(...a.q)); this.player.p.copy(c.p); this.player.q.copy(c.q); } this.checkName = name; this.findZone(); this.script.jump(name); }
+  resume(name: string) { const a = this.campaign.at, c = this.check; if (a) { c.p.set(...a.p); c.q.copy(new Quat(...a.q)); this.player.p.copy(c.p); this.player.q.copy(c.q); } this.checkName = name; this.locate(); this.script.jump(name); this.locate(); }
   /** Real time for the door log. The game sets it, tests leave it at 0. */
   clock: () => number = () => 0;
 
@@ -190,7 +190,7 @@ export class World {
     this.squad.step(dt);
     for (const e of this.enemies) e.step(dt);
     this.arms.move(dt); this.props.step(dt); if (this.tick % 6 === 0) for (const e of this.enemies) if (e.hp > 0) this.props.brush(e.p, e.v, e.def.r); this.movePickups(dt); this.puzzle(dt);
-    if (this.tick % 12 === 0) { this.findZone(); this.arms.findLock(); this.seen = this.enemies.reduce((m, e) => (e.hp > 0 ? Math.max(m, e.notice) : m), 0); this.enemies = this.enemies.filter((e) => e.hp > 0 || e.goneT > 0); }
+    if (this.tick % 4 === 0) this.locate(); if (this.tick % 12 === 0) { this.arms.findLock(); this.seen = this.enemies.reduce((m, e) => (e.hp > 0 ? Math.max(m, e.notice) : m), 0); this.enemies = this.enemies.filter((e) => e.hp > 0 || e.goneT > 0); }
     if (this.crumbT > 0) this.crumbT -= dt;
     this.script.tick(dt);
   }
@@ -198,7 +198,8 @@ export class World {
   /** A sequence plays: the rules stand still, but lamps, water, doors and what the script animates go on. */
   idle(dt: number) { this.placeDoors(dt); this.surroundings(dt); this.script.still(dt); }
 
-  private findZone() { const p = (this.drone ?? this.player).p, b = this.bvh; this.zone = b.ray(p.x, p.y, p.z, 0, -1, 0, 25) && !b.hitBack ? this.triZone[b.hitTri] : this.nav.zone[this.nav.nearest(p, b)] ?? this.zone; }
+  /** Which room the ship is in. The picture hides rooms that can't be seen from there, so it must be right at once after a jump. */
+  locate() { const p = (this.drone ?? this.player).p, b = this.bvh; this.zone = b.ray(p.x, p.y, p.z, 0, -1, 0, 25) && !b.hitBack ? this.triZone[b.hitTri] : this.nav.zone[this.nav.nearest(p, b)] ?? this.zone; }
 
   /** Lamps, water and the light of the rooms ease towards what the script wants. */
   private surroundings(dt: number) {
@@ -268,7 +269,7 @@ export class World {
     const p = this.player; p.p.copy(this.check.p); p.q.copy(this.check.q); p.v.set(0, 0, 0); p.push.set(0, 0, 0); p.av.set(0, 0, 0);
     p.shield = p.max; p.energy = 100; p.alive = true; this.reserve = true; const S = SHIPS[this.ship]; if (S.flares) p.flares = S.flares.max; p.inv = 2; p.ammo = Math.max(p.ammo, 200); p.hounds = Math.max(p.hounds, 8);
     this.shots = this.shots.filter((s) => s.mine); for (const e of this.enemies) e.forget();
-    this.ev.push({ t: 'respawn' });
+    this.locate(); this.ev.push({ t: 'respawn' });
   }
 
   /* -------------------------------------------------- weapons, see arms.ts */

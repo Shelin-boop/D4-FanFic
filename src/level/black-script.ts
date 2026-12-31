@@ -45,7 +45,7 @@ export class BlackScript extends ChapterScript {
       case 0: return w.level.start.p;
       case 1: return v3(-24, -4.5, -48);
       case 2: return w.door('pumps').mode === 'locked' ? v3(16, -14, -84) : R.lab.c;
-      case 3: return R.lab.c.dist(p) > 12 && !this.did('model') ? R.lab.c : v3(16, -16, -178);
+      case 3: return !this.did('model') || p.z > R.lab.c.z ? v3(R.lab.c.x + 8.5, -17, R.lab.c.z - 1) : v3(16, -16, -178); // past the model, not through it
       case 4: return R.lock.c;
       case 5: return R.lock.c;
       default: return w.level.exit!.c;
@@ -99,7 +99,7 @@ export class BlackScript extends ChapterScript {
   hit(t: Thing, s: Shot) {
     if (!s.mine) return; const w = this.w;
     if (t.id.startsWith('sw') || t.id.startsWith('old')) this.toggle(t.id.slice(-1));
-    if (t.id.startsWith('floor')) this.floor(+t.id.slice(5), true);
+    if (t.id === 'glassbox') this.floor(this.level(s.p.y), true);
     if (t.id.startsWith('watch')) w.use('watch.clang', s.p);
     if (t.id.startsWith('fly')) { t.data.push = Math.min(14, (t.data.push ?? 0) + 2.5); w.fx('sparks', s.p, { size: 0.4 }); }
     if (t.id === 'grate' && t.hp <= 0) { t.solid = false; t.visible = false; w.fx('dust', t.p, { size: 1.4 }); }
@@ -107,6 +107,8 @@ export class BlackScript extends ChapterScript {
   private pressT = 0;
   private toggle(k: string) { const w = this.w, l = w.lamp('old' + k); if (this.pressT > 0 || l.on) return; this.pressT = 0.8; l.on = true; w.use('switch', w.thing('sw' + k).p); }
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
+  /** Which floor of the station model lies at this height. */
+  private level(y: number) { let k = 0; for (let i = 1; i < 5; i++) if (Math.abs(this.w.thing('floor' + i).p.y - y) < Math.abs(this.w.thing('floor' + k).p.y - y)) k = i; return k; }
   private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('floor.on' + i, t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
   private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.lamp('lever').on = false; w.power(LOCK, 0.24, 0.05); w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
@@ -149,7 +151,8 @@ export class BlackScript extends ChapterScript {
       case 5:
         this.once('door', this.free('door', this.near('lock')), () => { w.say('black.door'); this.lines = this.stageT; });
         if (this.did('door') && this.once('scene', this.stageT - this.lines > (w.talking === undefined ? 12.5 : 3) && (!w.talking || this.stageT - this.lines > 30), () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
-        if (this.did('scene') && this.stageT > this.quiet) this.after();
+        // the sequence opens the gate itself. The time only counts where nobody shows it, in the tests
+        if (this.did('scene') && (w.thing('gate').data.open || this.stageT > this.quiet + 0.4)) this.after();
         break;
       default: this.alone(dt);
     }
@@ -185,7 +188,8 @@ export class BlackScript extends ChapterScript {
     if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
     for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }
     for (let i = 0; i < 4; i++) { const f = w.thing('fly' + i), d = f.data; d.push = (d.push ?? 0) * (1 - damp(0.35, dt)); d.a = (d.a ?? i) + dt * ([1.5, 0.9, 0, 1.15][i] + d.push) * (i % 2 ? -1 : 1); f.q.copy(Quat.axis(1, 0, 0, d.a)); }
-    for (let i = 0; i < 5; i++) { const f = w.thing('floor' + i), to = f.data.lit ? (i === 4 ? 0.65 + 0.35 * Math.sin(t * 4) : 1) : 0.06; f.glow += (to - f.glow) * damp(5, dt); if (this.stage > 0 && w.touching(f, 0.2)) this.floor(i, true); }
+    for (let i = 0; i < 5; i++) { const f = w.thing('floor' + i), to = f.data.lit ? (i === 4 ? 0.65 + 0.35 * Math.sin(t * 4) : 1) : 0.06; f.glow += (to - f.glow) * damp(5, dt); }
+    if (this.stage > 0 && w.touching(w.thing('glassbox'), 0.4)) this.floor(this.level(w.player.p.y), true);
     for (const x of w.things) if (x.id.startsWith('core')) x.q.copy(Quat.axis(0, 1, 0, t * 0.12 + x.p.x));
     this.gate(dt);
   }

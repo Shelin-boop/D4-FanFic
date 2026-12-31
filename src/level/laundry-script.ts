@@ -1,4 +1,4 @@
-import { Quat, V3, add, clamp, damp, scale, sub, v3 } from '../core/math';
+import { Quat, V3, add, clamp, cross, damp, scale, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import { Kite, launchKite } from '../sim/kite';
 import type { Input, Shot, Thing, World } from '../sim/world';
@@ -6,9 +6,12 @@ import { ChapterScript } from './chapter';
 import { BASKET, BOIL, CUT, DRUM, END, HALL, HAZ, KWAY, NODES, PRESSES, RUN, SORT, STATION, WASH, WASHERS, Z, atDrum, onWay, railAt, wayAt } from './laundry-route';
 
 const NAMES = ['in', 'wash', 'boiler', 'steam', 'press', 'robes', 'run', 'run2', 'run3', 'run4', 'run5', 'out'];
+const wrap = (a: number) => { const q = Math.PI * 2; a %= q; return a > Math.PI ? a - q : a < -Math.PI ? a + q : a; };
 const TAU = Math.PI * 2, TOWELS = 48, FRAMES = HAZ.map((h) => wayAt(h.s)), CUTS = [CUT.b, CUT.c, CUT.d, CUT.e].map((i) => RUN.s[i]);
 /** rooms with enough laundry around that an explosion throws some of it into the air */
 const LINEN = new Set<number>([Z.sorting, Z.gate, Z.wash, Z.press, Z.lines, Z.out, Z.socks, Z.belt]);
+/** A piece of washing in a drum: sticks to the wall (a: angle from the bottom) or falls (y, z, vy, vz). */
+interface Load { t: Thing; x: number; a: number; r: number; y: number; z: number; vy: number; vz: number; up: boolean; w: V3; rest: number }
 interface Towel { t: Thing; v: V3; w: V3; life: number }
 
 /** Story, goals and own rules of chapter 3. Stages: see NAMES, all parts of the last flight are stage 6. */
@@ -19,8 +22,11 @@ export class LaundryScript extends ChapterScript {
   private way = { i: 0, s: 0, off: 0 }; private foam = -60; private part = 0; private hitT = 0; private dead = false; private down: number[] = HAZ.map(() => -1); private wind: number[] = HAZ.map(() => 0);
   private calm = 0; private pt = 0; private slam = PRESSES.map(() => 0); private sack = 0; private pressed = new Set<string>();
 
+  private loads: Record<string, Load[]> = {}; private needle = -2.1; private needleV = 0;
+
   constructor(w: World) {
     super(w);
+    for (const m of WASHERS) this.loads[m.id] = Array.from({ length: 8 }, (_, j) => ({ t: w.thing(`load_${m.id}_${j}`), x: 2.6 + ((j * 5) % 11), a: 0, r: 8 - (j % 3) * 0.9, y: 0, z: 0, vy: 0, vz: 0, up: false, w: v3(Math.sin(j * 2.3), Math.cos(j * 1.7), Math.sin(j * 5.1)).norm(), rest: (j - 3.5) * 0.13 }));
     for (let i = 0; i < TOWELS; i++) this.towels.push({ t: w.thing('towel' + i), v: v3(), w: v3(), life: 0 });
     for (const m of WASHERS) this.spin[m.id] = { a: m.c.z, v: 0, run: 0 };
   }
@@ -125,8 +131,44 @@ export class LaundryScript extends ChapterScript {
       // whoever is inside gets carried around
       const p = w.player, dx = (p.p.x - m.side * WASH.front) * m.side; if (d.v > 1 && dx > 0.5 && dx < DRUM.len && Math.abs(p.p.z - m.c.z) < DRUM.r) { const y = p.p.y - m.c.y, z = p.p.z - m.c.z; p.v.y -= z * d.v * m.side * dt * 2.2; p.v.z += y * d.v * m.side * dt * 2.2; }
     }
+    if (here === Z.wash || here === Z.workshop || here === Z.gallery || here === Z.gate || here === Z.belt || here === Z.press) for (const m of WASHERS) if (Math.abs(w.player.p.z - m.c.z) < 75) this.tumble(m, dt);
+    if (here === Z.belt || here === Z.sorting || here === Z.wash) this.robeLine(dt);
+    if (here === Z.boiler || here === Z.gallery) {
+      // the gauge over the hatch: nearly nothing, and with the valve open more than enough
+      const to = on ? 1.35 + 0.05 * Math.sin(this.t * 9) : -1.75 + 0.03 * Math.sin(this.t * 2.2); this.needleV += ((to - this.needle) * 26 - this.needleV * 2.6) * dt; this.needle = clamp(this.needle + this.needleV * dt, -2.2, 2.2);
+      const t = w.thing('needle0'); t.q = Quat.look(v3(0, 0, -1)).mul(Quat.axis(0, 0, 1, -this.needle));
+    }
     if (here === Z.press || here === Z.wash || here === Z.robes) this.presses(dt, on);
       }
+  /** Washing in a turning drum: goes up with the wall until it is too steep, falls, and goes up again. */
+  private tumble(m: (typeof WASHERS)[0], dt: number) {
+    const w = this.w, om = this.spin[m.id].v, fast = this.spin[m.id].run > 0, wet = !m.open, bub = w.emitters.find((e) => e.id === 'bub_' + m.id); if (bub) bub.on = fast || (wet && om > 0.3);
+    for (const k of this.loads[m.id]) {
+      const R = k.r;
+      if (!k.up) {
+        if (om < 0.12) { const d = k.rest - wrap(k.a); k.a += clamp(d, -1, 1) * dt * 1.5; } else k.a += om * dt;
+        k.y = -Math.cos(k.a) * R; k.z = Math.sin(k.a) * R;
+        if (om >= 0.12 && om * om * R + 9.8 * Math.cos(k.a) < 0.6 - k.rest * 2 && Math.sin(k.a) > 0) { k.up = true; k.vy = Math.sin(k.a) * om * R; k.vz = Math.cos(k.a) * om * R; }
+      } else {
+        k.vy -= 9.8 * dt; k.y += k.vy * dt; k.z += k.vz * dt; const l = Math.hypot(k.y, k.z); if (l > R) { k.up = false; k.a = Math.atan2(k.z, -k.y); k.y *= R / l; k.z *= R / l; }
+        if (wet && k.y < -2.4) { k.vy *= 1 - damp(5, dt); k.vz *= 1 - damp(4, dt); }
+      }
+      const t = k.t; t.p.set(m.side * (WASH.front + k.x), m.c.y + k.y, m.c.z - k.z * m.side);
+      if (k.up) t.q = Quat.axis(k.w.x, k.w.y, k.w.z, 2.4 * dt).mul(t.q).norm(); else { const to = Quat.axis(1, 0, 0, k.a * m.side).mul(Quat.axis(0, 1, 0, k.x * 2)); t.q.slerp(to, damp(7, dt)); }
+    }
+    if (wet) { const t = w.thing('suds_' + m.id); t.q = Quat.axis(1, 0, 0, m.side * (Math.min(0.3, om * 0.11) + 0.045 * Math.sin(this.t * 1.9 + m.c.z) * (om > 0.1 ? 1.4 : 0.4))); }
+  }
+  /** Bathrobes on their way: up on one side of the belt tunnel, down on the other. They swing when a ship passes. */
+  private robeLine(dt: number) {
+    const w = this.w, P = w.level.paths.belt, n = 44, L = P.len - 3, p = w.player; this.line = (this.line + dt * 1.5) % (2 * L);
+    for (let i = 0; i < n; i++) {
+      const t = w.thing('robe' + i), u = (this.line + (i / n) * 2 * L) % (2 * L), side = u < L ? 1 : -1, s = 1.5 + (u < L ? u : 2 * L - u), a = P.at(s), r = cross(a.t, v3(0, 1, 0)).norm();
+      t.p.copy(a.p).addS(r, side * 2.75); t.p.y += 3.06; const d = t.p.dist(p.p); if (d < 4.5) t.data.sw = Math.min(1, (t.data.sw ?? 0) + p.v.len() * dt * 0.25);
+      const sw = (t.data.sw = (t.data.sw ?? 0) * (1 - damp(0.8, dt))), end = clamp(Math.min(s - 1.5, L + 1.5 - s) / 1.2, 0, 1);
+      t.q = Quat.look(scale(a.t, -side)).mul(Quat.axis(1, 0, 0, 0.04 * Math.sin(this.t * 1.7 + i) + sw * 0.8 * Math.sin(this.t * 5 + i * 0.4))).mul(Quat.axis(0, 0, 1, 0.03 * Math.sin(this.t * 1.1 + i * 2) + sw * 0.35 * Math.sin(this.t * 4 + i))); t.scale = 1.75 * Math.max(0.02, end); t.visible = end > 0.02;
+    }
+  }
+  private line = 0;
   /** Sacks and baskets come back after a while, somebody fills them again. */
   private back(t: Thing, dt: number) { if (t.data.back > 0 && (t.data.back -= dt) <= 0) { t.hp = t.max; t.visible = t.solid = true; } }
   private presses(dt: number, on: boolean) {
@@ -230,11 +272,11 @@ export class LaundryScript extends ChapterScript {
     this.once('socks', z === Z.socks, () => w.say('laundry.socks'));
     switch (this.stage) {
       case 0: {
-        w.goal('laundry.goal.in'); this.once('hello', this.t > 1.2, () => w.say('laundry.in'));
+        this.once('hello', this.t > 1.2, () => w.say('laundry.in'));
         const g = w.door('gate'), d = p.p.dist(g.c), left = w.alive('gate', 'bells1');
         this.once('sign', p.p.z < SORT.z1 - 14 && this.t > 7, () => w.say('laundry.sign'));
-        this.once('bell', left > 0 && (d < 30 || (this.t > 6 && w.enemies.some((e) => e.hp > 0 && e.mode === 'fight'))), () => { w.goal('laundry.goal.bellhops'); w.say('laundry.bellhops'); });
-        if (this.did('bell')) w.goal(left ? 'laundry.goal.bellhops' : 'laundry.goal.in');
+        this.once('bell', left > 0 && (d < 30 || (this.t > 6 && w.enemies.some((e) => e.hp > 0 && e.mode === 'fight'))), () => w.say('laundry.bellhops'));
+        w.goal(this.did('bell') && left ? 'laundry.goal.bellhops' : 'laundry.goal.in');
         this.calm = this.did('bell') && left > 0 && d > 32 && !w.enemies.some((e) => e.hp > 0 && e.mode === 'fight') ? this.calm + dt : 0;
         this.once('doors', this.calm > 1.5, () => w.say('laundry.doors'));
         if (z === Z.wash) {
@@ -264,8 +306,8 @@ export class LaundryScript extends ChapterScript {
         }
         break;
       case 5: {
-        const near = p.p.dist(BASKET) < 13.5; this.once('robes', near || this.stageT > 14, () => { w.say('laundry.robes'); this.stageT = 0; });
-        this.once('start', this.did('robes') && (this.stageT > 27 || (this.stageT > 21 && p.p.z < BASKET.z - 7)), () => { w.say('laundry.start'); w.goal('laundry.goal.run'); w.use('machinery-start', w.door('line').c); w.shake(0.35); this.stageT = 0; });
+        const near = p.p.dist(BASKET) < 13.5; this.once('robes', (near && !w.talking) || this.stageT > 14, () => { w.scene('laundry.robes'); this.stageT = 0; });
+        this.once('start', this.did('robes') && (this.stageT > 8 || (this.stageT > 3 && p.p.z < BASKET.z - 7)), () => { w.say('laundry.start'); w.goal('laundry.goal.run'); w.use('machinery-start', w.door('line').c); w.shake(0.35); this.stageT = 0; });
         if (this.did('start')) this.once('open', this.stageT > 5, () => { w.door('line').want = true; w.shake(0.5); });
         if (this.did('open') && z === Z.rinse && p.p.z < RUN.pts[0].z - 14) { this.to(6); this.foam = -70; this.way = onWay(p.p, 0); w.saveCheck('run'); w.goal('laundry.goal.run'); }
         break;

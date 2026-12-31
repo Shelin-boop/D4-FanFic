@@ -3,7 +3,7 @@ import { Quat, V3, cross, scale, sub, v3 } from '../core/math';
 import { shade } from './shade';
 
 /** paint: hull with panel lines. enamel: smooth paint. cloth: felt and canvas. hide: leather and wood. */
-export type Part = 'paint' | 'enamel' | 'cloth' | 'hide' | 'metal' | 'glow' | 'glass';
+export type Part = 'paint' | 'enamel' | 'cloth' | 'hide' | 'metal' | 'glow' | 'glass' | 'ice';
 /** how fine the pattern is compared to paint */ const FINE: Partial<Record<Part, number>> = { cloth: 2.6, hide: 1.6 };
 type Buf = { pos: number[]; nrm: number[]; uv: number[]; col: number[]; idx: number[] };
 export type Rgb = [number, number, number];

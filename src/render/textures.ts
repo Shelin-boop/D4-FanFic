@@ -149,7 +149,7 @@ export function fxTexture(device: pc.GraphicsDevice) {
 }
 
 /** Sky seen through the glass roof: a pale giant planet, its rings and stars. Cube faces in +X -X +Y -Y +Z -Z order. n: size of the soft parts, the stars are drawn into pictures of twice that size. */
-export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number], n = 512, haze = 1) {
+export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number], n = 512, haze = 1, planet = true) {
   const N = n * 2, soft: Float32Array[] = [];
   const pd = norm3([-0.42, 0.78, -0.46]), pr = 0.5;
   const ux = norm3(cr3(pd, [0, 1, 0.2])), uy = cr3(ux, pd);
@@ -158,10 +158,10 @@ export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number]
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const a = ((x + 0.5) / n) * 2 - 1, e = ((y + 0.5) / n) * 2 - 1;
       const v = norm3([[1, -e, -a], [-1, -e, a], [a, 1, e], [a, -1, -e], [a, -e, 1], [-a, -e, -1]][f] as any);
-      let r = 0.02, g = 0.035, b = 0.07, clear = 1;
+      const base = planet ? 1 : 0.16; let r = 0.02 * base, g = 0.035 * base, b = 0.07 * base, clear = 1;
       const hz = Math.pow(cl(1 - Math.abs(v[1]) * 1.3), 3) * haze; r += hz * 0.2; g += hz * 0.32; b += hz * 0.42;
       const px = dot3(v, ux) / pr, py = dot3(v, uy) / pr, c = dot3(v, pd);
-      if (c > 0) {
+      if (planet && c > 0) {
         const R = Math.hypot(px, py);
         const ry = py * 3.6 + px * 0.5, rr = Math.hypot(px, ry), front = py < 0;
         const ring = rr > 1.25 && rr < 2.05 ? (0.35 + 0.65 * noise(rr * 38, 1, 256, 2)) * sm(1.25, 1.32, rr) * (1 - sm(1.95, 2.05, rr)) : 0;

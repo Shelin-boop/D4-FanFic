@@ -6,6 +6,7 @@ import { Daylight, LIT, SUNLIT } from './daylight';
 import { Gfx, lin } from './gfx';
 import { WetLight } from './water';
 import type { Library } from './surfaces';
+import { planet } from './planet';
 import { signTexture, skyCube } from './textures';
 import type { World } from '../sim/world';
 import { Screens } from './screens';
@@ -33,6 +34,16 @@ const dimmable = (m: pc.StandardMaterial, device: pc.GraphicsDevice) => {
   m.shaderChunksVersion = '2.25';
 };
 export interface Pool { mat: pc.StandardMaterial; y: number; lo: V3; hi: V3; mi?: pc.MeshInstance; def?: WaterDef }
+
+/** Painted skies are strips of one color each. Here the colors of neighboring strips meet halfway at each corner, so that no steps show. */
+const SHADES = /^(day|dusk)\d+$/, SKY_TOP = 2;
+const spot = (g: string, p: ArrayLike<number>, v: number) => g + Math.round(p[v * 3] * 20) + ',' + Math.round(p[v * 3 + 1] * 20) + ',' + Math.round(p[v * 3 + 2] * 20);
+function skyShades(b: { triMat: ArrayLike<number>; idx: ArrayLike<number>; pos: ArrayLike<number> }) {
+  const at = new Map<string, Set<number>>(), out = new Map<string, number[]>();
+  for (let t = 0; t < b.triMat.length; t++) { const g = SHADES.exec(MATS[b.triMat[t]].name)?.[1]; if (g) for (let c = 0; c < 3; c++) { const k = spot(g, b.pos, b.idx[t * 3 + c]); if (!at.has(k)) at.set(k, new Set()); at.get(k)!.add(b.triMat[t]); } }
+  for (const [k, l] of at) { const s = [0, 0, 0]; for (const m of l) MATS[m].emit!.forEach((e, i) => { s[i] += e / l.size; }); out.set(k, s); }
+  return out;
+}
 
 export class LevelView {
   root = new pc.Entity('level');
@@ -74,7 +85,7 @@ export class LevelView {
       cube.destroy();
     }
     const sunny = this.level.zones.some((z) => z.sun);
-    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512, this.level.haze); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); } else this.gfx.app.scene.skybox = null as any;
+    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512, this.level.haze, !this.level.planet); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); const pl = this.level.planet, out = this.level.zones.find((z) => z.sun); if (pl && out) this.root.addChild(planet(device, this.level.sun, pl.d, pl.r, new V3(out.sun!.c.x, out.sun!.c.y, out.sun!.c.z))); } else this.gfx.app.scene.skybox = null as any;
     await step(0.88, 'Folding the towels');
 
     // one mesh per zone and surface
@@ -84,10 +95,11 @@ export class LevelView {
     const wet = this.mirrored;
     for (let t = 0; t < b.triMat.length; t++) if (MATS[b.triMat[t]].kind === 'water') wet.add(b.triZone[t]);
     for (const w of this.level.waters ?? []) this.level.zones.forEach((z, i) => { if (Math.abs(z.probe.x - w.box.c.x) < w.box.h.x && Math.abs(z.probe.z - w.box.c.z) < w.box.h.z) wet.add(i); });
+    const sky = skyShades(b);
     for (const [k, tris] of groups) {
       const [zone, mi] = k.split(':').map(Number);
       remap.fill(-1);
-      const pos: number[] = [], nrm: number[] = [], tan: number[] = [], u0: number[] = [], u1: number[] = [], idx: number[] = [];
+      const pos: number[] = [], nrm: number[] = [], tan: number[] = [], u0: number[] = [], u1: number[] = [], col: number[] = [], idx: number[] = [], shade = SHADES.exec(MATS[mi].name)?.[1];
       for (const t of tris) for (let c = 0; c < 3; c++) {
         const v = b.idx[t * 3 + c];
         if (remap[v] < 0) {
@@ -95,11 +107,12 @@ export class LevelView {
           pos.push(b.pos[v * 3], b.pos[v * 3 + 1], b.pos[v * 3 + 2]); nrm.push(b.nrm[v * 3], b.nrm[v * 3 + 1], b.nrm[v * 3 + 2]);
           tan.push(b.tan[v * 4], b.tan[v * 4 + 1], b.tan[v * 4 + 2], b.tan[v * 4 + 3]);
           u0.push(b.uv0[v * 2], b.uv0[v * 2 + 1]); u1.push(b.uv1[v * 2], b.uv1[v * 2 + 1]);
+          if (shade) { const m = sky.get(spot(shade, b.pos, v))!; col.push(m[0] / SKY_TOP, m[1] / SKY_TOP, m[2] / SKY_TOP, 1); }
         }
         idx.push(remap[v]);
       }
       const mesh = new pc.Mesh(device);
-      mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); mesh.update(pc.PRIMITIVE_TRIANGLES);
+      mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); if (shade) mesh.setColors(col); mesh.update(pc.PRIMITIVE_TRIANGLES);
       const mat = this.material(zone, mi, sign, leaf), inst = new pc.MeshInstance(mesh, mat); inst.setParameter('uPower', 1);
       if (MATS[mi].kind === 'water') { const bb = mesh.aabb, c = bb.center, h = bb.halfExtents; this.pools.push({ mat, y: c.y, lo: v3(c.x - h.x - 1, c.y, c.z - h.z - 1), hi: v3(c.x + h.x + 1, c.y + 40, c.z + h.z + 1), mi: inst }); }
       inst.castShadows = false;
@@ -146,7 +159,7 @@ export class LevelView {
       m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1; if (d.kind !== 'water') { m.aoMap = t.orm; m.aoMapChannel = 'r'; } if (d.tint) m.diffuse = lin(...d.tint);
     } else { m.diffuse = lin(...d.albedo); m.gloss = d.gloss; m.metalness = d.metal; }
     if (d.emit && d.inner && t) { const e = d.emit.map((x, c) => x / d.albedo[c]), k = Math.max(...e); m.emissive = lin(e[0] / k, e[1] / k, e[2] / k); m.emissiveMap = t.color; m.emissiveIntensity = k * 0.42; } else if (d.emit) {
-      const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any;
+      const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any; if (SHADES.test(d.name)) { m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = SKY_TOP * L; m.emissiveVertexColor = true; }
     }
     if (d.kind === 'sign') { m.diffuse = new pc.Color(0.02, 0.02, 0.02); m.emissive = new pc.Color(1, 1, 1); m.emissiveMap = sign; m.emissiveIntensity = 1.7; }
     if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = false; m.gloss = 0.35; m.metalness = 0; }
@@ -180,6 +193,7 @@ export class LevelView {
     if (sum > 0) for (let k = 0; k < 12; k++) out[k] /= sum; return z;
   }
 
+  /** For the loading screen: all rooms at once. */ private every = false; all(on: boolean) { this.every = on; this.lastZone = -2; }
   private lastDim = new Map<number, number>(); private lastZone = -2;
   /** Water, dimmed rooms, and which rooms can be seen from here. */
   update(t: number, w?: World, eye?: V3, zone = w?.zone ?? -1) {
@@ -193,7 +207,7 @@ export class LevelView {
       const v = w.dim[z]?.v ?? 1; if (this.lastDim.get(z) === v) continue; this.lastDim.set(z, v); this.dim[z] = v;
       for (const mi of this.zoneMeshes[z] ?? []) { mi.setParameter('uPower', v); const m = mi.material as pc.StandardMaterial; if (m.emissiveIntensity !== 1 || m.emissiveMap) mi.setParameter('material_emissiveIntensity', m.emissiveIntensity * v); if (m.envAtlas) mi.setParameter('material_reflectivity', m.reflectivity * v); }
     }
-    if (zone !== this.lastZone) { this.lastZone = zone; const sees = this.level.zones[zone]?.sees; for (let z = 0; z < this.zoneMeshes.length; z++) { const on = !sees || z === zone || sees.includes(z); for (const mi of this.zoneMeshes[z] ?? []) mi.visible = on; } }
+    if (zone !== this.lastZone) { this.lastZone = zone; const sees = this.level.zones[zone]?.sees; for (let z = 0; z < this.zoneMeshes.length; z++) { const on = this.every || !sees || z === zone || sees.includes(z); for (const mi of this.zoneMeshes[z] ?? []) mi.visible = on; } }
   }
 
   /** Removes everything that belongs to this chapter. Surfaces and models stay for the next one. */

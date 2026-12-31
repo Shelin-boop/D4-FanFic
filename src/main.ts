@@ -18,8 +18,10 @@ import { LevelView } from './render/level-view';
 import { Library } from './render/surfaces';
 import { View } from './render/view';
 import { SCENES, applyScene } from './scenes/index';
+import { TITLE } from './scenes/title';
 import { DIFFS, withSpeed } from './sim/config';
 import { Campaign } from './sim/campaign';
+import { DT, advance } from './sim/advance';
 import { Loaded, loadLevel, newWorld } from './sim/create';
 import { Finds } from './sim/finds';
 import { Kite } from './sim/kite';
@@ -43,7 +45,7 @@ import { loadSettings, saveSettings } from './ui/settings';
 
 declare const DEV: boolean;
 const BISCUIT: Speaker = 'biscuit';
-const DT = 1 / 120;
+const HEADSET = /vr\.html$/.test(location.pathname);
 type Mode = 'load' | 'gate' | 'title' | 'play' | 'pause' | 'scene' | 'end' | 'bench' | 'flight';
 type Step = (t: number, m: string) => Promise<void>;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -86,12 +88,12 @@ class Game {
       if (this.id && !guest && this.mode !== 'title') this.store.say({ c: this.id, who: l.who, text: l.text, id: l.id });
     });
     this.speech.onEnd.push(() => { this.hud.end(); this.view.dash.talk = 0; });
-    await this.load('arrivals', (t, m) => step(0.17 + t * 0.75, m));
+    this.quality(); await this.load('arrivals', (t, m) => step(0.17 + t * 0.75, m));
     addEventListener('resize', () => this.resize()); document.addEventListener('fullscreenchange', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     try { if (this.g.device.gpuProfiler) this.g.device.gpuProfiler.enabled = true; } catch { /* no GPU times then */ }
     const app = this.g.app; app.on('frameupdate', (ms: number) => { this.t0 = performance.now(); this.ms = ms; }); app.on('update', (dt: number) => this.frame(dt)); app.on('frameend', () => { this.cpu = performance.now() - this.t0; });
     await step(0.95, 'Loading the sounds'); await sounds; await step(0.98, 'Checking the monitor'); await this.countRefresh(); this.resize();
-    this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); this.mode = 'gate'; this.quality(); $('hud').hidden = true; app.autoRender = true; this.menus.gate(() => { this.snd.start(); if (this.s.fullscreen && !document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* only after a click or a key */ }); void this.title(); });
+    this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); this.outdoors(true); this.mode = 'gate'; this.quality(); $('hud').hidden = true; app.autoRender = true; this.menus.gate(() => { this.snd.start(); if (this.s.fullscreen && !document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* only after a click or a key */ }); void this.title(); });
   }
 
   /* ------------------------------------------------ chapters */
@@ -108,13 +110,13 @@ class Game {
   private flying() { return withSpeed(this.s.speed, this.s.boost); }
   /** Starts a chapter with its opening sequence, or continues it at a checkpoint. */
   private async story(id: ChapterId, campaign: Campaign, fresh = false, from: SavedGame | null = null) {
-    if (this.starting) return; this.starting = true; this.snd.start(); void this.capture(); if (fresh) this.store.fresh(); this.mode = 'load'; $('hud').hidden = true; this.toy(false); this.speech.clear(); this.view.festive = null; this.bench = null; this.flight = null;
+    if (this.starting) return; this.starting = true; this.outdoors(false); this.snd.start(); void this.capture(); if (fresh) this.store.fresh(); this.mode = 'load'; $('hud').hidden = true; this.toy(false); this.speech.clear(); this.view.festive = null; this.bench = null; this.flight = null;
     try { await this.load(id, this.stepper(id)); } catch (e) { console.error(e); this.menus.fail(String((e as Error)?.message ?? e)); return; }
     this.snd.again(); this.campaign = campaign; if (!from) this.store.enter(id, campaign);
     const w = (this.world = newWorld(this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
     this.hud.reset(); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
     this.finds = new Finds(w, id);
-    this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
+    w.locate(); this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
     if (!from && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
   }
   private async resumeSaved() { const g = this.store.game; if (!g) return; this.store.visit = false; this.s.diff = g.diff; await this.story(g.chapter, Campaign.from(g.campaign), false, g); }
@@ -176,8 +178,11 @@ class Game {
     const w = (this.world = newWorld(this.data, 1)); this.view.start(w); const o = { third: false, fov: 100, sway: false, shake: false }, p = w.player, zones = this.data.level.zones, S = this.data.level.start.p; let at = 0;
     const c = v3(S.x, S.y, S.z); p.p.copy(c); p.q.copy(Quat.look(v3(0, 0, -1))); p.lamp = true; let x = -6; for (const k of ['porter', 'gardener', 'head'] as const) { const e = w.spawn(k, v3(c.x + (x += 4), c.y, c.z - 16), 'warm'); w.fire('bolt', e.p, v3(0, 0, 1), false); } w.fire('hound', v3(c.x + 1, c.y - 1, c.z - 10), v3(0, 0, -1), true); w.fire('flare', v3(c.x + 2, c.y - 1, c.z - 10), v3(0, 0, -1), true);
     for (const e of w.enemies) e.step(DT); this.view.handle({ t: 'boom', p: v3(c.x, c.y, c.z - 14), size: 2, kind: 'machine' }, false); for (const e of w.ev) this.view.handle(e, false);
-    const draw = async (third: boolean, m: string) => { this.view.frame(1 / 60, 0, { ...o, third }); this.g.app.renderNextFrame = true; await step(0.8 + 0.2 * Math.min(1, at++ / (zones.length * 2 + 2)), m); };
-    await draw(false, 'Preparing the shaders'); await draw(true, 'Preparing the shaders'); w.enemies.length = 0; w.shots.length = 0;
+    const draw = async (third: boolean, m: string, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; await step(0.8 + 0.2 * Math.min(1, at++ / (zones.length * 2 + 6)), m); };
+    await draw(false, 'Preparing the shaders'); await draw(true, 'Preparing the shaders'); 
+    // the automatic quality may switch some effects off later: those shaders too, or the switch itself would stutter
+    this.view.all(true); const was = this.gov.level, pool = this.lv!.day.above; for (const l of this.s.quality === 'auto' ? [0, 2] : [was]) { this.gov.set(l); p.p.copy(c); await draw(false, 'Preparing the shaders', true); if (pool) p.p.copy(pool); await draw(true, 'Preparing the shaders', true); }
+    this.gov.set(was); this.view.all(false); w.enemies.length = 0; w.shots.length = 0;
     for (const z of zones) { p.p.copy(z.probe); for (const d of [v3(0, 0, -1), v3(0, 0, 1)]) { p.q.copy(Quat.look(d)); await draw(false, 'Preparing the shaders'); } }
   }
 
@@ -200,11 +205,17 @@ class Game {
   private volumes() { const a = this.snd, s = this.s; a.volume = s.volume; a.music = s.music; a.speech = s.voice; a.effects = s.effects; a.mono = s.mono; }
   private toy(on: boolean) { if (on) { this.arcade.volume = this.s.volume; this.arcade.music = this.s.music; this.arcade.start(); this.arcade.levels(); this.snd.rest(); } else { this.arcade.rest(); if (this.snd.ctx) this.snd.start(); } }
 
-  /** The title always shows the lobby. */
+  /** Behind the title menu: the moon outside. The headset version has its own place for the menu and keeps the lobby. */
+  private outdoors(on: boolean) {
+    const old = this.yard; this.yard = null; old?.skip(); if (!on || HEADSET) return;
+    const nothing = () => { /* no bars, no texts, no sounds */ }; this.yard = new Cine(TITLE, this.view, this.world, this.speech, { fade: (v) => { this.g.canvas.style.opacity = v ? (1 - v).toFixed(3) : ''; }, title: nothing, bars: nothing, ask: nothing }, () => { if (this.yard) this.outdoors(true); });
+  }
+  private yard: Cine | null = null;
+
   async title() {
     if (this.starting) return; this.starting = true; this.toy(false); this.speech.clear(); this.snd.again(); this.bench = null; this.flight = null; this.view.festive = null; this.ctl.watching = false; this.store.visit = false; this.map = null; this.ctl.unlock(); $('hud').hidden = true;
-    if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } this.starting = false;
-    this.mode = 'title'; this.quality(); this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); this.menus.title();
+    if (HEADSET && this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } this.starting = false;
+    this.mode = 'title'; this.quality(); this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); if (!this.yard) this.outdoors(true); this.menus.title();
   }
   /** Full screen and mouse. Both need a click or key right before, so this runs before anything is loaded. */
   private async capture() {
@@ -212,6 +223,7 @@ class Game {
     if (!this.ctl.locked) await this.ctl.lock();
   }
   async go() {
+    this.world?.locate(); // a sequence or a saved game may have moved the ship
     if (this.starting) return; this.starting = true; this.snd.start(); this.ctl.clear(); await this.capture();
     this.menus.close(); $('hud').hidden = false; this.g.canvas.focus(); this.mode = 'play'; this.ctl.active = true; this.starting = false;
     setTimeout(() => { if (this.mode === 'play' && !this.ctl.locked && this.ctl.device !== 'pad') this.hud.note('Click to take control'); }, 700);
@@ -220,11 +232,11 @@ class Game {
   private lockKeys() { const all = Object.values(this.s.binds).flat().filter((c) => /^(Key|Digit|Control|Tab|Space)/.test(c)); return all.some((c) => c.startsWith('Control')) ? ['Escape', ...all] : ['Escape']; }
   pause(open?: 'map' | 'log') { if (this.mode !== 'play' || this.question) return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; const back = () => void this.go(); if (open === 'map') this.menus.map(back); else if (open === 'log') this.menus.log(back); else this.menus.pause(this.world, this.id!); }
   private async lobby() { if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
-  async test() { await this.lobby(); this.toy(true); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await pause(400); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
+  async test() { this.outdoors(false); await this.lobby(); this.toy(true); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await pause(400); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
 
   /** The computer flies the route of the frame rate test through a decorated hotel. */
   async christmas() {
-    await this.lobby(); this.toy(true); this.mode = 'flight'; $('hud').hidden = true; this.menus.benchmark('Hanging up the lights');
+    this.outdoors(false); await this.lobby(); this.toy(true); this.mode = 'flight'; $('hud').hidden = true; this.menus.benchmark('Hanging up the lights');
     if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } }
     await pause(300); if ((this.mode as Mode) !== 'flight') return; this.resize(); this.view.festive = new Festive(this.data.level); this.ctl.watching = true;
     this.flight = new Flight(this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(`Christmas flight. ${this.key('view')} changes the view, Esc brings you back.`); setTimeout(() => { if (this.mode === 'flight') this.menus.close(); }, 5000);
@@ -258,13 +270,13 @@ class Game {
   private frame(dt: number) {
     if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) document.body.dataset.mode = this.shown = this.mode; this.view.fx.calm = this.s.calm; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
-    if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') { this.speech.frame(dt); if (this.world) this.world.talking = this.speech.busy; }
-    if (m === 'title' || m === 'gate') this.view.title(dt, 52);
-    else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, true, false); }
+    if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
+    if (m === 'title' || m === 'gate') { if (this.yard) { this.yard.frame(dt); this.view.frame(dt, 0, s); } else this.view.title(dt, 52); }
+    else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, true, false); } }  // the last picture of a sequence may already unload the chapter
     else if (m === 'bench') {
       const b = this.bench; if (!b) this.view.title(dt, 52); else {
         if (b.frame(this.ms, this.cpu, gpu)) { this.menus.benchmark(b.label); }
-        if (b.done) { this.menus.result(b.result(this.device(), this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2', this.gov.refresh)); this.bench = null; this.world = newWorld(this.data, s.diff); this.view.start(this.world); this.mode = 'title'; this.toy(false); this.quality(); return; }
+        if (b.done) { this.menus.result(b.result(this.device(), this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2', this.gov.refresh)); this.bench = null; this.world = newWorld(this.data, s.diff); this.view.start(this.world); this.outdoors(true); this.mode = 'title'; this.toy(false); this.quality(); return; }
         this.run(dt, () => b.input()); this.view.frame(dt, this.acc, { third: false, fov: s.fov, sway: true, shake: true });
       }
     } else if (m === 'flight') {
@@ -272,13 +284,13 @@ class Game {
     } else if (m === 'play') {
       // mouse first: the picture of this very frame already shows the new direction
       const l = this.ctl.poll(this.input); this.input.alt = this.press.alt; this.input.tow = this.press.tow; this.press.alt = this.press.tow = false; if (this.question) { Object.assign(this.input, noInput()); l.yaw = l.pitch = l.roll = 0; } this.assist.apply(w, this.input, l, dt, s, this.ctl.device); this.map?.look(w.player.p, dt); this.keyList(); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
-      this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help); if (s.shapes) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); if (w.done && (this.endT += dt) > 2.4 && (!this.speech.busy || this.endT > 15)) this.finish();
+      this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help, this.view.screen); if (s.shapes) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); if (w.done) { if (!this.endT) this.speech.wrap(30, (l) => this.snd.secs(l)); if ((this.endT += dt) > 2.4 && (!this.speech.busy || this.endT > 45)) this.finish(); }
     } else { this.view.frame(m === 'pause' ? 0 : dt, 0, s); if (m === 'end') this.hud.speak(dt); }
     const i = this.input; (m === 'bench' || m === 'flight' ? this.arcade : this.snd).frame(dt, w, m === 'play' || (m === 'flight' && !!this.flight), Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));
     const c = this.g.canvas, q = this.g.q.scale; this.hud.perf(this.ms, this.gov, s.fps && (m === 'play' || (m === 'bench' && !!this.bench)), `${Math.round(c.width * q)} x ${Math.round(c.height * q)}`, this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2');
   }
   private run(dt: number, input: () => import('./sim/world').Input) {
-    const w = this.world; this.acc += Math.min(dt, 0.1); while (this.acc >= DT) { this.acc -= DT; w.step(DT, input()); }
+    this.acc = advance(this.world, this.acc + Math.min(dt, 0.1), input);
     this.drain();
   }
   /** Hands everything that has happened to the picture, the sound and the texts. */

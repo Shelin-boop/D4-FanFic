@@ -1,5 +1,6 @@
 import { ARRIVALS_KINDS } from './arrivals-props';
 import { LAUNDRY_KINDS } from './laundry-props';
+import { SWITCHBOARD_KINDS } from './switchboard-props';
 import SIZES from './props.json';
 
 /** What a piece of furniture is made of and how it behaves. Models and sizes: props.json, picture of all of them: docs/furniture.jpg */
@@ -36,7 +37,7 @@ export const KINDS: Record<string, PropKind> = {
   // the Orchard
   tomatoes: plant(40, 24), sunflowers: plant(14, 12), lettuce: plant(3, 6), cabbage: plant(4, 8), lavender: plant(5, 8), roses: plant(8, 10), marigolds: plant(2, 5), orangetree: plant(48, 30), vine: plant(3, 12, { ...flat }), gardenbench: wood(38, 40), wheelbarrow: metal(26, 40), wateringcan: metal(3, 20), beehive: wood(22, 24), gnome: china(9, 8), seedlings: plant(3, 6), claypots: china(9, 5), applebasket: wood(9, 14), spade: metal(3, 24), beanbox: wood(6, 40), libraryladder: wood(30, 40), hosereel: metal(28, 40),
 };
-Object.assign(KINDS, ARRIVALS_KINDS, LAUNDRY_KINDS);
+Object.assign(KINDS, ARRIVALS_KINDS, LAUNDRY_KINDS, SWITCHBOARD_KINDS);
 export type PropName = keyof typeof SIZES;
 type Size = { lo: [number, number, number]; hi: [number, number, number] };
 /** Corners of the model in meters, before `s`. The origin is on the floor in the middle, for hanging things where they are fixed. */

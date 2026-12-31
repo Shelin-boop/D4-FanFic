@@ -12,6 +12,7 @@ import { CHAPTER_MODELS } from './chapter-models';
 import { Dash } from './dash';
 import { LIT, SUNLIT } from './daylight';
 import { Festive, hat } from './festive';
+import { Chips } from './chips';
 import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
 import { Gfx } from './gfx';
@@ -27,6 +28,18 @@ import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
 
+/** Strongest light that a lamp may throw on the ship. */
+const SHY = 6;
+const outlines = new WeakMap<Model, pc.Mesh | null>();
+/** The solid parts of a model in one mesh without colors, for its shadow. */
+function outline(model: Model) {
+  let m = outlines.get(model); if (m !== undefined) return m; const pos: number[] = [], idx: number[] = [], P: number[] = [], I: number[] = [];
+  for (const x of model) { if (x.part === 'glow' || x.part === 'glass') continue; P.length = I.length = 0; x.mesh.getPositions(P); x.mesh.getIndices(I); const n = pos.length / 3; for (const v of P) pos.push(v); for (const i of I) idx.push(i + n); }
+  let far = 0; for (let i = 0; i < pos.length; i += 3) far = Math.max(far, pos[i] ** 2 + pos[i + 1] ** 2 + pos[i + 2] ** 2);
+  m = null; if (idx.length && far > 0.02) { // nobody misses the shadow of a bolt
+    m = new pc.Mesh(model[0].mesh.device); m.setPositions(pos); m.setIndices(idx); m.update(pc.PRIMITIVE_TRIANGLES); (m as any).incRefCount(); } outlines.set(model, m); return m;
+}
+
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
@@ -34,12 +47,12 @@ export class Actor {
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
-    this.solid = this.mis.filter((_, i) => model[i].part !== 'glow' && model[i].part !== 'glass'); for (const m of this.solid) m.castShadows = shadow;
+    const s = shadow ? outline(model) : null; if (s) { const c = new pc.MeshInstance(s, v.dark, this.e); c.castShadows = true; this.solid = [c]; }
     for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
   }
-  private solid: pc.MeshInstance[];
+  /** all solid parts as one mesh, because a shadow does not care about materials */ private solid: pc.MeshInstance[] = [];
   /** Throws shadows or not. The list of casters is kept by hand, because the same mesh is also in the layer of the pool. */
-  cast(on: boolean) { for (const k of this.kids) k.cast(on); on = on && this.shadow; if (on === this.casts) return; this.casts = on; const l = this.v.casters; if (on) l.addShadowCasters(this.solid); else l.removeShadowCasters(this.solid); }
+  cast(on: boolean) { for (const k of this.kids) k.cast(on); on = on && this.shadow && this.solid.length > 0; if (on === this.casts) return; this.casts = on; const l = this.v.casters; if (on) l.addShadowCasters(this.solid); else l.removeShadowCasters(this.solid); }
   private kids: Actor[] = [];
   child(model: Model) { const k = new Actor(this.v, model, this.e); this.kids.push(k); return k; }
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
@@ -66,15 +79,15 @@ export class Actor {
   /** Light that does not come from a room: objects of a sequence outside the level. */
   fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
-  destroy() { this.cast(false); this.e.destroy(); }
+  destroy() { this.cast(false); for (const m of this.solid) m.destroy(); this.e.destroy(); }
 }
 
 export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake: boolean }
 
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
-  mat!: Record<Part, pc.StandardMaterial>; fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  mat!: Record<Part, pc.StandardMaterial>; /** for meshes that only throw a shadow */ dark = new pc.StandardMaterial(); fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
@@ -84,6 +97,7 @@ export class View {
 
   /** layers of a normal object, and the layer that throws shadows */
   private monitor!: Monitor; seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
+  /** the small screen is on and covers the right side of the window */ get screen() { return !!this.monitor?.on; }
   constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   /** furniture: models of all chapters, and what stands in this one */ furniture!: PropLibrary; props!: PropSet;
@@ -91,11 +105,11 @@ export class View {
   /** Ships, machines, lights and instruments: everything that stays when the chapter changes. */
   async build(step: (t: number, s: string) => Promise<void>) {
     this.blank = new pc.Texture(this.g.device, { name: 'blank', width: 512, height: 512, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
-    const dev = this.g.device, half = this.lib.half;
+    const dev = this.g.device, half = this.lib.half, shade = [...this.g.lightLayers, this.g.lampLayer.id];
     const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
-    this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass };
+    this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass } as Record<Part, pc.StandardMaterial>;
     this.furniture = new PropLibrary(dev); await this.furniture.load(this.lib.half, (t) => step(t * 0.85, 'Carrying in the furniture'));
     await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit, dark?: number) => { M[n] = k.meshes(dev, dark); for (const m of M[n]) (m.mesh as any).incRefCount(); if (dark !== 0) this.wreck.cut(n, k, put); }; // shared by many objects: must survive when the last one of them is removed
@@ -108,11 +122,11 @@ export class View {
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
     // lamps of the rooms: the closest ones get these
     for (let i = 0; i < 16; i++) { const e = new pc.Entity('r' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lampPool.push(e); }
-    for (let i = 0; i < 10; i++) { const e = new pc.Entity('rs' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 1, 1), intensity: 0, range: 10, innerConeAngle: 15, outerConeAngle: 35, castShadows: i < 2, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.spotPool.push(e); }
+    for (let i = 0; i < 10; i++) { const e = new pc.Entity('rs' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 1, 1), intensity: 0, range: 10, innerConeAngle: 15, outerConeAngle: 35, castShadows: i < 2, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: i < 2 ? shade : this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.spotPool.push(e); }
     // two more for flares and explosions that throw shadows, and the search lights of the machines
-    for (let i = 0; i < 2; i++) { const e = new pc.Entity('o' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.omni.push(e); }
+    for (let i = 0; i < 2; i++) { const e = new pc.Entity('o' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade }); e.enabled = false; this.g.app.root.addChild(e); this.omni.push(e); }
     for (let i = 0; i < 5; i++) { const e = new pc.Entity('s' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.9, 0.7), intensity: 5, range: 30, innerConeAngle: 6, outerConeAngle: 15, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.search.push(e); }
-    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 42, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
+    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 42, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
@@ -128,13 +142,16 @@ export class View {
   private own: string[] = []; private keep: Actor[] = [];
   /** A chapter has been loaded. Its own models are made here, those of the last one go. */
   enter(lv: LevelView, id: ChapterId) {
+    this.hazes.clear(); this.fx.light = (p) => this.haze(p);
     this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
     for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
-    for (const n of this.own) { for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
+    for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
+  /** old ice with cracks, made when the first model asks for it */
+  private frozen() { const m = this.mat.enamel.clone(), t = paint(this.g.device, 'ice', true); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.gloss = 1; m.bumpiness = 1; m.diffuse = new pc.Color(1.7, 1.75, 1.75); m.emissive = new pc.Color(0.012, 0.05, 0.075); m.update(); return m; }
   /** Adds a model that belongs to the chapter. It goes away with it. A name that every chapter has already stays as it is. */
-  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
+  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; if (k.bufs.ice && !this.mat.ice) this.mat.ice = this.frozen(); const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
   /** Before a chapter is removed: nothing of it may stay in the scene. */
   leave() { this.clear(); this.props.destroy(); }
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }
@@ -153,7 +170,7 @@ export class View {
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
-    this.clear(); this.props.start(w);
+    this.clear(); this.props.start(w); this.chips.start(w);
     const dev = this.g.device, dark: [number, number, number] = [0.2, 0.22, 0.25], yel: [number, number, number] = [0.95, 0.62, 0.08], blk: [number, number, number] = [0.07, 0.07, 0.08];
     const fixed = (m: Model, p: V3, q: Quat) => { const a = new Actor(this, m, root); a.place(p, q); a.light(p, 1); this.statics.push(a); return a; };
     for (const d of w.doors) {
@@ -189,9 +206,8 @@ export class View {
       case 'break': this.splinters(e.what, e.p, e.size, e.v ?? v3()); if (e.i !== undefined) this.props.shatter(e.i, e.v ?? v3()); break;
       case 'impact': {
         const c = IMPACT[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
-        f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p, c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
+        const wall = e.on === 'wall' ? this.chips.hit(e.p, e.n, e.kind, [c[0] / 5, c[1] / 5, c[2] / 5]) : 1; f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big * wall, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p.clone().addS(e.n, 0.8), c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
-        if (e.on === 'wall') { f.mark(e.p, e.n, e.kind === 'gauss' ? 0.55 : e.kind === 'hound' ? 1.7 : 0.3, c[0] / 5, c[1] / 5, c[2] / 5); if (e.kind !== 'thorn') f.smoke(e.p.clone().addS(e.n, 0.2), 1, 0.4 * big, 0.6, 0.2, 0.7); }
         if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
       }
       case 'boom': f.boom(e.p, e.size, e.kind); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
@@ -228,9 +244,10 @@ export class View {
     else if (kind === 'splash') { for (let i = 0; i < 26 * size * k; i++) { const a = R.range(0, 6.3), s = R.range(1, 4) * size; f.add({ cell: FX.dot, p, v: v3(Math.cos(a) * s, R.range(3, 8) * Math.sqrt(size), Math.sin(a) * s), life: R.range(0.5, 1.2), s0: 0.05 * size + 0.02, s1: 0.02, r: 0.55, g: 0.75, b: 0.8, a: 0.5, drag: 0.4, grav: 9.8, streak: 0.03 }); } f.add({ cell: FX.ring, p, life: 0.8, s0: 0.4 * size, s1: 4 * size, r: 0.25, g: 0.35, b: 0.38 }); }
     else if (kind === 'sparks') { f.sparks(p, d.len2() > 0.1 ? d : null, 22 * size, 12, 5, 3.2, 1.2, 0.035, 0.7); f.flash(p, 1, 0.7, 0.35, 6 * size, 10, 0.12); }
     else if (kind === 'dust') for (let i = 0; i < 9 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.6 * size), v: d.clone().mul(R.range(0.2, 1.4)).addS(R.dir(), 0.9 * size), life: R.range(1.4, 3), s0: 0.6 * size, s1: 2.6 * size, vr: R.range(-0.4, 0.4), r: 0.2, g: 0.18, b: 0.15, a: 0.3, drag: 1.6, grav: 0.2 });
-    else if (kind === 'jet') { // water under pressure: call it about 14 times a second as long as it runs
-      const q = d.clone().mul(13 * Math.sqrt(size)); for (let i = 0; i < 16 * k; i++) f.add({ cell: FX.dot, p: p.clone().addS(R.dir(), 0.13 * size).addS(q, R.range(0, 0.07)), v: q.clone().mul(R.range(0.75, 1.25)).addS(R.dir(), 1.1 * size), life: R.range(0.5, 1.4), s0: 0.03 * size + 0.02, s1: 0.03, r: 0.3, g: 0.42, b: 0.47, a: 0.35, drag: 0.25, grav: 9.8, streak: 0.06 });
-      for (let i = 0; i < 3 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(q, R.range(0, 0.07)).addS(R.dir(), 0.1 * size), v: q.clone().mul(R.range(0.75, 1.05)).addS(R.dir(), 0.6), life: R.range(0.5, 1.1), s0: 0.16 * size, s1: 0.85 * size, vr: R.range(-2, 2), r: 0.2, g: 0.27, b: 0.3, a: 0.16, drag: 0.6, grav: 8 });
+    else if (kind === 'jet') { // water under pressure: call it about 14 times a second as long as it runs. Thin threads and drops inside a soft veil
+      const q = d.clone().mul(13 * Math.sqrt(size)), at = (r: number) => p.clone().addS(R.dir(), r * size).addS(q, R.range(0, 0.07));
+      for (let i = 0; i < 32 * k; i++) f.add({ cell: FX.dot, p: at(0.12), v: q.clone().mul(R.range(0.7, 1.25)).addS(R.dir(), R.range(0.2, 1.5) * size), life: R.range(0.4, 1.3), s0: 0.006 * size + 0.007, s1: 0.01, r: 0.26, g: 0.37, b: 0.41, a: 0.5, drag: 0.25, grav: 9.8, streak: R.range(0.014, 0.034) });
+      for (let i = 0; i < 4 * k; i++) f.add({ cell: FX.smoke, p: at(0.1), v: q.clone().mul(R.range(0.7, 1.05)).addS(R.dir(), 0.7), life: R.range(0.4, 1), s0: 0.12 * size, s1: 0.8 * size, vr: R.range(-2, 2), r: 0.045, g: 0.062, b: 0.07, a: 0.06, drag: 0.6, grav: 8 });
     }
     else if (kind === 'shatter') for (let i = 0; i < 30 * size * k; i++) f.add({ cell: FX.shard, p: p.clone().addS(R.dir(), 0.3 * size), v: R.dir().mul(R.range(2, 9)).addS(d, 2), life: R.range(0.6, 1.4), s0: R.range(0.04, 0.14), s1: 0.03, vr: R.range(-16, 16), r: 0.6, g: 0.75, b: 0.8, a: 0.7, drag: 0.5, grav: 9.8 });
     else { const cols = [[3, 0.5, 0.3], [2.6, 2, 0.4], [0.4, 2.2, 2.4], [2.4, 0.6, 2.2], [0.6, 2.6, 0.6]]; for (let i = 0; i < 60 * size * k; i++) { const c = R.pick(cols); f.add({ cell: FX.solid, p, v: d.clone().mul(R.range(3, 9)).addS(R.dir(), 4), life: R.range(1.6, 3.4), s0: 0.06, s1: 0.05, vr: R.range(-9, 9), r: c[0] * 0.4, g: c[1] * 0.4, b: c[2] * 0.4, a: 1, drag: 1.5, grav: 2.4 }); } }
@@ -280,15 +297,41 @@ export class View {
     for (const { l } of near) {
       let e: pc.Entity | undefined; if (l.spot) { if (l.cast && c < 2 && this.g.q.cast > 0) e = this.spotPool[c++]; else if (s < maxS) e = this.spotPool[s++]; } else if (o < maxO) e = this.lampPool[o++]; if (!e) continue;
       const fl = l.flicker && !this.fx.calm ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
-      if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl; if (L.range !== l.range) L.range = l.range;
+      if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl * this.shy(l, pos); if (L.range !== l.range) L.range = l.range;
       if (l.spot) { this.aimQ.setFromDirections(this.downV, this.aimV.set(l.spot.x, l.spot.y, l.spot.z).normalize()); e.setRotation(this.aimQ); const A = l.angle ?? 35; if (L.outerConeAngle !== A) { L.outerConeAngle = A; L.innerConeAngle = A * 0.55; } }
     }
     for (let i = o; i < this.lampPool.length; i++) if (this.lampPool[i].enabled) this.lampPool[i].enabled = false; for (let i = 0; i < this.spotPool.length; i++) if ((i < 2 ? i >= c : i >= s) && this.spotPool[i].enabled) this.spotPool[i].enabled = false;
+  }
+  /** Light for smoke at a place, 1 = a normally lit room. Rooms without power are nearly black, but one still sees a little of the steam. */
+  private haze(p: V3) {
+    const o = this.hazeC; if (!this.lv || this.away) { o[0] = o[1] = o[2] = 1; return o; }
+    // places are looked up once per 2 m, steam comes from the same pipe again and again
+    const key = (((Math.round(p.x / 2) + 512) * 1024 + Math.round(p.y / 2) + 512) * 1024) + Math.round(p.z / 2) + 512; let c = this.hazes.get(key);
+    if (!c) { const s = this.hazeP, z = this.lv.probe(p, s); if (this.hazes.size > 4000) this.hazes.clear(); this.hazes.set(key, (c = [s[0], s[4], s[8], z])); }
+    const e = (this.lv.dim[c[3]] ?? 1) * this.exp * 2; for (let k = 0; k < 3; k++) o[k] = Math.min(1.5, 0.05 + Math.max(0, c[k]) * e); return o;
+  }
+  private hazes = new Map<number, [number, number, number, number]>(); private hazeC = new Float32Array(3); private hazeP = new Float32Array(12);
+  /** For the loading screen: every material is drawn once, in every kind of light, so that no shader has to be made during a fight. */
+  all(on: boolean) {
+    this.lv.all(on); this.props.all(on); for (const a of this.samples) a.destroy(); this.samples.length = 0; for (const m of this.forced) m.cull = true; this.forced.length = 0; if (!on) return;
+    const parts = new Map<string, Model>(); for (const m of Object.values(this.models)) for (const x of m) if (!parts.has(x.part)) parts.set(x.part, [x]);
+    for (const mask of [LIT, LIT | SUNLIT]) for (const m of parts.values()) { const a = new Actor(this, m, this.root); a.place(this.camP, new Quat()); for (const x of a.mis) { x.mask = mask; x.setParameter('texture_envAtlas', this.lv.env[0]); } this.samples.push(a); }
+  }
+  /** Before the picture is drawn: things behind the camera count too. */
+  force() { for (const l of this.g.app.scene.layers.layerList) for (const m of l.meshInstances ?? []) if (m.cull) { m.cull = false; this.forced.push(m); } }
+  private samples: Actor[] = []; private forced: pc.MeshInstance[] = [];
+  /** A lamp right next to the ship is turned down, as an eye would do it. Otherwise the cockpit burns out white. */
+  private shy(l: World['lamps'][0], pos: V3) { return this.tame(l.p, l.spot ? l.spot.clone().norm() : null, Math.cos((((l.angle ?? 35) + 8) * Math.PI) / 180), l.power * l.k * l.dim * Math.max(l.color[0], l.color[1], l.color[2]), pos); }
+  /** The same for any light: how much of it is left so that the ship is not blinded. cone: cosine of its half angle */
+  tame(at: V3, dir: V3 | null, cone: number, power: number, pos: V3) {
+    const x = pos.x - at.x, y = pos.y - at.y, z = pos.z - at.z, d2 = x * x + y * y + z * z; if (d2 > 900 || (dir && d2 > 1 && x * dir.x + y * dir.y + z * dir.z < cone * Math.sqrt(d2))) return 1;
+    const e = (power * 16 * this.exp) / (d2 + 1); return e > SHY ? SHY / e : 1;
   }
   private aimQ = new pc.Quat(); private downV = new pc.Vec3(0, -1, 0); private aimV = new pc.Vec3();
 
   /* -------------------------------------------------- one picture */
   frame(dt: number, ahead: number, o: ViewOptions) {
+    this.g.n++;
     if (this.away && this.eye) { this.outsideFrame(dt); return; }
     this.fx.amount = this.g.q.particles;
     const w = this.w, p = w.player, root = this.g.app.root; this.t += dt; this.req.length = 0;
@@ -322,11 +365,11 @@ export class View {
       this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.life.step(this.kind, w, dt); this.cockpit.light(pos, dt, this.life.parts(this.kind));
     }
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
-    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
+    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.saidT -= dt; this.dash.mood = p.shield < 30 ? 'worried' : this.dash.saidT > 0 ? this.dash.said : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
     this.actors(dt, ahead); this.roomLamps(near);
     // quads
-    const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit);
+    const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
     if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
@@ -337,7 +380,7 @@ export class View {
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
     this.furnish(dt, zone);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
-    const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
+    const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.inside(!third && !eye); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
     this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP, zone); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
@@ -417,13 +460,18 @@ export class View {
     } o.end();
   }
 
+  private omniAt = [0, 1].map(() => ({ p: v3(1e9, 0, 0), range: 0 }));
   private assignLights(pos: V3) {
     for (const f of this.fx.flashes) this.req.push({ p: f.p, r: f.r, g: f.g, b: f.b, i: f.i * Math.pow(f.life / f.max, 1.5), range: f.range, cast: f.cast });
     const score = (l: LightReq) => (l.i * l.range) / (30 + (l.p.x - pos.x) ** 2 + (l.p.y - pos.y) ** 2 + (l.p.z - pos.z) ** 2); const n = Math.min(this.lights.length, this.g.q.lights);
     if (this.req.length > n) this.req.sort((a, b) => score(b) - score(a));
     // the strongest flares and explosions get the lights that throw shadows
     const put = (e: pc.Entity, r: LightReq | undefined) => { if (!r) { if (e.enabled) e.enabled = false; return; } if (!e.enabled) e.enabled = true; e.setPosition(r.p.x, r.p.y, r.p.z); const l = e.light!; l.color.set(Math.sqrt(r.r), Math.sqrt(r.g), Math.sqrt(r.b)); l.color = l.color; l.intensity = r.i * 0.14; l.range = r.range; };
-    const strong = this.req.filter((r) => r.cast && r.i > 0.5).sort((a, b) => score(b) - score(a)).slice(0, this.g.q.cast); this.omni.forEach((e, i) => put(e, strong[i]));
+    const strong = this.req.filter((r) => r.cast && r.i > 0.5).sort((a, b) => score(b) - score(a)).slice(0, this.g.q.cast); this.omni.forEach((e, i) => {
+      const r = strong[i], at = this.omniAt[i], l = e.light!; put(e, r); if (!r) return;
+      // a flare that sticks to a wall gets a new shadow every second picture, in turns with the sun
+      const calm = at.p.dist(r.p) < 0.02 && Math.abs(at.range - r.range) < 0.01; at.p.copy(r.p); at.range = r.range; if (!calm) l.shadowUpdateMode = pc.SHADOWUPDATE_REALTIME; else l.shadowUpdateMode = (this.g.n + i) & 1 ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
+    });
     const rest = strong.length ? this.req.filter((r) => !strong.includes(r)) : this.req; for (let i = 0; i < this.lights.length; i++) put(this.lights[i], i < n ? rest[i] : undefined);
   }
 }

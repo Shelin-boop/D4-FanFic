@@ -27,7 +27,8 @@ export function finish(id: ChapterId, o: Run = {}) {
   if (o.jump) { w.script.jump(o.jump.name); if (o.jump.p) w.player.p.set(o.jump.p.x, o.jump.p.y, o.jump.p.z); w.saveCheck(); }
   while (!w.done && w.time < limit) { const input = p.steer(DT), t = performance.now(); w.step(DT, input); if (performance.now() - t > 6) slow++; n++; o.each?.(w); settle(w); assert.ok(Number.isFinite(w.player.p.x)); }
   assert.ok(w.done, `stuck in stage ${w.script.stage} at ${w.player.p.x.toFixed(0)}, ${w.player.p.y.toFixed(0)}, ${w.player.p.z.toFixed(0)}, goal ${w.goalId}`);
-  assert.ok(slow / n < 0.002, `${slow} slow steps`);
+  // the clock only says something when no other test uses the processor: tools/test.mjs repeats these runs alone
+  if (process.env.TIMES !== '0') assert.ok(slow / n < 0.002, `${slow} slow steps`);
   return w;
 }
 

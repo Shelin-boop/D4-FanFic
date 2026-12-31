@@ -139,7 +139,7 @@ export class ColdScript extends ChapterScript {
   }
   private lockStep(dt: number) {
     const w = this.w;
-    for (const b of this.bells) { if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 1.4); if (b.swing > 0.01) { b.swing *= 1 - 0.7 * dt; const l = -11.5 - b.p0.y, a = Q(b.dir.z, 0, -b.dir.x, -Math.sin(this.t * 2.2) * 0.07 * b.swing); a.rot(v3(0, -l, 0), b.t.p); b.t.p.x += b.p0.x; b.t.p.y += b.p0.y + l; b.t.p.z += b.p0.z; b.t.q.copy(a).mul(b.q); } b.t.glow = 0.22 + b.hit * 0.6; w.lamp(b.t.id).dim = 0.45 + b.hit * 1.5; }
+    for (const b of this.bells) { if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 1.4); if (b.swing > 0.01) { b.swing *= 1 - 0.7 * dt; const l = -11.5 - b.p0.y, a = Q(b.dir.z, 0, -b.dir.x, -Math.sin(this.t * 2.2) * 0.07 * b.swing); a.rot(v3(0, -l, 0), b.t.p); b.t.p.x += b.p0.x; b.t.p.y += b.p0.y + l; b.t.p.z += b.p0.z; b.t.q.copy(a).mul(b.q); } b.t.glow = 0.3 + b.hit * 0.6; w.lamp(b.t.id).dim = 0.6 + b.hit * 1.4; }
     this.bolts.forEach((b, i) => { const to = i < this.round ? 1 : 0; if (b.k !== to) { b.k = clamp(b.k + dt / 1.5, 0, to); const e = b.k * b.k * (3 - 2 * b.k); b.t.p.x = b.x0 + b.t.data.x * 16 * e; if (b.k === 1) b.t.visible = false; } else if (to && b.t.visible) { b.t.p.x = b.x0 + b.t.data.x * 16; b.t.visible = false; } });
     if (this.stage !== 3 || this.round > 2) { if (this.stage > 3 && this.rest > 0 && (this.rest -= dt) <= 0) this.clearWins(); return; }
     const calm = w.alive('bells') === 0 && w.zone === 4; if (!calm) return;
@@ -198,7 +198,7 @@ export class ColdScript extends ChapterScript {
       case 4:
         w.goal('cold.goal.in');
         this.once('shelves', w.zone === 5 && this.near('store') && !w.enemies.some((e) => e.mode === 'fight' && e.p.dist(p) < 40), () => w.say('cold.shelves'));
-        if (w.zone === 6 && this.near('camp', 1.4)) { const left = w.alive('store'); this.to(5); w.saveCheck('camp'); w.player.lamp = false; w.say('cold.camp'); if (left > 3) this.once('past', true, () => w.say('common.past')); }
+        if (w.zone === 6 && this.near('camp', 1.4) && (!w.talking || p.z < -234)) { const left = w.alive('store'); this.to(5); w.saveCheck('camp'); w.player.lamp = false; w.scene('cold.camp'); if (left > 3) this.once('past', true, () => w.say('common.past')); }
         break;
       case 5:
         w.goal('cold.goal.camp');

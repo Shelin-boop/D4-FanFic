@@ -9,6 +9,8 @@ import type { Actor as Def, Lamp, P3, Scene, Shot, Stage } from '../scenes/types
 import { beat, line } from '../story/index';
 import { reading, type Speech } from '../story/speech';
 import { FX } from './textures';
+import { PODS } from './own-ship';
+import type { ShipKind } from '../level/types';
 import type { QuadBatch } from './fx';
 import { Actor as Body, type View } from './view';
 
@@ -124,8 +126,9 @@ export class Cine {
       for (let i = 0; i < 9; i++) { const a = i * 2.4 + Math.sin(this.t * 0.11 + i) * 0.12, r = 3 + (i * 37 % 11), w = 0.55 + 0.45 * Math.sin(this.t * 0.35 + i * 1.9), p = v3(this.o.x + Math.sin(a) * r, y, this.o.z + Math.cos(a) * r - 5); b.streak(FX.glow, p, v3(p.x + 3 + i * 0.3, y - 24, p.z + 1.5), 1.7, 0.02 * w, 0.11 * w, 0.125 * w); }
       for (let i = 0; i < 110; i++) { const f = (n: number) => { const v = Math.sin(i * n) * 43758.5; return v - Math.floor(v); }, W = (v: number, m: number) => ((v % m) + m) % m, p = v3(c.x - 8 + W(f(12.9) * 16 + this.t * 0.1 - c.x, 16), c.y - 5 + W(f(78.2) * 10 - this.t * (0.06 + f(3.1) * 0.12) - c.y, 10), c.z - 8 + W(f(39.4) * 16 - c.z, 16)), d = p.dist(c), k = clamp((d - 0.8) / 1.5, 0, 1) * clamp((8 - d) / 4, 0, 1) * (0.4 + f(7.7)); b.sprite(FX.dot, p, 0.012 + f(5.3) * 0.018, 0, 0.09 * k, 0.17 * k, 0.18 * k); }
     }
-    const f = 0.88 + Math.sin(this.t * 50) * 0.1; for (const x of this.acts) if (x.d.model === 'tern' && x.a instanceof Body && x.a.e.enabled) {
-      const m = x.a.e.getWorldTransform().data, z = v3(m[8], m[9], m[10]).norm(); for (const [px, py, pz] of [[-1.5, 0, 0.6], [1.5, 0, 0.6], [0, 0.12, 2.05]]) { const c = v3(m[0] * px + m[4] * py + m[8] * pz + m[12], m[1] * px + m[5] * py + m[9] * pz + m[13], m[2] * px + m[6] * py + m[10] * pz + m[14]); b.sprite(FX.glow, c, 0.5, 0, 0.8 * f, 2 * f, 4 * f); b.streak(FX.streak, c.clone().addS(z, 1.3), c, 0.2, 0.7 * f, 1.7 * f, 3.6 * f); }
+    const f = 0.88 + Math.sin(this.t * 50) * 0.1; for (const x of this.acts) if (x.a instanceof Body && x.a.e.enabled) {
+      const pod = PODS[x.d.model as ShipKind]; if (!pod) continue; const k = x.d.model === 'tern' ? 1 : pod.size * 0.7, m = x.a.e.getWorldTransform().data, z = v3(m[8], m[9], m[10]).norm();
+      for (const o of pod.at) { const [px, py, pz] = [o.x, o.y, o.z + 0.5 * pod.size], c = v3(m[0] * px + m[4] * py + m[8] * pz + m[12], m[1] * px + m[5] * py + m[9] * pz + m[13], m[2] * px + m[6] * py + m[10] * pz + m[14]); b.sprite(FX.glow, c, 0.5 * k, 0, 0.8 * f, 2 * f, 4 * f); b.streak(FX.streak, c.clone().addS(z, 1.3 * k), c, 0.2 * k, 0.7 * f, 1.7 * f, 3.6 * f); }
     }
   }
 }

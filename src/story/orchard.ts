@@ -16,6 +16,8 @@ export const lines: Lines = {
   "orchard.crest.h1.1": { who: "biscuit", text: "Fly around it slowly. It only works from one side.", mood: "patient", place: "radio", cut: true, rank: "hint" },
   "orchard.crest.h2.1": { who: "biscuit", text: "Try it from the bench. Somebody sat there to look at it.", mood: "patient", place: "radio", cut: true, rank: "hint" },
   "orchard.crest.h3.1": { who: "biscuit", text: "It's a bell. I've told the door it's a bell, and it believed me.", mood: "sure of itself", place: "radio", cut: true, rank: "hint" },
+  "orchard.shirt.1": { who: "biscuit", text: "Another hedge in pieces. It isn't a bell this time. I asked.", mood: "pleased to help", place: "radio", cut: true, rank: "hint" },
+  "orchard.shirt.2": { who: "juno", text: "You asked the hedge?", mood: "dry", place: "radio", cut: true, rank: "hint" },
   "orchard.last.1": { who: "concierge", text: "The door to the Laundry is reserved. I would take it as a kindness if you left it.", mood: "asking a real favor", place: "hotel", cut: false },
   "orchard.last.2": { who: "juno", text: "Sixty-three people. Where are they?", mood: "losing patience", place: "radio", cut: false },
   "orchard.last.3": { who: "concierge", text: "Resting, Miss Marr. You have my word.", mood: "sincere", place: "hotel", cut: false },

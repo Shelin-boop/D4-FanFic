@@ -18,7 +18,7 @@ export function lamps(R: Rooms): LampDef[] {
   put('boardG', v3(-9.5, 0, -42.5), GOLDEN, 16, 12, { on: false }); put('boardA', v3(9.5, 0, -42.5), SKY, 16, 12, { on: false }); put('master', v3(0, 17.5, -42.5), WARM, 34, 12, { on: false });
   // battery room and barrel: they get brighter with every part that carries light
   put('column', add(BAT, v3(7.5, 0, 0)), GOLDEN, 20, 12); put('column2', add(BAT, v3(-4, 5, 6.4)), GOLDEN, 14, 12);
-  put('barrel0', v3(BAR.x0 + 4, BAR.y + 4, BAR.z), SKY, 14, 12); DRUMS.forEach((_, i) => put('barrel' + (i + 1), v3(drumX(i), BAR.y, BAR.z), SKY, 13, 12, { on: false })); put('station', v3(117, 7, -14), SKY, 16, 12, { on: false });
+  put('barrel0', v3(BAR.x0 + 4, BAR.y + 4, BAR.z), SKY, 14, 12); DRUMS.forEach((_, i) => put('barrel' + (i + 1), v3(drumX(i), BAR.y, BAR.z), SKY, 13, 12, { on: false })); put('lounge', v3(112.6, 1.4, -14), WARM, 13, 10); put('station', v3(117, 7, -14), SKY, 16, 12, { on: false });
   // recorded calls: red, and never quite still
   put('calls', v3(50, -11, 21), RED, 7, 10); put('chair', v3(50.9, -17.9, 22.2), WARM, 4, 6);
   // two lamps on the wall of the door log
@@ -26,6 +26,8 @@ export function lamps(R: Rooms): LampDef[] {
   put('logdesk', v3(-0.7, -18.2, -70.1), WARM, 5, 6);
   // when the water comes: red light in the hall, and one way out that is bright
   for (const [i, z] of [-28, 0, 28].entries()) for (const s of [-1, 1]) put('alarm' + (i * 2 + (s < 0 ? 0 : 1)), v3(s * 13, -9, z), RED, 26, 12, { on: false, flicker: 0.9 });
+  for (const s of [-1, 1]) put('shelf' + (s < 0 ? 0 : 1), v3(s * 7.4, -11.5, -62), WARM, 14, 11);
+  put('surf', v3(0, -20, 0), [0.25, 0.95, 0.85], 34, 13, { on: false }); // rides on the water
   put('out', v3(0, 15, 58), [1, 0.8, 0.55], 220, 60, { on: false, spot: v3(0, -0.42, -0.9), angle: 26, beam: 0.9 });
   const every = (id: string, path: 'riser' | 'floor' | 'main', step: number, from: number, up: number, color: RGB, power: number, flicker: number) => { const c = R.paths[path]; for (let s = from, i = 0; s < c.len - 4; s += step, i++) { const a = c.at(s); put(id + i, add(a.p, v3(0, up, 0)), color, power, 12, { flicker: i % 3 === 1 ? flicker : 0 }); } };
   every('riser', 'riser', 17, 12, 3, AMBER, 16, 0.9); every('floor', 'floor', 24, 14, 2.4, WARM, 14, 1); every('main', 'main', 42, 16, 2, SKY, 14, 0.8);

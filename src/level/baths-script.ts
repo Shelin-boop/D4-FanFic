@@ -111,10 +111,10 @@ export class BathsScript extends ChapterScript {
         break;
       case S.third:
         w.goal('baths.goal.out'); this.once('third', this.stageT > 1.2, () => { w.saveCheck('third'); w.say('baths.third'); });
-        if (this.stageT > 15) this.night();
+        if (this.stageT > (w.talking ? 30 : 15)) this.night();
         break;
       case S.night: {
-        w.goal('baths.goal.night'); this.bossT += dt; const b = this.boss;
+        w.goal('baths.goal.night'); this.bossT += dt; const b = (this.boss ??= w.enemies.find((e) => e.kind === 'manager') ?? null);
         this.once('help', !!b && b.hp < b.max * 0.7, () => w.spawnGroup('night', true));
         if (this.bossT > 400 && b && b.hp > 0) b.hp = Math.min(b.hp, b.max * 0.56);
         break;
@@ -136,8 +136,8 @@ export class BathsScript extends ChapterScript {
 
   /** The lights go to night: only the lamps under water and on the gallery stay on. */
   private night(quick = false) {
-    const w = this.w; w.power(ZONE.bath, 0.16, quick ? 0.1 : 4); w.sunlight(0, quick ? 0.1 : 4); for (const l of w.lamps) if (l.id.startsWith('night')) l.on = true;
-    if (quick) { w.dim[ZONE.bath].v = 0.16; w.sun.v = 0; return; } this.to(S.night); w.say('baths.night'); w.use('lights-off', v3(0, 25, 0)); w.spawnGroup('manager', true); this.boss = w.enemies.find((e) => e.kind === 'manager') ?? null;
+    const w = this.w; if (!quick) { this.to(S.night); w.scene('baths.night'); return; } // the sequence turns the lights down and brings the Night Manager
+    w.power(ZONE.bath, 0.16, 0.1); w.sunlight(0, 0.1); for (const l of w.lamps) if (l.id.startsWith('night')) l.on = true; w.dim[ZONE.bath].v = 0.16; w.sun.v = 0;
   }
   /** The Night Manager has had enough. The upper gate lets it out and closes behind it. */
   leaves(e: Enemy) { if (e.kind !== 'manager') return; const d = this.w.door('gate'); d.want = true; d.open = Math.max(d.open, 0.52); }

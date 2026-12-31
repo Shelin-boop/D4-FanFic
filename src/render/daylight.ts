@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS } from '../level/materials';
-import type { V3 } from '../core/math';
+import { type V3, v3 } from '../core/math';
 import type { Gfx } from './gfx';
 import type { Pool } from './level-view';
 
@@ -95,11 +95,12 @@ uniform material_emissive: vec3f;
 uniform material_emissiveIntensity: f32;
 uniform uMirrorVP: mat4x4f;
 uniform uMirrorGain: f32;
+uniform uDry: f32;
 var uMirror: texture_2d<f32>;
 var uMirrorSampler: sampler;
 fn getEmission() {
 	// no water inside the cockpit
-	if (distance(uniform.view_position, vPositionW) < 1.7) { discard; }
+	if (distance(uniform.view_position, vPositionW) < uniform.uDry) { discard; }
 	dEmission = uniform.material_emissive * uniform.material_emissiveIntensity;
 	if (uniform.uMirrorGain > 0.0) {
 		let p: vec4f = uniform.uMirrorVP * vec4f(vPositionW, 1.0);
@@ -118,9 +119,10 @@ uniform vec3 material_emissive;
 uniform float material_emissiveIntensity;
 uniform mat4 uMirrorVP;
 uniform float uMirrorGain;
+uniform float uDry;
 uniform sampler2D uMirror;
 void getEmission() {
-	if (distance(view_position, vPositionW) < 1.7) discard;
+	if (distance(view_position, vPositionW) < uDry) discard;
 	dEmission = material_emissive * material_emissiveIntensity;
 	if (uMirrorGain > 0.0) {
 		vec4 p = uMirrorVP * vec4(vPositionW, 1.0);
@@ -138,21 +140,26 @@ void getEmission() {
 export class Daylight {
   sun = new pc.Entity('sun'); private room = -1; private box = new pc.BoundingBox();
   private mirror = new pc.Entity('mirror'); private tex!: pc.Texture; private rt: pc.RenderTarget | null = null; private vp = new pc.Mat4(); private wet: Pool[] = []; private now: Pool | null = null; private node: pc.Entity | null = null; private solid: pc.MeshInstance[] = []; private has: boolean;
-  private lo = new Float32Array(3); private hi = new Float32Array(3);
+  private whole: Record<number, { mi: pc.MeshInstance; n: number }> = {};
+  /** no water closer to the eye than this */ private dry = 1.7;
+  /** A place above the first mirroring water, if there is one. */ get above(): V3 | null { const w = this.wet[0]; return w ? v3((w.lo.x + w.hi.x) / 2, w.y + 3, (w.lo.z + w.hi.z) / 2) : null; }
+  /** The cockpit reaches 2.7 m forward. Seen from outside, the water may come close. */
+  inside(on: boolean) { const d = on ? 2.7 : 0.4; if (d === this.dry) return; this.dry = d; for (const w of this.wet) w.mat.setParameter('uDry', d); }
+  private stale = true; private lo = new Float32Array(3); private hi = new Float32Array(3);
 
   constructor(private g: Gfx, private level: LevelDef) {
     const app = g.app, d = level.sun; this.has = level.zones.some((z) => z.sun);
-    this.sun.addComponent('light', { type: 'directional', color: new pc.Color(Math.pow(1, 1 / 2.2), Math.pow(0.895, 1 / 2.2), Math.pow(0.737, 1 / 2.2)), intensity: 4.8, castShadows: true, shadowType: pc.SHADOW_PCF5_32F, shadowResolution: 2048, shadowBias: 0.12, normalOffsetBias: 0.06, layers: g.lightLayers });
+    this.sun.addComponent('light', { type: 'directional', color: new pc.Color(Math.pow(1, 1 / 2.2), Math.pow(0.895, 1 / 2.2), Math.pow(0.737, 1 / 2.2)), intensity: 4.8, castShadows: true, shadowType: pc.SHADOW_PCF5_32F, shadowResolution: 2048, shadowBias: 0.12, normalOffsetBias: 0.06, layers: [...g.lightLayers, g.sunLayer.id] });
     this.sun.light!.light.mask = SUNLIT;
     // a light entity shines along its negative y axis
     const q = new pc.Quat().setFromDirections(new pc.Vec3(0, -1, 0), new pc.Vec3(d.x, d.y, d.z)); this.sun.setRotation(q);
-    app.root.addChild(this.sun); this.enter(level.zones.findIndex((z) => z.sun)); this.sun.enabled = this.has;
+    app.root.addChild(this.sun); this.sun.enabled = this.has;
     this.mirror.addComponent('camera', { layers: [pc.LAYERID_SKYBOX, g.mirrorLayer.id], priority: -5, nearClip: 0.1, farClip: 300, clearColor: new pc.Color(0.02, 0.03, 0.04), frustumCulling: true });
     this.mirror.camera!.gammaCorrection = pc.GAMMA_NONE; this.mirror.camera!.toneMapping = pc.TONEMAP_NONE; this.mirror.enabled = false; app.root.addChild(this.mirror);
-    this.casters(); g.frame.volumetricFog.light = (this.has ? this.sun.light! : null) as any;
+    this.casters(); this.enter(level.zones.findIndex((z) => z.sun)); g.frame.volumetricFog.light = (this.has ? this.sun.light! : null) as any;
   }
 
-  /** Everything solid in the level as a few plain meshes, cut into blocks so that a small light only draws what it can reach. */
+  /** Everything solid in the level as a few plain meshes: cut into blocks for lamps, so that a small light only draws what it can reach, and in one piece per room for the sun. */
   private casters() {
     const b = this.level.b, dev = this.g.device, S = 18, cells = new Map<string, number[]>(), mat = new pc.StandardMaterial(); mat.cull = pc.CULLFACE_NONE; mat.name = 'caster'; mat.update();
     for (let t = 0; t < b.triMat.length; t++) {
@@ -161,16 +168,24 @@ export class Daylight {
       let l = cells.get(c); if (!l) cells.set(c, (l = [])); l.push(t);
     }
     const node = (this.node = new pc.Entity('casters')); this.g.app.root.addChild(node); const out: pc.MeshInstance[] = [];
-    for (const tris of cells.values()) {
+    const make = (tris: number[]) => {
       const at = new Map<string, number>(), pos: number[] = [], idx: number[] = [];
       for (const t of tris) for (let c = 0; c < 3; c++) {
         const v = b.idx[t * 3 + c] * 3, x = b.pos[v], y = b.pos[v + 1], z = b.pos[v + 2], k = x.toFixed(3) + y.toFixed(3) + '|' + z.toFixed(3); let i = at.get(k);
         if (i === undefined) { at.set(k, (i = pos.length / 3)); pos.push(x, y, z); } idx.push(i);
       }
       const m = new pc.Mesh(dev); m.setPositions(pos); m.setIndices(idx); m.update(pc.PRIMITIVE_TRIANGLES);
-      const mi = new pc.MeshInstance(m, mat, node); mi.castShadows = true; out.push(mi);
-    }
-    this.solid = out; this.g.casterLayer.addShadowCasters(out);
+      const mi = new pc.MeshInstance(m, mat, node); mi.castShadows = true; return mi;
+    };
+    for (const tris of cells.values()) out.push(make(tris));
+    this.solid = out; this.g.lampLayer.addShadowCasters(out);
+    // for the sun: all blocks that lie in the beam through the room, seen along the light
+    const d = this.level.sun, L = Math.hypot(d.x, d.y, d.z) || 1;
+    this.level.zones.forEach((z, i) => {
+      const s = z.sun; if (!s) return; const r = Math.hypot(s.h.x, s.h.y, s.h.z) + S * 0.87, tris: number[] = [];
+      for (const [k, l] of cells) { const [x, y, w] = k.split(',').map((n) => (Number(n) + 0.5) * S), a = x - s.c.x, b = y - s.c.y, c = w - s.c.z, t = (a * d.x + b * d.y + c * d.z) / L; if (a * a + b * b + c * c - t * t <= r * r) for (const n of l) tris.push(n); }
+      const same = Object.values(this.whole).find((x) => x.n === tris.length); if (same) { this.whole[i] = same; return; } const mi = make(tris); mi.visible = false; this.whole[i] = { mi, n: tris.length }; this.g.sunLayer.addShadowCasters([mi]);
+    });
   }
 
   /** These water surfaces mirror what is in the mirror layer, one at a time: the one the camera is above. */
@@ -178,14 +193,14 @@ export class Daylight {
     this.wet = list; if (!list.length) return; this.tex = this.texture(4, 4);
     for (const { mat: m } of list) {
       m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('emissivePS', WATER_G); m.getShaderChunks(pc.SHADERLANGUAGE_WGSL).set('emissivePS', WATER_W); m.shaderChunksVersion = '2.25';
-      m.setParameter('uMirror', this.tex); m.setParameter('uMirrorGain', 0); m.setParameter('uMirrorVP', this.vp.data); m.update();
+      m.setParameter('uMirror', this.tex); m.setParameter('uMirrorGain', 0); m.setParameter('uMirrorVP', this.vp.data); m.setParameter('uDry', this.dry); m.update();
     }
   }
   private texture(w: number, h: number) { const d = this.g.device; return new pc.Texture(d, { name: 'mirror', width: w, height: h, format: d.getRenderableHdrFormat([pc.PIXELFORMAT_RG11B10F, pc.PIXELFORMAT_RGBA16F], true, 1) ?? pc.PIXELFORMAT_RGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); }
 
   /** Moves the shadow map to another sunlit room. */
   private enter(zone: number) {
-    const s = this.level.zones[zone]?.sun; if (!s || zone === this.room) return; this.room = zone;
+    const s = this.level.zones[zone]?.sun; if (!s || zone === this.room) return; this.room = zone; this.stale = true; for (const x of Object.values(this.whole)) x.mi.visible = false; if (this.whole[zone]) this.whole[zone].mi.visible = true;
     this.box.center.set(s.c.x, s.c.y, s.c.z); this.box.halfExtents.set(s.h.x, s.h.y, s.h.z); this.sun.light!.shadowBounds = this.box;
     this.lo.set([s.c.x - s.h.x, s.c.y - s.h.y, s.c.z - s.h.z]); this.hi.set([s.c.x + s.h.x, s.c.y + s.h.y, s.c.z + s.h.z]);
   }
@@ -194,8 +209,9 @@ export class Daylight {
   frame(p: V3, zone: number, beams: boolean, power = 1) {
     // the shadow map covers the closest sunlit room
     let best = this.room, bd = 1e9; this.level.zones.forEach((z, i) => { if (!z.sun) return; const d = Math.hypot(p.x - z.sun.c.x, p.z - z.sun.c.z) - z.sun.h.x; if (d < bd) { bd = d; best = i; } });
-    this.enter(best); const bright = this.has && bd < 45 && power > 0.004, L = this.sun.light!, q = this.g.q; if (L.intensity !== 4.8 * power) L.intensity = 4.8 * power;
-    L.shadowUpdateMode = bright ? pc.SHADOWUPDATE_REALTIME : pc.SHADOWUPDATE_NONE;
+    this.enter(best); const g = this.g, bright = this.has && bd < 45 && power > 0.004, L = this.sun.light!, q = this.g.q; if (L.intensity !== 4.8 * power) L.intensity = 4.8 * power;
+    // the map lies still in the room, so every second picture is enough for what moves in it
+    L.shadowUpdateMode = bright && (g.n & 1 || this.stale) ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE; this.stale = !bright;
     const f = this.g.frame.volumetricFog, dev = this.g.device;
     const P = (f as any)._pass; // changes per picture go straight to the pass: the effect only copies its settings when the quality changes
     if (f.enabled && P) {
@@ -228,7 +244,7 @@ export class Daylight {
   }
 
   destroy() {
-    this.g.casterLayer.removeShadowCasters(this.solid); for (const m of this.solid) m.destroy(); this.node?.destroy();
+    this.g.lampLayer.removeShadowCasters(this.solid); for (const m of this.solid) m.destroy(); const all = [...new Set(Object.values(this.whole).map((x) => x.mi))]; this.g.sunLayer.removeShadowCasters(all); for (const m of all) m.destroy(); this.node?.destroy();
     if (this.g.frame.volumetricFog.light === this.sun.light) this.g.frame.volumetricFog.light = null as any;
     this.sun.destroy(); this.mirror.destroy(); this.rt?.destroy(); this.tex?.destroy();
   }

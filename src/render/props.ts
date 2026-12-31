@@ -108,6 +108,13 @@ export class PropSet {
   root = new pc.Entity('props'); private groups = new Map<string, Group>(); private items: PropItem[] = []; private of: PropItem[] = []; private revs: number[] = []; private wrecks: Wreck[] = []; private w: World | null = null; private sh = new Float32Array(12); private rng = new Rng(9); private blocks: Block[] = []; private blockOf: (Block | null)[] = []; private slot: number[] = []; private moving = new Set<number>(); drawn = 0;
   constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); g.app.root.addChild(this.outer); }
 
+  /** For the loading screen: one copy of everything in both levels of detail, and one broken thing of each kind, wherever they are. */
+  private every = false;
+  all(on: boolean) {
+    this.every = on; if (!on) { for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; return; } const had = new Set<string>();
+    this.w?.props.list.forEach((p, i) => { const it = this.of[i], k = `${this.lib.look(it.m)} ${!!this.lv.level.zones[it.zone]?.sun} ${this.lv.mirrored.has(it.zone)}`; if (!had.has(k)) { had.add(k); this.shatter(i, v3()); } });
+  }
+
   instance(m: Model, lod: number, zone: number, node: pc.Entity, mat: pc.StandardMaterial) {
     const mi = new pc.MeshInstance(m.lod[lod], mat); mi.castShadows = false; const e = new pc.Entity(); node.addChild(e); e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: this.lv.mirrored.has(zone) ? [pc.LAYERID_WORLD, this.g.mirrorLayer.id] : [pc.LAYERID_WORLD] });
     mi.mask = LIT | (this.lv.level.zones[zone]?.sun ? SUNLIT : 0); mi.cull = false; if (m.glass) mi.drawBucket = 110;
@@ -166,6 +173,7 @@ export class PropSet {
     this.crumble(dt);
     const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? new pc.Mat4().mul2(camera.projectionMatrix, camera.viewMatrix).data, P = this.planes;
     for (let k = 0; k < 6; k++) { const s = k & 1 ? -1 : 1, a = k >> 1, x = vp[3] + s * vp[a], y = vp[7] + s * vp[4 + a], z = vp[11] + s * vp[8 + a], d = vp[15] + s * vp[12 + a], l = 1 / (Math.hypot(x, y, z) || 1); P[k * 4] = x * l; P[k * 4 + 1] = y * l; P[k * 4 + 2] = z * l; P[k * 4 + 3] = d * l; }
+    if (this.every) { for (const g of this.groups.values()) if (g.zone !== OUT && g.items.length) { g.fill(0, g.items, 1); g.fill(1, g.items, 1); } for (const x of this.wrecks) x.mi.visible = true; return; }
     const sees = w.level.zones[zone]?.sees; let drawn = 0; const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
     for (const g of this.groups.values()) {
       let a = 0, b = 0; const hid = sees && g.zone !== OUT && g.zone !== zone && !sees.includes(g.zone); if (!hid) for (const it of g.items) {

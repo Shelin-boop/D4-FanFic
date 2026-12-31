@@ -112,7 +112,7 @@ export class FoeView {
     for (const e of w.enemies) {
       if (e.hp <= 0 || e.p.dist(pos) > 130) continue; const f = this.foes.get(e); if (!f) continue;
       const q = e.q.fwd(), ep = e.p.clone().addS(e.v, ahead), L = LAMP[e.kind], h = f.hot, c: C3 = [L.c[0] + (HOT[0] - L.c[0]) * h, L.c[1] + (HOT[1] - L.c[1]) * h, L.c[2] + (HOT[2] - L.c[2]) * h], lamp = e.q.rot(L.at).add(ep), see = sub(cam, lamp), far = see.len(), face = Math.max(0, see.dot(q) / (far || 1)), boss = e.kind === 'head';
-      const k = (0.35 + face) * (e.warnT > 0 ? 1.4 : 1) * (e.blind > 0 ? 0.4 : 1); if (e.kind !== 'manager') b.sprite(FX.glow, lamp, L.s * (1 + far * 0.006), 0, c[0] * 1.5 * k, c[1] * 1.5 * k, c[2] * 1.5 * k);
+      const k = (0.35 + face) * (e.warnT > 0 ? 1.4 : 1) * (e.blind > 0 ? 0.4 : 1) * Math.min(1, 0.2 + far * 0.16); if (e.kind !== 'manager') b.sprite(FX.glow, lamp, L.s * (1 + far * 0.006), 0, c[0] * 1.5 * k, c[1] * 1.5 * k, c[2] * 1.5 * k);
       if (e.kind === 'porter' || boss) b.sprite(FX.glow, ep.clone().addS(e.q.up(), boss ? -2.3 : -1.42), (boss ? 1.5 : 0.85) * fl, 0, 1.6 * c[0], 1.3 * c[1], c[2]);
       // the light of a searching machine can be seen in the air
       if (w.stealth && e.blind <= 0 && far < 80) for (let i = 1; i < 8; i++) { const d = i * 1.9, a = 0.075 / (0.7 + i * 0.42); b.sprite(FX.glow, lamp.clone().addS(q, d), 0.45 + d * 0.25, 0, c[0] * a, c[1] * a, c[2] * a); }
@@ -218,7 +218,7 @@ export class FoeView {
       for (const e of near) {
         if (n >= v.search.length) break; const S = v.search[n++], l = S.light!, boss = e.kind === 'head' || e.kind === 'manager', h = this.foes.get(e)?.hot ?? 0, c = [1, 0.92 - 0.62 * h, 0.78 - 0.6 * h];
         const at = e.p.clone().addS(e.v, ahead).addS(e.q.fwd(), e.def.r * 0.9), q = e.q.clone().mul(Quat.axis(1, 0, 0, Math.PI / 2));
-        if (!S.enabled) S.enabled = true; S.setPosition(at.x, at.y, at.z); S.setRotation(q.x, q.y, q.z, q.w); l.color.set(c[0], c[1], c[2]); l.color = l.color; l.intensity = boss ? 9 : e.kind === 'bellhop' ? 2.5 : 5; l.range = boss ? 42 : 30;
+        if (!S.enabled) S.enabled = true; S.setPosition(at.x, at.y, at.z); S.setRotation(q.x, q.y, q.z, q.w); l.color.set(c[0], c[1], c[2]); l.color = l.color; l.intensity = (boss ? 9 : e.kind === 'bellhop' ? 2.5 : 5) * v.tame(at, e.q.fwd(), 0.93, boss ? 9 : 5, pos); l.range = boss ? 42 : 30;
       }
     }
     for (let i = n; i < v.search.length; i++) if (v.search[i].enabled) v.search[i].enabled = false;
