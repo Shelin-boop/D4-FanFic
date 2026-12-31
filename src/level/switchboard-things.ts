@@ -20,7 +20,7 @@ export function things(): ThingDef[] {
   const l: ThingDef[] = [], ghost = (id: string, model: string, p: V3, o: Partial<ThingDef> = {}) => l.push({ id, model, p, shape: AIR, solid: false, ...o });
   // three rings on the column
   RINGS.forEach((r, i) => {
-    const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
+    const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'battery-ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
     for (let k = 0; k < STEPS; k++) l.push({ id: `${r.id}t${k}`, p: add(c, scale(spoke(k), RING.r)), q: Quat.look(scale(spoke(k), -1)), shape: { h: v3(1.5, RING.h, 0.12) }, solid: false, data: { part: r.id } });
   });
   // four sections of the barrel

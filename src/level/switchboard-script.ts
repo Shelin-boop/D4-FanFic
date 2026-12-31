@@ -151,7 +151,7 @@ export class SwitchboardScript extends ChapterScript {
     const waits = this.held >= 0, gap = p.p.y - a.y, room = z === Z.hall || z === Z.log ? 13 : waits ? 6 : 9;
     let v = clamp((gap - room) * 1.1, waits ? 1 : 1.5, 16); if (this.drop > 0) { this.drop -= dt; v = 0; if (this.drop <= 0) { w.shake(0.6); w.use('burst', add(p.p, v3(0, -8, 0))); w.fx('splash', v3(p.p.x, a.y + 1, p.p.z), { size: 3 }); } }
     // a new try starts dry, nobody drowns deeper than a few meters, and the log room keeps its door in the air
-    if (!p.alive) { this.dead = true; v = 0; } else if (this.dead) { this.dead = false; if (this.held >= 0) { this.fired.delete('bulk' + this.held + 'o'); w.door('bulk' + this.held).want = false; } this.held = -1; this.drop = -1; a.y = Math.min(a.y, p.p.y - 13); }
+    if (!p.alive) { this.dead = true; v = 0; } else if (this.dead) { this.dead = false; for (let i = 0; i < 3; i++) if (this.did('bulk' + i + 'o') && !this.did('bulk' + i + 's')) { this.fired.delete('bulk' + i + 'o'); w.door('bulk' + i).want = false; } this.held = -1; this.drop = -1; a.y = Math.min(a.y, p.p.y - 13); }
     const y0 = a.y; a.y = Math.min(a.y + v * dt, Math.max(y0, z === Z.log ? -14.5 : p.p.y + 3)); if (a.y > p.p.y + 6) a.y = p.p.y + 6; a.to = a.y; a.v = (a.y - y0) / dt;
     const c = z === Z.floor ? P.floor : z === Z.riser ? P.riser : z === Z.main ? P.main : null;
     const d = a.y - p.p.y; if (d > 0 && p.alive) { p.shield -= dt * 7 * (0.5 + 0.5 * w.diff.damage) * (d > 3 ? 1.6 : 1); w.stats.taken += dt * 7; if (p.shield <= 0) w.hurt(1, Y); const out = c ? c.at(c.closest(p.p).s).t : z === Z.log ? sub(LOGDOOR, p.p).norm() : Y; p.push.lerp(scale(out, 9), damp(2, dt)); }
@@ -160,7 +160,7 @@ export class SwitchboardScript extends ChapterScript {
       const b = w.door('bulk' + i), to = sub(p.p, b.c), along = -to.dot(b.q.fwd()), dist = to.len(), key = 'bulk' + i;
       if (!this.did(key + 'o') && dist < 34 && along > 0 && this.w.bvh.clear(p.p, b.c)) { this.once(key + 'o', true, () => { this.held = i; this.jetAt = w.time; w.use('bulkhead', b.c); if (i < 2) w.say('switchboard.held'); }); }
       if (this.held === i) { const k = (w.time - this.jetAt - 0.5) / 2.4; b.want = b.open < k; if (k >= 1) { b.want = true; this.held = -1; } }
-      this.once(key + 's', this.did(key + 'o') && along < -7, () => { b.want = false; w.use('slam', b.c); this.drop = 2.2; w.saveCheck(['floor', 'stairs', 'main'][i]); });
+      this.once(key + 's', p.alive && this.did(key + 'o') && along < -7 && dist < 34, () => { b.want = false; w.use('slam', b.c); this.drop = 2.2; w.saveCheck(['floor', 'stairs', 'main'][i]); });
     }
     // water breaks through the walls next to the ship
     for (const j of this.jets) { j.t -= dt; if (((j.t * 14) | 0) !== (((j.t + dt) * 14) | 0)) w.fx('jet' as 'splash', j.p, { d: j.d, size: j.s ?? 1.4 }); } this.jets = this.jets.filter((j) => j.t > 0);
