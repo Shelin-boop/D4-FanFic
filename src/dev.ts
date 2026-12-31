@@ -40,7 +40,7 @@ const dim = (m: string) => { const { lo, hi } = sizeOf(m); return Math.hypot(hi[
     W.sim = (s: number, cond?: () => boolean) => { let n = 0; for (; n < s * 120; n++) { const i = pilot.steer(DT); w.step(DT, i); for (const e of w.ev) v.handle(e, false); w.ev.length = 0; if (n % 2 === 0) { v.fx.step(DT * 2); } if (cond?.()) break; } return n / 120; };
     W.idle = (s: number, input: any = {}) => { const i = Object.assign(noInput(), input); for (let n = 0; n < s * 120; n++) { w.step(DT, i); for (const e of w.ev) v.handle(e, false); w.ev.length = 0; } };
     W.third = (b: boolean) => { third = b; };
-    W.put = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => { w.player.p.set(x, y, z); w.player.q.copy(Quat.look(v3(tx - x, ty - y, tz - z).norm())); w.player.v.set(0, 0, 0); w.player.push.set(0, 0, 0); };
+    W.put = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => { w.player.p.set(x, y, z); w.player.q.copy(Quat.look(v3(tx - x, ty - y, tz - z).norm())); w.player.v.set(0, 0, 0); w.player.push.set(0, 0, 0); w.locate(); };
     W.hold = (b: boolean) => { run = b; };
     g.app.on('update', (dt: number) => { if (run) v.frame(Math.min(dt, 1 / 60), 0, { third, fov: 95, sway: true, shake: false }); });
   }
