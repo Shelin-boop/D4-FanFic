@@ -12,6 +12,7 @@ export const BATH = {
   zel: addMat('teal', 'zellige', { own: true, tile: 2, albedo: [0.04, 0.208, 0.17], gloss: 0.85 }), stone: addMat('plaster', 'travertine', { own: true, tile: 4, albedo: [0.653, 0.514, 0.353], gloss: 0.73 }),
 sand: addMat('plaster', 'sand', { own: true, tile: 4, albedo: [0.5, 0.39, 0.26], gloss: 0.12 }),
   white: ENAMEL, coral: addMat('enamel' as MatName, 'coral', { tint: [0.95, 0.16, 0.1] }), lemon: addMat('enamel' as MatName, 'lemon', { tint: [1.05, 0.62, 0.07] }), sea: addMat('enamel' as MatName, 'sea', { tint: [0.05, 0.42, 0.45] }),
+  deep: addMat('enamel' as MatName, 'deep', { tint: [0.012, 0.075, 0.14], gloss: 0.2 }), surf: addMat('enamel' as MatName, 'surface', { tint: [0.3, 0.95, 1.1], gloss: 0.9 }), reef: addMat('concrete', 'reef', { tint: [2.3, 1.5, 1.7], gloss: 0.2 }),
 };
 export const ZONE = { change: 0, bath: 1, steam: 2, cistern: 3, overflow: 4, aquarium: 5, tower: 6, slide: 7, quiet: 8, exit: 9, vent: 10 } as const;
 const zn = ZONE;
@@ -32,7 +33,7 @@ export const WELL_E = v3(23.4, 0, -6), WELL_N = v3(-13.6, 0, -45.2), WELL = 1.75
 export function rooms() {
   const b = new LevelBuilder(), rng = new Rng(505);
   // surfaces of this chapter, with stand-ins as long as the shared table does not have them
-  const { mosaic, gold, zel, stone, sand, coral, lemon, white } = BATH;
+  const { mosaic, gold, zel, stone, sand, coral, lemon, white, deep, surf, reef } = BATH;
   const zones: ZoneDef[] = [];
   const sgn = (i: number) => SIGNS.length + i;
 
@@ -290,7 +291,7 @@ export function rooms() {
   /* ============================================================ overflow: back to the hall with the water */
   b.zone = zn.overflow;
   const flow = new Path([v3(-113, 4.5, C.z1), v3(-112, 5, 42), v3(-98, 8, 55), v3(-76, 11, 56), v3(-56, 13.6, 42), v3(-42, 14.2, 30.6), v3(-W, 14.2, 30)], Z, X, 2.1);
-  tunnel(b, flow, { ...up, hw: 3.8, floor: mosaic, low: mosaic, side: stone, high: stone, ceil: gold, strip: { mat: M.aqua, every: 4, on: 1 }, rib: { mat: gold, every: 6, depth: 0.3, width: 0.6 } });
+  tunnel(b, flow, { ...up, hw: 3.8, floor: mosaic, low: mosaic, side: stone, high: stone, ceil: gold, strip: { mat: M.warm, every: 5, on: 1 }, rib: { mat: gold, every: 6, depth: 0.3, width: 0.6 } });
   zones[zn.overflow] = { name: 'Overflow', probe: flow.at(flow.len * 0.5).p, exposure: 1.2, gain: 1.6, air: 'duct', echo: 'tube' };
 
   /* ============================================================ aquarium */
@@ -298,24 +299,24 @@ export function rooms() {
   const A = { x0: 49, x1: 113, z0: -44, z1: -4, y0: -4, y1: 29 };
   const toA = new Path([v3(W, 4.5, -18), v3(32, 5.1, -18), v3(42, 9, -18), v3(A.x0, 9.4, -18)], X, X, 1.6);
   tunnel(b, toA, { ...low, floor: M.marbleT, low: gold, side: M.marbleT, high: M.marbleT, ceil: gold, strip: { mat: M.cool, every: 4, on: 1 } });
-  wall(b, v3(A.x0, A.y0, A.z1), nZ, 40, [[M.teal, 33]], [{ u: 14, v: 13.4, ...low }], {}, 13); wall(b, v3(A.x1, A.y0, A.z0), Z, 40, [[M.teal, 33]], [{ u: 21, v: 16, ...low }], {}, 13);
-  wall(b, v3(A.x0, A.y0, A.z0), X, 64, [[M.teal, 33]], [], {}, 13);
-  wall(b, v3(A.x1, A.y0, A.z1), nX, 64, [[M.teal, 33]], [{ u: A.x1 - 55, v: 18.3, hw: 5.2, hh: 3, c: 0.6 }], {}, 13);
+  wall(b, v3(A.x0, A.y0, A.z1), nZ, 40, [[deep, 33]], [{ u: 14, v: 13.4, ...low }], {}, 13); wall(b, v3(A.x1, A.y0, A.z0), Z, 40, [[deep, 33]], [{ u: 21, v: 16, ...low }], {}, 13);
+  wall(b, v3(A.x0, A.y0, A.z0), X, 64, [[deep, 33]], [], {}, 13);
+  wall(b, v3(A.x1, A.y0, A.z1), nX, 64, [[deep, 33]], [{ u: A.x1 - 55, v: 18.3, hw: 5.2, hh: 3, c: 0.6 }], {}, 13);
   // sea bed: soft dunes
   const NX = 16, NZ = 10, hgt = (x: number, z: number) => A.y0 + 1.1 + Math.sin(x * 0.21 + z * 0.13) * 0.9 + Math.sin(z * 0.37 - x * 0.09) * 0.6 + Math.max(0, Math.abs(z + 24) - 11) * 0.42;
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
     const p = (a: number, c: number) => { const x = A.x0 + (a * 64) / NX, z = A.z0 + (c * 40) / NZ; return v3(x, hgt(x, z), z); }, n = (a: number, c: number) => { const q = p(a, c); return v3(hgt(q.x - 1, q.z) - hgt(q.x + 1, q.z), 2, hgt(q.x, q.z - 1) - hgt(q.x, q.z + 1)).norm(); };
     b.quad(p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j), { mat: sand, dens: 2, n: [n(i, j + 1), n(i + 1, j + 1), n(i + 1, j), n(i, j)] });
   }
-  ceil(A.x0, A.x1, A.z0, A.z1, A.y1, M.dark, 13, { dens: 1 });
+  ceil(A.x0, A.x1, A.z0, A.z1, A.y1, surf, 13, { dens: 1 });
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) panel(v3(A.x0 + 7 + i * 12.5, A.y1 - 0.06, A.z0 + 7 + j * 13), v3(0, -1, 0), X, 2.6, 1.5, (i + j) % 2 ? M.cool : M.aqua);
   const glassP = new Path([v3(A.x0, 9.4, -18), v3(64, 10, -21), v3(80, 11, -26.5), v3(97, 11.8, -25.5), v3(A.x1, 12, -23)], X, X, 2);
   skin(b, glassP, 0, glassP.pts.length - 1, low.hw, low.hh, low.c, (k) => (k === 0 ? M.checker : k === 1 || k === 7 ? gold : null), false);
   skin(b, glassP, 0, glassP.pts.length - 1, low.hw, low.hh, low.c, (k) => (k > 1 && k < 7 ? M.glass : null), false, { occlude: false, dens: 0.6 });
   skin(b, glassP, 0, glassP.pts.length - 1, low.hw + 0.25, low.hh + 0.25, low.c + 0.1, (k) => (k === 0 || k === 1 || k === 7 ? M.dark : null), true, { collide: false });
   for (let i = 1; i < glassP.pts.length; i += 5) hoop(b, glassP, i, low.hw, low.hh, low.c, 0.12, 0.3, 0.45, gold);
-  for (let i = 0; i < 26; i++) { const x = rng.range(A.x0 + 3, A.x1 - 3), side = i % 2 ? 1 : -1, z = -24 + side * rng.range(9, 18), r = rng.range(0.8, 2.6); rock(b, rng, v3(x, hgt(x, z) + r * 0.2, z), r, stone); }
-  for (const [x, z, h] of [[60, -35, 13], [74, -10, 11], [101, -37, 15], [90, -9, 9]] as const) for (let i = 0; i < 6; i++) rock(b, rng, v3(x + rng.range(-1.4, 1.4), hgt(x, z) + (i * h) / 6, z + rng.range(-1.4, 1.4)), 3.4 - i * 0.38, stone);
+  for (let i = 0; i < 26; i++) { const x = rng.range(A.x0 + 3, A.x1 - 3), side = i % 2 ? 1 : -1, z = -24 + side * rng.range(9, 18), r = rng.range(0.8, 2.6); rock(b, rng, v3(x, hgt(x, z) + r * 0.2, z), r, reef); }
+  for (const [x, z, h] of [[60, -35, 13], [74, -10, 11], [101, -37, 15], [90, -9, 9]] as const) for (let i = 0; i < 6; i++) rock(b, rng, v3(x + rng.range(-1.4, 1.4), hgt(x, z) + (i * h) / 6, z + rng.range(-1.4, 1.4)), 3.4 - i * 0.38, reef);
   b.frame(v3(A.x0, 9.4, -18), X, low.hw, low.hh, low.c, 0.6, 0.6, gold); b.frame(v3(A.x1, 12, -23), nX, low.hw, low.hh, low.c, 0.6, 0.6, gold);
   zones[zn.aquarium] = { name: 'Aquarium', probe: v3(80, 13, -26.5), exposure: 1.15, gain: 1.5, air: 'vault', echo: 'tube' };
 
@@ -356,7 +357,7 @@ export function rooms() {
   for (const s of [0, 1]) { const z = s ? R.z1 - 0.12 : R.z0 + 0.12; for (const [x, w] of s ? [[41, 6.6], [55.5, 7]] : [[41, 6.4]]) b.box(v3(x, R.y0 + 1.2, z), v3(w, 1.2, 0.12), M.wood, { faces: 'xXYzZ' }); }
   for (const x of [40, 49, 58]) { panel(v3(x, R.y1 - 0.05, 6.5), v3(0, -1, 0), Z, 3.4, 0.3, M.warm); b.box(v3(x, R.y1 - 0.08, 6.5), v3(0.5, 0.1, 3.7), gold, { faces: 'xXzZ', collide: false }); }
   b.sign(v3(R.x1 - 0.25, 17.4, 6.5), nX, 7, 0.7, sgn(3), gold);
-  zones[zn.quiet] = { name: 'Quiet room', probe: v3(48, 14.5, 7), exposure: 1.2, gain: 1.3, air: 'none', echo: 'room' };
+  zones[zn.quiet] = { name: 'Quiet room', probe: v3(48, 14.5, 7), exposure: 1.25, gain: 2, air: 'none', echo: 'room' };
 
   /* ============================================================ way out */
   b.zone = zn.exit;

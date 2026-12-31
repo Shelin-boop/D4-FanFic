@@ -72,15 +72,15 @@ export function furniture(r: ReturnType<typeof rooms>): PropDef[] {
 
   /* ------------------------------------------------ aquarium: a reef on both sides of the glass */
   { const REEF = ['staghorn', 'elkhorn', 'antler', 'plate', 'brain', 'redcoral', 'cupcoral', 'cauli', 'cactus', 'needle', 'rose'] as const;
-    const TINT: RGB[] = [[1, 1, 1], [1, 0.62, 0.55], [1, 0.8, 0.45], [0.75, 0.7, 1], [0.6, 1, 0.9], [1, 0.55, 0.8]];
+    const TINT: RGB[] = [[2, 1.9, 1.7], [2.4, 1.1, 0.9], [2.4, 1.7, 0.7], [1.5, 1.2, 2.4], [1, 2.1, 1.8], [2.4, 0.9, 1.6]];
     // the glass tunnel runs along z of about -18 to -26: coral grows higher, the further away it is
     const mid = (x: number) => r.paths.glass.pts.reduce((a, p) => (Math.abs(p.x - x) < Math.abs(a.x - x) ? p : a)).z;
-    for (let i = 0; i < 40; i++) {
-      const s = i % 2 ? 1 : -1, x = R(52, 110), z0 = mid(x) + s * R(6.5, 15), z = Math.max(-41.5, Math.min(-6.5, z0)), m = any(REEF), k = R(2.2, 4.6);
+    for (let i = 0; i < 46; i++) {
+      const s = i % 2 ? 1 : -1, x = R(52, 110), z0 = mid(x) + s * R(6.8, 14), z = Math.max(-41.5, Math.min(-6.5, z0)), m = any(REEF), k = R(3.6, 7.4);
       put(m, x, r.hgt(x, z) - 0.15, z, R(0, 6), k, { tint: any(TINT) });
-      for (let j = 0; j < 3; j++) { const a = R(0, 6), d = R(1.2, 2.6), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (px < 51 || px > 111 || pz > -5.5 || pz < -42.5) continue; put(any(REEF), px, r.hgt(px, pz) - 0.1, pz, R(0, 6), R(1.1, 2.4), { tint: any(TINT) }); }
+      for (let j = 0; j < 3; j++) { const a = R(0, 6), d = R(2.2, 4.2), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (px < 51 || px > 111 || pz > -5.5 || pz < -42.5) continue; put(any(REEF), px, r.hgt(px, pz) - 0.1, pz, R(0, 6), R(1.8, 3.8), { tint: any(TINT) }); }
     }
-    for (let i = 0; i < 46; i++) { const x = R(51, 111), z = R(-42, -6); put(i % 4 ? 'blade' : 'fern', x, r.hgt(x, z) - 0.1, z, R(0, 6), R(1.6, 3.4), { tint: [0.6, 1, 0.75] }); }
+    for (let i = 0; i < 46; i++) { const x = R(51, 111), z = R(-42, -6); put(i % 4 ? 'blade' : 'fern', x, r.hgt(x, z) - 0.1, z, R(0, 6), R(2.4, 5), { tint: [1, 2.1, 1.3] }); }
     for (let i = 0; i < 26; i++) { const x = R(51, 111), z = R(-42, -6), m = any(['starfish', 'clam', 'helmetshell', 'spiral', 'thorny']); put(m, x, r.hgt(x, z) + 0.05, z, R(0, 6), R(1.6, 3.2), m === 'starfish' ? { q: Quat.axis(1, 0, 0, -h), tint: [1, 0.6, 0.4] } : {}); }
     // somebody has furnished it for him
     const gy = (x: number, z: number) => r.hgt(x, z) - 0.05; put('sofa', 84, gy(84, -36), -36, 0.3, 2); put('gramophone', 88.5, gy(88.5, -35.5), -35.5, -0.5, 2.4); put('trunk', 70, gy(70, -38), -38, 0.8, 2.4); put('helmet', 66, gy(66, -12), -12, 0.4, 2.6); put('longcase', 97, gy(97, -11), -11, pi, 2);
