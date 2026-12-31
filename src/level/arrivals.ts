@@ -33,19 +33,19 @@ export function buildArrivals(): LevelDef {
   };
   /* ------------------------------------------------------------ atrium */
   b.zone = Z.atrium;
-  zones[Z.atrium] = { name: 'Atrium', sees: [Z.atrium, Z.dock, Z.chute, Z.staff, Z.rooms], air: 'ice', echo: 'hall', dust: 0.011, probe: v3(12, 4, 12), exposure: 1, gain: 1.5, sun: { c: v3(0, 10, 0), h: v3(34, 25, 34) } };
+  zones[Z.atrium] = { name: 'Atrium', sees: [Z.atrium, Z.dock, Z.chute, Z.staff, Z.rooms], air: 'ice', echo: 'hall', dust: 0.008, probe: v3(12, 4, 12), exposure: 1, gain: 1.5, sun: { c: v3(0, 10, 0), h: v3(34, 25, 34) } };
   atrium(room, leaves); bar(room); guestRoom(room);
 
   /* ------------------------------------------------------------ dock */
   b.zone = Z.dock;
-  zones[Z.rooms] = { name: 'Atrium', sees: [Z.rooms, Z.atrium, Z.dock], air: 'hall', echo: 'room', dust: 0.013, probe: BAR, exposure: 1.1, gain: 2.4, sun: { c: v3(0, 10, 0), h: v3(34, 25, 34) } };
-  zones[Z.dock] = { name: 'Dock 3', sees: [Z.dock, Z.atrium, Z.rooms], air: 'dock', echo: 'garage', dust: 0.012, probe: v3(0, -3, 52), exposure: 1.1, gain: 2 };
+  zones[Z.rooms] = { name: 'Atrium', sees: [Z.rooms, Z.atrium, Z.dock, Z.staff], air: 'hall', echo: 'room', dust: 0.013, probe: BAR, exposure: 1.1, gain: 2.4, sun: { c: v3(0, 10, 0), h: v3(34, 25, 34) } };
+  zones[Z.dock] = { name: 'Dock 3', sees: [Z.dock, Z.atrium, Z.rooms, Z.chute, Z.staff], air: 'dock', echo: 'garage', dust: 0.012, probe: v3(0, -3, 52), exposure: 1.1, gain: 2 };
   const dockPath = new Path([v3(0, -3, 74), v3(0, -3, 53), v3(0, -3, AR)], nZ, nZ, 2.1);
   dock(room, extra);
 
   /* ------------------------------------------------------------ luggage chute */
   b.zone = Z.chute;
-  zones[Z.chute] = { name: 'Luggage Express', sees: [Z.chute, Z.atrium, Z.solarium], air: 'wind', echo: 'tube', dust: 0.016, probe: v3(-92, -20, -30), exposure: 1.25, gain: 3.2 };
+  zones[Z.chute] = { name: 'Luggage Express', sees: [Z.chute, Z.atrium, Z.rooms, Z.dock, Z.solarium, Z.staff, Z.duct], air: 'wind', echo: 'tube', dust: 0.016, probe: v3(-92, -20, -30), exposure: 1.25, gain: 3.2 };
   const cx = -62, cz = -30, hr = 30;
   const ctrl = [v3(-AR, -3, 0), v3(-48, -3, 0)];
   for (let i = 0; i <= 10; i++) { const ph = (i / 8) * TAU; ctrl.push(v3(cx - hr * Math.sin(ph), -3 - 23 * (ph / TAU), cz + hr * Math.cos(ph))); }
@@ -82,14 +82,14 @@ export function buildArrivals(): LevelDef {
 
   /* ------------------------------------------------------------ staff corridor */
   b.zone = Z.staff;
-  zones[Z.staff] = { name: 'Staff corridor', sees: [Z.staff, Z.atrium, Z.solarium], air: 'vent', echo: 'room', dust: 0.02, probe: v3(64, 0, -60), exposure: 1.2, gain: 4.2 };
+  zones[Z.staff] = { name: 'Staff corridor', sees: [Z.staff, Z.atrium, Z.rooms, Z.dock, Z.chute, Z.solarium, Z.duct], air: 'vent', echo: 'room', dust: 0.02, probe: v3(64, 0, -60), exposure: 1.2, gain: 4.2 };
   const staffPath = new Path([v3(AR, -3, 0), v3(46, -3, 0), v3(59, -3, -9), v3(65, -2.5, -28), v3(65, 0, -68), v3(63, 0, -104), v3(55, -1.5, -124), v3(44, -2, -130), v3(SC.x + SR, -2, SC.z)], X, nX, 2.4);
   zones[Z.staff].probe = staffPath.at(staffPath.len * 0.5).p;
   tunnel(b, staffPath, { ...portalsA[3], floor: M.tile, low: M.dark, side: M.panel, high: M.panel, ceil: M.dark, strip: { mat: M.cool, every: 5, on: 1 }, rib: { mat: M.dark, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: 1.9, b: 3.65, r: 0.25, mat: M.dark }, { a: 1.2, b: 3.7, r: 0.16, mat: M.brass }, { a: -2, b: 3.65, r: 0.3, mat: M.teal }] });
 
   /* ------------------------------------------------------------ dark duct */
   b.zone = Z.duct;
-  zones[Z.duct] = { name: 'Service duct', sees: [Z.duct, Z.solarium, Z.hall], air: 'duct', echo: 'tube', dust: 0.026, probe: v3(-8, -20, -204), exposure: 1.7, gain: 9 };
+  zones[Z.duct] = { name: 'Service duct', sees: [Z.duct, Z.solarium, Z.chute, Z.staff, Z.hall, Z.exit], air: 'duct', echo: 'tube', dust: 0.026, probe: v3(-8, -20, -204), exposure: 1.7, gain: 9 };
   const duct = new Path([v3(SC.x, -2, SC.z - SR), v3(SC.x, -2, -168), v3(12, -8, -183), v3(3, -15, -197), v3(-12, -21, -206), v3(-20, -27, -220), v3(-12, -31.5, -234), v3(-2, -32, -243), v3(0, -32, -250)], nZ, nZ, 2.2);
   zones[Z.duct].probe = duct.at(duct.len * 0.5).p;
   tunnel(b, duct, { ...portalsS[6], floor: M.grate, low: M.dark, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.red, every: 9, on: 1, phase: 4 }, floorStrip: { mat: M.amber, every: 12, on: 1 }, rib: { mat: M.dark, every: 4, depth: 0.35, width: 0.5 }, pipes: [{ a: 3.2, b: 1.6, r: 0.2, mat: M.brass }, { a: 3.25, b: 1.1, r: 0.14, mat: M.dark }, { a: -3.1, b: 2, r: 0.32, mat: M.dark }, { a: -1.2, b: 3.3, r: 0.2, mat: M.teal }] });
@@ -122,7 +122,7 @@ export function buildArrivals(): LevelDef {
     name: 'Arrivals', b, zones, sun, props: props.filter((p) => isProp(p.m)), signs: SIGN_TEXT,
     sky: [1.15, 1.35, 1.7], water: POOL,
     // only the light that the pool throws on the walls: the surface itself is part of the walls and reflects
-    waters: [{ id: 'nets', y: POOL, box: { c: v3(0, Ay0 - 6, 0), h: v3(0.01, 0.01, 0.01) }, light: { zones: [Z.atrium], color: [0.8, 1, 0.92], power: 0.7, size: 7, reach: 7, above: 0.4 } }],
+    waters: [{ id: 'nets', y: POOL, box: { c: v3(0, Ay0 - 6, 0), h: v3(0.01, 0.01, 0.01) }, light: { zones: [Z.atrium], color: [0.8, 1, 0.92], power: 0.5, size: 7, reach: 7, above: 0.4 } }],
     paths: { dock: dockPath, chute, staff: staffPath, duct },
     start: { p: v3(0, -3, 66), q: q0 },
     exit: { c: v3(0, -32, H.z0 - 24), r: 5 },

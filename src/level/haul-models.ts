@@ -164,7 +164,7 @@ export const models: Record<string, () => Kit> = {
   vault, hatch: () => hatch(), gangway, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, phone, link, mark, jet, hoop,
   block0: () => block(0), block1: () => block(1), block2: () => block(2), ice0: () => ice(0), ice1: () => ice(1), bush0: () => bush(0), bush1: () => bush(1),
   porter: () => porter(), porterOk: () => calm(porter()), trunk, gardener: () => gardener(), gardenerOk: () => calm(gardener()), hop, hopOk: () => calm(hop()), guard: () => lifeguard(), guardOk: () => calm(lifeguard()),
-  manager: manager1, gloveL: () => glove(-1), gloveR: () => glove(1),
+  oldmanager: manager1, gloveL: () => glove(-1), gloveR: () => glove(1),
   ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['guest' + i, () => person(new Kit(), i + 60, i % 3)])),
 };
 void WHITE; void DARK; void WARM;
