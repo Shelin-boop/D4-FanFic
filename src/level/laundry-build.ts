@@ -101,8 +101,8 @@ export function flange(b: LevelBuilder, p: V3, d: V3, r: number, mat: number) {
   b.push(p, Quat.basis(x, y, z)); b.lathe(v3(), [[r, -0.12 - r * 0.1], [r * 1.28 + 0.04, -0.12 - r * 0.1], [r * 1.28 + 0.04, 0.12 + r * 0.1], [r, 0.12 + r * 0.1]], r > 0.5 ? 14 : 8, mat, { collide: false, dens: 1 }); b.pop();
 }
 
-/** A hill of laundry: a dome with lumps. The picture is laid out from the top, so that it has no seam. */
-export function heap(b: LevelBuilder, rng: Rng, c: V3, rx: number, rz: number, h: number, mats: number[], o: { a?: number; rows?: number; seg?: number } = {}) {
+/** A hill of laundry: a dome with lumps. The picture is laid out from the top, so that it has no seam. Returns places on it, for loose pieces. */
+export function heap(b: LevelBuilder, rng: Rng, c: V3, rx: number, rz: number, h: number, mats: number[], o: { a?: number; rows?: number; seg?: number } = {}): { p: V3; n: V3 }[] {
   const seg = o.seg ?? Math.max(18, Math.round((rx + rz) * 2.1)), rows = o.rows ?? Math.max(6, Math.round(h * 1.7)), ph = Array.from({ length: 8 }, () => rng.range(0, 6.28)), A = o.a ?? 0, ou = rng.next(), ov = rng.next(), k = Math.min(1, h / 5);
   const P = (i: number, j: number) => {
     const t = i / rows, a = (j / seg) * TAU, rr = Math.cos(t * Math.PI / 2) ** 0.8, low = 1 - t, bump = 1 + 0.09 * Math.sin(a * 3 + ph[0] + t * 3) + 0.05 * Math.sin(a * 7 + ph[1] - t * 7);
@@ -124,6 +124,7 @@ export function heap(b: LevelBuilder, rng: Rng, c: V3, rx: number, rz: number, h
       const k4 = had * 2 + e * 4; b.tan[k4] = t.x; b.tan[k4 + 1] = t.y; b.tan[k4 + 2] = t.z; b.tan[k4 + 3] = cross(n, t).dot(bt) > 0 ? 1 : -1;
     });
   }
+  const spots: { p: V3; n: V3 }[] = []; for (let i = 1; i < rows; i += 2) { const m = Math.max(2, Math.round((TAU * mean * Math.cos((i / rows) * Math.PI / 2) ** 0.8) / 2.7)); for (let q = 0; q < m; q++) { const j = Math.round(((q + (i % 2) / 2) / m) * seg + rng.range(-0.8, 0.8) + seg) % seg; spots.push({ p: g[i][j].clone(), n: nn[i][j].clone() }); } } return spots;
 }
 /** Hanging sheet, seen from both sides. Too thin to stop a ship. */
 export function sheet(b: LevelBuilder, p: V3, d: V3, w: number, h: number, mat: number, wave = 0.35, ph = 0) {
