@@ -94,13 +94,13 @@ interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number;
 
 /** Particles, flashes and scorch marks. */
 export class Effects {
-  pts: Pt[] = []; flashes: Flash[] = []; decals: Decal[] = []; private di = 0; rng = new Rng(99); amount = 1;
+  pts: Pt[] = []; flashes: Flash[] = []; decals: Decal[] = []; private di = 0; rng = new Rng(99); amount = 1; /** option "Less flashing": weak flashes that fade slowly, lamps do not flicker */ calm = false;
   add(o: Partial<Pt> & { cell: number; p: V3 }) {
     if (this.pts.length > 2200 * this.amount + 200) return;
     this.pts.push({ v: v3(), life: 0.5, max: 0, s0: 0.3, s1: 0.3, rot: this.rng.range(0, 6.3), vr: 0, r: 1, g: 1, b: 1, a: 0, drag: 1.5, grav: 0, streak: 0, fire: false, ...o, p: o.p.clone() });
     const q = this.pts[this.pts.length - 1]; q.max = q.life;
   }
-  flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number, cast = false) { this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life, cast }); }
+  flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number, cast = false) { if (this.calm) { i *= 0.22; life = Math.max(life, 0.35); } this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life, cast }); }
   mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; }
 
   sparks(p: V3, n: V3 | null, count: number, speed: number, r: number, g: number, b: number, size = 0.035, life = 0.5) {

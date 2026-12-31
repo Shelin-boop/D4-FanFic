@@ -60,6 +60,9 @@ export const GUNS: Record<GunDef['id'], GunDef> = {
   hound: { id: 'hound', name: 'HOUND', interval: 0.5, start: 16, max: 60, box: 8, note: 'missile, follows its target' },
 };
 
+/** The steered missile: how many the ship can carry, seconds of fuel, m/s */
+export const KITE = { max: 5, fuel: 12, speed: 26 };
+
 export interface EnemyDef { name: string; r: number; hp: number; speed: number; accel: number; turn: number; near: number; far: number; fire: number; burst: number; gap: number; warn: number; shot: ShotKind; case: number; price: number; /** how often it leaves to repair itself */ flees: number }
 /** Machines with a door to defend: near/far: distance ship to door in m where they start and stop, rest: s until they calm down, anger: s after being shot at. */
 export const GUARD = { near: 26, far: 38, rest: 3, anger: 12 };

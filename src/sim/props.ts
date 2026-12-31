@@ -10,7 +10,7 @@ export class Prop {
   m: string; id?: string; kind: PropKind; p: V3; q: Quat; s: number; tint?: RGB; box: Obb; hp: number; mass: number;
   /** middle of the box seen from the origin */ off: V3; v = v3(); av = v3(); awake = false; broken = false; /** taken out of the game by a script */ hidden = false; fixed: boolean; soft: boolean;
   /** stands on this one */ on: Prop | null = null; riders: Prop[] = []; /** goes up with every change of place, for the picture */ rev = 0;
-  still = 0; last = v3(1e9); lastQ = new Quat(); age = 0; loose = false; nextUse = 0; r: number; cells: number[] = []; mark = 0;
+  /** a machine has it in its hands, see toss.ts */ held = false; still = 0; last = v3(1e9); lastQ = new Quat(); age = 0; loose = false; nextUse = 0; r: number; cells: number[] = []; mark = 0;
   constructor(public d: PropDef) {
     const k = KINDS[d.m]; if (!k) throw new Error('no furniture called ' + d.m); const { lo, hi } = sizeOf(d.m), s = d.s ?? 1; this.m = d.m; this.id = d.id; this.kind = k; this.s = s; this.tint = d.tint; this.hp = k.hp * Math.max(0.5, Math.min(2.5, s)); this.mass = k.mass * s * s * s; this.fixed = d.fixed ?? !!k.fixed; this.soft = !!k.soft;
     this.p = d.p.clone(); this.q = d.q ? d.q.clone() : Quat.axis(0, 1, 0, d.yaw ?? 0); this.off = v3(((lo[0] + hi[0]) / 2) * s, ((lo[1] + hi[1]) / 2) * s, ((lo[2] + hi[2]) / 2) * s);
@@ -67,6 +67,12 @@ export class Props {
   }
   private cans = 0;
 
+  /** Into the hands of a machine. What stood on it falls down. */
+  grab(p: Prop) { this.wake(p); this.release(p); p.held = true; p.v.set(0, 0, 0); }
+
+  /** Stands at its place again. */
+  settle(p: Prop, at: V3, q: Quat) { p.p.copy(at); p.q.copy(q); p.place(); p.held = false; p.awake = false; p.loose = false; p.v.set(0, 0, 0); p.av.set(0, 0, 0); p.rev++; this.enter(p); const i = this.awake.indexOf(p); if (i >= 0) this.awake.splice(i, 1); }
+
   /** Damage and a push. */
   hit(p: Prop, dmg: number, d: V3, push: number) {
     if (p.gone) return; this.use(p); p.hp -= dmg; const v = Math.min(14, (push * 22) / Math.max(1.5, p.mass));
@@ -94,7 +100,7 @@ export class Props {
     }
   }
   /** A machine flies past: light things give way. */
-  brush(p: V3, v: V3, r: number) { this.around(p, r, (x) => { if (x.soft || x.fixed || x.mass > 60) return; const n = this.n, e = x.box.sphere(p, r * 0.8, n); if (e <= 0) return; if (!x.awake) this.knock(x, 2); this.wake(x); this.release(x); x.v.addS(n, -Math.max(0, 1.5 + v.len() * 0.4 + x.v.dot(n))); }); }
+  brush(p: V3, v: V3, r: number) { this.around(p, r, (x) => { if (x.soft || x.fixed || x.held || x.mass > 60) return; const n = this.n, e = x.box.sphere(p, r * 0.8, n); if (e <= 0) return; if (!x.awake) this.knock(x, 2); this.wake(x); this.release(x); x.v.addS(n, -Math.max(0, 1.5 + v.len() * 0.4 + x.v.dot(n))); }); }
 
   step(dt: number) {
     this.knocks = Math.max(0, this.knocks - dt * 14); if (!this.awake.length) return; const odd = ++this.tick & 1; let out = false;
@@ -103,7 +109,7 @@ export class Props {
     if (out) this.awake = this.awake.filter((p) => { if (p.awake && !p.gone) return true; p.awake = false; this.enter(p); return false; });
   }
   private move(p: Prop, dt: number) {
-    if (p.gone) return; const w = this.w, { c, h } = p.box, float = this.depth(c) > 0; p.age += dt; p.v.y -= G * dt * (float ? (p.kind.what === 'wood' || p.kind.what === 'plastic' || p.kind.what === 'leather' ? -0.5 : 0.35) : 1); const drag = float ? 2.4 : p.kind.what === 'fabric' || p.kind.what === 'paper' ? 1.6 : 0.12; p.v.mul(1 - damp(drag, dt)); p.av.mul(1 - damp(drag + 0.4, dt));
+    if (p.gone) return; if (p.held) { p.back(); if (this.tick % 5 === 0) this.enter(p); return; } if (p.age < 3 && this.tick % 5 === 0) this.enter(p); const w = this.w, { c, h } = p.box, float = this.depth(c) > 0; p.age += dt; p.v.y -= G * dt * (float ? (p.kind.what === 'wood' || p.kind.what === 'plastic' || p.kind.what === 'leather' ? -0.5 : 0.35) : 1); const drag = float ? 2.4 : p.kind.what === 'fabric' || p.kind.what === 'paper' ? 1.6 : 0.12; p.v.mul(1 - damp(drag, dt)); p.av.mul(1 - damp(drag + 0.4, dt));
     const sp = p.v.len(); if (sp > 30) p.v.mul(30 / sp); c.addS(p.v, dt); const a = p.av.len(); if (a > 1e-3) { const k = Math.min(a, 16); if (a > 16) p.av.mul(16 / a); const u = p.av; const t = Quat.axis(u.x / k, u.y / k, u.z / k, k * dt); p.q.copy(t.mul(p.q)).norm(); }
     // contacts: from the middle to every corner, and along the way that was flown
     let hits = 0, worst = 0; const inv = 1 / Math.max(0.02, 0.45 * (h.len2() / 3 + 0.01)), e = p.kind.bounce ?? 0.18, r = v3();
