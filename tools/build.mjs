@@ -9,7 +9,7 @@ if (dev) {
   writeFileSync('dist/dev.html', '<!doctype html><meta charset=utf-8><style>html,body,canvas{margin:0;width:100%;height:100%;display:block;background:#000}</style><canvas id=c></canvas><script src=dev.js></script>');
 }
 // name in the page -> file
-const data = new Map([['arrivals.light.gz', 'assets/arrivals.light.gz'], ...readdirSync('assets/surfaces').map((f) => [f, 'assets/surfaces/' + f])]);
+const data = new Map([['arrivals.light.gz', 'assets/arrivals.light.gz'], ...readdirSync('assets/surfaces').map((f) => [f, 'assets/surfaces/' + f]), ...readdirSync('assets/sounds').flatMap((d) => readdirSync('assets/sounds/' + d).map((f) => [f, `assets/sounds/${d}/${f}`]))]);
 if (dev) for (const [name, path] of data) copyFileSync(path, 'dist/assets/' + name);
 if (existsSync('src/main.ts')) {
   const r = await build({ ...common, entryPoints: ['src/main.ts'], write: false });
