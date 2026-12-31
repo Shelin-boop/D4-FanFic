@@ -332,7 +332,7 @@ export class View {
     this.furnish(dt);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
     const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {
