@@ -59,23 +59,27 @@ export function label(code: string): string {
 /** Input of a function, for texts such as "Press L for the lamp". Names the gamepad button while a gamepad is in use. */
 export const keyFor = (b: Binds, fn: Fn, pad = false) => label((pad && b[fn][2]) || b[fn].find((c) => c) || '') || 'an unassigned key';
 
-export interface ListOptions { pad?: boolean; /** functions the ship or the chapter does not have */ hide?: Fn[] }
+/** What is steered at the moment instead of the ship: a Kite that explodes, a Kite inside pipes, or Juno on foot. */
+export type Steered = 'kite' | 'pipe' | 'walk';
+export interface ListOptions { pad?: boolean; /** functions the ship or the chapter does not have */ hide?: Fn[]; steer?: Steered | null }
 /** The list next to the picture while playing. */
 export function keylist(b: Binds, o: ListOptions = {}): [string, string][] {
   const pad = !!o.pad, code = (f: Fn) => (pad ? b[f][2] || b[f][0] || b[f][1] : b[f][0] || b[f][1] || b[f][2]), one = (f: Fn) => label(code(f)) || '?', k = (...f: Fn[]) => f.map(one);
   const short = (a: string[]) => (a.every((x) => x.length < 3) ? a.join(' ') : a.join(' / ')), has = (f: Fn) => !o.hide?.includes(f);
   /** four directions on one stick have one name */
   const stick = (...f: Fn[]) => { const m = f.map((x) => /^P:A(\d)[+-]$/.exec(code(x))), n = m.map((x) => (x ? x[1] : '?')); return n.every((x) => x === '0' || x === '1') ? 'Left stick' : n.every((x) => x === '2' || x === '3') ? 'Right stick' : null; };
+  const look = pad ? stick('turnL', 'turnR', 'lookUp', 'lookDown') ?? k('turnL', 'turnR').join(' / ') : 'Mouse', fly = (pad && stick('fwd', 'left', 'back', 'right')) || short(k('fwd', 'left', 'back', 'right')), pause: [string, string] = [pad ? one('pause') : 'Esc', 'Pause'];
+  if (o.steer === 'walk') return [[look, 'Look'], [fly, 'Walk'], pause];
+  if (o.steer) return [[look, 'Steer'], [k('fwd', 'back').join(' / '), 'Faster / slower'], ...(o.steer === 'kite' ? [[one('fire'), 'Blow it up'] as [string, string]] : []), [one('tow'), 'Let go of it'], pause];
   const wheel = !pad && b.cycle[0].startsWith('Wheel') ? ['Wheel'] : k('cycle');
   const out: [string, string][] = [
-    [pad ? stick('turnL', 'turnR', 'lookUp', 'lookDown') ?? k('turnL', 'turnR').join(' / ') : 'Mouse', 'Look'],
-    [(pad && stick('fwd', 'left', 'back', 'right')) || short(k('fwd', 'left', 'back', 'right')), 'Fly'],
+    [look, 'Look'], [fly, 'Fly'],
     [k('up', 'down').join(' / '), 'Up / down'], [k('rollL', 'rollR').join(' / '), 'Roll'], [one('boost'), 'Boost'], [one('fire'), 'Fire'],
   ];
   if (has('fire2')) out.push([one('fire2'), 'Hound missile']);
   if (has('gun2')) out.push([(pad && b.cycle[2] ? k('cycle') : [...k('gun1', 'gun2'), ...wheel]).join(' / '), 'Cutter / Gauss gun']);
   if (has('kite')) out.push([one('kite'), 'Kite']); if (has('tow')) out.push([one('tow'), 'Tow line']);
   for (const f of ['view', 'lamp', 'flare', 'crumbs', 'map'] as Fn[]) if (has(f)) out.push([one(f), f === 'view' ? 'Cockpit / outside' : nameOf(f)]);
-  if (!pad || b.help[2]) out.push([one('help'), 'Hide this list']); out.push([pad ? one('pause') : 'Esc', 'Pause']);
+  if (!pad || b.help[2]) out.push([one('help'), 'Hide this list']); out.push(pause);
   return out;
 }
