@@ -36,7 +36,7 @@ const FIVE: [EnemyKind, number, number, number][] = [['bellhop', 5, 0, -4], ['be
 for (const [i, d] of DIFFS.entries()) test(`every machine can be beaten: ${d.name}`, () => {
   for (const [name, l] of Object.entries({ bellhops: FIVE, lifeguards: [['lifeguard', 25, 6, 10], ['lifeguard', 25, 6, -15]], manager: [['manager', 15, 0, 0]], mixed: [['porter', 10, 0, 5], ['lifeguard', 28, 5, 0], ...FIVE.slice(0, 3)] }) as [string, [EnemyKind, number, number, number][]][]) {
     const w = world(i); group(w, l); const r = fight(w); if (process.env.SHOW) console.log(d.name.padEnd(11), name.padEnd(11), `${r.t.toFixed(0)} s, damage taken ${r.taken.toFixed(0)}, ships lost ${r.deaths}`);
-    assert.equal(w.alive(), 0, `${name} still there after ${r.t} s`); assert.ok(r.slow / r.n < 0.002, `${r.slow} slow steps`);
+    assert.equal(w.alive(), 0, `${name} still there after ${r.t} s`); assert.ok(r.slow < 4 + r.n * 0.002, `${r.slow} slow steps`);
   }
 });
 

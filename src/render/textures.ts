@@ -34,6 +34,14 @@ const P: Record<string, { n: number; bump: number; f: Fn }> = {
     const e = sm(0.0012, 0.005, a), e2 = h2(Math.floor(u * 3), Math.floor(v * 3), 2) > 0.6 ? sm(0.0008, 0.003, c) : 1, n = fbm(u, v, 9, 5, 6), s = sm(0.72, 0.8, noise(u * 20 + n * 3, v * 260, 260, 5));
     o.h = e * 0.5 + e2 * 0.25 - s * 0.03; const k = (0.9 + (n - 0.5) * 0.22) * (0.5 + 0.5 * e) * (0.8 + 0.2 * e2) + s * 0.06; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.85 + (n - 0.5) * 0.3 - s * 0.15;
   } },
+  // smooth paint: a little uneven, chipped here and there, dirt in broad patches
+  enamel: { n: 512, bump: 2.2, f: (u, v, o) => { const n = fbm(u, v, 5, 5, 11), c = sm(0.79, 0.82, noise(u * 34, v * 34, 34, 12) * 0.62 + fbm(u, v, 40, 2, 13) * 0.42), p = fbm(u, v, 64, 2, 14); o.h = p * 0.1 - c * 0.35; const k = 0.93 + (n - 0.5) * 0.24 - c * 0.42; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.94 + (n - 0.5) * 0.26 - c * 0.5; } },
+  // metal without panel lines: fine scratches in two directions, finger marks
+  steel: { n: 1024, bump: 1.6, f: (u, v, o) => { const n = fbm(u, v, 6, 5, 21), a = sm(0.74, 0.86, noise(u * 14 + n * 2, v * 320, 320, 22)), b = sm(0.8, 0.9, noise(u * 300, v * 10 + n * 2, 300, 23)), s = sm(0.52, 0.72, fbm(u, v, 13, 3, 24)); o.h = n * 0.12 - (a + b) * 0.1; const k = 0.9 + (n - 0.5) * 0.2 - s * 0.05 + (a + b) * 0.05; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.96 + (n - 0.5) * 0.22 - (a + b) * 0.2 - s * 0.2; } },
+  // felt and canvas: twill with loose fibers
+  felt: { n: 512, bump: 3.4, f: (u, v, o) => { const t = Math.abs(fract((u + v) * 56) - 0.5) * 2, w = Math.abs(fract((u - v) * 56 + (Math.floor((u + v) * 56) % 2) * 0.5) - 0.5) * 2, f = fbm(u, v, 48, 3, 31), n = fbm(u, v, 5, 4, 32); o.h = t * 0.3 + w * 0.16 + f * 0.5; const k = 0.72 + t * 0.16 + (f - 0.5) * 0.34 + (n - 0.5) * 0.24 + w * 0.06; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.24 + (f - 0.5) * 0.14; } },
+  // leather and wood: pores along the grain, worn edges
+  hide: { n: 512, bump: 4, f: (u, v, o) => { const n = fbm(u, v, 6, 5, 41), g = fbm(u * 0.999, v, 30, 3, 42), l = noise(u * 10 + n * 1.5, v * 110, 110, 43), c = sm(0.62, 0.78, noise(u * 6 + n * 2, v * 70, 70, 44)); o.h = g * 0.5 + l * 0.22 - c * 0.2; const k = 0.8 + (n - 0.5) * 0.4 + (l - 0.5) * 0.22 - c * 0.16; o.r = cl(k * 1.02); o.g = cl(k * 0.99); o.b = cl(k * 0.95); o.m = 1; o.gl = 0.55 + (n - 0.5) * 0.3 - (g - 0.5) * 0.3 - c * 0.15; } },
 };
 
 export interface TexSet { color: pc.Texture; normal: pc.Texture; orm: pc.Texture }

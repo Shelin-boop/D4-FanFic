@@ -50,6 +50,7 @@ export class Arms {
   /** One step of the fired Kite. Fire lets it explode where it is. */
   fly(dt: number, i: Input) {
     const w = this.w, k = this.kite!; let end = k.step(dt, i); if (!end && k.age > 0.35 && (i.fire || i.fire2 || i.alt)) { end = { why: 'wall', p: k.p.clone() }; w.drone = null; }
+    if (!end) w.props.around(k.p, 0.4, (x) => { if (end || x.soft || x.gone || x.box.sphere(k.p, 0.35, this.a) <= 0) return; if (x.mass < 25 && !x.fixed) w.props.hit(x, 20, k.q.fwd(), 10); else end = { why: 'wall', p: k.p.clone() }; });
     if (!end && w.player.alive) return; if (!end) { w.drone = null; end = { why: 'wall', p: k.p.clone() }; }
     this.kite = null; w.player.cool = w.player.cool2 = 0.35; this.blast('kite', end.p, true); if (end.thing) { const s = this.fire('kite', end.p, k.q.fwd(), true); this.shots.pop(); w.hitThing(end.thing, s); }
   }
@@ -97,6 +98,7 @@ export class Arms {
       for (const o of w.obstacles) if (o.c.dist(s.p) < 9 + step) for (const b of o.box) { const q = b.ray(s.p, s.d, t, 0, n2); if (q < t) { t = q; n.copy(n2); thing(() => this.impact(s, 'thing', n)); } }
       for (const c of w.crates) if (!c.dead && c.box.c.dist(s.p) < 4 + step) { const q = c.box.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); thing(() => { this.impact(s, 'thing', n); if (s.mine) w.hitCrate(c, s.dmg); }); } }
       for (const k of w.things) if (k.visible && (s.mine || k.solid) && k.p.dist(s.p) < k.reach + 1 + step) { const q = k.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); thing(() => { this.impact(s, 'thing', n); w.hitThing(k, s); }); } }
+      { const f = w.props.ray(s.p, s.d, t, 0, n2, s.through); if (f) { t = f.t; n.copy(n2); thing(() => { this.impact(s, 'thing', n); if (s.kind !== 'flare') w.props.hit(f.p, s.mine ? s.dmg : s.dmg * 0.7, s.d, s.kind === 'gauss' ? 14 : s.kind === 'cutter' ? 3 : 5); if (f.p.broken || f.p.mass < 3) this.pierce(s, f.p, true); }); } }
       if (s.mine) {
         for (const m of w.mirrors) { const q = raySphere(s.p, s.d, m.c, 1.75, t); if (q < t) { t = q; thing(() => { this.impact(s, 'mirror', n); if (s.kind !== 'flare') w.turnMirror(m); }); } }
         for (const e of w.enemies) if (e.hp > 0) {
@@ -116,7 +118,7 @@ export class Arms {
   }
 
   /** Breaker slugs fly on. */
-  private pierce(s: Shot, o: object) { if (s.kind === 'gauss' && this.w.has('breaker') && (s.through?.length ?? 0) < 4) (s.through ??= []).push(o); }
+  private pierce(s: Shot, o: object, soft = false) { if ((s.kind === 'gauss' || s.kind === 'cutter') && (soft || (s.kind === 'gauss' && this.w.has('breaker'))) && (s.through?.length ?? 0) < 4) (s.through ??= []).push(o); }
   /** The arc of the Jumper coil: to the two closest machines in sight. */
   private jump(from: Enemy, dmg: number) {
     const w = this.w, near = w.enemies.filter((e) => e !== from && e.hp > 0 && e.p.dist(from.p) - e.def.r < 12).sort((a, b) => a.p.dist(from.p) - b.p.dist(from.p)); let n = 0;
@@ -136,6 +138,7 @@ export class Arms {
   blast(kind: ShotKind, c: V3, mine: boolean) {
     const w = this.w, def = SHOTS[kind], r = def.splash!, heavy = kind === 'hound' || kind === 'kite';
     if (kind !== 'gauss') w.ev.push({ t: 'boom', p: c, size: kind === 'kite' ? 2.4 : kind === 'hound' ? 1.5 : kind === 'spark' ? 0.45 : kind === 'buoy' ? 0.8 : 1.2, kind: 'shot' });
+    w.props.blast(c, r, def.splashDmg! * 0.8);
     if (mine) {
       const foam = heavy && w.has('foamer');
       for (const e of w.enemies) if (e.hp > 0) { const d = e.p.dist(c) - e.def.r; if (d < r && w.bvh.clear(c, e.p)) { if (foam) e.foam = 5; e.damage(def.splashDmg! * (1 - Math.max(0, d) / r), w.player.p, true, kind); e.v.addS(sub(e.p, c).norm(), heavy ? 9 : 2.5); } }
