@@ -1,8 +1,8 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import type { Chapter } from './chapter';
-import { ColdScript } from './cold-script';
-import { M, SIGNS, addMat } from './materials';
+import { ColdScript, TONE_TINT } from './cold-script';
+import { M, MATS, SIGNS, addMat } from './materials';
 import type { EmitterDef, LampDef, LevelDef, PropDef, ThingDef } from './types';
 
 const TAU = Math.PI * 2;
@@ -19,13 +19,18 @@ const C = {
   brick: addMat('plaster', 'brick', { own: true, albedo: [0.16, 0.1, 0.066], tile: 3.2, gloss: 0.16 }),
   insul: addMat('panel', 'insul', { tint: [0.72, 0.95, 1.2], tile: 5 }),
   frost: addMat('concrete', 'frostfloor', { tint: [1.9, 2.4, 3], tile: 5 }),
-  steel: addMat('brass', 'steel', { tint: [0.62, 1.02, 2.9] }),
+  tiles: addMat('tile', 'coldtile', { tint: [1.25, 1.7, 2.6], tile: 4 }), dado: addMat('tile', 'dado', { tint: [0.16, 0.62, 0.95], tile: 2.4 }),
+  steel: addMat('dark', 'steel', { tint: [4.6, 5.3, 6.1], gloss: 0.62 }),
+  chrome: addMat('brass', 'chrome', { tint: [0.62, 1.02, 2.9] }),
   copper: addMat('brass', 'copper', { tint: [0.95, 0.62, 0.85] }),
   blanketA: addMat('cloth', 'blanketA', { tint: [1.5, 0.45, 0.35] }), blanketB: addMat('cloth', 'blanketB', { tint: [0.9, 0.9, 0.85] }), blanketC: addMat('carpet', 'blanketC', { tint: [1.1, 1.6, 1.4] }),
   waffle: addMat('coffer', 'waffle', { tint: [2.6, 2.7, 2.2], tile: 1.2 }), straw: addMat('plaster', 'straw', { tint: [1.2, 0.45, 0.62] }), mint: addMat('plaster', 'mint', { tint: [0.6, 1.25, 1.02] }), vanil: addMat('plaster', 'vanil', { tint: [1.3, 1.2, 0.95] }), choc: addMat('plaster', 'choc', { tint: [0.22, 0.12, 0.09] }),
   /** light that shines through ice */ glow: addMat('cool', 'iceglow', { emit: [0.35, 2.3, 4.2] }), faint: addMat('cool', 'icefaint', { emit: [0.05, 0.42, 0.95] }),
   ember: addMat('amber', 'ember', { emit: [6.4, 1.5, 0.16] }), candle: addMat('warm', 'candle', { emit: [9, 4.6, 1.5] }), pink: addMat('warm', 'pinklight', { emit: [6.5, 2.4, 3.6] }), clear: addMat('glass', 'clearice', { tint: [1.5, 3, 4] }),
 };
+
+/** Ice with a lamp behind it, from a hint of light to very bright. The pictures are those of the ice, so that walls can fade from one to the next. */
+const INNER = [0.03, 0.09, 0.22, 0.5, 0.95, 1.7].map((k, i) => { const m = addMat('marbleT', 'inner' + i, { own: true, inner: true, albedo: [0.085, 0.21, 0.27], tile: 7, gloss: 0.88, emit: [0.42 * k, 2.4 * k, 4.4 * k] }); MATS[m].like = 'ice'; return m; });
 
 const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
 
@@ -49,6 +54,8 @@ function build(): LevelDef {
   const b = new LevelBuilder(), rng = new Rng(404), zones: LevelDef['zones'] = [];
   const things: ThingDef[] = [], props: PropDef[] = [], lamps: LampDef[] = [], emitters: EmitterDef[] = [], crates: NonNullable<LevelDef['crates']> = [];
   const lamp = (id: string, p: V3, color: [number, number, number], power: number, range: number, o: Partial<LampDef> = {}) => lamps.push({ id, p, color, power, range, ...o });
+  /** an icicle that comes down when it is hit. y: where it is broken off, stub: ice above it that stays */
+  let ic = 0; const loose = (x: number, y: number, z: number, big: boolean, stub = 0) => { const l = big ? 5 : 3; if (stub) b.lathe(v3(x, y, z), [[big ? 0.52 : 0.36, -0.02], [big ? 0.8 : 0.6, stub * 0.5], [big ? 1.7 : 1.2, stub]], 9, C.ice, { collide: false, dens: 1.4 }); things.push({ id: 'icicle' + ic++, p: v3(x, y - l / 2, z), q: Quat.axis(0, 1, 0, ic * 2.1), shape: { h: v3(big ? 0.6 : 0.45, l / 2, big ? 0.6 : 0.45) }, solid: false, model: big ? 'icicle1' : 'icicle0', data: { ice: true, len: l } }); };
   const crate = (x: number, y: number, z: number, yaw: number, drop: 'ammo' | 'hound' | 'shield' | 'energy') => crates.push({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, yaw), drop });
 
   /* ------------------------------------------------------------ helpers */
@@ -58,7 +65,7 @@ function build(): LevelDef {
   /** six-sided ice crystal that grows from p towards d */
   const crystal = (p: V3, d: V3, r: number, l: number, mat: number, collide = true) => {
     const y = d.clone().norm(), x = (Math.abs(y.y) > 0.9 ? cross(y, pZ) : cross(y, Y)).norm(); b.push(p, Quat.basis(x, y, cross(x, y)).mul(Quat.axis(0, 1, 0, rng.range(0, 6))));
-    const t = rng.range(0.6, 0.8), k = rng.range(0.75, 0.95); b.lathe(v3(), [[r, 0], [r * k, l * t], [0.03, l]], 6, mat, { flat: true, collide, dens: 1.6 }); b.pop();
+    const t = rng.range(0.6, 0.8), k = rng.range(0.75, 0.95); b.lathe(v3(), [[r, 0], [r * k, l * t], [0.03, l]], 6, mat, { flat: true, collide, dens: 1.6, light: false }); b.pop();
   };
   const cluster = (p: V3, d: V3, r: number, l: number, n: number, mats = [C.ice]) => { for (let i = 0; i < n; i++) { const e = rng.dir(), k = i ? rng.range(0.35, 0.8) : 1; crystal(add(p, scale(e, i ? r * 1.4 : 0)), d.clone().norm().addS(e, i ? 0.55 : 0.1), r * k, l * k, mats[i % mats.length]); } };
   const icicles = (x0: number, x1: number, y: number, z0: number, z1: number, n: number, l = 1.6) => { for (let i = 0; i < n; i++) { const h = l * rng.range(0.25, 1), r = 0.04 + h * 0.06; b.push(v3(rng.range(x0, x1), y, rng.range(z0, z1)), Quat.axis(1, 0, 0, Math.PI)); b.lathe(v3(), [[r, 0], [r * 0.55, h * 0.5], [0.01, h]], 5, C.ice, { collide: false, occlude: false, dens: 0.6 }); b.pop(); } };
@@ -84,20 +91,37 @@ function build(): LevelDef {
     b.pop();
   };
 
-  /** Cave: rings of points around a center, pushed in and out by noise. Openings lie in flat pieces of wall. */
-  const cave = (c: V3, prof: [number, number][], seg: number, rough: number, seed: number, holes: { i: number; j0: number; j1: number; d: number; w: number; y: number; hole: Hole }[], mats: (i: number, j: number) => number, floorMat: number) => {
-    const n = prof.length, P: V3[][] = [];
-    for (let i = 0; i < seg; i++) { const a = (i / seg) * TAU, s = Math.sin(a), k = Math.cos(a); P.push(prof.map(([r, y]) => { const e = noise(s * 2.1 + seed, y * 0.11, k * 2.1) * 0.75 + noise(s * 5 + seed, y * 0.3, k * 5) * 0.35, q = r * (1 - rough * (0.55 + 0.6 * e)); return v3(c.x + s * q, y + noise(s * 4, y, k * 4 + seed) * rough * 4, c.z + k * q); })); }
-    const cut = new Set<string>(), fr = holes.map((h) => { const { d, u } = side(h.i, seg); return { ...h, d3: d, u, o: v3(c.x, prof[h.j0][1], c.z).addS(d, h.d).addS(u, -h.w / 2) }; });
-    for (const h of fr) { const m = 2, y0 = prof[h.j0][1], y1 = prof[h.j1][1]; // the piece reaches m columns to both sides
+  /** quad with its own texture coordinates, for surfaces that must not show seams */
+  const sheet = (p: [V3, V3, V3, V3], uv: number[], o: Parameters<LevelBuilder['quad']>[4]) => { const at = b.uv0.length; b.quad(p[0], p[1], p[2], p[3], o); if (b.uv0.length > at) for (let i = 0; i < 8; i++) b.uv0[at + i] = uv[i]; };
+  /** Cave: rings of points around a center, pushed in and out by noise, with ledges where snow stays. Openings lie in flat pieces of wall. Glowing spots are part of the ice itself. */
+  const cave = (c: V3, prof0: [number, number][], seg: number, seed: number, holes: { i: number; j0: number; j1: number; d: number; w: number; y: number; hole: Hole }[], spots: [number, number, number, number, number][]) => {
+    const m = seg / 20, prof = prof0.flatMap((p, i) => (i < prof0.length - 1 ? [p, [(p[0] + prof0[i + 1][0]) / 2, (p[1] + prof0[i + 1][1]) / 2] as [number, number]] : [p])), n = prof.length, P: V3[][] = [];
+    for (let i = 0; i < seg; i++) { const a = (i / seg) * TAU, s = Math.sin(a), k = Math.cos(a); P.push(prof.map(([r, y], j) => {
+      const e = noise(s * 2.1 + seed, y * 0.11, k * 2.1), g = 1 - Math.abs(noise(s * 5.5 + seed, y * 0.16, k * 5.5)) * 2, f = noise(s * 11, y * 0.4 + seed, k * 11), t = y / 6.2 + noise(s * 1.7, 9, k * 1.7) * 1.1, l = (t - Math.floor(t)) ** 2, da = Math.hypot((Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)) * 26) / 15, (y + 15) / 10.5), room = Math.min(1, Math.max(0, da * 2.2 - 1.5)), q = r - Math.min(4.6, Math.max(0, 1.7 + 1.9 * e + 0.8 * g + 0.2 * f + 1.6 * l)) * Math.min(1, j / 3 + 0.3) * room;
+      return v3(c.x + s * q, y + (j ? f * 0.3 : 0), c.z + k * q); })); }
+    const cut = new Set<string>(), fr = holes.map((h) => { const { d, u } = side(h.i, seg); return { ...h, j0: h.j0 * 2, j1: h.j1 * 2, u, o: v3(c.x, prof[h.j0 * 2][1], c.z).addS(d, h.d).addS(u, -h.w / 2) }; });
+    for (const h of fr) { const y0 = prof[h.j0][1], y1 = prof[h.j1][1];
       for (let k = -m; k <= m; k++) for (let j = h.j0; j <= h.j1; j++) P[(h.i + k + seg) % seg][j] = add(h.o, scale(h.u, (h.w * (m - k)) / (2 * m))).addS(Y, ((y1 - y0) * (j - h.j0)) / (h.j1 - h.j0));
       for (let k = -m; k < m; k++) for (let j = h.j0; j < h.j1; j++) cut.add(((h.i + k + seg) % seg) + ',' + j); }
-    const nor = (i: number, j: number) => { const A = P[(i + 1) % seg][j], B = P[(i + seg - 1) % seg][j], D = P[i][Math.min(n - 1, j + 1)], E = P[i][Math.max(0, j - 1)]; const q = cross(sub(B, A), sub(D, E)).norm(); return q; };
-    for (let i = 0; i < seg; i++) for (let j = 0; j < n - 1; j++) { if (cut.has(i + ',' + j)) continue; const e = (i + 1) % seg; b.quad(P[e][j], P[i][j], P[i][j + 1], P[e][j + 1], { mat: mats(i, j), n: [nor(e, j), nor(i, j), nor(i, j + 1), nor(e, j + 1)], uvOff: [-(i / seg) * 9, prof[j][1] / 7] }); }
+    const nor = (i: number, j: number) => { const A = P[(i + 1) % seg][j], B = P[(i + seg - 1) % seg][j], D = P[i % seg][Math.min(n - 1, j + 1)], E = P[i % seg][Math.max(0, j - 1)]; return cross(sub(B, A), sub(D, E)).norm(); };
+    const U = 11 / seg, V = 15;
+    for (let i = 0; i < seg; i++) for (let j = 0; j < n - 1; j++) {
+      if (cut.has(i + ',' + j)) continue; const e = (i + 1) % seg, a = ((i + 0.5) / seg) * TAU, q: [V3, V3, V3, V3] = [P[e][j], P[i][j], P[i][j + 1], P[e][j + 1]], N: [V3, V3, V3, V3] = [nor(e, j), nor(i, j), nor(i, j + 1), nor(e, j + 1)];
+      const mat = j < 2 || (j < 4 && noise(a * 6, j, 2) > 0.1) ? C.snow : C.ice;
+      sheet(q, [-(i + 1) * U, prof[j][1] / V, -i * U, prof[j][1] / V, -i * U, prof[j + 1][1] / V, -(i + 1) * U, prof[j + 1][1] / V], { mat, n: N });
+    }
+    // the glow: crystals with light in them, and lamps close to the wall that only the baker knows, so that it fades smoothly
+    for (const [a, y, w, h, k] of spots) {
+      const d = v3(Math.sin(a), 0, Math.cos(a)), u = v3(d.z, 0, -d.x), i0 = Math.round((a / TAU) * seg + seg) % seg, rowOf = (yy: number) => { let j = 0; while (j < n - 2 && prof[j + 1][1] < yy) j++; return j; };
+      const w1 = P[i0][rowOf(y)], root = add(w1, scale(d, 0.8)), N = Math.round(8 + 5 * k);
+      for (let q = 0; q < N; q++) { const t = q / N, an = q * 2.4 + a * 3, lean = 0.25 + 1.25 * Math.sqrt(t), dir = v3(-d.x, 0, -d.z).addS(u, Math.cos(an) * lean).addS(Y, Math.sin(an) * lean * 0.9 + 0.15), L = (9.5 - 4.5 * t) * rng.range(0.75, 1.1) * (0.55 + 0.45 * k); crystal(add(root, scale(u, Math.cos(an) * t * 1.8)).addS(Y, Math.sin(an) * t * 1.8), dir, (1.25 - 0.65 * t) * rng.range(0.7, 1) * (0.6 + 0.4 * k), L, INNER[Math.max(0, Math.min(3, Math.round((1 - t) * 3.4 * k + rng.range(-0.7, 0.5))))], q < 3); }
+      for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) { const ii = (i0 + Math.round(((x * w) / 26 / TAU) * seg) + seg * 2) % seg, w0 = P[ii][rowOf(y + z * h)]; b.lights.push({ kind: 'rect', c: add(w0, scale(d, -3.9)), u: scale(u, 1.3), v: v3(0, 1.3, 0), n: d.clone(), col: [1.6 * k, 10.5 * k, 19 * k] }); } void h;
+    }
     for (const h of fr) { const y0 = prof[h.j0][1], y1 = prof[h.j1][1]; b.wall(h.o, h.u, Y, h.w, y1 - y0, { u: h.w / 2, v: h.y - y0, ...h.hole }, { mat: C.ice }); }
-    const cap = (j: number, top: boolean, mat: number) => { const m = P.reduce((a, p) => add(a, p[j]), v3()).mul(1 / seg); if (top) m.y += 1.5; const R = 3, ring = (i: number, k: number) => { const p = P[i % seg][j].clone().lerp(m, k / R); if (k && k < R) p.y += noise(p.x * 0.3, seed, p.z * 0.3) * 0.7; return p; };
-      for (let k = 0; k < R; k++) for (let i = 0; i < seg; i++) { const A = ring(i, k), B = ring(i + 1, k), D = ring(i + 1, k + 1), E = ring(i, k + 1); if (k === R - 1) { const q = [A, B, m]; const T: [V3, V3, V3] = top ? [q[1], q[0], q[2]] : [q[0], q[1], q[2]]; const u = sub(T[1], T[0]).norm(), nn = cross(sub(T[1], T[0]), sub(T[2], T[0])).norm(), v = cross(nn, u); b.poly(T[0], u, v, T.map((p) => { const w = sub(p, T[0]); return [w.dot(u), w.dot(v)] as [number, number]; }), { mat }); } else if (top) b.quad(B, A, E, D, { mat }); else b.quad(A, B, D, E, { mat }); } };
-    cap(0, false, floorMat); cap(n - 1, true, C.ice);
+    const cap = (j: number, top: boolean, mat: number) => { const mid = P.reduce((a, p) => add(a, p[j]), v3()).mul(1 / seg); if (top) mid.y += 1.5; const R = 6, T = MATS[mat].tile, G = Array.from({ length: R + 1 }, (_, k) => P.map((row) => { const p = row[j].clone().lerp(mid, k / R); if (k && k < R) p.y += noise(p.x * 0.17, seed, p.z * 0.17) * 1.1 + noise(p.x * 0.5, seed, p.z * 0.5) * 0.35 + (top ? 0 : 0.4 * (1 - k / R)); return p; }));
+      const nn = (k: number, i: number) => { const A = G[k][(i + 1) % seg], B = G[k][(i + seg - 1) % seg], D = G[Math.min(R, k + 1)][i % seg], E = G[Math.max(0, k - 1)][i % seg], q = cross(sub(A, B), sub(D, E)); if (q.len2() < 1e-6) return v3(0, top ? -1 : 1, 0); q.norm(); return top === q.y > 0 ? q.mul(-1) : q; };
+      for (let k = 0; k < R; k++) for (let i = 0; i < seg; i++) { const e = (i + 1) % seg, A = G[k][i], B = G[k][e], D = G[k + 1][e], E = G[k + 1][i], q: [V3, V3, V3, V3] = top ? [B, A, E, D] : [A, B, D, E], N: [V3, V3, V3, V3] = top ? [nn(k, e), nn(k, i), nn(k + 1, i), nn(k + 1, e)] : [nn(k, i), nn(k, e), nn(k + 1, e), nn(k + 1, i)]; sheet(q, q.flatMap((p) => [p.x / T, p.z / T]), { mat, n: N, dens: k > 3 ? 2 : undefined }); } };
+    cap(0, false, C.snow); cap(n - 1, true, C.ice);
     return P;
   };
 
@@ -107,7 +131,7 @@ function build(): LevelDef {
   tunnel(b, lockPath, { ...lockHole, floor: M.grate, low: C.steel, side: M.panel, high: M.panel, ceil: M.panel, strip: { mat: M.warm, every: 4, on: 2, phase: 1 }, rib: { mat: C.steel, every: 4, depth: 0.4, width: 0.6 }, pipes: [{ a: -4.6, b: 4.4, r: 0.24, mat: C.copper }, { a: 4.6, b: 4.4, r: 0.18, mat: C.steel }] });
   b.poly(v3(0, 0, 62), nX, Y, oct(6, 5, 1.5), { mat: M.dark });
   for (const s of [-1, 1]) { b.box(v3(s * 2.45, -0.3, 61.7), v3(2.3, 4.1, 0.25), M.teal, { faces: 'xXyYz' }); b.box(v3(s * 0.5, -0.3, 61.3), v3(0.1, 1.2, 0.12), M.brass); }
-  b.sign(v3(0, 3.6, 28.6), pZ, 8.4, 0.95, SN.door); b.sign(v3(-5.8, 1.2, 44), X, 5, 0.7, SN.lock);
+  b.sign(v3(0, 3.6, 28.6), pZ, 8.4, 0.95, SN.door); b.sign(v3(-5.86, 1.4, 48), X, 3, 0.6, SN.lock);
   // coats that nobody took, a bench, boxes for the kitchen
   for (const s of [-1, 1]) { b.box(v3(s * 5.75, 0.6, 38), v3(0.12, 0.1, 4), M.wood, { collide: false }); for (let i = 0; i < 6; i++) if (s > 0 || i % 2) { const z = 34.8 + i * 1.25; b.lathe(v3(s * 5.45, -1.9, z), [[0.5, 0], [0.42, 1], [0.38, 1.7], [0.12, 2.2], [0.05, 2.45]], 10, i % 3 ? C.blanketC : C.blanketA, { collide: false, dens: 2 }); } }
   b.box(v3(5.2, -4.35, 50), v3(0.45, 0.06, 2.4), M.wood); for (const z of [48.4, 51.6]) b.box(v3(5.2, -4.7, z), v3(0.35, 0.3, 0.08), C.steel);
@@ -121,7 +145,7 @@ function build(): LevelDef {
   b.wall(v3(-H.x, H.y0, H.z0), X, Y, H.x * 2, hy, { u: H.x, v: 9, ...worksHole }, { mat: C.insul });
   b.wall(v3(-H.x, H.y0, H.z1), nZ, Y, hz, hy, { u: H.z1 + 12, v: 7, ...creamHole }, { mat: C.insul });
   b.wall(v3(H.x, H.y0, H.z0), pZ, Y, hz, hy, null, { mat: C.insul });
-  b.wall(v3(-H.x, H.y0, H.z1), X, nZ, H.x * 2, hz, null, { mat: C.frost });
+  b.wall(v3(-H.x, H.y0, H.z1), X, nZ, H.x * 2, hz, null, { mat: C.tiles });
   b.wall(v3(-H.x, H.y1, H.z0), X, pZ, H.x * 2, hz, null, { mat: M.dark });
   b.frame(v3(0, 0, H.z1), nZ, 6, 5, 1.5, 0.8, 0.6, C.steel); b.frame(v3(0, 0, H.z0), pZ, 5.5, 5.5, 2, 0.9, 0.8, C.steel); b.frame(v3(-H.x, -2, -12), X, 3.2, 3.2, 0.8, 0.5, 0.4, C.straw);
   b.sign(v3(0, 6.9, H.z0 + 0.7), pZ, 9, 1, SN.works); b.sign(v3(-H.x + 0.3, 2.6, -12), X, 7, 0.8, SN.cream); b.sign(v3(H.x - 0.3, 3.4, -28), nX, 9, 1, SN.fish);
@@ -129,10 +153,10 @@ function build(): LevelDef {
   for (let i = 0; i < 7; i++) {
     const z = 26.1 - i * 11.2; b.box(v3(0, 12.1, z), v3(H.x, 0.6, 0.4), M.dark, { faces: 'yzZ' });
     for (const s of [-1, 1]) { b.box(v3(s * 21.6, 2, z), v3(0.4, 11, 0.55), C.steel, { faces: 'xXzZ' }); lit(v3(s * 21.15, -7.6, z + (s > 0 ? 0.5 : -0.5)), v3(0, 0, s > 0 ? -1 : 1), v3(0, 0.22, 0), C.faint); }
-    for (const s of [-1, 1]) if (i < 6) { b.box(v3(s * 21.75, -5.6, z - 5.6), v3(0.25, 0.25, 5.1), C.steel, { faces: 'yYxX', dens: 1.4 }); }
+    for (const s of [-1, 1]) if (i < 6) { b.box(v3(s * 21.75, -5.6, z - 5.6), v3(0.25, 0.14, 5.1), C.copper, { faces: 'yYxX', dens: 1.4 }); b.box(v3(s * 21.85, -7.35, z - 5.6), v3(0.15, 1.65, 5.1), C.dado, { faces: s > 0 ? 'x' : 'X' }); }
   }
   // the hall is bright for a moment: these panels exist only for the baked light, the tubes themselves can go out
-  ROWS.forEach((z, i) => { for (const s of [-1, 1]) { b.lights.push({ kind: 'rect', c: v3(s * 10, 11.6, z), u: v3(3, 0, 0), v: v3(0, 0, 0.35), n: v3(0, -1, 0), col: [7.5, 9.4, 11] }); things.push({ id: `tube${i}${s > 0 ? 'b' : 'a'}`, p: v3(s * 10, 11.45, z), shape: { h: v3(3.1, 0.2, 0.4) }, solid: false, model: 'tube', tint: [0.8, 0.95, 1], glow: 1 }); lamp(`row${i}${s > 0 ? 'b' : 'a'}`, v3(s * 10, 9.4, z), [0.75, 0.9, 1], 2, 12); } });
+  ROWS.forEach((z, i) => { for (const s of [-1, 1]) { b.lights.push({ kind: 'rect', c: v3(s * 10, 11.6, z), u: v3(3, 0, 0), v: v3(0, 0, 0.35), n: v3(0, -1, 0), col: [34, 43, 50] }); things.push({ id: `tube${i}${s > 0 ? 'b' : 'a'}`, p: v3(s * 10, 11.45, z), shape: { h: v3(3.1, 0.2, 0.4) }, solid: false, model: 'tube', tint: [0.8, 0.95, 1], glow: 1 }); lamp(`row${i}${s > 0 ? 'b' : 'a'}`, v3(s * 10, 9.4, z), [0.75, 0.9, 1], 2, 12); } });
   // coolers under the ceiling, with ice hanging from them
   for (const [x, z] of [[-18.5, 4], [18.5, -8], [-18.5, -30], [18.5, -36]]) {
     b.box(v3(x, 8.6, z), v3(2.6, 1.5, 3.4), C.steel, { dens: 2 }); for (const k of [-1.7, 1.7]) { b.push(v3(x - Math.sign(x) * 2.62, 8.6, z + k), Quat.basis(pZ.clone(), v3(-Math.sign(x), 0, 0), cross(pZ, v3(-Math.sign(x), 0, 0)))); b.lathe(v3(), [[1.35, 0], [1.35, 0.35], [1.15, 0.35], [1.05, 0.05], [0.02, 0.05]], 20, [C.steel, C.steel, M.dark, M.rubber], { dens: 2 }); for (let q = 0; q < 5; q++) b.box(v3(Math.cos(q * 1.257) * 0.55, 0.16, Math.sin(q * 1.257) * 0.55), v3(0.5, 0.03, 0.2), C.steel, { q: Quat.axis(0, 1, 0, -q * 1.257).mul(Quat.axis(1, 0, 0, 0.5)), collide: false, dens: 1 }); b.pop(); }
@@ -142,15 +166,16 @@ function build(): LevelDef {
   // snow along the walls, ice that has pushed its way in around the far door
   drift(v3(-21.95, -9, 26), nZ, X, 34, 3.4, 1.6); drift(v3(-21.95, -9, -17), nZ, X, 32, 4.4, 2.6); drift(v3(21.95, -9, -49), pZ, nX, 36, 4.6, 3); drift(v3(21.95, -9, -10), pZ, nX, 35, 3, 1.4); drift(v3(-21, -9, -49.95), X, pZ, 14, 5, 3); drift(v3(7, -9, -49.95), X, pZ, 14, 5, 3.2);
   for (const [x, y, d, r, l] of [[-9.5, -8.8, v3(-0.2, 1, 0.5), 1.3, 7], [9.8, -8.8, v3(0.3, 1, 0.4), 1.5, 8.5], [-15, -8.8, v3(0.1, 0.8, 0.7), 1, 5], [16, -8.8, v3(-0.3, 1, 0.8), 0.9, 4.5], [-8, 12.6, v3(0.2, -1, 0.5), 1.1, 5], [9, 12.6, v3(-0.1, -1, 0.6), 1.2, 6]] as [number, number, V3, number, number][]) cluster(v3(x, y, -49.4), d, r, l, 4, [C.ice, C.ice, C.snow]);
-  lit(v3(-11, 8.6, -49.85), v3(22, 0, 0), v3(0, 2.4, 0), C.glow); for (let i = 0; i <= 8; i++) b.box(v3(-11 + i * 2.75, 9.8, -49.7), v3(0.12, 1.4, 0.2), C.steel, { collide: false });
+  lit(v3(-11, 8.6, -49.85), v3(22, 0, 0), v3(0, 2.4, 0), INNER[4]); for (let i = 0; i <= 8; i++) b.box(v3(-11 + i * 2.75, 9.8, -49.7), v3(0.12, 1.4, 0.2), C.steel, { collide: false });
   // butcher's tables, scales and crates, all under a layer of frost
   for (const [x, z, yaw] of [[-17, 14, 1.57], [17.5, 12, 1.57], [17, -20, 1.4]]) { b.push(v3(x, -9, z), Quat.axis(0, 1, 0, yaw)); b.box(v3(0, 1.5, 0), v3(3, 0.12, 1.1), C.steel); b.box(v3(0, 0.5, 0), v3(2.8, 0.06, 1), C.steel); for (const p of [-2.7, 2.7]) for (const q of [-0.9, 0.9]) b.box(v3(p, 0.75, q), v3(0.09, 0.75, 0.09), C.steel, { faces: 'xXzZ' }); b.box(v3(-1.6, 1.85, 0), v3(0.8, 0.22, 0.7), M.wood, { dens: 2 }); lump(v3(1.3, 1.6, 0.1), 0.8, 0.35); b.pop(); }
   goods(v3(-18.4, -9, 20), 1.4, 1.2, 0); goods(v3(18, -9, 2), 1.4, 1.2, 1); goods(v3(-17.5, -9, 1), 1.3, 1.2, 3); goods(v3(-17, -9, -27), 1.4, 1.2, 0); goods(v3(17.6, -9, 20.5), 1.4, 1.2, 2); goods(v3(-6, -9, -44), 1.4, 1.2, 1);
   crate(-14.5, -7.9, 21, 0.4, 'ammo'); crate(14.8, -7.9, -2, 0.9, 'shield'); crate(-13.6, -7.9, -31, 0.2, 'hound'); crate(13.4, -7.9, -41, 1.1, 'ammo');
   for (const z of [16, -14, -40]) lamp('blue' + z, v3(0, -7.4, z), [0.12, 0.45, 1], 1.4, 12);
   props.push({ m: 'clock', p: v3(0, 6, 26.6), yaw: Math.PI, fixed: true, s: 2 });
+  for (const [x, i, big] of [[-8, 1, 0], [3, 1, 1], [8.5, 2, 1], [-2.4, 2, 0], [-9, 3, 1], [1.5, 3, 0], [18, 3, 0], [9.5, 4, 0], [-1.8, 4, 1], [-9.6, 5, 0], [2.6, 5, 1], [8, 5, 0]]) loose(x, 11.52, 26.1 - i * 11.2, !!big);
   // goods on hooks. The script lets them swing when something flies past
-  let hn = 0; const hang = (x: number, z: number, model: string, r: number, hp: number, y = 10.8) => things.push({ id: 'hang' + hn++, p: v3(x, y - ROPE, z), shape: { r }, solid: false, model, hp, data: { hang: true, top: v3(x, y, z) } });
+  let hn = 0; const hang = (x: number, z: number, model: string, r: number, hp: number, y = 10.8) => things.push({ id: 'hang' + hn++, p: v3(x, y - ROPE, z), shape: { r }, solid: false, model, data: { hang: true, hp, top: v3(x, y, z) } });
   for (const [i, x] of [-15, -5, 5, 15].entries()) for (let k = 0; k < 7; k++) { const z = 17 - k * 9.6 - (i % 2) * 4.2; if (z < -46 || (i === 0 && Math.abs(z + 12) < 6)) continue; const t = (i * 3 + k * 5) % 7; hang(x, z, t < 3 ? 'side' : t < 5 ? 'ham' : t === 5 ? 'links' : 'tuna', t < 3 ? 1.5 : t < 5 ? 1.2 : 1.5, 70); }
 
   /* ------------------------------------------------------------ ice cream, side room */
@@ -163,7 +188,7 @@ function build(): LevelDef {
   for (const [o, u, l] of [[v3(I.x0 + 0.02, 2.9, I.z1), nZ, 22], [v3(I.x1 - 0.02, 2.9, I.z0), pZ, 22], [v3(I.x1, 2.9, I.z1 - 0.02), nX, 20], [v3(I.x0, 2.9, I.z0 + 0.02), X, 20]] as [V3, V3, number][]) { const n = cross(u, Y); b.push(add(o, scale(u, l / 2)), Quat.basis(u, Y, n)); b.box(v3(0, 0, 0.25), v3(l / 2, 0.14, 0.25), C.mint, { faces: 'yZY' }); lit(v3(-l / 2 + 0.6, 0.16, 0.4), v3(l - 1.2, 0, 0), v3(0, 0, -0.3), C.pink); for (let k = 0; k < l; k++) b.lathe(v3(-l / 2 + k + 0.5, -0.14, 0.25), [[0.02, -0.5], [0.35, -0.34], [0.5, 0]], 8, k % 2 ? C.straw : C.vanil, { collide: false, dens: 1, a0: -Math.PI / 2, a1: Math.PI / 2 }); b.pop(); }
   // counter with eight tubs, glass in front, bottles behind. Things: the tubs can be shot
   b.box(v3(-42.4, -5.3, -12), v3(1.1, 1.2, 7.6), C.straw, { faces: 'xXzZ' }); b.box(v3(-42.4, -4.02, -12), v3(1.35, 0.1, 7.9), M.marbleB); for (let k = 0; k < 15; k++) b.box(v3(-41.25, -5.3, -19 + k), v3(0.06, 1.1, 0.34), k % 2 ? C.vanil : C.mint, { collide: false, dens: 1.5 });
-  for (let k = 0; k < 8; k++) things.push({ id: 'tub' + k, p: v3(-42.4, -3.45, -18.1 + k * 1.75), shape: { r: 0.78 }, solid: true, model: 'tub' + (k % 4), hp: 30, data: { tub: true } });
+  for (let k = 0; k < 8; k++) things.push({ id: 'tub' + k, p: v3(-42.4, -3.45, -18.1 + k * 1.75), shape: { r: 0.78 }, solid: true, model: 'tub' + (k % 4), data: { tub: true, hp: 20 } });
   for (const y of [-3.2, -1.6, 0]) { b.box(v3(-46.6, y, -12), v3(0.4, 0.07, 7), M.brass); for (let k = 0; k < 13; k++) if (rng.next() < 0.8) props.push({ m: 'bottle' + (1 + rng.int(4)), p: v3(-46.6, y + 0.07, -18 + k), s: 2.4, yaw: rng.range(0, 6) }); }
   // the big cone in the corner
   b.lathe(v3(-31.5, -6.5, -18.5), [[0.5, 0.0], [0.3, 0.35], [0.35, 0.5], [1.9, 4.4], [2.1, 4.5], [2.1, 4.9]], 28, [M.brass, M.brass, C.waffle, C.waffle, C.waffle], { dens: 3 }); for (const [x, y, z, r, m] of [[-0.8, 5.5, 0.4, 1.35, C.straw], [0.9, 5.6, 0.3, 1.3, C.vanil], [0, 5.6, -0.9, 1.3, C.mint], [0.05, 7.1, 0, 1.3, C.choc]] as const) b.lathe(v3(-31.5 + x, -6.5 + y, -18.5 + z), Array.from({ length: 7 }, (_, i) => { const a = -1.2 + i * 0.4615; return [Math.max(0.02, Math.cos(a) * r), Math.sin(a) * r] as [number, number]; }), 20, m, { dens: 2.5 });
@@ -175,22 +200,34 @@ function build(): LevelDef {
   tunnel(b, new Path([v3(0, 0, H.z0), v3(0, 0, -59)], nZ, nZ, 1.8), { ...worksHole, floor: M.grate, low: C.steel, side: C.insul, high: C.ice, ceil: C.ice, rib: { mat: C.steel, every: 4, depth: 0.4, width: 0.5 } });
   const K = v3(0, -14, -84), crackHole = { hw: 3.4, hh: 3.4, c: 1 }, bellHole = { hw: 5, hh: 5, c: 1.6 };
   const prof: [number, number][] = [[20, -38], [23.5, -35.5], [25.5, -32], [26, -28], [26, -24.5], [26.5, -21], [27, -17], [27, -13.5], [27, -10], [26.5, -6.5], [26, -3], [25.5, 0.5], [24.5, 4], [22, 8], [17, 11.5], [9, 14]];
-  cave(K, prof, 40, 0.13, 7, [
-    { i: 0, j0: 8, j1: 13, d: 25, w: 15, y: 0, hole: worksHole }, { i: 20, j0: 1, j1: 5, d: 25, w: 14, y: -28, hole: bellHole }, { i: 10, j0: 6, j1: 10, d: 25, w: 14, y: -10, hole: crackHole },
-  ], (i, j) => (j < 2 ? C.snow : noise(i * 0.7, j * 0.6, 5) > 0.35 ? C.snow : C.ice), C.snow);
+  // angle, height, width, height, strength of the places where the ice glows
+  const spots: [number, number, number, number, number][] = [[1.05, -25, 9, 7, 1], [2.35, -13, 8, 13, 1.1], [-0.95, 0, 9, 6, 0.8], [0.7, -3, 6, 7, 0.9], [-2.45, -31, 11, 5, 1.1], [2.2, 4, 7, 5, 0.6], [-0.75, -30, 8, 5, 0.9], [-2.2, -2, 6, 8, 0.55]];
+  cave(K, prof, 80, 7, [
+    { i: 0, j0: 8, j1: 13, d: 25, w: 15, y: 0, hole: worksHole }, { i: 40, j0: 1, j1: 5, d: 25, w: 14, y: -28, hole: bellHole }, { i: 20, j0: 6, j1: 10, d: 25, w: 14, y: -10, hole: crackHole },
+  ], spots);
   b.frame(v3(0, 0, -59), nZ, 5.5, 5.5, 2, 0.9, 0.7, C.steel); b.frame(v3(0, -28, -109), pZ, 5, 5, 1.6, 0.9, 0.8, C.steel); b.frame(v3(25, -10, -84), nX, 3.4, 3.4, 1, 0.7, 0.6, M.hazard);
   // the cooling tower in the middle, with a fan on top
-  b.lathe(v3(K.x, -38, K.z), [[6.5, 0], [6.5, 1.4], [5, 2], [5, 5], [5.5, 5.4], [5.5, 6.2], [4.6, 6.8], [4.6, 15], [5.2, 15.6], [5.2, 16.4], [4.4, 17], [4.4, 22], [6.6, 25], [6.6, 26.4], [6, 26.4], [5.4, 24.6], [0.02, 24.2]], 28, [M.hazard, C.steel, M.dark, C.steel, C.steel, C.steel, M.dark, C.steel, C.steel, C.steel, C.copper, C.steel, C.steel, C.steel, M.dark, M.rubber], { dens: 2.4 });
-  for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; b.push(around(K, a, 4.75, -27), Quat.look(v3(Math.sin(a), 0, Math.cos(a)))); b.box(v3(0, 0, 0.1), v3(0.5, 3.4, 0.3), C.steel, { dens: 1.6 }); b.pop(); if (k % 2) { b.push(around(K, a, 4.66, -20), Quat.look(v3(-Math.sin(a), 0, -Math.cos(a)))); lit(v3(-0.7, -0.5, 0), v3(1.4, 0, 0), v3(0, 1, 0), k % 4 === 1 ? M.amber : C.glow); b.pop(); } }
+  b.lathe(v3(K.x, -38, K.z), [[6.5, 0], [6.5, 1.4], [5, 2], [5, 5], [5.5, 5.4], [5.5, 6.2], [4.6, 6.8], [4.6, 15], [5.2, 15.6], [5.2, 16.4], [4.4, 17], [4.4, 22], [6.6, 25], [6.6, 26.4], [6, 26.4], [5.4, 24.6], [0.02, 24.2]], 28, [M.hazard, C.chrome, M.dark, C.chrome, C.chrome, C.chrome, M.dark, C.chrome, C.chrome, C.chrome, C.copper, C.chrome, C.chrome, C.chrome, M.dark, M.rubber], { dens: 2.4 });
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; b.push(around(K, a, 4.75, -27), Quat.look(v3(Math.sin(a), 0, Math.cos(a)))); b.box(v3(0, 0, 0.1), v3(0.5, 3.4, 0.3), C.chrome, { dens: 1.6 }); b.pop(); if (k % 2) { b.push(around(K, a, 4.66, -20), Quat.look(v3(-Math.sin(a), 0, -Math.cos(a)))); lit(v3(-0.7, -0.5, 0), v3(1.4, 0, 0), v3(0, 1, 0), k % 4 === 1 ? M.amber : C.glow); b.pop(); } }
   things.push({ id: 'bigfan', p: v3(K.x, -12.3, K.z), shape: { h: v3(5.2, 0.4, 5.2) }, solid: true, model: 'bigfan' });
   for (const [a, y, r] of [[0.6, -31, 0.7], [2.3, -29, 0.55], [3.8, -33, 0.7], [5.2, -24, 0.6]]) { const p = around(K, a, 4.4, y), q = around(K, a, 26, y + 2); pipe([p, q], r, C.copper); }
+  // cold light from above, warm lamps around the foot of the machine
+  b.lights.push({ kind: 'rect', c: v3(K.x + 9, 7.5, K.z + 8), u: v3(1.6, 0, 0), v: v3(0, 0, 1.6), n: v3(-0.35, -1, -0.3).norm(), col: [20, 27, 34] });
+  for (let k = 0; k < 5; k++) { const a = 0.5 + (k / 5) * TAU; b.push(around(K, a, 7.4, -37.2), Quat.look(v3(Math.sin(a), 0, Math.cos(a)))); b.box(v3(0, 0.3, 0), v3(0.7, 0.35, 0.3), M.hazard); lit(v3(-0.55, 0.12, 0.31), v3(1.1, 0, 0), v3(0, 0.36, 0), M.amber); b.pop(); b.lights.push({ kind: 'rect', c: around(K, a, 7.6, -36), u: v3(0.4, 0, 0), v: v3(0, 0, 0.4), n: v3(-Math.sin(a), 0.9, -Math.cos(a)).norm(), col: [34, 14, 2.4] }); }
   // light inside the ice, crystals, a frozen waterfall
-  for (const [a, y, w, h] of [[1.05, -24, 7, 5], [2.4, -14, 6, 9], [-0.95, 1, 7, 5], [0.7, -2, 5, 6], [-2.45, -30, 8, 4], [2.2, 3, 6, 4]]) { const p = around(K, a, 24.6, y), d = v3(Math.sin(a), 0, Math.cos(a)); b.push(p, Quat.look(d)); lit(v3(-w / 2, -h / 2, 0), v3(w, 0, 0), v3(0, h, 0), C.glow); b.pop(); for (let k = 0; k < 6; k++) { const e = rng.range(-0.18, 0.18), yy = y + rng.range(-h * 0.6, h * 0.6); crystal(around(K, a + e, 25.6, yy), v3(-d.x + rng.range(-0.8, 0.8), rng.range(-0.9, 0.9), -d.z + rng.range(-0.8, 0.8)), rng.range(0.6, 1.3), rng.range(3, 6.5), C.ice); } }
+  for (const [a, y, w, h] of [[1.05, -24, 7, 5], [2.4, -14, 6, 9], [-0.95, 1, 7, 5], [0.7, -2, 5, 6], [-2.45, -30, 8, 4], [2.2, 3, 6, 4]]) { const d = v3(Math.sin(a), 0, Math.cos(a)); void w; for (let k = 0; k < 5; k++) { const e = rng.range(-0.18, 0.18), yy = y + rng.range(-h * 0.6, h * 0.6); crystal(around(K, a + e * 1.7, 24.6, yy), v3(-d.x + rng.range(-0.8, 0.8), rng.range(-0.9, 0.9), -d.z + rng.range(-0.8, 0.8)), rng.range(0.6, 1.3), rng.range(3, 6.5), C.ice); } }
+  for (const [a, rr, out, tan, rad, l] of [[1.75, 12, 0.5, 0.9, 1.25, 19], [2.0, 15, 0.3, 0.55, 0.9, 15], [1.6, 17, 0.35, 0.7, 0.7, 12], [-0.72, 13, 0.55, -0.85, 1.3, 20], [-0.95, 16, 0.25, -0.5, 0.85, 14], [-2.65, 13, 0.6, 0.7, 1.05, 17], [-2.35, 16, 0.3, 0.9, 0.7, 13], [0.55, 14, 0.5, 0.8, 1, 16]] as number[][]) { const d = v3(Math.sin(a), 0, Math.cos(a)); crystal(around(K, a, rr, -38.8), v3(d.x * out + d.z * tan, 1, d.z * out - d.x * tan), rad, l, C.ice); }
   for (let k = 0; k < 12; k++) { const a = rng.range(0, TAU); if (Math.abs(Math.sin(a / 2)) > 0.88) continue; cluster(around(K, a, rng.range(13, 19), -37.6), v3(rng.range(-0.4, 0.4), 1, rng.range(-0.4, 0.4)), rng.range(0.6, 1.4), rng.range(2.5, 6.5), 3, [C.ice, C.snow]); }
   for (let k = 0; k < 9; k++) { const a = 2.72 + k * 0.045 - 0.9, r = 23.4 - (k % 3) * 0.5, n = 5; for (let i = 0; i < n; i++) b.lathe(around(K, a, r, 0), [[0.9 + noise(k, i, 1) * 0.3, -38 + i * 9.4], [0.7 + noise(k, i + 1, 1) * 0.3, -38 + (i + 1) * 9.4]], 9, C.ice, { dens: 1.4 }); }
   for (let k = 0; k < 70; k++) { const a = rng.range(0, TAU), r = rng.range(6, 20), h = rng.range(1.5, 5.5); b.push(around(K, a, r, 14.2 - r * 0.32), Quat.axis(1, 0, 0, Math.PI)); b.lathe(v3(), [[h * 0.1, -1.5], [h * 0.06, h * 0.5], [0.02, h]], 6, C.ice, { collide: false, dens: 1 }); b.pop(); }
+  for (const [x, z, big] of [[-8, -100, 1], [8, -101, 1], [0, -101.5, 1], [13, -92, 0], [-13, -91, 1], [-13, -77, 0], [14, -75, 1], [5, -71, 0], [-6, -70, 1], [1.5, -96, 0]]) loose(x, 9.2, z, !!big, 7);
   // the whale shark. Nobody had the heart to take it out
-  { const a = -Math.PI / 2, p = around(K, a, 21.6, -15); b.push(p, Quat.look(v3(-1, 0, 0))); b.quad(v3(-8, -4.5, -2.4), v3(8, -4.5, -2.4), v3(8, 4.5, -2.4), v3(-8, 4.5, -2.4), { mat: C.glow }); b.box(v3(0, 5.2, -0.6), v3(8.8, 0.8, 2.4), C.ice, { faces: 'xXyYZ', dens: 2 }); b.box(v3(0, -5.2, -0.6), v3(8.8, 0.8, 2.4), C.ice, { faces: 'xXyYZ', dens: 2 }); for (const s of [-1, 1]) b.box(v3(s * 8.6, 0, -0.6), v3(0.9, 5.2, 2.2), C.ice, { faces: 'xXZ', dens: 2 }); b.quad(v3(-8, -4.5, 1.5), v3(8, -4.5, 1.5), v3(8, 4.5, 1.5), v3(-8, 4.5, 1.5), { mat: C.clear, occlude: false }); b.pop(); props.push({ m: 'whaleshark', p: add(p, v3(0.2, -2.4, 0)), q: Quat.axis(0, 1, 0, Math.PI / 2), fixed: true, id: 'shark' }); for (let k = 0; k < 8; k++) crystal(add(p, v3(1.4, k % 2 ? 6 : -6, -8 + k * 2.2)), v3(1, k % 2 ? -0.5 : 0.7, rng.range(-0.6, 0.6)), 0.6, rng.range(2, 3.6), C.ice); }
+  { const a = -Math.PI / 2, p = around(K, a, 21.6, -15); b.push(p, Quat.look(v3(-1, 0, 0)));
+    const E = 36, el = (i: number, w: number, h: number, z: number, wob = 0) => { const t = ((i % E) / E) * TAU, k = 1 + noise(Math.cos(t) * 2, Math.sin(t) * 2, z + 5) * wob; return v3(Math.cos(t) * w * k, Math.sin(t) * h * k, z); }, up = (i: number, z: number) => { const t = ((i % E) / E) * TAU; return v3(Math.cos(t), Math.sin(t), z).norm(); };
+    const loops: [number, number, number, number, number][] = [[8.6, 5, -2.6, 0, C.ice], [8.2, 4.7, 1.2, 0, INNER[0]], [8.7, 5.2, 2.1, 0.04, C.ice], [10, 6.6, 1.3, 0.12, C.ice], [12.2, 8.6, -1.6, 0.16, C.ice], [14, 10.4, -5.4, 0.1, C.ice]];
+    for (let q = 0; q < loops.length - 1; q++) for (let i = 0; i < E; i++) { const A = loops[q], B = loops[q + 1], nz = (l: number) => [-9, -9, 2.5, 1.4, 0.6, 0.4][l], N = (l: number, j: number) => (nz(l) < 0 ? up(j, 0).mul(-1) : up(j, nz(l))), uv = (l: number, j: number) => [(j / E) * 3, l * 0.33]; sheet([el(i, A[0], A[1], A[2], A[3]), el(i, B[0], B[1], B[2], B[3]), el(i + 1, B[0], B[1], B[2], B[3]), el(i + 1, A[0], A[1], A[2], A[3])], [...uv(q, i), ...uv(q + 1, i), ...uv(q + 1, i + 1), ...uv(q, i + 1)], { mat: B[4], n: q === 0 ? undefined : [N(q, i), N(q + 1, i), N(q + 1, i + 1), N(q, i + 1)] }); }
+    const disc = Array.from({ length: E }, (_, i) => { const t = (i / E) * TAU; return [Math.cos(t) * 8.6, Math.sin(t) * 5] as [number, number]; }); b.poly(v3(0, 0, -2.55), X, Y, disc, { mat: INNER[4] }); b.lights.push({ kind: 'rect', c: b.w(v3(0, 0, -2.4)), u: v3(0, 0, 4), v: v3(0, 2.5, 0), n: v3(1, 0, 0), col: [0.42 * 0.95 * 1.6, 2.4 * 0.95 * 1.6, 4.4 * 0.95 * 1.6] }); b.poly(v3(0, 0, 1.3), X, Y, disc.map(([x, y]) => [x * 0.95, y * 0.94] as [number, number]), { mat: C.clear, occlude: false });
+    b.pop(); props.push({ m: 'whaleshark', p: add(p, v3(0.2, -2.4, 0)), q: Quat.axis(0, 1, 0, Math.PI / 2), fixed: true, id: 'shark' }); for (let k = 0; k < 8; k++) crystal(add(p, v3(1.4, k % 2 ? 6 : -6, -8 + k * 2.2)), v3(1, k % 2 ? -0.5 : 0.7, rng.range(-0.6, 0.6)), 0.6, rng.range(2, 3.6), C.ice); }
   // platform with the workshop
   b.box(v3(-15.5, -4.6, -66.5), v3(5, 0.25, 3.4), M.grate, { q: Quat.axis(0, 1, 0, 0.72) }); b.cyl(v3(-15.5, -4.8, -66.5), v3(-19, -13, -63), 0.35, 8, C.steel); b.cyl(v3(-13.5, -4.8, -64), v3(-15, -11, -60), 0.3, 8, C.steel);
   lamp('bench', v3(-14.6, -0.6, -67.4), [1, 0.72, 0.4], 2.2, 10); lamp('flood1', v3(9, -33, -98), [1, 0.7, 0.35], 2.4, 12, { spot: v3(-0.5, 0.5, 0.2) }); lamp('flood2', v3(-10, -33, -72), [0.3, 0.7, 1], 2, 12);
@@ -211,22 +248,23 @@ function build(): LevelDef {
   for (let k = 0; k < 8; k++) {
     const { d, u } = side(k, 8), P = ({ 0: { v: 10, ...bellHole }, 2: { v: 11, ...crackHole }, 4: { v: 11, ...vaultHole } } as Record<number, Hole & { v: number }>)[k], o = add(B, scale(d, BR)).addS(u, -bs / 2);
     b.wall(add(o, v3(0, By, 0)), u, Y, bs, 22.5, P ? { u: bs / 2, ...P } : null, { mat: M.marbleB });
-    const a = ((k + 0.5) / 8) * TAU, cd = v3(Math.sin(a), 0, Math.cos(a)); b.push(add(B, scale(cd, cr - 0.5)), Quat.look(cd)); b.box(v3(0, -27, 0), v3(0.9, 11, 0.9), M.brass, { faces: 'xXZ' }); b.box(v3(0, -37.2, 0.1), v3(1.2, 0.8, 1.2), C.steel); lit(v3(-0.35, -35.5, 0.95), v3(0.7, 0, 0), v3(0, 0.5, 0), C.glow); b.pop();
-    if (!P) { b.push(add(B, scale(d, BR)), Quat.look(d)); b.box(v3(0, -27.5, 0.15), v3(4.6, 7.6, 0.16), M.marbleT, { faces: 'xXyYZ' }); b.box(v3(0, -35.6, 0.4), v3(4.9, 0.25, 0.4), M.brass); lit(v3(-4.4, -35.3, 0.7), v3(8.8, 0, 0), v3(0, 0, -0.4), C.glow); b.pop(); }
+    const a = ((k + 0.5) / 8) * TAU, cd = v3(Math.sin(a), 0, Math.cos(a)); b.push(add(B, scale(cd, cr - 0.5)), Quat.look(cd)); b.box(v3(0, -27, 0), v3(0.9, 11, 0.9), M.brass, { faces: 'xXZ' }); b.box(v3(0, -37.2, 0.1), v3(1.2, 0.8, 1.2), C.steel); lit(v3(-0.9, -36.36, 1.25), v3(1.8, 0, 0), v3(0, 0, -0.3), M.amber); b.lights.push({ kind: 'rect', c: b.w(v3(0, -35.6, 1.9)), u: b.q.rot(v3(0.7, 0, 0)), v: v3(0, 0.3, 0), n: b.q.rot(v3(0, 0.55, -1).norm()), col: [26, 13, 3.4] }); b.pop();
+    if (!P) { b.push(add(B, scale(d, BR)), Quat.look(d)); b.box(v3(0, -27.5, 0.15), v3(4.6, 7.6, 0.16), M.marbleT, { faces: 'xXyYZ' }); b.box(v3(0, -35.6, 0.4), v3(4.9, 0.25, 0.4), M.brass); lit(v3(-4.4, -35.3, 0.7), v3(8.8, 0, 0), v3(0, 0, -0.4), C.glow); b.quad(v3(-3.4, -34, 0.33), v3(3.4, -34, 0.33), v3(3.4, -21.2, 0.33), v3(-3.4, -21.2, 0.33), { mat: INNER[2] }); for (const s of [-1, 0, 1]) b.box(v3(s * 3.4, -27.6, 0.4), v3(0.12, 6.5, 0.12), M.brass, { collide: false }); for (const y of [-34, -27.6, -21.2]) b.box(v3(0, y, 0.4), v3(3.5, 0.12, 0.12), M.brass, { collide: false }); cluster(v3(k % 2 ? -2.6 : 2.4, -35.2, 0.5), v3(k % 2 ? 0.3 : -0.3, 1, 0.3), 0.5, 3.2, 4); b.pop(); }
   }
   b.lathe(add(B, v3(0, By, 0)), [[cr + 0.1, 0], [12, 0]], 32, C.ice, { flat: true }); b.lathe(add(B, v3(0, By, 0)), [[12, 0], [11.6, 0.35], [9.8, 0.35], [9.5, 0.02], [0.02, 0.02]], 32, [M.brass, M.brass, M.brass, C.ice], { flat: true });
   b.lathe(add(B, v3(0, 0, 0)), ([[0.02, -8.5], [5, -9], [10, -10.6], [14.5, -13.2], [cr + 0.1, -16]] as [number, number][]), 32, [M.marbleB, M.marbleB, M.marbleB, M.brass], {});
-  b.lathe(add(B, v3(0, 0, 0)), [[10.6, -11.7], [10.6, -11.2], [9.4, -11.2], [9.4, -11.7], [10.6, -11.7]], 40, M.brass, { dens: 2 });
+  b.lathe(add(B, v3(0, 0, 0)), [[10.6, -11.7], [10.6, -11.2], [9.4, -11.2], [9.4, -11.7], [10.6, -11.7]], 40, M.brass, { dens: 2 }); for (let k = 0; k < 24; k++) { const a = (k / 24) * TAU + 0.13; b.lathe(around(B, a, 10, -12.08), [[0.02, 0], [0.17, 0.07], [0.2, 0.2], [0.08, 0.38]], 8, C.candle, { collide: false, dens: 0.6 }); }
   b.frame(v3(0, -28, -118), nZ, 5, 5, 1.6, 0.8, 0.6, M.brass); b.frame(v3(17, -27, -135), nX, 3.4, 3.4, 1, 0.5, 0.5, C.ice); b.frame(v3(0, -27, -152), pZ, 6.5, 6.5, 2.4, 1.4, 1, M.brass);
   b.sign(v3(0, -17.2, -151.7), pZ, 9, 0.9, SN.tones);
+  for (const [a, big] of [[0.45, 1], [1.95, 0], [3.6, 1], [5.2, 0]]) loose(B.x + Math.sin(a) * 12.4, -14.6, B.z + Math.cos(a) * 12.4, !!big, 3.4);
   // the lock: a brass beam over the door with four windows, and three bolts in front of the door
   b.box(v3(0, -18.9, -151.2), v3(6.4, 1, 0.5), M.brass, { dens: 3 }); for (let k = 0; k < 4; k++) b.box(v3(-4.5 + k * 3, -18.9, -150.72), v3(1.05, 0.8, 0.06), M.rubber, { faces: 'Z', dens: 3, collide: false });
   for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) things.push({ id: `win${k}${i}`, p: v3(-4.5 + k * 3, -18.9, -150.5), shape: { r: 0.8 }, solid: false, model: 'shape' + i, scale: 0.62, glow: 1, visible: false });
   for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) things.push({ id: `glass${k}${i}`, p: v3(0, -60, 0), shape: { r: 0.01 }, solid: false, model: 'shape' + i, scale: 0.075, glow: 1, visible: false });
   for (let k = 0; k < 3; k++) things.push({ id: 'bolt' + k, p: v3(0, -30.6 + k * 3.6, -151), shape: { h: v3(8.2, 0.5, 0.5) }, solid: true, model: 'bolt', data: { x: k % 2 ? 1 : -1 } });
-  BELLS.forEach((q, i) => { const a = (q.a / 180) * Math.PI, p = around(B, a, 10, q.y); things.push({ id: 'bell' + i, p, q: Quat.look(v3(Math.sin(a), 0, Math.cos(a))), shape: { r: q.r }, solid: true, model: 'bell' + i, glow: 0.25 }); });
+  BELLS.forEach((q, i) => { const a = (q.a / 180) * Math.PI, p = around(B, a, 10, q.y); things.push({ id: 'bell' + i, p, q: Quat.look(v3(Math.sin(a), 0, Math.cos(a))), shape: { r: q.r }, solid: true, model: 'bell' + i, glow: 0.25 }); lamp('bell' + i, around(B, a, 7.4, q.y - 0.4), TONE_TINT[i], 1.6, 9); });
   for (let k = 0; k < 5; k++) { const a = 0.4 + k * 1.3; icicles(Math.sin(a) * 13 - 1.5, Math.sin(a) * 13 + 1.5, -13.4, B.z + Math.cos(a) * 13 - 1.5, B.z + Math.cos(a) * 13 + 1.5, 7, 2.4); }
-  lamp('lockA', v3(0, -14.5, -146), [1, 0.75, 0.4], 1.6, 11); lamp('lockB', v3(0, -34, -135), [0.2, 0.6, 1], 1.6, 12);
+  lamp('lockA', v3(0, -15.5, -146), [1, 0.75, 0.4], 2.6, 12); lamp('lockB', v3(0, -34, -135), [0.2, 0.6, 1], 1.6, 12);
 
   /* ------------------------------------------------------------ store room */
   b.zone = Z.store; zones[Z.store] = { name: 'Store room', probe: v3(0, -24, -186), exposure: 1.3, gain: 1, air: 'freezer', echo: 'garage', dust: 0.024 };
@@ -250,9 +288,11 @@ function build(): LevelDef {
     }
     if (r > 0 && r < 3) for (let i = 1; i < 4; i++) { const f = r === 1 ? X : nX; b.sign(v3(x + f.x * 1.72, ST.y0 + LV + 0.02, RZ - (i + 0.5) * BAY), f, 5.4, 0.62, [SN.blankets, SN.soup, SN.medicine][i - 1], C.steel); }
   });
+  for (const [x, i, big] of [[-22.6, 1, 0], [-13.4, 2, 1], [1.4, 1, 0], [13.2, 3, 1], [22.8, 2, 0], [-1.6, 3, 1], [-23, 4, 1], [12.8, 1, 0], [23, 4, 0]]) loose(x, -10.42, -164 - i * 11.5, !!big);
   // nav points through the empty shelves
   for (const [bay, lv, x0, x1] of [[2, 1, -24, 24], [4, 2, -24, 24]]) { const y = ST.y0 + lv * LV + 2.9, z = RZ - (bay + 0.5) * BAY; crossing.push(new Path([v3(x0, y, z), v3(0, y, z), v3(x1, y, z)], X, X, 2)); }
-  for (const x of AISLES) SEGS.forEach((z, i) => { const id = `m${x}_${i}`; lamp(id, v3(x, -21.5, z), [0.85, 0.95, 1], 3, 14, { on: false }); things.push({ id: 't' + id, p: v3(x, -20.6, z), shape: { h: v3(3.1, 0.2, 0.4) }, solid: false, model: 'tubehung', tint: [0.85, 0.95, 1], glow: 0 }); });
+  for (const x of AISLES) for (const z of SEGS) b.lights.push({ kind: 'rect', c: v3(x, -10.6, z + 6), u: v3(1.6, 0, 0), v: v3(0, 0, 1.6), n: v3(0, -1, 0), col: [0.35, 1.3, 2.8] });
+  for (const x of AISLES) SEGS.forEach((z, i) => { const id = `m${x}_${i}`; lamp(id, v3(x, -21.5, z), [0.85, 0.95, 1], 3, 12, { on: false }); things.push({ id: 't' + id, p: v3(x, -20.6, z), shape: { h: v3(3.1, 0.2, 0.4) }, solid: false, model: 'tubehung', tint: [0.85, 0.95, 1], glow: 0 }); });
   drift(v3(-29.95, -38, -161), nZ, X, 52, 3, 1.8); drift(v3(29.95, -38, -213), pZ, nX, 52, 3, 2); drift(v3(-29, -38, -213.95), X, pZ, 22, 3.4, 2); drift(v3(7, -38, -213.95), X, pZ, 22, 3.4, 1.8);
   pipe([v3(-29, -11.4, -161), v3(-29, -11.4, -213)], 0.35, C.copper); pipe([v3(28.6, -11.6, -161), v3(28.6, -11.6, -213)], 0.35, C.steel); icicles(-29.4, -28.6, -11.7, -213, -161, 30, 1.8); icicles(-28, 28, -10.4, -164.4, -163.6, 24, 1.6); icicles(-28, 28, -10.4, -198.9, -198.1, 24, 1.6);
   crate(-24, -36.9, -176, 0.4, 'ammo'); crate(24, -36.9, -190, 1, 'shield'); crate(12, -36.9, -208, 0.2, 'hound'); crate(-12, -36.9, -165, 0.8, 'ammo'); crate(-22, -36.9, -209, 0.6, 'energy');
@@ -262,7 +302,7 @@ function build(): LevelDef {
   tunnel(b, vent, { ...ventHole, floor: C.steel, low: C.steel, side: M.dark, high: C.steel, ceil: C.steel, strip: { mat: M.red, every: 9, on: 1, phase: 3 }, rib: { mat: C.steel, every: 4, depth: 0.25, width: 0.3 } });
 
   /* ------------------------------------------------------------ bakery, the camp */
-  b.zone = Z.camp; b.density = 4.4; zones[Z.camp] = { name: 'Bakery', probe: v3(6, -30, -236), exposure: 1, gain: 1.15, air: 'none', echo: 'room', mood: 'none', dust: 0.012 };
+  b.zone = Z.camp; b.density = 4.4; zones[Z.camp] = { name: 'Bakery', probe: v3(6, -30, -236), exposure: 1, gain: 1.8, air: 'none', echo: 'room', mood: 'none', dust: 0.012 };
   tunnel(b, new Path([v3(0, -30, ST.z0), v3(0, -30, -221)], nZ, nZ, 1.8), { ...campHole, floor: M.concrete, low: C.brick, side: C.brick, high: C.brick, ceil: C.brick });
   const F = v3(0, 0, -241), FR = 20, fs = 2 * FR * Math.tan(Math.PI / 12), fc = FR / Math.cos(Math.PI / 12);
   for (let k = 0; k < 12; k++) {
@@ -283,6 +323,7 @@ function build(): LevelDef {
   b.lathe(add(F, v3(0, -38, 0)), [[3.4, 0], [3.4, 0.4], [3.1, 0.5], [3.1, 1.9], [3.4, 2], [3.4, 2.15], [0.02, 2.16]], 28, [M.plaster, M.plaster, C.brick, M.dark, M.dark, M.dark], { dens: 3 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; b.push(around(F, a, 3.12, -36.9), Quat.look(v3(-Math.sin(a), 0, -Math.cos(a)))); lit(v3(-0.6, -0.3, 0), v3(1.2, 0, 0), v3(0, 0.6, 0), C.ember); b.pop(); }
   b.lathe(v3(F.x, 0, F.z), [[4.2, -29.5], [4.3, -29.1], [1.6, -25], [1.2, -24.4], [1.2, -9]], 28, [C.copper, C.copper, C.copper, C.copper], { dens: 3 }); b.lathe(v3(F.x, 0, F.z), [[4.15, -29.5], [1.5, -25.2], [0.02, -25]].reverse() as [number, number][], 28, M.dark, { dens: 1.5 });
   for (const [x, z, r, h] of [[-1.3, 0.6, 1, 1.5], [1.2, 0.9, 0.85, 1.3], [0.2, -1.4, 1.1, 1.7]]) { b.lathe(v3(F.x + x, -35.84, F.z + z), [[r, 0], [r, h], [r + 0.08, h + 0.03], [r - 0.06, h + 0.03], [r - 0.08, h - 0.2], [0.02, h - 0.2]], 20, [C.steel, C.steel, C.steel, C.steel, M.case], { dens: 3 }); for (const s of [-1, 1]) b.box(v3(F.x + x + s * (r + 0.12), -35.84 + h * 0.75, F.z + z), v3(0.14, 0.06, 0.25), C.steel, { collide: false }); emitters.push({ kind: 'steam', p: v3(F.x + x, -34, F.z + z), rate: 1.5, size: 0.7 }); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; b.lights.push({ kind: 'rect', c: around(F, a, 9, -20.5), u: v3(0.6, 0, 0), v: v3(0, 0, 0.6), n: v3(0, 1, 0), col: [60, 31, 11] }); b.lights.push({ kind: 'rect', c: around(F, a + 0.5, 11, -25), u: v3(0.8, 0, 0), v: v3(0, 0, 0.8), n: v3(0, -1, 0), col: [15, 8, 2.8] }); }
   lamp('stove', v3(F.x, -31.6, F.z), [1, 0.5, 0.18], 2.6, 12, { flicker: 0.2, cast: true });
   // 63 places to sleep, in rings around the stove. Ways to the doors stay free
   let beds = 0; for (const [r, n] of [[9, 24], [12.4, 33], [15.4, 42]]) for (let i = 0; i < n && beds < 63; i++) { const a = (i / n) * TAU + r, s = Math.abs(Math.sin(a)); if (s < 0.36 || beds >= 63) continue; const p = around(F, a, r, -38); b.push(p, Quat.look(v3(Math.sin(a), 0, Math.cos(a))).mul(Quat.axis(0, 1, 0, rng.range(-0.12, 0.12)))); b.box(v3(0, 0.12, 0), v3(0.5, 0.12, 1.1), M.wood, { faces: 'xXzZY', collide: false, dens: 2 }); const m = [C.blanketA, C.blanketB, C.blanketC, M.cloth][rng.int(4)]; b.box(v3(0, 0.29, 0.25), v3(0.53, 0.07, 0.85), m, { faces: 'xXzZY', collide: false, dens: 2 }); if (rng.next() < 0.4) b.box(v3(0.05, 0.42, 0.6), v3(0.42, 0.07, 0.3), m, { faces: 'xXzZY', collide: false, dens: 2 }); b.lathe(v3(0, 0.24, -0.8), [[0.34, 0], [0.4, 0.09], [0.3, 0.2], [0.02, 0.23]], 9, C.blanketB, { collide: false, dens: 1.5 }); b.pop(); beds++; }
@@ -305,7 +346,7 @@ function build(): LevelDef {
   b.zone = Z.slide; b.density = 3.4; zones[Z.slide] = { name: 'Goods slide', probe: v3(0, -50, -280), exposure: 1.2, gain: 1.5, air: 'wind', echo: 'tube', dust: 0.02 };
   const slide = new Path([v3(0, -30, F.z - FR), v3(0, -31, -271), v3(9, -35, -286), v3(26, -41, -291), v3(39, -47, -280), v3(38, -53, -262), v3(24, -59, -252), v3(8, -65, -258), v3(0, -71, -274), v3(0, -74, -292), v3(0, -74, -312)], nZ, nZ, 2.3);
   zones[Z.slide].probe = slide.at(slide.len * 0.4).p;
-  tunnel(b, slide, { ...campHole, floor: C.ice, low: C.ice, side: C.insul, high: C.insul, ceil: M.dark, strip: { mat: C.glow, every: 6, on: 1, phase: 2 }, rib: { mat: C.steel, every: 6, depth: 0.3, width: 0.4 }, pipes: [{ a: -3.4, b: 3.1, r: 0.2, mat: C.copper }] });
+  tunnel(b, slide, { ...campHole, floor: C.ice, low: INNER[2], side: C.insul, high: C.insul, ceil: M.dark, strip: { mat: C.glow, every: 4, on: 1, phase: 2 }, rib: { mat: C.steel, every: 6, depth: 0.3, width: 0.4 }, pipes: [{ a: -3.4, b: 3.1, r: 0.2, mat: C.copper }] });
   b.poly(v3(0, -74, -312), X, Y, oct(4.5, 4.5, 1.5), { mat: M.teal }); for (const s of [-1, 1]) b.box(v3(s * 2, -74.2, -311.7), v3(1.85, 3.9, 0.25), M.marbleT, { faces: 'xXyYZ' }); b.box(v3(0, -74.2, -311.3), v3(0.1, 1.4, 0.15), M.brass);
   for (let k = 0; k < 7; k++) emitters.push({ kind: 'drip', p: v3(rng.range(-3, 3), -70, -286 - k * 3.4), rate: 2 });
   lamp('end1', v3(0, -70.6, -300), [0.3, 1, 0.9], 2, 12); lamp('end2', v3(0, -70.6, -288), [0.3, 0.7, 1], 1.4, 10);
@@ -337,8 +378,8 @@ function build(): LevelDef {
     },
     rooms: { rails: { c: v3(0, 0, -20), r: 30 }, works: { c: v3(0, -18, -96), r: 26 }, bells: { c: v3(0, -28, -133), r: 15 }, store: { c: v3(0, -28, -176), r: 12 }, camp: { c: v3(0, -31, -231), r: 12 }, list: { c: v3(-13, -31, -241), r: 9 }, shark: { c: v3(-14, -15, -84), r: 14 }, cream: { c: v3(-36, -1, -12), r: 9 } },
     hums: [{ what: 'fan', p: v3(-18, 8, 4) }, { what: 'fan', p: v3(18, 8, -36) }, { what: 'compressor', p: v3(0, -20, -84) }, { what: 'tubes', p: v3(-36, 3, -12) }, { what: 'oven', p: v3(0, -36, -241) }, { what: 'gramophone', p: around(F, 1.35, 6.4, -36.5) }, { what: 'fan', p: v3(28, -15, -204) }],
-    tags: [v3(4.4, -3.4, 47), v3(-20, 11.8, -20), v3(16.2, -6.6, -20.6), v3(-46, 1, -21.6), v3(-16.6, -3.6, -68), v3(0, -36.8, -73), v3(43.6, -19, -106), v3(8, -37, -124), v3(-18, -14.6, -204), v3(18, -36.8, -190), around(F, 2.1, 15.8, -37.2)],
-    workshop: { p: v3(-16.2, -4.3, -66), q: Quat.axis(0, 1, 0, 0.72) },
+    tags: [v3(4.4, -3.2, 46.9), v3(-19.8, 11.6, -20.5), v3(16.2, -6, -20.6), v3(-45.4, 1, -21.4), v3(-15.5, -3, -68.2), v3(0.1, -36.3, -73.1), v3(43.6, -19, -106), v3(8, -36.4, -123.9), v3(-18, -14, -204), v3(18, -36.5, -190), v3(12.6, -36.3, -248)],
+    workshop: { p: v3(-17.9, -0.7, -62.9), q: Quat.axis(0, 1, 0, 0.72) },
   };
 }
 export const chapter: Chapter = { id: 'cold', no: 4, title: 'Cold Stores', place: 'Kitchens and freezers', build, script: (w) => new ColdScript(w) };
