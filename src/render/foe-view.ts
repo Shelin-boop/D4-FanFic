@@ -49,7 +49,7 @@ export class FoeView {
   /** Positions of all machines and their parts. */
   actors(dt: number, ahead: number) {
     const v = this.v, w = v.w, t = v.t; this.n++;
-    for (const [e, f] of this.foes) if (e.hp <= 0 || !w.enemies.includes(e)) this.drop(e, f);
+    for (const [e, f] of this.foes) if (e.hp <= 0 || !w.enemies.includes(e)) { if (e.hp <= 0 && !e.gone && e.p.dist(v.camP) < 90) this.apart(e, f); this.drop(e, f); }
     for (const e of w.enemies) {
       if (e.hp <= 0) continue; const f = this.foes.get(e) ?? this.make(e), ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v), L = LAMP[e.kind];
       f.kick *= Math.exp(-7 * dt); if (f.kick > 0.01) ep.addS(e.q.fwd(), -f.kick);
@@ -68,6 +68,16 @@ export class FoeView {
     // thrown keys spin
     let i = 0; for (const s of w.shots) if (s.kind === 'key' && i < 36) { const a = (this.keyPool[i] ??= new Actor(v, v.models.key, v.root)); i++; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d).mul(Quat.axis(0, 0, 1, t * 5 + s.id)).mul(Quat.axis(1, 0, 0, t * 13 + s.id * 2))); a.e.setLocalScale(1.15, 1.15, 1.15); a.light(s.p, dt); }
     for (this.used = i; i < this.keyPool.length; i++) this.keyPool[i].show(false);
+  }
+
+  /** A beaten machine: everything it wore and carried flies through the room. */
+  private apart(e: Enemy, f: Foe) {
+    const W = this.v.wreck, R = this.v.rng, s = e.kind === 'head' ? 1.75 : 1, fly = (n: number) => e.v.clone().mul(0.6).addS(R.dir(), n).add(v3(0, n * 0.4, 0)), at = (x: number, y: number, z: number) => e.q.rot(v3(x, y, z)).add(e.p);
+    W.burst(e.kind === 'manager' && this.v.w.chapter.no >= 8 ? 'manager-worn' : e.kind, e.p, e.q, e.v, e.kind === 'bellhop' ? 5 : e.kind === 'manager' ? 9 : 7, s);
+    for (const c of e.cases) if (c.hp > 0) W.add('trunk', c.box.c, c.box.q, fly(4), 0.45, { spin: 4, s: c.box.h.x / 1.25 });
+    if (e.kind === 'gardener') for (const g of [-0.2, 0.2]) W.add('shears', at(g, -0.12, -1), e.q, fly(6), 0.08);
+    if (e.kind === 'bellhop') for (const g of [-0.62, 0.62]) W.add('fan', at(g, 0, 0), e.q, fly(8), 0.05, { spin: 16 });
+    if (e.kind === 'manager') { W.add('glove-l', at(-1.1, -0.2, -0.9), e.q, fly(5), 0.12, { drag: 1.2 }); W.add('glove-r', at(1.1, -0.2, -0.9), e.q, fly(5), 0.12, { drag: 1.2 }); for (let i = 0; i < f.keys.length; i++) W.add('key', at(Math.cos(i) * 1.5, -0.7, Math.sin(i) * 1.5), Quat.look(R.dir()), fly(9), 0.06, { spin: 14 }); }
   }
 
   /** The white gloves of the Night Manager say what is coming, the keys circle around it. */
