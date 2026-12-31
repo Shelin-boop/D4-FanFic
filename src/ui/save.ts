@@ -1,9 +1,11 @@
+import { DIFFS } from '../sim/config';
+
 /** The saved game. No engine imports: the tests run this file in Node. */
 export const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'] as const;
 export type Chapter = (typeof CHAPTERS)[number];
 
 /** What is on board at a checkpoint. */
-export interface Hold { shield: number; energy: number; ammo: number; hounds: number; kites?: number; gun: string; lamp: boolean }
+export interface Hold { shield: number; energy: number; ammo: number; hounds: number; kites?: number; gun: string; lamp: boolean; /** place and direction of the ship at the checkpoint */ p?: number[]; q?: number[] }
 export interface SavedGame {
   chapter: Chapter; check: string; diff: number; campaign: any; hold: Hold; stats: any; time: number;
   /** triangles the player has seen, as text */ seen: string; /** when it was saved */ at: string;
@@ -18,6 +20,8 @@ const KEY = 'tolliver-deep-save', SAID = 900;
 const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], flown: 0 });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
+/** place of the running difficulty in the list */
+const level = (w: any): number => w.diffIndex ?? Math.max(0, DIFFS.indexOf(w.diff));
 const isChapter = (c: unknown): c is Chapter => CHAPTERS.includes(c as Chapter);
 
 export class Store {
@@ -53,14 +57,14 @@ export class Store {
   /** At every checkpoint. `w` is the running world. */
   check(w: any, c: Chapter, name: string) {
     this.collect(w); if (this.visit) { this.write(); return; }
-    const p = w.player; this.p.game = { chapter: c, check: name, diff: Math.max(0, w.diffIndex ?? 1), campaign: plain(w.campaign), hold: { shield: Math.round(p.shield), energy: Math.round(p.energy), ammo: p.ammo, hounds: p.hounds, kites: p.kites, gun: p.gun, lamp: !!p.lamp }, stats: plain(w.stats), time: w.time, seen: this.seenNow?.() ?? '', at: new Date().toISOString() };
+    const p = w.player, k = w.check ?? { p, q: { x: 0, y: 0, z: 0, w: 1 } }; this.p.game = { chapter: c, check: name, diff: level(w), campaign: plain(w.campaign), hold: { shield: Math.round(p.shield), energy: Math.round(p.energy), ammo: p.ammo, hounds: p.hounds, kites: p.kites, gun: p.gun, lamp: !!p.lamp, p: [k.p.x, k.p.y, k.p.z].map((v) => +v.toFixed(2)), q: [k.q.x, k.q.y, k.q.z, k.q.w].map((v) => +v.toFixed(4)) }, stats: plain(w.stats), time: w.time, seen: this.seenNow?.() ?? '', at: new Date().toISOString() };
     this.write();
   }
   private collect(w: any) { for (const t of w.campaign?.tags ?? []) if (!this.p.tags.includes(t)) this.p.tags.push(t); }
 
   /** A chapter is finished. Returns true when this was the best time on this difficulty or a higher one. */
   done(w: any, c: Chapter, bill = 0): boolean {
-    this.collect(w); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = w.diffIndex ?? 1; if (!this.p.done.includes(c)) this.p.done.push(c);
+    this.collect(w); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = level(w); if (!this.p.done.includes(c)) this.p.done.push(c);
     const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
     const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
   }
@@ -70,6 +74,13 @@ export class Store {
   /* ------------------------------------------------ as a file, for another PC or as a backup */
   text() { return JSON.stringify(this.p); }
   take(text: string) { const p = Store.read(text); if (!p) return false; this.p = p; this.write(); return true; }
+}
+
+/** Puts a new world of the right chapter into the state of a saved game. The campaign has to be in the world already. */
+export function restore(w: any, g: SavedGame) {
+  if (g.stats) Object.assign(w.stats, plain(g.stats)); w.time = g.time; w.script.jump?.(g.check); w.checkName = g.check; const p = w.player, h = g.hold, n = (v: unknown, d: number, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : d);
+  if (h.p?.length === 3 && h.p.every(Number.isFinite)) { p.p.set(h.p[0], h.p[1], h.p[2]); w.check.p.copy(p.p); } if (h.q?.length === 4 && h.q.every(Number.isFinite)) { [p.q.x, p.q.y, p.q.z, p.q.w] = h.q; p.q.norm(); w.check.q.copy(p.q); }
+  p.shield = Math.max(40, n(h.shield, 100, 200)); p.energy = n(h.energy, 100, 100); p.ammo = Math.max(200, n(h.ammo, 300, 999)); p.hounds = Math.max(8, n(h.hounds, 16, 60)); if (Number.isFinite(h.kites)) p.kites = h.kites; if (h.gun === 'cutter' || h.gun === 'gauss') p.gun = h.gun; p.lamp = !!h.lamp;
 }
 
 /** One bit per triangle, as text for the storage. */

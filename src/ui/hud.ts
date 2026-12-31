@@ -7,17 +7,13 @@ import { voiceOf } from './chapters';
 import { $, h } from './el';
 import { drawFace } from './faces';
 import type { Tag } from './menus';
+import { guessMouth } from './mouth';
 import type { Settings } from './settings';
+import { SHAPE, css, type TintName } from './tints';
 
 export { $ } from './el';
 /** A line that is being spoken right now. */
 export interface Spoken { id: string; who: string; text: string; place?: string; secs: number }
-
-/** How far the mouth is open while nobody has measured the recording: follows the letters of the text. */
-export function guessMouth(text: string, t: number, secs: number) {
-  if (t < 0 || t > secs - 0.15) return 0; const i = Math.floor((t / Math.max(0.4, secs - 0.3)) * text.length), c = (text[i] ?? ' ').toLowerCase(); if (/[.,!?;:]/.test(c) || /[.!?]/.test(text[i - 1] ?? '')) return 0;
-  return (/[ao]/.test(c) ? 0.95 : /[eiuy]/.test(c) ? 0.62 : /[mbp ]/.test(c) ? 0.05 : 0.32) * (0.8 + 0.2 * Math.sin(t * 23));
-}
 
 /** Everything flat on top of the picture: goal, subtitles with portrait, key list, frame time. */
 export class Hud {
@@ -28,7 +24,6 @@ export class Hud {
   s: Settings | null = null;
   constructor(private dash: Dash) {
     $('dash').append(dash.c); this.g = $<HTMLCanvasElement>('graph').getContext('2d')!; $('say').replaceChildren(this.face, h('div', {}, h('b', { id: 'who' }), h('span', { id: 'line' }))); this.fg.scale(1.28, 1.28);
-    if (!$('caps')) $('hud').append(h('div', { id: 'caps' })); if (!$('found')) $('hud').append(h('div', { id: 'found' }));
   }
 
   reset() { this.end(); $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; for (const c of this.caps) c.e.remove(); this.caps = []; $('found').className = ''; this.foundT = 0; $('note').classList.remove('on'); this.noteT = 0; }
@@ -57,6 +52,13 @@ export class Hud {
     if (e.t === 'warn') text = ({ head: 'Loud charging', lifeguard: 'Whistle', bellhop: 'Bell', manager: 'Low hum' } as Record<string, string>)[e.kind] ?? 'Charging'; else if (e.t === 'door' && e.open && far < 45) text = 'Door opens'; else if (e.t === 'spawn' && far < 90) text = 'Machine starts up'; else if (e.t === 'boom' && e.kind === 'machine') text = 'Machine explodes'; else if (e.t === 'solved') text = 'Chime'; else if (e.t === 'bell') text = 'Reception bell'; else if (e.t === 'break' && far < 40 && e.size > 0.6) text = 'Something breaks'; else if (e.t === 'dead') text = 'Your ship explodes';
     if (!text) return; if (at && far > 3) { const l = me.q.unrot(at.clone().sub(me.p)).mul(1 / far); text += Math.abs(l.y) > 0.75 ? (l.y > 0 ? ', above' : ', below') : l.z > 0.55 ? ', behind you' : l.x < -0.45 ? ', left' : l.x > 0.45 ? ', right' : ', ahead'; }
     const old = this.caps.find((c) => c.text === text); if (old) { old.t = 1.8; return; } if (this.caps.length > 3) this.caps.shift()!.e.remove(); const el = h('span', {}, text); $('caps').append(el); this.caps.push({ e: el, t: 1.8, text });
+  }
+
+  /** Shapes on things that are told apart by color. `see` turns a place into picture coordinates, null when it is behind the camera. */
+  signs(w: World, see: (p: V3) => { x: number; y: number } | null) {
+    const box = $('signs'), list: { p: V3; tint: TintName }[] = []; if (this.s?.shapes) { for (const m of w.mirrors) list.push({ p: m.c, tint: m.tint }); for (const t of w.things) if (t.visible !== false && t.data?.tint in SHAPE) list.push({ p: t.p, tint: t.data.tint }); }
+    const near = list.filter((x) => x.p.dist(w.player.p) < 70 && w.bvh.clear(w.player.p, x.p)); while (box.children.length > near.length) box.lastElementChild!.remove(); while (box.children.length < near.length) box.append(h('i'));
+    near.forEach((x, i) => { const e = box.children[i] as HTMLElement, at = see(x.p); e.hidden = !at; if (at) { e.className = SHAPE[x.tint]; e.style.setProperty('--c', css(x.tint)); e.style.transform = `translate(${at.x}px,${at.y}px)`; } });
   }
 
   frame(dt: number, w: World, third: boolean, help: boolean) {

@@ -12,6 +12,7 @@ import { Nav } from './nav';
 import { Form, TABS, optionRows, type Tab } from './options';
 import { CHAPTERS, clock, type Chapter, type Store } from './save';
 import { DEFAULTS, saveSettings, type Settings } from './settings';
+import { setTints } from './tints';
 
 export { h } from './el';
 type El = HTMLElement;
@@ -40,7 +41,7 @@ export class Menus {
 
   /* ------------------------------------------------ frame around all pages */
   /** Text size, colors and other things the style sheet decides. */
-  look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); }
+  look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); setTints(s.colors); }
   /** The list beside the picture shows the keys as they are set now. */
   help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
   use(d: Device) { this.device = d; document.body.dataset.in = d; this.help(); document.querySelectorAll('.hints').forEach((e) => this.hints(e as El)); if (d === 'pad' && this.open && !this.nav.at) this.focusFirst(); }
@@ -63,13 +64,13 @@ export class Menus {
   private full() { const b = this.item('', () => this.a.fullscreen(!document.fullscreenElement)); b.firstElementChild!.className = 'full'; b.firstElementChild!.textContent = this.fullText(); return b; }
   /** What the buttons do, with the names of the device in use. */
   private hints(e: El) {
-    const pad = this.device === 'pad', g = (k: string) => h('kbd', { 'data-k': k }, k), t = e.dataset.tabs, parts: (El | string)[] = pad ? [g(label('P:B0')), 'Select', g(label('P:B1')), 'Back'] : [g('Enter'), 'Select', g('Esc'), 'Back'];
+    const pad = this.device === 'pad', g = (k: string) => h('kbd', { 'data-k': k }, k), t = e.dataset.tabs, one = !!e.dataset.only, parts: (El | string)[] = pad ? [g(label('P:B0')), 'Select', ...(one ? [] : [g(label('P:B1')), 'Back'])] : [g('Enter'), 'Select', ...(one ? [] : [g('Esc'), 'Back'])];
     if (t) parts.push(...(pad ? [g(label('P:B4')), g(label('P:B5')), t] : [g('Page up'), g('Page down'), t])); const x = pad ? e.dataset.pad : e.dataset.keys; if (x) for (const p of x.split('|')) { const [k, w] = p.split('='); parts.push(g(k), w); }
     e.replaceChildren(...parts);
   }
   /** Title, scrolling middle part and a footer that always stays visible. */
-  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number } = {}) {
-    const hints = h('div.hints'); if (o.tabs) hints.dataset.tabs = o.tabs; if (o.keys) hints.dataset.keys = o.keys; if (o.pad) hints.dataset.pad = o.pad;
+  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number; only?: boolean } = {}) {
+    const hints = h('div.hints'); if (o.tabs) hints.dataset.tabs = o.tabs; if (o.keys) hints.dataset.keys = o.keys; if (o.pad) hints.dataset.pad = o.pad; if (o.only) hints.dataset.only = '1';
     const foot = h('footer', {}, h('div.row', {}, ...(o.foot ?? []), o.back ? this.btn('Back', o.back) : null), hints), e = h('div.page' + (o.cls ?? ''), {}, h('header', {}, h('h2', {}, title), rule(), o.head ?? null), h('div.scroll', {}, ...body), foot);
     this.show(h('div.veil', {}, e), o.back ?? null, o.focus ?? true); return e;
   }
@@ -91,7 +92,7 @@ export class Menus {
     this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are all resting. You fly the tug that was sent to look for them.'),
       h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
         this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.p.ended ? this.item('Luggage tags', () => this.tagWall(me), `${n} of 63`) : null,
-        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints')), null);
+        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints', { 'data-only': '1' })), null);
   }
   /** Difficulty before a new story. */
   private fresh() {
@@ -158,7 +159,7 @@ export class Menus {
   }
   tagWall(back: () => void) {
     const got = new Set(this.store.p.tags), all: Tag[] = this.tags.length ? this.tags : Array.from({ length: 63 }, (_, i) => ({ id: 't' + i, name: '', room: '', line: '' })), text = h('div.tagline', {}, h('b', {}, 'Every guest has a name'), h('span', {}, 'Tags turn up in every chapter, mostly where nobody has a reason to fly.'));
-    const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? t.line : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
+    const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? `From the guest file: ${t.line}` : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
     const e = this.page(`Luggage tags, ${got.size} of ${all.length}`, [h('div.wall', {}, ...cells)], { back, cls: '.wide' }); e.querySelector('footer')!.before(text);
   }
   credits(back: () => void, roll = false) {
@@ -181,9 +182,19 @@ export class Menus {
     this.page('What was said', out, { back, cls: '.logpage' }); const box = this.root.querySelector('.scroll'); if (box) box.scrollTop = box.scrollHeight;
   }
 
+  /* ------------------------------------------------ a question in the story */
+  /** Answers to choose from while everything waits. Works with keys 1 to 3, arrows, mouse wheel and gamepad, because the pointer is locked while flying. */
+  ask(answers: string[], done: (i: number) => void) {
+    let over = false; const pick = (i: number) => { if (over || i >= answers.length) return; over = true; removeEventListener('keydown', key, true); removeEventListener('wheel', wheel); removeEventListener('mousedown', press); this.a.click(); this.close(); done(i); };
+    const key = (e: KeyboardEvent) => { const n = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] ?? 0); if (n) { e.preventDefault(); e.stopPropagation(); pick(n - 1); } }, wheel = (e: WheelEvent) => this.key(e.deltaY > 0 ? 'down' : 'up'), t0 = performance.now();
+    const press = (e: MouseEvent) => { if (document.pointerLockElement && e.button === 0 && performance.now() - t0 > 350) { const i = this.nav.items().indexOf(this.nav.at as any); if (i >= 0) pick(i); } };
+    this.show(h('div.asking', {}, ...answers.map((t, i) => h('button.item' + (i ? '' : '.main'), { onclick: () => { if (performance.now() - t0 > 350) pick(i); } }, h('kbd', {}, String(i + 1)), h('span', {}, t))), h('div.hints')), null);
+    const hints = this.root.querySelector<El>('.hints')!; hints.dataset.only = '1'; this.hints(hints); addEventListener('keydown', key, true); addEventListener('wheel', wheel, { passive: true }); addEventListener('mousedown', press); this.leave = () => { over = true; removeEventListener('keydown', key, true); removeEventListener('wheel', wheel); removeEventListener('mousedown', press); };
+  }
+
   /* ------------------------------------------------ workshop and bill */
   workshop(c: Chapter, two: Choice[], done: (id: string) => void) {
-    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop' }); void c;
+    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true }); void c;
   }
   /** The end of a chapter: the hotel bill, then the stars. */
   bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean } = {}) {
