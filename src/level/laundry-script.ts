@@ -94,7 +94,7 @@ export class LaundryScript extends ChapterScript {
   }
 
   /* -------------------------------------------------- towels in the air */
-  private towel(p: V3, v: V3) { const r = this.w.rng, k = this.towels[this.nextTowel++ % TOWELS]; k.t.p.copy(p); k.t.q = Quat.axis(0, 1, 0, r.range(0, 6)).mul(Quat.axis(1, 0, 0, r.range(-1, 1))); k.v.copy(v); k.w.set(r.range(-4, 4), r.range(-4, 4), r.range(-4, 4)); k.life = r.range(5, 8); k.t.visible = true; k.t.scale = 1; }
+  private towel(p: V3, v: V3) { const r = this.w.rng, k = this.towels[this.nextTowel++ % TOWELS]; k.t.p.copy(p); k.t.q = Quat.axis(0, 1, 0, r.range(0, 6)).mul(Quat.axis(1, 0, 0, r.range(-1, 1))); k.v.copy(v); k.w.set(r.range(-4, 4), r.range(-4, 4), r.range(-4, 4)); k.life = r.range(5, 8); k.t.visible = true; k.t.scale = 0.999; }
   private throwTowels(p: V3, n: number, speed: number) { const r = this.w.rng; for (let i = 0; i < n; i++) { const d = r.dir(); d.y = Math.abs(d.y) + 0.3; this.towel(add(p, scale(d, 0.8)), d.mul(speed * r.range(0.5, 1.3))); } }
   private fly(dt: number) {
     const w = this.w, q = Quat;
@@ -106,7 +106,7 @@ export class LaundryScript extends ChapterScript {
       const sp = k.v.len(); k.v.mul(1 - damp(0.5 + sp * 0.05, dt)); k.v.y -= 8 * dt; if (k.v.y < -4.2) k.v.y = -4.2; k.v.x += Math.sin(k.life * 3 + k.w.x) * 3 * dt; k.v.z += Math.cos(k.life * 2.6 + k.w.y) * 3 * dt;
       const l = sp * dt; if (l > 1e-4 && ((k.life * 120) | 0) % 2 === 0 && w.bvh.cast(t.p, k.v.clone().mul(1 / sp), l * 2 + 0.3)) { if (w.bvh.hitN.y > 0.5) { k.v.set(0, 0, 0); k.w.mul(0); k.life = Math.min(k.life, 3); t.p.addS(w.bvh.hitN, 0.05); } else k.v.addS(w.bvh.hitN, -k.v.dot(w.bvh.hitN) * 1.4); }
       if (k.w.len2() > 0) { t.p.addS(k.v, dt); const a = k.w.len(); t.q = q.axis(k.w.x / a, k.w.y / a, k.w.z / a, a * dt).mul(t.q).norm(); k.w.mul(1 - damp(0.3, dt)); }
-      t.scale = Math.min(1, k.life * 1.4);
+      t.scale = Math.min(0.999, k.life * 1.4);
     }
   }
 
@@ -134,7 +134,7 @@ export class LaundryScript extends ChapterScript {
     PRESSES.forEach((q, i) => {
       const t = w.thing('platen' + i), T = 4.9, a = on ? (this.pt + i * 1.63) % T : 0, up = 2.3, low = q.table + 1.15; let y = up;
       if (a < 2.2) y = up; else if (a < 2.75) y = up + Math.sin(this.pt * 70) * 0.05; else if (a < 2.95) y = up + (low - up) * ((a - 2.75) / 0.2) ** 2; else if (a < 3.75) y = low; else y = low + (up - low) * ((a - 3.75) / (T - 3.75));
-      const was = this.slam[i], now = a >= 2.95 && a < 3.75 ? 1 : 0; t.p.y = y; t.sync(); t.solid = !(a >= 2.75 && a < 3); t.glow = a >= 2.1 && a < 3.75 ? 1.6 : 0.3;
+      const was = this.slam[i], now = a >= 2.95 && a < 3.75 ? 1 : 0; t.p.y = y; t.sync(); w.thing('rod' + i).p.y = 3.4 - 6.4 * clamp((up - y) / (up - low), 0, 1); t.solid = !(a >= 2.75 && a < 3); t.glow = a >= 2.1 && a < 3.75 ? 1.6 : 0.3;
       const under = (c: V3, r: number) => Math.abs(c.x - q.x) < q.hx - 0.4 + r && Math.abs(c.z - q.z) < q.hz - 0.4 + r;
       if (a >= 2.75 && a < 3.1) {
         for (const e of w.enemies) if (e.hp > 0 && under(e.p, 0.4) && e.p.y < y + 1.2 && e.p.y > q.table - 1) { e.damage(900, e.p, false); w.shake(0.3); }
@@ -225,7 +225,7 @@ export class LaundryScript extends ChapterScript {
   /* -------------------------------------------------- story */
   step(dt: number) {
     const w = this.w, p = w.player, z = w.zone;
-    this.once('init', true, () => { w.scene('laundry.intro'); w.spawnGroup('gate'); w.spawnGroup('bells1'); });
+    this.once('init', true, () => { w.spawnGroup('gate'); w.spawnGroup('bells1'); });
     this.machines(dt); this.fly(dt);
     this.once('socks', z === Z.socks, () => w.say('laundry.socks'));
     switch (this.stage) {

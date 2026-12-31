@@ -101,17 +101,29 @@ export function flange(b: LevelBuilder, p: V3, d: V3, r: number, mat: number) {
   b.push(p, Quat.basis(x, y, z)); b.lathe(v3(), [[r, -0.12 - r * 0.1], [r * 1.28 + 0.04, -0.12 - r * 0.1], [r * 1.28 + 0.04, 0.12 + r * 0.1], [r, 0.12 + r * 0.1]], r > 0.5 ? 14 : 8, mat, { collide: false, dens: 1 }); b.pop();
 }
 
-/** A hill of laundry: a dome with bumps. */
+/** A hill of laundry: a dome with lumps. The picture is laid out from the top, so that it has no seam. */
 export function heap(b: LevelBuilder, rng: Rng, c: V3, rx: number, rz: number, h: number, mats: number[], o: { a?: number; rows?: number; seg?: number } = {}) {
-  const seg = o.seg ?? Math.max(16, Math.round((rx + rz) * 2)), rows = o.rows ?? Math.max(5, Math.round(h * 1.5)), ph = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)], A = o.a ?? 0;
+  const seg = o.seg ?? Math.max(18, Math.round((rx + rz) * 2.1)), rows = o.rows ?? Math.max(6, Math.round(h * 1.7)), ph = Array.from({ length: 8 }, () => rng.range(0, 6.28)), A = o.a ?? 0, ou = rng.next(), ov = rng.next(), k = Math.min(1, h / 5);
   const P = (i: number, j: number) => {
-    const t = i / rows, a = (j / seg) * TAU, rr = Math.cos(t * Math.PI / 2) ** 0.8, bump = 1 + 0.09 * Math.sin(a * 5 + ph[0] + t * 5) + 0.06 * Math.sin(a * 9 + ph[1] - t * 9) + 0.05 * Math.sin(a * 14 + ph[2]);
-    const y = h * Math.sin(t * Math.PI / 2) ** 0.9 * (1 + 0.07 * Math.sin(a * 3 + ph[1]) * (1 - t)), x = Math.sin(a) * rx * rr * (t < 1 ? bump : 1), z = Math.cos(a) * rz * rr * (t < 1 ? bump : 1);
-    return v3(c.x + x * Math.cos(A) + z * Math.sin(A), c.y + y + (t === 0 ? -0.05 : 0.1 * Math.sin(a * 11 + i * 2)), c.z - x * Math.sin(A) + z * Math.cos(A));
+    const t = i / rows, a = (j / seg) * TAU, rr = Math.cos(t * Math.PI / 2) ** 0.8, low = 1 - t, bump = 1 + 0.09 * Math.sin(a * 3 + ph[0] + t * 3) + 0.05 * Math.sin(a * 7 + ph[1] - t * 7);
+    const x = Math.sin(a) * rx * rr * (t < 1 ? bump : 1), z = Math.cos(a) * rz * rr * (t < 1 ? bump : 1), y = h * Math.sin(t * Math.PI / 2) ** 0.92;
+    const l = t === 0 ? 0 : 0.42 * Math.sin(x * 1.15 + ph[2]) * Math.sin(z * 1.35 + ph[3] + y * 0.5) + 0.24 * Math.sin(x * 2.5 + ph[4] + y) * Math.sin(z * 2.2 + ph[5] - y * 1.3) + 0.5 * Math.sin(x * 0.55 + z * 0.4 + ph[6]) * low;
+    const out = 0.55 * l * k, q = 1 + out / Math.max(2.5, Math.hypot(x, z));
+    return v3(c.x + (x * Math.cos(A) + z * Math.sin(A)) * q, c.y + y + (t === 0 ? -0.05 : l * 0.8 * k), c.z + (z * Math.cos(A) - x * Math.sin(A)) * q);
   };
-  const g: V3[][] = [], nn: V3[][] = []; for (let i = 0; i <= rows; i++) { g.push([]); for (let j = 0; j < seg; j++) g[i].push(P(i, j)); }
+  const g: V3[][] = [], nn: V3[][] = [], arc: number[] = [0]; for (let i = 0; i <= rows; i++) { g.push([]); for (let j = 0; j < seg; j++) g[i].push(P(i, j)); }
   for (let i = 0; i <= rows; i++) { nn.push([]); for (let j = 0; j < seg; j++) { const l = g[i][(j + seg - 1) % seg], r = g[i][(j + 1) % seg], d = g[Math.max(0, i - 1)][j], u = g[Math.min(rows, i + 1)][j]; const n = i === rows ? v3(0, 1, 0) : cross(sub(r, l), sub(u, d)).norm(); nn[i].push(n); } }
-  for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) { const k = (j + 1) % seg, m = mats[(Math.floor(j / 3) * 7 + i * 3 + Math.floor((j * 5 + i * 11) / 7)) % mats.length]; b.quad(g[i][j], g[i][k], g[i + 1][k], g[i + 1][j], { mat: m, dens: 2, n: [nn[i][j], nn[i][k], nn[i + 1][k], nn[i + 1][j]] }); }
+  const mean = (rx + rz) / 2; for (let i = rows - 1, s = 0; i >= 0; i--) { const t0 = (i + 1) / rows, t1 = i / rows, r = (t: number) => mean * Math.cos(t * Math.PI / 2) ** 0.8, y = (t: number) => h * Math.sin(t * Math.PI / 2) ** 0.92; s += Math.hypot(r(t1) - r(t0), y(t1) - y(t0)); arc[i] = s; } arc[rows] = 0;
+  for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) {
+    const m = (j + 1) % seg, mat = mats[(Math.floor(j / 3) * 7 + i * 3) % mats.length], tile = MATS[mat].tile, had = b.uv0.length;
+    b.quad(g[i][j], g[i][m], g[i + 1][m], g[i + 1][j], { mat, dens: 2, n: [nn[i][j], nn[i][m], nn[i + 1][m], nn[i + 1][j]] });
+    if (b.uv0.length === had) continue;
+    [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].forEach(([p, q], e) => {
+      const an = (q / seg) * TAU, w = q % seg, n = nn[p][w], down = sub(g[Math.max(0, p - 1)][w], g[Math.min(rows, p + 1)][w]), er = down.addS(n, -down.dot(n)).norm(), ea = cross(n, er), t = scale(er, Math.sin(an)).addS(ea, Math.cos(an)), bt = scale(er, Math.cos(an)).addS(ea, -Math.sin(an));
+      b.uv0[had + e * 2] = ou + (arc[p] * Math.sin(an)) / tile; b.uv0[had + e * 2 + 1] = ov + (arc[p] * Math.cos(an)) / tile;
+      const k4 = had * 2 + e * 4; b.tan[k4] = t.x; b.tan[k4 + 1] = t.y; b.tan[k4 + 2] = t.z; b.tan[k4 + 3] = cross(n, t).dot(bt) > 0 ? 1 : -1;
+    });
+  }
 }
 /** Hanging sheet, seen from both sides. Too thin to stop a ship. */
 export function sheet(b: LevelBuilder, p: V3, d: V3, w: number, h: number, mat: number, wave = 0.35, ph = 0) {
