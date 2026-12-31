@@ -8,15 +8,16 @@ if (dev) {
   await build({ ...common, entryPoints: ['src/dev.ts'], outfile: 'dist/dev.js' });
   writeFileSync('dist/dev.html', '<!doctype html><meta charset=utf-8><style>html,body,canvas{margin:0;width:100%;height:100%;display:block;background:#000}</style><canvas id=c></canvas><script src=dev.js></script>');
 }
-copyFileSync('assets/arrivals.light.gz', 'dist/assets/arrivals.light.gz');
+// name in the page -> file
+const data = new Map([['arrivals.light.gz', 'assets/arrivals.light.gz'], ...readdirSync('assets/surfaces').map((f) => [f, 'assets/surfaces/' + f])]);
+if (dev) for (const [name, path] of data) copyFileSync(path, 'dist/assets/' + name);
 if (existsSync('src/main.ts')) {
   const r = await build({ ...common, entryPoints: ['src/main.ts'], write: false });
   const css = readFileSync('src/ui/style.css', 'utf8'), html = readFileSync('src/index.html', 'utf8');
   const js = r.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
-  const light = readFileSync('assets/arrivals.light.gz').toString('base64');
-  const sounds = JSON.stringify(Object.fromEntries(readdirSync('assets/sounds').filter((f) => f.endsWith('.ogg')).map((f) => [f.slice(0, -4), readFileSync('assets/sounds/' + f).toString('base64')])));
+  const embedded = [...data].map(([name, path]) => `<script type="application/octet-stream" id="${name}">${readFileSync(path).toString('base64')}</script>`).join('\n');
   // one self-contained page: open it from disk, no server needed
-  const page = html.replace('/*CSS*/', () => css).replace('<!--DATA-->', () => `<script type="application/octet-stream" id="light">${light}</script><script type="application/json" id="sounds">${sounds}</script>`).replace('<!--JS-->', () => `<script>${js}</script>`);
+  const page = html.replace('/*CSS*/', () => css).replace('<!--DATA-->', () => embedded).replace('<!--JS-->', () => `<script>${js}</script>`);
   writeFileSync('dist/index.html', page);
   console.log(`dist/index.html ${(page.length / 1e6).toFixed(1)} MB`);
 }

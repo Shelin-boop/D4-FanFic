@@ -1,10 +1,11 @@
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
-import { MATS, M } from '../level/materials';
+import { MATS } from '../level/materials';
 import { Bake, PROBE_CUBE, fromHalf, toHalf } from '../level/bakefile';
 import { Daylight, LIT, SUNLIT } from './daylight';
 import { Gfx, lin } from './gfx';
-import { PAINTED, TexSet, leafTexture, paint, signTexture, skyCube } from './textures';
+import { loadSurfaces } from './surfaces';
+import { TexSet, leafTexture, paint, signTexture, skyCube } from './textures';
 import type { Nav } from '../level/nav';
 import type { V3 } from '../core/math';
 
@@ -38,7 +39,8 @@ export class LevelView {
   /** Builds everything; yields between steps so that the loading screen can move. */
   async build(half: boolean, step: (t: number, s: string) => Promise<void>) {
     const { device } = this.gfx, b = this.level.b, bake = this.bake;
-    for (let i = 0; i < PAINTED.length; i++) { await step(i / PAINTED.length * 0.6, 'Making the textures'); this.tex[PAINTED[i]] = paint(device, PAINTED[i], half); }
+    this.tex = await loadSurfaces(device, half, (t) => step(t * 0.5, 'Polishing the marble'));
+    for (const n of ['water', 'hull']) { await step(0.55, 'Polishing the marble'); this.tex[n] = paint(device, n, half); }
     await step(0.62, 'Loading the light');
     const lm = { width: bake.w, height: bake.h, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR };
     this.light = new pc.Texture(device, { ...lm, name: 'lightmap', format: pc.PIXELFORMAT_RGBA16F, levels: [unpack(bake.light, bake.w, this.level)] as any });
@@ -107,7 +109,7 @@ export class LevelView {
     m.name = d.name + zone; m.useMetalness = true; m.diffuse = new pc.Color(1, 1, 1); m.envAtlas = this.env[zone]; m.useSkybox = false; m.useFog = false;
     m.ambient = new pc.Color(1, 1, 1);
     if (t) {
-      m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1;
+      m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1; if (d.name !== 'water') { m.aoMap = t.orm; m.aoMapChannel = 'r'; }
     } else { m.diffuse = lin(...d.albedo); m.gloss = d.gloss; m.metalness = d.metal; }
     if (d.emit) {
       const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any;
@@ -116,7 +118,6 @@ export class LevelView {
     if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.gloss = 0.35; m.metalness = 0; }
     if (d.kind === 'glass') { m.diffuse = new pc.Color(0, 0, 0); m.normalMap = null as any; m.opacity = 0.1; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.gloss = 0.96; m.metalness = 0; m.cull = pc.CULLFACE_NONE; }
     if (d.kind === 'water') { this.water = m; m.reflectivity = 1; m.bumpiness = 0.35; m.metalness = 0; m.metalnessMap = null as any; }
-    if (i === M.panel) m.bumpiness = 0.8;
     m.update();
     this.cache.set(key, m);
     return m;
