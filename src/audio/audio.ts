@@ -149,6 +149,8 @@ export class Sound {
   stopVoice() { this.voices?.stop(); }
   /** How far the speaker's mouth is open, 0 to 1. */
   get mouth() { return this.voices?.mouth ?? 0; }
+  /** Length of a recorded line in seconds, null without a recording. */
+  secs(id: string) { return this.voices?.secs(id) || null; }
 
   frame(dt: number, w: World | null, playing: boolean, thrust: number) {
     const c = this.c; if (!c) return; const t = c.currentTime, p = w?.player, on = playing && p?.alive ? 1 : 0;

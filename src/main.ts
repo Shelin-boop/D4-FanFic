@@ -126,7 +126,7 @@ class Game {
     this.cine = new Cine(s, this.view, this.world, this.speech, {
       fade: (v) => { const e = $('fade'), t = v.toFixed(3); if (e.style.opacity !== t) e.style.opacity = t; },
       title: (text, sub) => { const c = $('card'); c.classList.toggle('on', text !== null); if (text !== null) { c.children[0].textContent = text; c.children[1].textContent = sub ?? ''; } },
-      bars: (on) => { $('cine').hidden = !on; document.body.classList.toggle('cine', on); }, ask: (q, f) => this.ask(q, f),
+      bars: (on) => { $('cine').hidden = !on; document.body.classList.toggle('cine', on); }, ask: (q, f) => this.ask(q, f), sound: (n) => this.snd.play(n), mouth: () => this.snd.mouth, secs: (l) => this.snd.secs(l),
     }, () => { this.cine = null; this.hud.hush(); const f = this.after; this.after = null; this.world.ev.length = 0; f?.(); });
   }
   private showSkip() { $('cine').classList.add('hint'); this.hint = 3; }

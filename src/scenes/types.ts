@@ -16,7 +16,7 @@ export interface Lamp { p: P3; color: P3; power: number; range: number; show?: [
 export interface Shot {
   /** seconds. The shot also waits for its last line. */ dur: number;
   fov?: number; /** seconds from black */ fadeIn?: number; fadeOut?: number;
-  /** smooth way through the points */ cam: Key[];
+  /** smooth way through the points */ cam: Key[]; /** the camera keeps its speed instead of starting and stopping gently, for flights beside a ship */ steady?: boolean;
   /** a camera that follows the player's ship instead: offset and look offset in ship coordinates */ follow?: { p: P3; look: P3 };
   /** other stage for this shot only */ stage?: Stage;
   /** camera shake, 0 to 1 */ shake?: number;

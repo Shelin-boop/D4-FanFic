@@ -4,6 +4,7 @@ import type { Enemy } from '../sim/enemy';
 import type { ChapterId } from '../level/types';
 import type { Ev } from '../sim/events';
 import type { Thing, World } from '../sim/world';
+import type { Backdrop } from '../scenes/backdrop';
 import type { Scene } from '../scenes/types';
 import { CHAPTER_MODELS } from './chapter-models';
 import { Dash } from './dash';
@@ -51,6 +52,8 @@ export class Actor {
     this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter('material_diffuse', this.tone);
   }
   private glows = 1; private tone: [number, number, number] | null = null;
+  /** Light that does not come from a room: objects of a sequence outside the level. */
+  fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
   destroy() { this.cast(false); this.e.destroy(); }
 }
@@ -70,7 +73,7 @@ export class View {
 
   /** layers of a normal object, and the layer that throws shadows */
   seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; private search: pc.Entity[] = []; private inside: boolean | null = null;
-  constructor(private g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
+  constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   private blank!: pc.Texture;
   /** Ships, machines, lights and instruments: everything that stays when the chapter changes. */
@@ -187,8 +190,15 @@ export class View {
   }
 
   /** A camera that is not the ship's: sequences, and things the player steers instead of the ship. */
-  eye: { p: V3; q: Quat; fov: number } | null = null; private cineMode = false;
+  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; private away = false; private cineMode = false;
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
+  /** A sequence plays outside the level: only its own objects are in the picture. */
+  setAway(on: boolean) { this.away = on; this.lv.day.away(on); const m = (this.g.app.scene as any).sky?.skyMesh?.meshInstance; if (m) m.visible = !on; }
+  private outsideFrame(dt: number) {
+    const e = this.eye!; this.t += dt; this.camP.copy(e.p); this.camQ.copy(e.q); this.exp = e.exp ?? 1; this.g.app.scene.exposure = this.exp;
+    this.g.rig.setPosition(e.p.x, e.p.y, e.p.z); this.g.rig.setRotation(e.q.x, e.q.y, e.q.z, e.q.w); this.g.cam.camera!.fov = e.fov;
+    const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.extra?.(b); this.fx.step(dt); this.fx.draw(b); b.end(); this.over.begin(this.camP, this.camQ.right(), this.camQ.up()); this.over.end();
+  }
   /** An object for a sequence. The caller places and destroys it. */
   actor(name: string) { const a = new Actor(this, this.model(name), this.g.app.root); if (name === 'tern') [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)].forEach((p) => a.child(this.models.pod).place(p, new Quat())); return a; }
 
@@ -248,6 +258,7 @@ export class View {
 
   /* -------------------------------------------------- one picture */
   frame(dt: number, ahead: number, o: ViewOptions) {
+    if (this.away && this.eye) { this.outsideFrame(dt); return; }
     this.fx.amount = this.g.q.particles;
     const w = this.w, p = w.player, root = this.g.app.root; this.t += dt; this.req.length = 0;
     const pos = p.p.clone().addS(p.v, p.alive ? ahead : 0).addS(p.push, p.alive ? ahead : 0), q = p.q, R = q.right(), U = q.up(), F = q.fwd();
@@ -264,7 +275,7 @@ export class View {
     const eye = this.eye ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
     if (eye) { this.camP.copy(eye.p); if (!w.drone || this.eye) this.camQ.copy(eye.q); else this.camQ.copy(eye.q); this.g.rig.setPosition(eye.p.x, eye.p.y, eye.p.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w); this.g.cam.camera!.fov = eye.fov; }
     // eye adaptation between bright and dark zones
-    const ex = w.level.zones[w.zone]?.exposure ?? 1; this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
+    const zone = this.eye?.zone ?? w.zone, near = eye?.p ?? pos, ex = this.eye?.exp ?? w.level.zones[zone]?.exposure ?? 1; if (this.eye) this.exp = ex; else this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
 
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
@@ -282,7 +293,7 @@ export class View {
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
     this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
-    this.actors(dt, ahead); this.roomLamps(pos);
+    this.actors(dt, ahead); this.roomLamps(near);
     // quads
     const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0;
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
@@ -299,8 +310,8 @@ export class View {
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
-    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); b.end();
-    const beams = this.searchLights(pos, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled, w.sun.v); void root;
+    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
+    const beams = this.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
     this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 

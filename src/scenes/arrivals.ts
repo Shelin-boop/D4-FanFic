@@ -13,7 +13,7 @@ const collarLamps: Lamp[] = [0.4, 2, 3.5, 5].map((a) => ({ p: [Math.sin(a) * 15.
 
 const A1: P3 = [150, 52, 520], B1: P3 = [96, 44, 372], A2: P3 = [90, 42, 350], B2: P3 = [54, 34, 235];
 export const scenes: Scene[] = [{
-  id: 'arrivals.opening', stage: 'space', music: 'title', sun: { d: [-0.8, -0.2, 0.5], color: [1, 0.94, 0.85], power: 2.6 },
+  id: 'arrivals.intro', stage: 'space', music: 'title', sun: { d: [-0.8, -0.2, 0.5], color: [1, 0.94, 0.85], power: 2.6 },
   shots: [
     // the moon, the planet, a very small ship
     { dur: 14, fov: 48, fadeIn: 3, exposure: 1.05, title: { t: 2, dur: 5, text: 'TOLLIVER', sub: 'Ice moon. Population: 63 hotel guests.' },
@@ -21,10 +21,10 @@ export const scenes: Scene[] = [{
       actors: [...OUTSIDE, { model: 'tern', way: fly([48, 30, 214], [2, 19, 62], 15) }], lamps: collarLamps,
       lines: [[4.5, 'arrivals.opening.1'], [7.5, 'arrivals.opening.2'], [10.5, 'arrivals.opening.3']], sounds: [[0, 'wind.space'], [2.5, 'pass.ship']] },
     // beside the ship, sun on the hull
-    { dur: 15, fov: 38, exposure: 1, cam: beside(A1, B1, 15, [-5.2, 0.9, -4.6], [-6.4, -0.3, 1.6], [0, 0.1, 0]),
+    { dur: 15, fov: 38, exposure: 1, steady: true, cam: beside(A1, B1, 15, [-5.2, 0.9, -4.6], [-6.4, -0.3, 1.6], [0, 0.1, 0]),
       actors: [...OUTSIDE, { model: 'tern', way: fly(A1, B1, 15) }], lines: [[0.6, 'arrivals.opening.4'], [5, 'arrivals.opening.5']].map((x) => x as [number, string]), sounds: [[0, 'hum.cockpit']] },
     // behind it, the planet ahead
-    { dur: 15, fov: 52, exposure: 1.05, cam: beside(A2, B2, 15, [3.4, 1.5, 7.4], [1.2, 0.7, 5.6], [-2.2, 1.0, -9]),
+    { dur: 15, fov: 52, exposure: 1.05, steady: true, cam: beside(A2, B2, 15, [3.4, 1.5, 7.4], [1.2, 0.7, 5.6], [-2.2, 1.0, -9]),
       actors: [...OUTSIDE, { model: 'tern', way: fly(A2, B2, 15) }], lamps: collarLamps, lines: [[0.5, 'arrivals.opening.6'], [5.6, 'arrivals.opening.7'], [7.6, 'arrivals.opening.8']], sounds: [[0, 'hum.cockpit']] },
     // over the shaft
     { dur: 10, fov: 50, exposure: 1.1, cam: [{ t: 0, p: [27, 15, -22], look: [2, 7, 40] }, { t: 10, p: [24, 19, -17], look: [0, 6, 6] }],
