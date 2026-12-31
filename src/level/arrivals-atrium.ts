@@ -7,6 +7,9 @@ export const portalsA: Record<number, { hw: number; hh: number; c: number }> = {
 const FLOOR_R = AR / Math.cos(Math.PI / 12) + 0.1;
 /** openings on the ground floor */
 const HW = 6, HH = 6.2;
+/** the wall with the open guest room on the balcony */
+export const ROOM = 2;
+export const GUEST = add(scale(dirOf((ROOM * Math.PI) / 6), AR), v3(0, BAL, 0));
 
 export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: number) => void) {
   const { b, rng } = r; b.zone = Z.atrium;
@@ -16,7 +19,7 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
     const { d, u } = side(k), o = scale(d, AR).addS(u, -AS / 2), P = portalsA[k], c = scale(d, AR), n = scale(d, -1);
     if (P) { b.wall(add(o, v3(0, Ay0, 0)), u, Y, AS, 19, { u: AS / 2, v: -3 - Ay0, ...P }, { mat: M.panel }); b.frame(add(c, v3(0, -3, 0)), n, P.hw, P.hh, P.c, 0.7, 0.5, M.brass); b.frame(add(c, v3(0, -3, 0)), n, P.hw + 0.7, P.hh + 0.7, P.c + 0.29, 0.55, 0.28, M.marbleB); }
     else r.arch(add(o, v3(0, Ay0, 0)), u, AS, 19, HW, HH, 0.9, M.panel);
-    b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 6, null, { mat: M.wallpaper }); b.wall(add(o, v3(0, 11, 0)), u, Y, AS, 7.2, null, { mat: M.panel });
+    if (k === ROOM) { b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 1, null, { mat: M.wallpaper }); r.arch(add(o, v3(0, BAL, 0)), u, AS, 5, 2.7, 4.3, 0.6, M.wallpaper); } else b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 6, null, { mat: M.wallpaper }); b.wall(add(o, v3(0, 11, 0)), u, Y, AS, 7.2, null, { mat: M.panel });
     r.at(add(c, v3(0, Ay0, 0)), n, () => {
       // base of the wall: marble, brass line. Left and right of the opening
       const e = AS / 2 - 1.05, i = P ? 0 : HW + 0.98, low = P ? -3 - P.hh - Ay0 - 0.8 : 9;
@@ -35,7 +38,7 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
     });
     // balcony: wainscot, light slots, ledge
     r.at(add(c, v3(0, BAL, 0)), n, () => {
-      const e = AS / 2 - 0.95; for (const [x0, x1] of [[-e, -4.8], [-3.2, 3.2], [4.8, e]]) r.dado(x0, x1, 1.05);
+      const e = AS / 2 - 0.95; for (const [x0, x1] of k === ROOM ? [[-e, -4.8], [4.8, e]] : [[-e, -4.8], [-3.2, 3.2], [4.8, e]]) r.dado(x0, x1, 1.05);
       b.box(v3(0, 4.95, 0.12), v3(e, 0.16, 0.14), M.brass, { faces: 'yYZ' }); b.box(v3(0, 4.6, 0.05), v3(e, 0.12, 0.07), M.marbleB, { faces: 'yYZ' });
       for (const x of [-4.4, 0, 4.4]) { b.box(v3(x, 8.4, 0.15), v3(0.9, 3.1, 0.16), M.brass, { faces: 'xXyYZ' }); r.strip(x, 8.4, 0.34, 0.45, 2.7); for (const y of [-1.8, -0.9, 0, 0.9, 1.8]) b.box(v3(x, 8.4 + y, 0.35), v3(0.5, 0.035, 0.03), M.brass, { faces: 'yYZ', collide: false, dens: 1.5 }); }
     });
@@ -66,7 +69,7 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
   for (let k = 0; k < 24; k++) {
     const d = dirOf(((k + 0.5) / 24) * TAU), t = cross(Y, d);
     if (k % 2) planterBox(add(scale(d, BI + 0.7), v3(0, 6.6, 0)), v3(2.9, 0.6, 0.55), Quat.look(d));
-    else r.at(add(scale(d, BI + 0.35), v3(0, 6.2, 0)), scale(d, -1), () => { for (let i = 0; i < 4; i++) r.put('rail', -2.3 + i * 1.53, 0, 0, 0, { fixed: true }); for (const s of [-1, 1]) r.put('newel', s * 3.2, 0, 0, 0, { fixed: true }); });
+    else r.at(add(scale(d, BI + 0.35), v3(0, 6.2, 0)), scale(d, -1), () => { r.put('rail3', 0, 0, 0, 0, { fixed: true, s: 1.25 }); for (const s of [-1, 1]) r.put('newel', s * 3.05, 0, 0, 0, { fixed: true, s: 1.2 }); });
     // downlights in the ceiling below the balcony
     b.push(add(scale(d, 28), v3(0, 4.96, 0)), Quat.basis(t, Y, cross(t, Y))); r.downlight(0, 0, 0, 1.2, 0.22); b.pop();
   }
@@ -95,7 +98,7 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) b.box(v3(s * (0.2 + i * 0.38), 1.45, 0.31), v3(0.13, 1.25, 0.02), i % 2 ? M.marbleT : WALNUT, { faces: 'xXyYZ', dens: 2, collide: false }); b.box(v3(0, 1.5, 0.33), v3(0.02, 1.5, 0.02), M.marbleB, { faces: 'xXZ', dens: 1, collide: false });
     b.sign(v3(0, 4.15, 0.2), pZ, 4.2, 0.46, SIGN.lift); r.put('clock', 0, 3.38, 0.25, 0, { fixed: true, s: 0.8 });
     r.put('ashtray', -1.6, 0, 0.75); r.put('postbox', 2.15, 0, 1.1, -0.5);
-    b.box(v3(0, -0.14, 6.1), v3(1.7, 0.14, 6.2), M.marbleB, { faces: 'xXyZz', top: M.tile }); for (const s of [-1, 1]) { b.box(v3(s * 1.7, -0.1, 6.1), v3(0.08, 0.2, 6.2), M.brass, { faces: 'xXyY' }); for (let i = 0; i < 6; i++) r.put('rail', s * 1.6, 0.05, 2.9 + i * 1.53, Math.PI / 2, { fixed: true }); }
+    b.box(v3(0, -0.14, 6.1), v3(1.7, 0.14, 6.2), M.marbleB, { faces: 'xXyZz', top: M.tile }); for (const s of [-1, 1]) { b.box(v3(s * 1.7, -0.1, 6.1), v3(0.08, 0.2, 6.2), M.brass, { faces: 'xXyY' }); for (let i = 0; i < 2; i++) r.put('rail3', s * 1.6, 0.05, 4.43 + i * 4.59, Math.PI / 2, { fixed: true }); }
     r.put('rug', 0, 0.01, 1.9, Math.PI / 2);
   });
 
@@ -137,7 +140,7 @@ function ground(r: Room) {
   /* 2: reception, wall behind the desk */
   room(2, () => {
     box(M.carpet, M.wallpaper, WALNUT); const z = -7; r.dado(-6.8, 6.8, 1.2, z);
-    for (const x of [-3.7, 0, 3.7]) r.put('rack', x, 1.55, z + 0.05, 0, { fixed: true }); for (const x of [-5.75, -1.85, 1.85, 5.75]) { b.box(v3(x, 3.1, z + 0.12), v3(0.09, 1.9, 0.12), M.brass, { faces: 'xXyYZ' }); }
+    for (const x of [-3.7, 3.7]) r.put('rack', x, 1.55, z + 0.05, 0, { fixed: true }); r.put('keyboard', 0, 2.75, z + 0.05, 0, { s: 1.35 }); for (const x of [-5.75, -1.85, 1.85, 5.75]) { b.box(v3(x, 3.1, z + 0.12), v3(0.09, 1.9, 0.12), M.brass, { faces: 'xXyYZ' }); }
     for (const [x, m] of [[-4.4, 'clock'], [-1.5, 'clock'], [1.5, 'clock'], [4.4, 'clock']] as const) r.put(m, x, 4.5, z + 0.05, 0, { fixed: true, s: 1.25 });
     for (const x of [-4, -2, 0, 2, 4]) r.put('counter', x, 0, -2.6); r.put('register', -3.9, 1.1, -2.7, Math.PI); r.put('typewriter', -2.4, 1.1, -2.7, Math.PI); r.loose('paper', -1.9, 1.1, -2.6); r.loose('paper', -1.4, 1.1, -2.8); r.put('phone', -0.6, 1.1, -2.7, Math.PI); r.put('phone', -0.2, 1.1, -2.7, Math.PI); r.put('banker', 0.5, 1.1, -2.7, Math.PI); r.loose('books', 1.2, 1.1, -2.7); r.loose('menu', 5.9, 0, -1.6, 0.3); r.put('banker', 3.6, 1.1, -2.7, Math.PI); r.loose('cup', 2.2, 1.1, -2.5); r.loose('paper', 2.7, 1.1, -2.7); r.put('orchid', 4.5, 1.1, -2.7);
     for (const s of [-1, 1]) { r.put('door', s * 6.75, 0, -4.8, -s * Math.PI / 2, { fixed: true }); r.put('urn', s * 6.2, 0, -1.5); r.put('fern', s * 6.2, 1.3, -1.5); r.loose('clubTeal', s * 5.7, 0, -3.4, -s * 0.9); }
@@ -148,7 +151,7 @@ function ground(r: Room) {
   room(4, () => {
     box(M.checker, M.plaster, WALNUT); const z = -7; r.dado(-6.8, 6.8, 1.1, z); for (const x of [-4.2, -2.2, -0.2, 1.8, 3.8]) r.put('counter', x, 0, -4.7);
     r.put('espresso', -3.6, 1.1, -4.8); r.put('register', 3.9, 1.1, -4.8, 0); r.put('cake', -1.9, 1.1, -4.75); r.put('cloche', -1.9, 1.24, -4.75); r.put('cake', -1.3, 1.1, -4.8); r.put('cake', -0.7, 1.1, -4.7); r.put('cloche', -0.7, 1.24, -4.7); r.along(['cup', 'cup', 'cup', 'cup', 'cup'], 0.3, 2.2, 1.1, -4.8, 0, 1); r.loose('menu', -5.2, 0, -1.1, 0.4);
-    for (const y of [1.7, 2.35, 3.0]) { r.shelves(0, z, 4.6, 0.32, [y]); r.along(Array.from({ length: 18 }, (_, i) => (y < 2 ? 'cup' : (['bottle2', 'cup', 'bottle4', 'coupe', 'bottle2', 'clay'] as const)[(i + Math.round(y * 3)) % 6])), -4.3, 4.3, y, z + 0.16, 0, 0.4); } r.put('clock', 0, 4.5, z + 0.05, 0, { fixed: true, s: 1.4 });
+    for (const y of [1.7, 2.35, 3.0]) { r.shelves(0, z, 4.6, 0.32, [y]); if (y < 2) r.along(['cups', 'cups', 'cups'], -3.2, 3.2, y, z + 0.16, 0, 0.2); else r.along(Array.from({ length: 16 }, (_, i) => ((['bottle2', 'cup', 'bottle4', 'coupe', 'bottle2', 'clay'] as const)[(i + Math.round(y * 3)) % 6])), -4.3, 4.3, y, z + 0.16, 0, 0.4); } r.put('clock', 0, 4.5, z + 0.05, 0, { fixed: true, s: 1.4 });
     for (const [x, zz] of [[-4.6, -1.8], [-1.6, -2.2], [1.5, -1.7], [4.6, -2.1]]) { r.put('table', x, 0, zz); const a = rng.range(0, 3); for (const q of [0, 2.1, 4.2]) r.loose('bistro', x + Math.sin(a + q) * 0.72, 0, zz + Math.cos(a + q) * 0.72, a + q + Math.PI); r.loose('cup', x + 0.12, 0.74, zz + 0.1); if (x > 0) r.loose('cup', x - 0.16, 0.74, zz - 0.1); else r.loose('flowers', x - 0.1, 0.74, zz - 0.1, 0, 1, { s: 0.5 }); }
     r.loose('paper', 1.65, 0.75, -1.55); for (const s of [-1, 1]) r.put('stool', s * 1.3, 0, -3.8); r.put('stool', 0, 0, -3.75); r.put('stool', 2.9, 0, -3.85); r.put('palm', -6, 0.6, -5.6); r.put('pot', -6, 0, -5.6); r.put('stereo', 5.4, 0.9, -6.3); r.put('cabinet', 5.9, 0, -6.2, -0.7);
   });
@@ -165,8 +168,8 @@ function ground(r: Room) {
 
   /* 7: reading room */
   room(7, () => {
-    box(M.carpet, WALNUT); const z = -7, sh = ['shelf', 'shelfB', 'shelfC']; for (let i = 0; i < 10; i++) r.put(sh[i % 3], -5.85 + i * 1.3, 0, z, 0); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) r.put(sh[(i + 1) % 3], s * 6.8, 0, -1.6 - i * 1.32, -s * Math.PI / 2);
-    b.box(v3(0, 2.72, z + 0.3), v3(6.6, 0.06, 0.34), M.brass); for (let i = 0; i < 9; i++) r.loose((['globe', 'vaseA', 'helmet', 'vaseC', 'books', 'ewer', 'vaseB', 'burner', 'vaseD'] as const)[i], -5.8 + i * 1.45, 2.78, z + 0.3, 0, 0.3, { s: i ? 1 : 0.7 });
+    box(M.carpet, WALNUT); const z = -7, sh = ['shelf', 'shelfB', 'shelfC']; for (let i = 0; i < 7; i++) r.put(sh[i % 3], -5.67 + i * 1.89, 0, z, 0, { s: 1.45 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) r.put(sh[(i + 1) % 3], s * 6.8, 0, -1.75 - i * 1.89, -s * Math.PI / 2, { s: 1.45 });
+    b.box(v3(0, 3.8, z + 0.35), v3(6.6, 0.06, 0.4), M.brass); for (let i = 0; i < 9; i++) r.loose((['globe', 'vaseA', 'helmet', 'vaseC', 'books', 'ewer', 'vaseB', 'burner', 'vaseD'] as const)[i], -5.8 + i * 1.45, 3.86, z + 0.35, 0, 0.3, { s: i ? 1.4 : 1 });
     r.put('rug', 0, 0, -3.3); for (const [x, zz, a, m] of [[-1.9, -2.9, 1.2, 'club'], [1.9, -3.0, -1.2, 'clubRed'], [-1.7, -4.6, 0.6, 'clubRed'], [1.7, -4.5, -0.6, 'club']] as const) r.loose(m, x, 0, zz, a); r.put('coffee', 0, 0, -3.5); r.loose('books', 0.25, 0.44, -3.4); r.loose('cup', -0.3, 0.44, -3.6); r.loose('ashtray', -2.9, 0, -3.6);
     for (const s of [-1, 1]) { r.put('torch', s * 3.1, 0, -5.2); r.put('side', s * 2.7, 0, -2.4); r.put('banker', s * 2.7, 0.57, -2.4); r.loose('books', s * 4.6, 0, -3.9); } r.put('globe', 4.6, 0, -2.2); r.loose('stereo', 2.75, 0.57, -2.2); r.loose('paper', -2.0, 0.42, -2.85);
   });
@@ -198,7 +201,7 @@ export function bar(r: Room) {
     // back of the bar: three lit steps with glasses in rows. Sixty-three are clean
     b.box(v3(0, 0.5, z + 0.45), v3(6.2, 0.5, 0.45), WALNUT, { faces: 'xXZ' }); b.box(v3(0, 1.03, z + 0.5), v3(6.3, 0.04, 0.52), M.marbleB); for (let j = 0; j < 3; j++) { const y = 1.45 + j * 0.62; b.box(v3(0, y, z + 0.32 - j * 0.03), v3(6, 0.04, 0.3), WALNUT); r.strip(0, y - 0.1, z + 0.06, 5.8, 0.045, M.amber); b.box(v3(0, y + 0.02, z + 0.63 - j * 0.03), v3(6, 0.05, 0.015), M.brass, { faces: 'yYZ', dens: 1 }); }
     for (const s of [-1, 1]) { b.box(v3(s * 6.25, 2.4, z + 0.35), v3(0.2, 2.4, 0.4), WALNUT, { faces: 'xXYZ' }); b.box(v3(s * 6.25, 2.4, z + 0.78), v3(0.07, 2.2, 0.03), M.brass, { faces: 'xXyYZ' }); } b.box(v3(0, 4.9, z + 0.4), v3(6.6, 0.22, 0.5), WALNUT); b.box(v3(0, 4.66, z + 0.6), v3(6.4, 0.03, 0.2), M.brass);
-    for (let i = 0; i < 63; i++) r.put('coupe', -5.6 + (i % 21) * 0.56, 1.49 + Math.floor(i / 21) * 0.62, z + 0.45 - Math.floor(i / 21) * 0.03, 0, { s: 1.5 });
+    for (let i = 0; i < 9; i++) r.put('coupes', -3.75 + (i % 3) * 3.75, 1.49 + Math.floor(i / 3) * 0.62, z + 0.45 - Math.floor(i / 3) * 0.03, 0, { s: 1.5 });
     const bo = ['bottle1', 'bottle3', 'bottle2', 'bottle1', 'bottle4', 'bottle3']; for (let i = 0; i < 26; i++) r.loose(bo[(i * 7 + (i >> 2)) % 6], -5.7 + i * 0.456, 3.33, z + 0.3, 0, 0.6, { s: 1.15 }); b.box(v3(0, 3.29, z + 0.23), v3(6, 0.04, 0.26), WALNUT); r.strip(0, 4.1, z + 0.03, 5.9, 0.5, M.amber);
     for (let i = 0; i < 5; i++) r.put('counter', -4 + i * 2, 0, z + 2.6); for (let i = 0; i < 6; i++) r.loose('stool', -4.6 + i * 1.8, 0, z + 3.65, 0, 1);
     // the one that has been used, a bottle, a book and the missing duck
@@ -216,12 +219,12 @@ function balcony(r: Room) {
     const { d } = side(k); r.at(add(scale(d, AR), v3(0, BAL, 0)), scale(d, -1), () => {
       for (const s of [-1, 1]) { r.put('door', s * 4, 0, 0, 0, { fixed: true, id: 'room' + (101 + no++) }); r.put('sconce', s * 4 - 1.15, 1.9, 0.03, 0, { fixed: true }); r.put('sconce', s * 4 + 1.15, 1.9, 0.03, 0, { fixed: true }); if (rng.next() < 0.45) r.loose(['paper', 'case3', 'case1', 'hatbox', 'umbrellas'][Math.floor(rng.next() * 5)], s * 4 + (rng.next() < 0.5 ? 1.25 : -1.25), 0, 0.5, 0, 1); }
       // between two doors, never the same twice in a row
-      const kind = k % 4; if (kind === 0) { r.put('sofaTeal', 0, 0, 0.75); r.put('side', -1.6, 0, 0.6); r.put('tablelamp', -1.6, 0.57, 0.6); r.put('ashtray', 1.6, 0, 0.6); r.put('poster1', 0, 2.6, 0.02, 0, { fixed: true }); }
+      const kind = k === ROOM ? -1 : k % 4; if (kind < 0) { for (const s of [-1, 1]) { r.put('urn', s * 5.6, 0, 0.7); r.put('broad', s * 5.6, 1.31, 0.7); } } else if (kind === 0) { r.put('sofaTeal', 0, 0, 0.75); r.put('side', -1.6, 0, 0.6); r.put('tablelamp', -1.6, 0.57, 0.6); r.put('ashtray', 1.6, 0, 0.6); r.put('poster1', 0, 2.6, 0.02, 0, { fixed: true }); }
       else if (kind === 1) { r.put('cabinet', 0, 0, 0.4); r.put('showcase', 0, 0, 0.4); r.loose('redcoral', -0.3, 0.72, 0.4); r.loose('ammonite', 0.35, 0.72, 0.4); r.loose('helmetshell', 0, 1.18, 0.4); r.loose('clam', 0, 1.65, 0.4, 0, 1, { s: 0.7 }); r.put('sidechair', 1.7, 0, 0.6); r.put('sidechair', -1.7, 0, 0.6); }
       else if (kind === 2) { r.put('longcase', 0, 0, 0.28); for (const s of [-1, 1]) { r.put('carved', s * 1.1, 0, 0.55); r.put('urn', s * 2.1, 0, 0.6); r.put(s < 0 ? 'fern' : 'broad', s * 2.1, 1.31, 0.6); } }
       else { r.put('wallshelf', 0, 1.25, 0.03, 0, { fixed: true }); r.put('vaseA', -0.6, 1.27, 0.15, 0, { s: 0.55 }); r.put('vaseD', 0.6, 1.27, 0.15, 0, { s: 0.55 }); r.put('phone', 0, 1.27, 0.15); r.put('poster3', 0, 2.9, 0.02, 0, { fixed: true, s: 0.8 }); r.put('armchair', -1.5, 0, 0.6, 0.3); r.put('armchair', 1.5, 0, 0.6, -0.3); }
       // toward the edge: palms, a trolley now and then
-      if (k % 2) { r.put('pot', 0, 0, 5.4); r.put('palm', 0, 0.6, 5.4); } else if (k % 3 === 0) { r.put('cart', 2.4, 0, 3.4, 0.7); r.put('case2', 2.3, 0.24, 3.4, 0.7); r.put('case1', 2.5, 0.89, 3.4, 0.9); }
+      if (k === ROOM) { r.put('cart', -2.9, 0, 1.6, 0.3); r.put('case3', -2.9, 0.24, 1.6, 0.3); r.put('hatbox', -2.75, 0.75, 1.6); } else if (k % 2) { r.put('pot', 0, 0, 5.4); r.put('palm', 0, 0.6, 5.4); } else if (k % 3 === 0) { r.put('cart', 2.4, 0, 3.4, 0.7); r.put('case2', 2.3, 0.24, 3.4, 0.7); r.put('case1', 2.5, 0.89, 3.4, 0.9); }
     });
   }
 }
@@ -252,4 +255,18 @@ function hall(r: Room) {
   for (let k = 0; k < 12; k++) spot(((k + 0.5) * Math.PI) / 6, 31.0, () => { r.put('urn', -1.75, 0, 0.2); r.put(k % 2 ? 'broad' : 'blade', -1.75, 1.31, 0.2); r.put('urn', 1.75, 0, 0.2); r.put(k % 2 ? 'blade' : 'broad', 1.75, 1.31, 0.2); r.put('bench', 0, 0, 0.9); if (k % 3 === 1) r.put('extinguisher', 1.1, 0, 0.5); });
   for (let k = 0; k < 12; k++) if (k % 3) spot((k * Math.PI) / 6, 28.2, () => { r.put('chandelier', 0, 19 - 0.02, 0, 0, { fixed: true, s: 0.8 }); });
   spot(180 * deg, 27, () => { for (let i = 0; i < 4; i++) r.put('rope', -3 + i * 1.45, 0, 0); r.put('menu', 3.8, 0, 0.4, -0.2); r.loose('case2', 2, 0, 1.2); });
+}
+
+/* ------------------------------------------------------------------ guest room, second floor: made up for the night, nobody ever slept here */
+export function guestRoom(r: Room) {
+  const { b } = r; b.zone = Z.atrium; r.at(GUEST, scale(dirOf((ROOM * Math.PI) / 6), -1), () => {
+    const W = 5.4, D = 8.6, T = 5.4, t = 0.5, z = -t - D; r.alcove({ hw: 2.7, H: 4.3, c: 0.6, t, W, D, T, floor: M.carpet, wall: M.wallpaper, back: WALNUT, ceil: M.panel, jamb: M.marbleB });
+    for (const s of [-1, 1]) { b.box(v3(s * 2.95, 2.2, 0.08), v3(0.24, 2.2, 0.1), M.brass, { faces: 'xXYZ' }); } b.box(v3(0, 4.5, 0.08), v3(3.2, 0.2, 0.1), M.brass, { faces: 'xXyYZ' });
+    for (const s of [-1, 1]) r.at(v3(s * W, 0, z / 2 - t / 2), v3(-s, 0, 0), () => { r.dado(-D / 2, D / 2, 1.05); b.box(v3(0, T - 0.35, 0.1), v3(D / 2, 0.14, 0.11), M.brass, { faces: 'yYZ' }); });
+    r.at(v3(0, 0, z), pZ, () => { b.box(v3(0, T - 0.35, 0.1), v3(W, 0.14, 0.11), M.brass, { faces: 'yYZ' }); for (const s of [-1, 1]) { b.box(v3(s * 3.9, 2.9, 0.06), v3(0.9, 1.6, 0.07), M.brass, { faces: 'xXyYZ' }); r.strip(s * 3.9, 2.9, 0.15, 0.14, 1.35, M.warm); } for (let i = -4; i <= 4; i++) b.box(v3(i * 0.55, 2.7, 0.05), v3(0.02, 2.1 - Math.abs(i) * 0.18, 0.04), M.brass, { faces: 'xXZ', dens: 1.5 }); });
+    r.downlight(0, T, -4.6, 1.5, 1.5); for (const s of [-1, 1]) r.downlight(s * 3.6, T, -2, 0.5, 0.3);
+    r.put('bed', 0, 0, z + 1.75, 0, { s: 1.3 }); r.put('rug', 0, 0.01, z + 4.6, 0, { s: 0.9 }); r.put('slippers', 1.75, 0.02, z + 2.7, 0.15, { s: 1.35 });
+    for (const s of [-1, 1]) { r.put('side', s * 1.95, 0, z + 0.55, 0, { s: 1.1 }); r.put('tablelamp', s * 1.95, 0.62, z + 0.55); } r.put('phone', -1.72, 0.62, z + 0.72, 0.3); r.put('coupe', 1.72, 0.62, z + 0.75);
+    r.put('cabinet', -W + 0.45, 0, -3.1, Math.PI / 2); r.put('hatstand', -W + 0.5, 0, -1.4); r.put('armchair', 3.9, 0, -5.9, -0.9); r.put('torch', 4.7, 0, -7.4); r.put('bench', 3.6, 0, -2.0, -Math.PI / 2); r.put('case2', 3.6, 0.52, -2.0, -Math.PI / 2, { s: 1 }); r.put('flowers', -4.2, 0.02, -5.3); r.put('helmet', -4.3, 0, -8.2, 0.7); r.put('poster3', -W + 0.02, 2.9, -5.6, Math.PI / 2, { fixed: true, s: 1.1 }); r.put('poster2', W - 0.02, 2.9, -3.7, -Math.PI / 2, { fixed: true, s: 1.1 });
+  });
 }

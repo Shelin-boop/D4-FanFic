@@ -15,6 +15,7 @@ import { Festive, hat } from './festive';
 import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
 import { Gfx } from './gfx';
+import { Debris } from './wreck';
 import { Kit, Part } from './kit';
 import { LevelView } from './level-view';
 import type { Library } from './surfaces';
@@ -28,7 +29,7 @@ export type Model = { part: Part; mesh: pc.Mesh }[];
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lit = '';
+  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
@@ -60,7 +61,7 @@ export class Actor {
   private neonC: [number, number, number] | null = null;
   private glows = 1; private tone: [number, number, number] | null = null;
   /** Factor on the color of its lamps. */
-  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lit) return; this.lit = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
+  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lampK) return; this.lampK = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
   /** Light that does not come from a room: objects of a sequence outside the level. */
   fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
@@ -72,7 +73,7 @@ export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
@@ -94,10 +95,10 @@ export class View {
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
     this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass };
-    this.furniture = new PropLibrary(dev); await this.furniture.load(half, (t) => step(t * 0.85, 'Carrying in the furniture'));
+    this.furniture = new PropLibrary(dev); await this.furniture.load(this.lib.half, (t) => step(t * 0.85, 'Carrying in the furniture'));
     await step(0.9, 'Loading ships and machines');
-    const M = this.models, put = (n: string, k: Kit) => { M[n] = k.meshes(dev); for (const m of M[n]) (m.mesh as any).incRefCount(); }; // shared by many objects: must survive when the last one of them is removed
-    buildShips(put); this.foe.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
+    const M = this.models, put = (n: string, k: Kit, dark?: number) => { M[n] = k.meshes(dev, dark); for (const m of M[n]) (m.mesh as any).incRefCount(); if (dark !== 0) this.wreck.cut(n, k, put); }; // shared by many objects: must survive when the last one of them is removed
+    buildShips(put); this.foe.build(put); this.wreck.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
     for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
@@ -138,7 +139,7 @@ export class View {
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }
   private things = new Map<Thing, Actor | PropItem>();
   private clear() {
-    this.foe.clear(); for (const a of this.items.values()) a.destroy(); this.items.clear(); for (const a of this.things.values()) a.destroy(); this.things.clear(); for (const a of this.keep) a.destroy(); this.keep.length = 0;
+    this.foe.clear(); this.wreck.clear(); for (const a of this.items.values()) a.destroy(); this.items.clear(); for (const a of this.things.values()) a.destroy(); this.things.clear(); for (const a of this.keep) a.destroy(); this.keep.length = 0;
     for (const a of [...this.doorA.flat(), ...this.obsA.flat(), ...this.mirA, ...this.statics, ...this.houndPool]) a.destroy(); this.doorA = []; this.obsA = []; this.mirA = []; this.statics = []; this.houndPool = [];
     this.fx.pts.length = 0; this.fx.decals.length = 0; this.fx.flashes.length = 0; this.tracers.length = 0; for (const l of [...this.lights, ...this.omni, ...this.search, ...this.lampPool, ...this.spotPool]) l.enabled = false;
   }
@@ -192,7 +193,7 @@ export class View {
         if (e.on === 'wall') { f.mark(e.p, e.n, e.kind === 'gauss' ? 0.55 : e.kind === 'hound' ? 1.7 : 0.3, c[0] / 5, c[1] / 5, c[2] / 5); if (e.kind !== 'thorn') f.smoke(e.p.clone().addS(e.n, 0.2), 1, 0.4 * big, 0.6, 0.2, 0.7); }
         if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
       }
-      case 'boom': f.boom(e.p, e.size, e.kind); if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
+      case 'boom': f.boom(e.p, e.size, e.kind); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
       case 'hurt': this.flashHurt = Math.min(1, this.flashHurt + e.dmg / 22 + 0.15); if (shake) this.shakeA = Math.min(1, this.shakeA + e.dmg * 0.02); break;
       case 'bump': f.sparks(e.p, e.n, 14, 12, 4, 2.4, 1); if (shake) this.shakeA = Math.min(0.7, this.shakeA + e.v * 0.008); break;
       case 'pickup': f.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.4, s1: 2.2, r: 0.6, g: 2, b: 1.7 }); break;
@@ -211,7 +212,7 @@ export class View {
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
   /** A sequence plays outside the level: only its own objects are in the picture. */
   setAway(on: boolean) { this.away = on; this.lv.day.away(on); const m = (this.g.app.scene as any).sky?.skyMesh?.meshInstance; if (m) m.visible = !on; }
-  private furnish(dt: number) { this.props.frame(dt, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
+  private furnish(dt: number, zone = this.w.zone) { this.props.frame(dt, zone, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
   private outsideFrame(dt: number) {
     const e = this.eye!; this.t += dt; this.camP.copy(e.p); this.camQ.copy(e.q); this.exp = e.exp ?? 1; this.g.app.scene.exposure = this.exp;
     this.g.rig.setPosition(e.p.x, e.p.y, e.p.z); this.g.rig.setRotation(e.q.x, e.q.y, e.q.z, e.q.w); this.g.cam.camera!.fov = e.fov; this.furnish(dt);
@@ -320,7 +321,7 @@ export class View {
 
     this.actors(dt, ahead); this.roomLamps(near);
     // quads
-    const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0;
+    const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
     if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
@@ -329,10 +330,10 @@ export class View {
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
-    this.furnish(dt);
+    this.furnish(dt, zone);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
     const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP, zone); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {

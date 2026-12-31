@@ -8,7 +8,7 @@ const rz = (a: number) => Quat.axis(0, 0, 1, a), ry = (a: number) => Quat.axis(0
 
 /** Bigger decoration that belongs to the walls: gets baked light. */
 export class Decor {
-  constructor(private b: LevelBuilder, private rng: Rng, private leaf: (p: V3, dir: V3, s: number) => void) {}
+  constructor(private b: LevelBuilder, private rng: Rng, private leaf: (p: V3, dir: V3, s: number, out?: V3) => void) {}
 
   /** Cloud of painted board on two wires, front to +z. top: height of the wires at x */
   cloud(c: V3, w: number, top: (x: number) => number, seed: number) {
@@ -63,7 +63,7 @@ export class Decor {
       cone: [[0.1, 0.8], [1.4, 0.95], [1.3, 1.3], [0.7, 3.2], [0.05, 5]], balls: [[0.1, 0.9], [0.95, 1.2], [1.35, 1.9], [0.95, 2.6], [0.25, 2.85], [0.2, 3.1], [0.7, 3.3], [0.95, 3.8], [0.7, 4.3], [0.05, 4.6]], drum: [[0.1, 0.8], [1.3, 0.85], [1.35, 1], [1.35, 2], [1.25, 2.1], [0.75, 2.12], [0.75, 3], [0.68, 3.1], [0.05, 3.3]],
     };
     b.push(c, undefined); b.lathe(v3(), [[0.1, 0], [0.95 * s, 0], [1.2 * s, 0.85 * s], [1.3 * s, 0.87 * s], [1.3 * s, 1.02 * s], [1.12 * s, 1.02 * s], [1.1 * s, 0.9 * s], [0.05, 0.92 * s]], 18, [CLAY, CLAY, CLAY, CLAY, CLAY, CLAY, SOIL], { dens: 2 }); const p = L[kind].map(([r, y]) => [r * s, y * s] as [number, number]); b.lathe(v3(), p, 18, HEDGE); b.pop();
-    for (let i = 0; i < 34 * s; i++) { const k = 1 + this.rng.int(p.length - 2), t = this.rng.next(), r = p[k][0] + (p[k + 1][0] - p[k][0]) * t, y = p[k][1] + (p[k + 1][1] - p[k][1]) * t, a = this.rng.range(0, TAU), d = v3(Math.sin(a), 0.3, Math.cos(a)).norm(); if (r > 0.3) this.leaf(add(c, v3(Math.sin(a) * r * 0.97, y, Math.cos(a) * r * 0.97)), add(d, scale(this.rng.dir(), 0.6)).norm(), 0.45 * s + 0.15); }
+    for (let i = 0; i < 34 * s; i++) { const k = 1 + this.rng.int(p.length - 2), t = this.rng.next(), r = p[k][0] + (p[k + 1][0] - p[k][0]) * t, y = p[k][1] + (p[k + 1][1] - p[k][1]) * t, a = this.rng.range(0, TAU), d = v3(Math.sin(a), 0.3, Math.cos(a)).norm(); if (r > 0.3) this.leaf(add(c, v3(Math.sin(a) * r * 0.97, y, Math.cos(a) * r * 0.97)), add(d, scale(this.rng.dir(), 0.6)).norm(), 0.45 * s + 0.15, d); }
   }
 
   /** Low clipped hedge along part of a circle. */
@@ -79,7 +79,7 @@ export class Decor {
     const N = 40, H = 14, p = (i: number, j: number) => { const a = (i / N) * TAU, b = -Math.PI / 2 + (j / H) * Math.PI, rib = 1 - 0.09 * Math.pow(Math.abs(Math.cos(a * 5)), 5) * 1.4, dent = 1 - 0.28 * Math.exp(-((Math.PI / 2 - Math.abs(b)) ** 2) * 6), r = Math.cos(b) * R * rib; return v3(c.x + Math.sin(a) * r, c.y + R * 0.72 + Math.sin(b) * R * 0.74 * dent, c.z + Math.cos(a) * r); };
     const nrm = (i: number, j: number) => { const u = sub(p(i + 0.2, j), p(i - 0.2, j)), v = sub(p(i, Math.min(H, j + 0.2)), p(i, Math.max(0, j - 0.2))); return cross(u, v).norm(); };
     for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const n: [V3, V3, V3, V3] = [nrm(i, Math.max(0.5, j)), nrm(i + 1, Math.max(0.5, j)), nrm(i + 1, Math.min(H - 0.5, j + 1)), nrm(i, Math.min(H - 0.5, j + 1))]; this.b.quad(p(i, Math.max(j, 0.05)), p(i + 1, Math.max(j, 0.05)), p(i + 1, Math.min(j + 1, H - 0.05)), p(i, Math.min(j + 1, H - 0.05)), { mat: PUMPKIN, n, dens: 2 }); }
-    const t = v3(c.x, c.y + R * 1.12, c.z); this.pipe([t, add(t, v3(0.1, R * 0.32, 0)), add(t, v3(0.5, R * 0.52, 0.1))], R * 0.09, LAWN); for (let i = 0; i < 26; i++) { const a = this.rng.range(0, TAU), d = v3(Math.sin(a), 0.25, Math.cos(a)); this.leaf(add(t, scale(d, this.rng.range(0.1, R * 0.35))), add(d, v3(0, this.rng.range(0, 0.5), 0)).norm(), this.rng.range(1, 1.9)); }
+    const t = v3(c.x, c.y + R * 1.12, c.z); this.pipe([t, add(t, v3(0.1, R * 0.32, 0)), add(t, v3(0.5, R * 0.52, 0.1))], R * 0.09, LAWN); for (let i = 0; i < 26; i++) { const a = this.rng.range(0, TAU), d = v3(Math.sin(a), 0.25, Math.cos(a)); this.leaf(add(t, scale(d, this.rng.range(0.1, R * 0.35))), add(d, v3(0, this.rng.range(0, 0.5), 0)).norm(), this.rng.range(1, 1.9), v3(0, 1, 0)); }
   }
 
   /** Shelf with three planted levels along z at a wall. dir: into the room. lamp: surface of the lamps under each level */

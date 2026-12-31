@@ -10,16 +10,17 @@ export function furniture(r: ReturnType<typeof rooms>): PropDef[] {
   const any = <T,>(a: readonly T[]) => a[rng.int(a.length)], R = (a: number, b: number) => rng.range(a, b);
   const HATS = ['hat1', 'hat2', 'hat3', 'hat4'], CASES = ['case1', 'case2', 'case3', 'case4'], GLASS = ['bottle1', 'bottle2', 'bottle3', 'bottle4'], VASE = ['vaseA', 'vaseB', 'vaseC', 'vaseD'];
 
+  const LEAF: O = { tint: [1.9, 2.1, 1.7] };
   /* ------------------------------------------------ the great hall */
   const piers = [-36, -24, -12, 0, 12, 24, 36], bays = [-42, -30, -18, -6, 6, 18, 30, 42];
   for (const s of [-1, 1]) {
     // tall palms along the pool, smaller green between them
-    for (const z of piers) { const x = s * 14.1; put('palm', x, 0, z, R(0, 6), R(2.0, 2.5)); put('fern', x + R(-0.5, 0.5), 0.02, z + 1.3, R(0, 6), 1.7); if (rng.next() < 0.7) put('broad', x + R(-0.5, 0.5), 0, z - 1.3, R(0, 6), 1.8); }
+    for (const z of piers) { const x = s * 14.1; put('pot', x, 0, z, 0, 1.9, { fixed: true }); put('palm', x, 1.1, z, R(0, 6), R(1.9, 2.3), LEAF); put('fern', x + R(-0.5, 0.5), 0.02, z + 1.5, R(0, 6), 1.7, LEAF); if (rng.next() < 0.7) put('broad', x + R(-0.5, 0.5), 0, z - 1.5, R(0, 6), 1.8, LEAF); }
     for (const z of bays) {
       const door = (s < 0 && z === -30) || (s > 0 && z === -18), well = (s > 0 && z === -6) || (s < 0 && z === -42);
       if (!door && !well) {
         // a long bench below the mosaic, with towels, cushions and what guests leave behind
-        for (const k of [-2.1, -0.7, 0.7, 2.1]) put('bench', s * 25.6, 0, z + k * 1.15, h, 1.75);
+        for (const k of [-2.1, -0.7, 0.7, 2.1]) put('bench', s * 25.6, 0, z + k * 1.15, h, 1.75, { fixed: true });
         put('cushion', s * 25.6, 0.9, z + R(-2, 2), s * h, 1.4); if (rng.next() < 0.6) put(any(HATS), s * 25.5, 0.9, z + R(-2.4, 2.4), R(0, 6), 1.2);
         put('urn', s * 25.4, 0, z + 5, 0, 1.5); put('urn', s * 25.4, 0, z - 5, 0, 1.5); put(any(['fern', 'broad', 'flowers']), s * 25.4, 1.98, z + 5, R(0, 6), 1.5); put(any(['fern', 'broad', 'flowers']), s * 25.4, 1.98, z - 5, R(0, 6), 1.5);
       }
@@ -30,7 +31,7 @@ export function furniture(r: ReturnType<typeof rooms>): PropDef[] {
       const open = (s < 0 && z === 30) || (s > 0 && (z === 6 || z === 42));
       if (!open) { put('topiary', s * 25.7, 10, z - 4.6, 0, 1.5); put('topiary', s * 25.7, 10, z + 4.6, 0, 1.5); put(any(VASE), s * 25.6, 10, z - 1.6, R(0, 6), 1.8); put(any(VASE), s * 25.6, 10, z + 1.6, R(0, 6), 1.8); put('sofa', s * 25.6, 10, z, s > 0 ? -h : h, 1.1); }
       if (rng.next() < 0.7) { put('bistro', s * 19.4, 10, z + 1, R(0, 6), 1.2); put('table', s * 19.4, 10, z, 0, 1.1); put('sidechair', s * 19.4, 10, z - 1.3, s > 0 ? 0 : pi, 1.1); put('cup', s * 19.3, 10.82, z + 0.1); put('cup', s * 19.5, 10.82, z - 0.15); }
-      for (const k of [-4, -1.4, 1.4, 4]) if (rng.next() < 0.8) put('ivy', s * 16.02, 11.02, z + k + R(-0.4, 0.4), -s * h, R(1.3, 1.9));
+      for (const k of [-4, -1.4, 1.4, 4]) if (rng.next() < 0.8) put('ivy', s * 16.02, 11.02, z + k + R(-0.4, 0.4), -s * h, R(1.3, 1.9), LEAF);
       put('sconce', s * 26.44, 6.2, z + 6.8, -s * h, 2.2); put('pendant', s * 22, 18.75, z + 6, 0, 1.6);
     }
     // swimming rings and balls for the children, in heaps

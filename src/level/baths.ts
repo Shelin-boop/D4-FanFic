@@ -22,8 +22,10 @@ function build(): LevelDef {
       { id: 'gate', name: 'Upper gate, Grand Bath', c: v3(0, 15, -61.4), q: new Quat(), hw: 4, hh: 4, mode: 'locked' },
     ],
     waters: [
-      { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, 25), h: v3(37, 12, 92) }, light: { zones: [1], color: [0.55, 1, 0.92], power: 1.1, size: 6, reach: 10, above: 0.55 } },
-      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 5, reach: 7, above: 0.7 } },
+      { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, 25), h: v3(37, 12, 92) }, light: { zones: [1], color: [0.55, 1, 0.92], power: 1.1, size: 6, reach: 10, above: 0.4 } },
+      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 5, reach: 7, above: 0.42 } },
+      // the sea behind the glass: only its light, nobody swims in it
+      { id: 'tank', y: 28, box: { c: v3(81, 0, -60), h: v3(0.01, 0.01, 0.01) }, light: { zones: [5], color: [0.4, 0.85, 1], power: 1.5, size: 7 } },
     ],
     currents: [{ path: 'slide', r: 6, speed: 24, zone: 7 }, { path: 'flow', r: 6, speed: 9, zone: 4 }],
     boosts: [0.05, 0.2, 0.34, 0.48, 0.62, 0.76].map((t) => { const a = P.slide.at(t * P.slide.len); return { c: a.p, d: a.t, r: 4 }; }),
@@ -86,6 +88,12 @@ function lamps(): LampDef[] {
   const L: LampDef[] = [];
   for (const s of [-1, 1]) for (const z of [-28, -16.8, -5.6, 5.6, 16.8, 28]) L.push({ id: `night-pool${s}${z}`, p: v3(s * 9.4, -2.2, z), color: [0.12, 0.8, 1], power: 30, range: 15, on: false });
   for (const s of [-1, 1]) for (const z of [-36, -12, 12, 36]) L.push({ id: `night-wall${s}${z}`, p: v3(s * 15.2, 8.2, z), color: [1, 0.5, 0.16], power: 16, range: 12, on: false });
+  // a shaft of daylight on the hot stone, embers around it
+  L.push({ id: 'dome', p: v3(-64, 25.5, -30), color: [0.85, 0.95, 1], power: 60, range: 24, spot: v3(0, -1, 0), angle: 17, beam: 0.8, cast: true });
+  for (const k of [1, 3, 5, 7]) { const a = (k * Math.PI) / 4; L.push({ id: 'ember' + k, p: v3(-64 + Math.sin(a) * 14.5, 6.6, -30 + Math.cos(a) * 14.5), color: [1, 0.42, 0.14], power: 9, range: 10 }); }
+  // light that falls into the sea from above, on both sides of the glass
+  for (const [i, [x, z]] of ([[62, -36], [80, -12], [98, -36]] as const).entries()) L.push({ id: 'sea' + i, p: v3(x, 27, z), color: [0.35, 0.85, 1], power: 90, range: 30, spot: v3(0.06, -1, i % 2 ? 0.05 : -0.05), angle: 16, beam: 0.7 });
+  L.push({ id: 'top', p: v3(130, 57, -20), color: [1, 0.72, 0.45], power: 26, range: 14 }, { id: 'lobby', p: v3(130, 13, -23), color: [1, 0.78, 0.55], power: 18, range: 13 });
   L.push({ id: 'night-gate', p: v3(0, 13, -55), color: [1, 0.55, 0.2], power: 40, range: 14, on: false });
   TUBES.forEach((t, i) => L.push({ id: 'tube' + i, p: v3(t.x, 3.5, t.z - 3), color: ([[1, 0.62, 0.15], [0.12, 0.85, 1], [1, 0.32, 0.22]] as const)[i] as any, power: 14, range: 11 }));
   return L;

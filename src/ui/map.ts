@@ -58,7 +58,7 @@ export class MapView {
   private zoom(k: number) { this.goal.dist = Math.min(420, Math.max(14, this.goal.dist * k)); }
   private pan(x: number, y: number) { const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), sp = Math.sin(this.pitch), cp = Math.cos(this.pitch), a = this.goal.at; this.goal.at = [a[0] + cy * x - sy * sp * y, a[1] + cp * y, a[2] - sy * x - cy * sp * y]; }
   /** Back to the ship, seen from behind and above. */
-  home() { const f = this.d.me.q, p = this.d.me.p, x = -2 * (f.x * f.z + f.w * f.y), z = -(1 - 2 * (f.x * f.x + f.y * f.y)); this.goal = { yaw: Math.atan2(-x, -z), pitch: 0.62, dist: 75, at: [p.x, p.y, p.z] }; }
+  home() { const f = this.d.me.q, p = this.d.me.p, x = -2 * (f.x * f.z + f.w * f.y), z = -(1 - 2 * (f.x * f.x + f.y * f.y)); this.goal = { yaw: Math.atan2(-x, -z), pitch: 0.72, dist: 115, at: [p.x, p.y, p.z] }; }
   turn(x: number, y: number, z: number) { this.goal.yaw -= x; this.goal.pitch = this.tilt(this.goal.pitch + y); if (z) this.zoom(Math.exp(-z * 1.6)); }
 
   private build() {
