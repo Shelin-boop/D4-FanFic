@@ -202,6 +202,8 @@ export function rooms() {
     b.box(v3(x, 1.5, z), v3(0.55, 1.5, 0.58), i % 2 ? M.teal : M.wood, { faces: 'xXzZY', dens: 2 }); b.box(v3(x - s * 0.57, 2.3, z), v3(0.03, 0.16, 0.2), gold, { collide: false }); b.box(v3(x - s * 0.58, 1.45, z + 0.4), v3(0.05, 0.2, 0.05), gold, { collide: false });
     if (rng.next() < 0.22) { b.push(v3(x - s * 0.55, 1.5, z - 0.56), Quat.axis(0, 1, 0, s * rng.range(0.7, 1.9))); b.box(v3(-s * 0.55, 0, 0), v3(0.55, 1.42, 0.04), M.teal, { dens: 2 }); b.pop(); }
   }
+  // light behind the edge of the lockers, up to the tiles
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = CZ0 + 5.25 + i * 10.5; b.box(v3(s * (CW - 0.3), 3.3, z), v3(0.3, 0.14, 5.25), gold, { faces: 'xXyY', dens: 1.6 }); panel(v3(s * (CW - 0.22), 3.47, z), v3(-s * 0.35, 0.94, 0).norm(), Z, 4.9, 0.12, M.warm); }
   for (const z of [70, 84]) { b.box(v3(0, 0.55, z), v3(0.7, 0.08, 4), M.wood, { dens: 2 }); for (const k of [-3, 0, 3]) b.box(v3(0, 0.24, z + k), v3(0.55, 0.24, 0.12), gold, { dens: 2 }); }
   tunnel(b, new Path([v3(0, 5, 116), v3(0, 5, CZ1)], nZ, nZ, 2), { ...low, floor: M.tile, low: M.brass, side: M.panel, high: M.panel, ceil: M.brass, strip: { mat: M.warm, every: 3, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.35, width: 0.5 } });
   b.poly(v3(0, 5, 116), nX, Y, oct(4, 4, 1.2), { mat: M.wood }); b.box(v3(0, 5, 115.7), v3(2.8, 3, 0.25), M.brass, { faces: 'xXyYz' });

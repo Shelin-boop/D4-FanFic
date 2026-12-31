@@ -71,14 +71,25 @@ export class OrchardScript extends ChapterScript {
   private slip(g: string) { if (!this.met.has(g) && this.w.alive(g) > 0) this.avoided(g); }
   private avoided(g: string) { this.once('past' + g, true, () => { this.w.campaign.facts['past.' + g] = 1; this.w.say('common.past'); }); }
 
-  hit(t: Thing, s: Shot) { if (!s.mine) return; if (t.model === 'plug') this.cut(t); else this.fruit?.shot(t, s.d); }
+  hit(t: Thing, s: Shot) { if (!s.mine) return; if (t.model === 'plug') this.cut(t); else if (t.model === 'valve') this.turn(t); else if (t.id === 'sun') this.sunset(); else this.fruit?.shot(t, s.d); }
   /** Hedges across the way burst when something touches them. */
   private cut(t: Thing) { if (!t.visible) return; t.visible = false; for (let i = 0; i < 5; i++) this.w.fx('shatter', t.p.clone().add(this.w.rng.dir().mul(3)), { size: 1.6 }); this.w.ev.push({ t: 'break', what: 'plant', p: t.p.clone(), size: 3 }); }
+
+  /** A valve turns two rounds, then the water in the room comes or stops. */
+  private turn(t: Thing) { const d = t.data as { t: number; on: boolean }; if (d.t < 1.6) return; d.t = 0; d.on = !d.on; this.w.use('valve', t.p); }
+  private valves(dt: number) {
+    const w = this.w; for (const t of w.things) if (t.model === 'valve') { const d = t.data as { t: number; on: boolean }; if (d.t > 1.6 && w.touching(t, 0.2) && w.player.v.len() > 3) this.turn(t); if (d.t > 1.6) continue; const was = d.t; d.t += dt; t.q.mul(Quat.axis(0, 0, 1, dt * 7.8 * (d.on ? 1 : -1))); if (was < 1.2 && d.t >= 1.2) { for (const e of w.emitters) if (e.id === t.id) e.on = d.on; if (t.id === 'valveB' && d.on) w.use('sprinkler', t.p); } }
+  }
+  /** Somebody shot the sun: evening for some seconds. */
+  private sunset() { if (this.sunT > 0) return; const w = this.w; this.sunT = 9; w.sunlight(0.04, 0.7); w.power(Z.terraces, 0.3, 1); w.use('switch', w.thing('sun').p); w.fx('sparks', w.thing('sun').p, { size: 2 }); this.once('sun', true, () => w.say('orchard.sun')); }
+  private sunT = 0;
 
   step(dt: number) {
     const w = this.w, p = w.player.p, L = w.level, R = L.rooms!;
     this.once('scene', !this.w.checkName, () => w.scene('orchard.intro'));
-    this.fights(); (this.fruit ??= new Fruit(w)).step(dt);
+    this.fights(); (this.fruit ??= new Fruit(w)).step(dt); this.valves(dt);
+    if (this.sunT > 0 && (this.sunT -= dt) <= 0) { w.sunlight(1, 2.5); w.power(Z.terraces, 1, 2.5); }
+    this.once('apple', this.fruit.picked > 2, () => w.say('orchard.apple'));
     for (const t of w.things) if (t.model === 'plug' && t.visible && w.touching(t, 0)) this.cut(t);
     { const g = w.thing('grille'); if (g.visible && (g.hp <= 0 || (w.touching(g, 0.3) && w.player.boosting))) { g.visible = false; g.solid = false; w.ev.push({ t: 'break', what: 'metal', p: g.p.clone(), size: 2 }); } }
     this.once('library', w.zone === Z.library && p.dist(R.library.c) < 9, () => w.say('orchard.library'));

@@ -1,5 +1,6 @@
 import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
+import type { Prop } from '../sim/props';
 import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
 import { CISTERN_WATER, HALL_WATER, TUBES, TUBE_GOAL, TUBE_START, TUBE_Y, VALVES, WELL_E, WELL_N, ZONE } from './baths-rooms';
@@ -28,7 +29,7 @@ export class BathsScript extends ChapterScript {
       case S.enter: return v3(0, 7, 36);
       case S.first: return foe('first') ?? R.steam.c;
       case S.steam: return w.zone === ZONE.vent ? v3(-113, 3, -2) : (foe('steam') ?? v3(-113, 3, -2));
-      case S.cistern: return this.solved ? v3(-18, 15, 24) : v3(-113, 3.5, -3);
+      case S.cistern: return !this.solved ? v3(-113, 3.5, -3) : w.zone === ZONE.overflow ? v3(-18, 15, 24) : v3(-112, 5, 41);
       case S.second: return foe('second') ?? (w.door('aquarium').want ? v3(80, 11, -26.5) : v3(18, 6, -18));
       case S.aquarium: return R.tower.c;
       case S.tower: return w.zone === ZONE.slide ? this.down() : this.did('go') && w.zone === ZONE.bath ? v3(4, 9, 22) : w.player.p.y < 51 ? v3(130, 53, -22) : v3(130, 54, -8);
@@ -113,19 +114,19 @@ export class BathsScript extends ChapterScript {
         w.goal('baths.goal.night'); this.bossT += dt; const b = this.boss;
         this.once('help', !!b && b.hp < b.max * 0.7, () => w.spawnGroup('night', true));
         if (b) { const s = b.spec as { floor?: number } | undefined; if (s) s.floor = hall.y + 2; }
-        if (b && b.hp <= 0) this.left(b);
+        if (this.bossT > 400 && b && b.hp > 0) b.hp = Math.min(b.hp, b.max * 0.56);
         break;
       }
       case S.gate:
         w.goal('baths.goal.out');
         this.once('water', this.stageT > 5, () => { hall.to = HALL_WATER[3]; hall.speed = 0.3; });
         this.once('fg', hall.y >= HALL_WATER[3] - 0.01, () => { this.open('gate'); this.ring(WELL_N); w.saveCheck('gate'); w.power(ZONE.bath, 0.45, 5); });
-        this.once('out', this.did('fg') && p.dist(v3(0, 15, -60)) < 13, () => w.say('baths.out'));
+        this.once('out', (this.did('fg') && p.dist(v3(0, 15, -60)) < 13) || z === ZONE.exit, () => w.say('baths.out'));
         if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish();
         break;
     }
     this.columns(dt); this.depth(dt); this.extras(dt);
-    if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) this.buoys(dt * 4); if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
+    if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
   }
 
   /** The lights go to night: only the lamps under water and on the gallery stay on. */
@@ -133,8 +134,9 @@ export class BathsScript extends ChapterScript {
     const w = this.w; w.power(ZONE.bath, 0.16, quick ? 0.1 : 4); w.sunlight(0, quick ? 0.1 : 4); for (const l of w.lamps) if (l.id.startsWith('night')) l.on = true;
     if (quick) return; this.to(S.night); w.say('baths.night'); w.use('lights-off', v3(0, 25, 0)); w.spawnGroup('manager', true); this.boss = w.enemies.find((e) => e.kind === 'manager') ?? null;
   }
-  /** The Night Manager has had enough and leaves through the upper gate. */
-  left(e: Enemy) { if (e.kind !== 'manager') return; this.once('gone', true, () => { this.w.say('baths.nightgone'); this.to(S.gate); }); }
+  /** The Night Manager has had enough. The upper gate lets it out and closes behind it. */
+  leaves(e: Enemy) { if (e.kind !== 'manager') return; const d = this.w.door('gate'); d.want = true; d.open = Math.max(d.open, 0.52); }
+  left(e: Enemy) { if (e.kind !== 'manager') return; this.once('gone', true, () => { this.w.door('gate').want = false; this.w.say('baths.nightgone'); this.to(S.gate); }); }
   killed(e: Enemy) { this.left(e); }
 
   /** A float pulls a door open. It counts for the door log like a door the player opens. */
@@ -210,6 +212,13 @@ export class BathsScript extends ChapterScript {
       const to = sub(t.p, pl.p), l = to.len(), m = r + w.flight.radius + 0.1; if (l < m && pl.alive) { to.mul(1 / (l || 1)); const k = Math.max(3, pl.v.dot(to)) * (d.float === 'ball' ? 1.35 : 0.8); if (v.dot(to) < k) v.addS(to, k - v.dot(to)); t.p.addS(to, m - l); d.turn = (d.turn ?? 0) + (this.rng.next() - 0.5) * 0.6; }
       if (d.float === 'ball') { t.q = Quat.axis(v.z / (v.len() || 1), 0, -v.x / (v.len() || 1), (Math.hypot(v.x, v.z) * dt) / r).mul(t.q).norm(); this.polo(t, v, y, dt); }
     }
+  }
+  private rafts: Prop[] | null = null; private raftT = 0;
+  /** Small wooden and plastic things on the floor of the hall start to swim when the water reaches them. */
+  private raft(dt: number) {
+    const w = this.w; if ((this.raftT -= dt) > 0) return; this.raftT = 0.15;
+    this.rafts ??= w.props.list.filter((p) => !p.fixed && p.mass < 60 && ['wood', 'plastic', 'leather'].includes(p.kind.what) && Math.abs(p.p.x) < 27 && Math.abs(p.p.z) < 48 && p.p.y > -1 && p.p.y < 6);
+    let n = 0; for (const p of this.rafts) if (!p.awake && !p.gone && n < 2 && w.depth(p.c) > 0.12) { w.props.wake(p); n++; }
   }
   /** Water polo: the ball between the posts counts, no matter who asks. */
   private polo(t: Thing, v: V3, y: number, dt: number) {

@@ -24,7 +24,7 @@ const HOT: C3 = [1, 0.13, 0.06];
 const BALL = (n: number) => Array.from({ length: n }, (_, i) => { const z = 1 - ((i + 0.5) / n) * 2, a = i * 2.39996, r = Math.sqrt(1 - z * z); return v3(r * Math.cos(a), z, r * Math.sin(a)); });
 const HEX = BALL(30), BLOBS = BALL(13);
 
-interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; waves: number; swing: number; kick: number }
+interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; waves: number; swing: number; kick: number; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number }
 
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
@@ -37,7 +37,7 @@ export class FoeView {
   clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
 
   private make(e: Enemy): Foe {
-    const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[worn ? 'manager-worn' : e.kind], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], waves: 0, swing: 0, kick: 0 };
+    const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[worn ? 'manager-worn' : e.kind], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], waves: 0, swing: 0, kick: 0, bow: 0, next: 0 };
     if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75);
     if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.kids.push(a.child(M.shears));
     if (e.kind === 'bellhop') for (const s of [-1, 1]) { const k = a.child(M.fan); k.place(v3(s * 0.62, -0.05, 0.05), new Quat()); f.kids.push(k); }
@@ -49,15 +49,17 @@ export class FoeView {
   /** Positions of all machines and their parts. */
   actors(dt: number, ahead: number) {
     const v = this.v, w = v.w, t = v.t; this.n++;
-    for (const [e, f] of this.foes) if (e.hp <= 0 || !w.enemies.includes(e)) this.drop(e, f);
+    for (const [e, f] of this.foes) if (e.hp <= 0 || !w.enemies.includes(e)) { if (e.hp <= 0 && !e.gone && e.p.dist(v.camP) < 90) this.apart(e, f); this.drop(e, f); }
     for (const e of w.enemies) {
       if (e.hp <= 0) continue; const f = this.foes.get(e) ?? this.make(e), ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v), L = LAMP[e.kind];
       f.kick *= Math.exp(-7 * dt); if (f.kick > 0.01) ep.addS(e.q.fwd(), -f.kick);
       const sway = e.kind === 'bellhop' ? 0.035 : e.kind === 'manager' ? 0.012 : 0.022, dizzy = e.blind > 0 ? Math.sin(t * 9 + e.phase) * 0.22 : 0;
-      f.a.place(ep, e.q.clone().mul(Quat.axis(0, 0, 1, clamp(-lv.x * sway, -0.6, 0.6) + dizzy)).mul(Quat.axis(1, 0, 0, clamp(lv.z * sway * 0.65, -0.35, 0.35))));
+      // a calm machine bows when a guest comes close
+      if (e.kind !== 'bellhop' && !e.hot && !w.stealth && t > f.next && f.bow <= 0) { const d = sub(w.player.p, e.p), l = d.len(); if (l < 17 && d.dot(e.q.fwd()) > l * 0.72) { f.bow = 1.5; f.next = t + 22; } } if (e.hot) f.bow = 0; f.bow = Math.max(0, f.bow - dt); const bow = f.bow > 0 ? Math.pow(Math.sin((f.bow / 1.5) * Math.PI), 0.7) * (e.kind === 'manager' ? 0.3 : 0.42) : 0;
+      f.a.place(ep, e.q.clone().mul(Quat.axis(0, 0, 1, clamp(-lv.x * sway, -0.6, 0.6) + dizzy)).mul(Quat.axis(1, 0, 0, clamp(lv.z * sway * 0.65, -0.35, 0.35) - bow)));
       f.a.light(ep, dt, [...f.cases, ...f.kids, ...f.keys]);
       // lamp: eases between white and red, blinks fast while an attack is coming, flickers when blinded
-      f.hot += ((e.hot ? 1 : 0) - f.hot) * damp(9, dt); const k = (e.warnT > 0 ? 1.15 + Math.sin(t * 40) * 0.55 : 1) * (e.blind > 0 ? 0.25 + 0.5 * Math.abs(Math.sin(t * 31 + e.phase)) : 1), h = f.hot; f.a.lamp([(L.calm[0] + (L.hot[0] - L.calm[0]) * h) * k, (L.calm[1] + (L.hot[1] - L.calm[1]) * h) * k, (L.calm[2] + (L.hot[2] - L.calm[2]) * h) * k]);
+      f.hot += ((e.hot ? 1 : 0) - f.hot) * damp(9, dt); const k = (e.warnT > 0 || w.squad.toss.loads(e) ? 1.15 + Math.sin(t * 40) * 0.55 : 1) * (e.blind > 0 ? 0.25 + 0.5 * Math.abs(Math.sin(t * 31 + e.phase)) : 1), h = f.hot; f.a.lamp([(L.calm[0] + (L.hot[0] - L.calm[0]) * h) * k, (L.calm[1] + (L.hot[1] - L.calm[1]) * h) * k, (L.calm[2] + (L.hot[2] - L.calm[2]) * h) * k]);
       e.cases.forEach((c, i) => { f.cases[i].show(c.hp > 0); if (c.hp > 0) { f.cases[i].place(c.box.c.clone().addS(e.v, ahead), c.box.q); f.cases[i].e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.35, c.box.h.z / 0.4); } });
       if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(t * (e.warnT > 0 ? 24 : e.hot ? 5 : 1.6))) * 0.35; f.kids.slice(0, 2).forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
       if (e.kind === 'bellhop') { const r = t * (26 + e.v.len()) + e.phase; f.kids.slice(0, 2).forEach((x, i) => x.place(v3((i ? 1 : -1) * 0.62, -0.05, 0.05), Quat.axis(0, 0, 1, (i ? -1 : 1) * 0.12).mul(Quat.axis(0, 1, 0, (i ? 1 : -1) * r)))); }
@@ -68,6 +70,16 @@ export class FoeView {
     for (this.used = i; i < this.keyPool.length; i++) this.keyPool[i].show(false);
   }
 
+  /** A beaten machine: everything it wore and carried flies through the room. */
+  private apart(e: Enemy, f: Foe) {
+    const W = this.v.wreck, R = this.v.rng, s = e.kind === 'head' ? 1.75 : 1, fly = (n: number) => e.v.clone().mul(0.6).addS(R.dir(), n).add(v3(0, n * 0.4, 0)), at = (x: number, y: number, z: number) => e.q.rot(v3(x, y, z)).add(e.p);
+    W.burst(e.kind === 'manager' && this.v.w.chapter.no >= 8 ? 'manager-worn' : e.kind, e.p, e.q, e.v, e.kind === 'bellhop' ? 5 : e.kind === 'manager' ? 9 : 7, s);
+    for (const c of e.cases) if (c.hp > 0) W.add('trunk', c.box.c, c.box.q, fly(4), 0.45, { spin: 4, s: c.box.h.x / 1.25 });
+    if (e.kind === 'gardener') for (const g of [-0.2, 0.2]) W.add('shears', at(g, -0.12, -1), e.q, fly(6), 0.08);
+    if (e.kind === 'bellhop') for (const g of [-0.62, 0.62]) W.add('fan', at(g, 0, 0), e.q, fly(8), 0.05, { spin: 16 });
+    if (e.kind === 'manager') { W.add('glove-l', at(-1.1, -0.2, -0.9), e.q, fly(5), 0.12, { drag: 1.2 }); W.add('glove-r', at(1.1, -0.2, -0.9), e.q, fly(5), 0.12, { drag: 1.2 }); for (let i = 0; i < f.keys.length; i++) W.add('key', at(Math.cos(i) * 1.5, -0.7, Math.sin(i) * 1.5), Quat.look(R.dir()), fly(9), 0.06, { spin: 14 }); }
+  }
+
   /** The white gloves of the Night Manager say what is coming, the keys circle around it. */
   private hands(e: Manager, f: Foe, ep: V3, dt: number) {
     const t = this.v.t, side = e.waves % 2 ? 1 : 0; if (e.waves !== f.waves) { if (e.waves < f.waves) f.swing = 1; f.waves = e.waves; } f.swing = Math.max(0, f.swing - dt * 4.5);
@@ -75,7 +87,7 @@ export class FoeView {
       const s = i ? 1 : -1, to = v3(s * 1.15, -0.25 + Math.sin(t * 1.7 + i * 2) * 0.07, -0.95), rot = [0, 0, 0];
       if (e.mode === 'leave') { if (i) { to.set(0.52, 2.25, -0.62); rot[0] = 0.5; rot[2] = 0.9; } }
       else if (e.move === 'keys') { to.set(s * 1.5, 0.75, 0.1); rot[0] = 0.9; if (e.warnT <= 0 && side !== i) { to.set(s * 0.8, 0.15, -1.75); rot[0] = -0.25; } }
-      else if (e.move === 'circle') { to.set(s * 1.35, 1.1, -0.75); rot[0] = 1.2; rot[2] = -s * 0.5; }
+      else if (e.move === 'room') { const a = t * 2.1 + i * Math.PI; to.set(s * 1.5 + Math.cos(a) * 0.25, 0.9 + Math.sin(a) * 0.45, -0.7); rot[0] = 1.3; rot[2] = -s * 0.7; } else if (e.move === 'circle') { to.set(s * 1.35, 1.1, -0.75); rot[0] = 1.2; rot[2] = -s * 0.5; }
       else if (e.move === 'dash' || e.dashing > 0) { to.set(s * 0.5, 0.35, -0.95); rot[2] = -s * 0.7; rot[1] = s * 0.6; }
       else if (e.move === 'dark') { if (i) { to.set(1.05, 1.75, -0.8); rot[0] = 1.4; } }
       f.hands[i].lerp(to, damp(e.move ? 11 : 6, dt)); f.kids[i].place(f.hands[i], Quat.axis(0, 1, 0, rot[1]).mul(Quat.axis(1, 0, 0, rot[0])).mul(Quat.axis(0, 0, 1, rot[2])));
@@ -105,11 +117,37 @@ export class FoeView {
       if (e.foam > 0) { const g = Math.min(1, e.foam * 1.5), l = clamp(f.a.sh[0] * 1.1, 0.12, 0.95), r = e.def.r; BLOBS.forEach((d, i) => b.sprite(FX.smoke, ep.clone().addS(e.q.rot(d), r * 0.8), r * (0.62 + (i % 3) * 0.12) * g, i, l, l, l * 0.98, 0.92)); if (emit && R.next() < 0.4) fx.add({ cell: FX.smoke, p: ep.clone().addS(R.dir(), r * 0.8), life: 1, s0: 0.22, s1: 0.1, r: l, g: l, b: l, a: 0.9, grav: 5 }); }
       if (e.blind > 0) for (let i = 0; i < 4; i++) { const a = t * 4.5 + i * 1.571, u = e.q.up(), x = e.q.right(), p = ep.clone().addS(u, e.def.r + 0.5).addS(x, Math.cos(a) * e.def.r * 0.7).addS(q, Math.sin(a) * e.def.r * 0.7); b.sprite(FX.flare, p, 0.36, a, 3.4, 2.7, 1.1); }
     }
+    this.loads(ahead, emit); this.pours(ahead, emit);
     for (const x of this.arcs) { x.t -= dt; const d = sub(x.b, x.a), l = d.len(), n = Math.max(3, Math.round(l / 1.6)); let p = x.a; for (let i = 1; i <= n; i++) { const z = x.a.clone().addS(d, i / n); if (i < n) z.addS(R.dir(), 0.55); b.streak(FX.beam, p, z, 0.2, 2.2, 4.4, 8); b.streak(FX.beam, p, z, 0.7, 0.3, 0.7, 1.6); p = z; } req.push({ p: x.a.clone().lerp(x.b, 0.5), r: 0.4, g: 0.7, b: 1, i: 14, range: 16 }); }
     this.arcs = this.arcs.filter((x) => x.t > 0);
     for (const m of this.marks) { m.t -= dt; const z = m.t / m.max; b.sprite(FX.ring, m.p, 1.2 + z * 2.6, 0, 1.3, 2, 4.4); b.sprite(FX.glow, m.p, 1.6, 0, 0.5, 0.8, 1.8); } this.marks = this.marks.filter((m) => m.t > 0);
     // pieces of a broken protection
     for (const s of this.shells) { s.t -= dt; const z = Math.max(0, s.t / 0.9), r = 2.5 + (1 - z) * 2.4; HEX.forEach((d, i) => { const p = s.p.clone().addS(d, r + (i % 4) * 0.3 * (1 - z)); b.sprite(FX.hex, p, 0.5 * z + 0.1, i + (1 - z) * 5, s.c[0] * z, s.c[1] * z, s.c[2] * z); }); } this.shells = this.shells.filter((s) => s.t > 0);
+  }
+
+  /** Calm Gardeners water the plants. */
+  private pours(ahead: number, emit: boolean) {
+    const v = this.v, R = v.rng; for (const [e, j] of v.w.squad.toss.water) {
+      if (!j.on || e.hp <= 0 || e.p.dist(v.camP) > 60) continue; const o = e.q.rot(v3(0, -0.3, -1.12)).add(e.p).addS(e.v, ahead), to = j.p.c.clone(); to.y += j.p.box.h.y * 0.6; const d = sub(to, o), T = Math.max(0.3, Math.hypot(d.x, d.z) / 6);
+      if (emit) for (let i = 0; i < 3; i++) v.fx.add({ cell: FX.dot, p: o.clone().addS(R.dir(), 0.1), v: v3(d.x / T, d.y / T + 4.9 * T, d.z / T).addS(R.dir(), 0.45), life: T, s0: 0.035, s1: 0.05, r: 0.5, g: 0.75, b: 0.95, a: 0.7, grav: 9.8, streak: 0.03 });
+      if (emit && R.next() < 0.3) v.fx.add({ cell: FX.smoke, p: to.clone().addS(R.dir(), 0.3), life: 0.5, s0: 0.1, s1: 0.4, r: 0.6, g: 0.7, b: 0.75, a: 0.18 });
+    }
+  }
+  /** Furniture in the hands of a machine: beams that get redder until it flies. */
+  private loads(ahead: number, emit: boolean) {
+    const v = this.v, w = v.w, b = v.batch, t = v.t, R = v.rng;
+    for (const l of w.squad.toss.list) {
+      const p = l.p.c.clone().addS(l.p.v, l.fly ? ahead : 0); if (p.dist(v.camP) > 110) continue; const s = l.size;
+      if (l.fly) { if (l.t > -1.2) { b.streak(FX.streak, p.clone().addS(l.p.v, -0.13), p, s * 0.5, 0.9, 0.35, 0.12); if (emit && R.next() < 0.5) v.fx.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), s * 0.5), life: 0.6, s0: 0.12, s1: 0.45, r: 0.45, g: 0.4, b: 0.34, a: 0.22 }); } continue; }
+      const e = l.e, ep = e.p.clone().addS(e.v, ahead), night = e.kind === 'manager', k = l.tidy ? 0 : clamp(1 - l.t / l.wait, 0, 1), late = l.t < 0.45 && !l.tidy ? 1 + Math.sin(t * 60) * 0.45 : 1, c: C3 = l.tidy ? [1.5, 1.4, 1.1] : night ? [0.7 + k * 3.4 * k, 1.1 - k * 0.6, 3 - k * 2.4] : [2.2 + k * 2, 1.35 - k * 1.05, 0.35 - k * 0.2], a = (0.35 + k * 0.65) * late, f = this.foes.get(e), z = e.kind === 'head' ? 1.75 : 1;
+      for (const g of [-1, 1]) {
+        const h = (night && f ? e.q.rot(f.hands[g > 0 ? 1 : 0]) : e.q.rot(v3(g * 0.72 * z, -0.22 * z, -1.15 * z))).add(ep), d = sub(p, h), side = cross(d, e.q.fwd()).norm(); let from = h;
+        for (let i = 1; i <= 5; i++) { const q = h.clone().addS(d, i / 5).addS(side, Math.sin((i / 5) * Math.PI) * (g * 0.35 + Math.sin(t * 13 + i * 2 + g) * 0.12)); b.streak(FX.beam, from, q, 0.07 + k * 0.05, c[0] * a, c[1] * a, c[2] * a); b.streak(FX.beam, from, q, 0.34, c[0] * a * 0.16, c[1] * a * 0.16, c[2] * a * 0.16); from = q; }
+        b.sprite(FX.flare, h, (0.5 + k * 0.4) * late, t * 3, c[0] * a, c[1] * a, c[2] * a);
+      }
+      b.sprite(FX.glow, p, s * 1.7, 0, c[0] * 0.22 * a, c[1] * 0.22 * a, c[2] * 0.22 * a); if (k > 0.6) b.sprite(FX.ring, p, s * (2.1 - k * 1.1), 0, c[0] * 0.28 * a, c[1] * 0.28 * a, c[2] * 0.28 * a);
+      if (l.slot === 0) v.req.push({ p, r: c[0] / 4, g: c[1] / 4, b: c[2] / 4, i: 3 + k * 5, range: 11 }); if (emit && R.next() < 0.4) v.fx.add({ cell: FX.dot, p: p.clone().addS(R.dir(), s), v: v3(0, 1.2, 0), life: 0.5, s0: 0.05, s1: 0.01, r: c[0], g: c[1], b: c[2] });
+    }
   }
 
   private bell(e: Bellhop, ep: V3, c: C3, emit: boolean) {
@@ -151,6 +189,8 @@ export class FoeView {
     const v = this.v, fx = v.fx, R = v.rng;
     switch (e.t) {
       case 'warn': if (e.kind === 'bellhop') { fx.add({ cell: FX.ring, p: e.p, life: 0.35, s0: 0.3, s1: 2.4, r: 3, g: 2, b: 0.5 }); fx.add({ cell: FX.ring, p: e.p, life: 0.55, s0: 0.2, s1: 3.6, r: 1.2, g: 0.8, b: 0.2 }); } if (e.to && e.time) this.marks.push({ p: e.to.clone(), t: e.time + 0.25, max: e.time + 0.25 }); return false;
+      case 'lift': fx.smoke(e.p, 5, e.size * 0.7, 1.6, 0.4, 1); return true;
+      case 'toss': fx.add({ cell: FX.ring, p: e.p, life: 0.28, s0: e.size * 0.6, s1: e.size * 2.6, r: 2.4, g: 0.9, b: 0.3 }); return true;
       case 'lockon': fx.flash(e.p, 1, 0.3, 0.12, 14, 16, 0.18); return true;
       case 'fire': if (e.kind === 'buoy') { for (const [m, f] of this.foes) if (m instanceof Lifeguard && m.p.dist(e.p) < 3) f.kick = 0.9; fx.flash(e.p, 1, 0.55, 0.25, 22, 20, 0.14); fx.add({ cell: FX.ring, p: e.p.clone().addS(e.d, 1.4), life: 0.25, s0: 0.3, s1: 1.8, r: 4, g: 1.8, b: 0.7 }); fx.smoke(e.p.clone().addS(e.d, 1.4), 5, 0.7, 2.4, 0.3, 0.9); return true; } if (e.kind === 'tip' || e.kind === 'key') { const c = IMPACT[e.kind]; fx.add({ cell: FX.flare, p: e.p, life: 0.08, s0: 0.8, s1: 0.4, r: c[0], g: c[1], b: c[2] }); return true; } return false;
       case 'duty': if (!e.on) fx.add({ cell: FX.ring, p: e.p, life: 0.6, s0: 0.5, s1: 2.6, r: 0.9, g: 0.9, b: 0.8 }); return true;

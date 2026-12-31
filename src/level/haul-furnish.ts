@@ -32,7 +32,7 @@ export function furnish(R: Rooms) {
     put('vending', 81.4, y, 107, 0); put('poster2', 85, y + 3.2, 106.12, 0, { fixed: true, s: 1.3 }); put('poster4', 88.4, y + 3.2, 106.12, 0, { fixed: true, s: 1.3 }); put('club', 78.6, y, 108.4, 0.3, { tint: [0.8, 0.75, 0.7] }); put('ashtray', 77.4, y, 108, 0); put('hatstand', 70, y, 107.4); put('umbrellas', 70.8, y, 107.2);
     for (const [x, z] of [[64, 107.2], [65.4, 107.2], [62.4, 107.4]] as const) put(pick('bottle1', 'bottle3', 'bottle4'), x, y + 4.4, z, rng.range(0, 6)); put('gramophone', 64.6, y + 4.4, 107.7, 0.2, { id: 'gram' }); put('beachball', 58, y + 2.8, 107.8); put('rack', 91.7, y + 1.4, 146 - 0.4 - 1.8 - 8, -H, { fixed: true }); put('fern', 90.5, y, 145); put('longcase', 54, y, 145.4, PI);
     for (const [i, x, z] of [[0, 67, 117], [1, 77, 117], [2, 67, 135], [3, 77, 135]] as const) lamp('shed' + i, v3(x, 3.3, z), WARM, 46, 24, { spot: v3(i % 2 ? 0.12 : -0.05, -1, z < 126 ? 0.18 : -0.18), angle: 34, beam: 0.55, cast: i === 0 || i === 3 } as Partial<LampDef>);
-    lamp('bench', v3(86.6, -10.4, 128), COOL, 12, 10); lamp('dock', v3(74, -16, 126), GOLD, 10, 9, { flicker: 0.25 });
+    lamp('bench', v3(85.8, -9.4, 128), COOL, 3.5, 10); lamp('dock', v3(74, -16, 126), GOLD, 10, 9, { flicker: 0.25 });
     emitters.push({ kind: 'dust', p: v3(72, -6, 126), rate: 1.4, size: 1.6 }, { kind: 'steam', p: v3(90.8, -16.5, 112), d: v3(-0.7, 0.7, 0), rate: 0.7 }, { kind: 'drip', p: v3(60, 7.6, 118) }, { kind: 'drip', p: v3(83, 7.6, 132) }, { kind: 'sparks', p: v3(88.4, -14, 129.5), d: v3(-0.5, 0.8, 0), rate: 0.35 });
     tags.push(v3(90.3, -16.4, 144.4), v3(53.6, -16.4, 117), v3(76, 6.1, 138.6));
   }
