@@ -1,6 +1,7 @@
 // Chapter 5, "The Baths": what stands, swims and waits in the rooms. The rooms themselves are in baths-rooms.ts.
 import { Quat, Rng, v3 } from '../core/math';
 import type { Chapter } from './chapter';
+import { furniture } from './baths-furniture';
 import type { EmitterDef, LampDef, LevelDef, PropDef, ThingDef } from './types';
 import { BathsScript } from './baths-script';
 import { CISTERN_WATER, HALL_WATER, SIGNS5, TUBES, TUBE_GOAL, TUBE_Y, VALVES, WELL_E, WELL_N, rooms } from './baths-rooms';
@@ -39,7 +40,7 @@ function build(): LevelDef {
       first: [{ kind: 'lifeguard', p: v3(0, 14, -42), guard: 'steam' }, { kind: 'porter', p: v3(-20, 4, -20), guard: 'steam' }, { kind: 'porter', p: v3(-14, 5, -34), guard: 'steam' }, { kind: 'gardener', p: v3(-22, 13.5, -30), guard: 'steam' }, { kind: 'gardener', p: v3(14, 8, -8) }],
       steam: [{ kind: 'gardener', p: v3(H.x, 9, H.z + 10) }, { kind: 'gardener', p: v3(H.x - 8, 12, H.z - 6) }, { kind: 'bellhop', p: v3(H.x - 4, 15, H.z + 2) }],
       second: [{ kind: 'lifeguard', p: v3(0, 14, -40), guard: 'aquarium' }, { kind: 'lifeguard', p: v3(12, 15, 38), guard: 'aquarium' }, { kind: 'porter', p: v3(20, 5, -28), guard: 'aquarium' }, { kind: 'bellhop', p: v3(8, 7, -10), guard: 'aquarium' }, { kind: 'bellhop', p: v3(14, 9, -24), guard: 'aquarium' }, { kind: 'porter', p: v3(6, 6, -26), guard: 'aquarium' }],
-      manager: [{ kind: 'manager', p: v3(0, 15, -56), leaves: 0.4, ...({ exit: v3(0, 15, -72) } as object) }],
+      manager: [{ kind: 'manager', p: v3(0, 15, -56), leaves: 0.55, exit: v3(0, 15, -72) }],
       night: [{ kind: 'bellhop', p: v3(-20, 14, -10) }, { kind: 'bellhop', p: v3(20, 14, 10) }],
     },
     rooms: { hall: { c: v3(0, 8, 0), r: 40 }, steam: { c: H.clone().add(v3(0, 6, 0)), r: 18 }, cistern: { c: v3(-118, 2, 8), r: 30 }, aquarium: { c: v3(80, 11, -26), r: 30 }, tower: { c: v3(TW.x, 12, TW.z), r: 12 }, quiet: { c: v3(48, 14, 6), r: 13 } },
@@ -98,6 +99,5 @@ function emitters(r: Rooms): EmitterDef[] {
   E.push({ kind: 'drip', p: v3(-98, 11, 55) }, { kind: 'steam', p: v3(-130, 7.5, -50), rate: 0.6, size: 1.6 }, { kind: 'leaves', p: v3(18, 18, 0), rate: 0.2 });
   return E;
 }
-function furniture(r: Rooms): PropDef[] { void r; return []; }
 
 export const chapter: Chapter = { id: 'baths', no: 5, title: 'The Baths', place: 'Spa level', build, script: (w) => new BathsScript(w) };
