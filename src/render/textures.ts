@@ -28,12 +28,30 @@ type Fn = (u: number, v: number, o: Px) => void;
 
 const P: Record<string, { n: number; bump: number; f: Fn }> = {
   water: { n: 512, bump: 5, f: (u, v, o) => { const n = fbm(u, v, 4, 4, 1) * 0.6 + Math.sin((u * 3 + v * 2) * Math.PI * 2 + fbm(u, v, 3, 3, 5) * 6) * 0.2 + 0.2; o.h = n; o.r = 0.12; o.g = 0.42; o.b = 0.46; o.gl = 0.97; o.m = 0; } },
+  // the surface of the moon: old snow with wind ripples, grains and a few glittering crystals
+  snow: { n: 1024, bump: 7, f: (u, v, o) => {
+    const w = fbm(u, v, 4, 3, 11), n = fbm(u, v, 24, 5, 12), a = noise(u * 9 + w * 2.2, v * 46 + w * 7, 1e6, 13), rip = sm(0.35, 0.85, a) * sm(0.35, 0.6, w), g = noise(u * 256, v * 256, 256, 14);
+    o.h = w * 1.3 + n * 0.55 + rip * 0.3 + g * 0.05; const k = 0.8 + (n - 0.5) * 0.5 + rip * 0.07; o.r = cl(k * 0.985); o.g = cl(k * 0.995); o.b = cl(k * 1.01); o.m = 0; o.gl = h2(Math.floor(u * 1024), Math.floor(v * 1024), 15) > 0.996 ? 0.85 : 0.22 + n * 0.2;
+  } },
+  // clear old ice with cracks and bubbles
+  ice: { n: 1024, bump: 5, f: (u, v, o) => {
+    const w = fbm(u, v, 3, 4, 21), r = (p: number, s: number) => 1 - Math.abs(2 * fbm(u + w * 0.05, v, p, 4, s) - 1), c1 = sm(0.955, 0.998, r(3, 22)), c2 = sm(0.95, 0.995, r(7, 26)) * 0.6, n = fbm(u, v, 14, 5, 30), b = sm(0.8, 0.88, noise(u * 70, v * 70, 70, 34)) * sm(0.5, 0.7, w);
+    o.h = w * 1.6 + n * 0.45 - c1 * 0.35 - c2 * 0.2; const k = 0.55 + w * 0.42 + (n - 0.5) * 0.3 + (c1 + c2) * 0.42 + b * 0.25; o.r = cl(k * 0.93); o.g = cl(k); o.b = cl(k * 1.04); o.m = 0; o.gl = cl(0.62 + (w - 0.5) * 0.5 - (c1 + c2) * 0.35 - b * 0.2);
+  } },
   hull: { n: 1024, bump: 4, f: (u, v, o) => {
     // light detail for machines and ships: panel lines and scratches, colour comes from the vertices
     const a = Math.min(line(u * 3), line(v * 3 + (Math.floor(u * 3) & 1) * 0.5)) / 3, c = Math.min(line(u * 11 + 0.3), line(v * 7)) / 9;
     const e = sm(0.0012, 0.005, a), e2 = h2(Math.floor(u * 3), Math.floor(v * 3), 2) > 0.6 ? sm(0.0008, 0.003, c) : 1, n = fbm(u, v, 9, 5, 6), s = sm(0.72, 0.8, noise(u * 20 + n * 3, v * 260, 260, 5));
     o.h = e * 0.5 + e2 * 0.25 - s * 0.03; const k = (0.9 + (n - 0.5) * 0.22) * (0.5 + 0.5 * e) * (0.8 + 0.2 * e2) + s * 0.06; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.85 + (n - 0.5) * 0.3 - s * 0.15;
   } },
+  // smooth paint: a little uneven, chipped here and there, dirt in broad patches
+  enamel: { n: 512, bump: 2.2, f: (u, v, o) => { const n = fbm(u, v, 5, 5, 11), c = sm(0.79, 0.82, noise(u * 34, v * 34, 34, 12) * 0.62 + fbm(u, v, 40, 2, 13) * 0.42), p = fbm(u, v, 64, 2, 14); o.h = p * 0.1 - c * 0.35; const k = 0.93 + (n - 0.5) * 0.24 - c * 0.42; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.94 + (n - 0.5) * 0.26 - c * 0.5; } },
+  // metal without panel lines: fine scratches in two directions, finger marks
+  steel: { n: 1024, bump: 1.6, f: (u, v, o) => { const n = fbm(u, v, 6, 5, 21), a = sm(0.74, 0.86, noise(u * 14 + n * 2, v * 320, 320, 22)), b = sm(0.8, 0.9, noise(u * 300, v * 10 + n * 2, 300, 23)), s = sm(0.52, 0.72, fbm(u, v, 13, 3, 24)); o.h = n * 0.12 - (a + b) * 0.1; const k = 0.9 + (n - 0.5) * 0.2 - s * 0.05 + (a + b) * 0.05; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.96 + (n - 0.5) * 0.22 - (a + b) * 0.2 - s * 0.2; } },
+  // felt and canvas: twill with loose fibers
+  felt: { n: 512, bump: 3.4, f: (u, v, o) => { const t = Math.abs(fract((u + v) * 56) - 0.5) * 2, w = Math.abs(fract((u - v) * 56 + (Math.floor((u + v) * 56) % 2) * 0.5) - 0.5) * 2, f = fbm(u, v, 48, 3, 31), n = fbm(u, v, 5, 4, 32); o.h = t * 0.3 + w * 0.16 + f * 0.5; const k = 0.72 + t * 0.16 + (f - 0.5) * 0.34 + (n - 0.5) * 0.24 + w * 0.06; o.r = o.g = o.b = cl(k); o.m = 1; o.gl = 0.24 + (f - 0.5) * 0.14; } },
+  // leather and wood: pores along the grain, worn edges
+  hide: { n: 512, bump: 4, f: (u, v, o) => { const n = fbm(u, v, 6, 5, 41), g = fbm(u * 0.999, v, 30, 3, 42), l = noise(u * 10 + n * 1.5, v * 110, 110, 43), c = sm(0.62, 0.78, noise(u * 6 + n * 2, v * 70, 70, 44)); o.h = g * 0.5 + l * 0.22 - c * 0.2; const k = 0.8 + (n - 0.5) * 0.4 + (l - 0.5) * 0.22 - c * 0.16; o.r = cl(k * 1.02); o.g = cl(k * 0.99); o.b = cl(k * 0.95); o.m = 1; o.gl = 0.55 + (n - 0.5) * 0.3 - (g - 0.5) * 0.3 - c * 0.15; } },
 };
 
 export interface TexSet { color: pc.Texture; normal: pc.Texture; orm: pc.Texture }
@@ -121,7 +139,8 @@ export function fxTexture(device: pc.GraphicsDevice) {
   cell(FX.flare, (x, y, r) => { const a = Math.pow(cl(1 - r), 3) + Math.exp(-Math.abs(y) * 60) * Math.pow(cl(1 - Math.abs(x)), 2) * 0.8 + Math.exp(-Math.abs(x) * 60) * Math.pow(cl(1 - Math.abs(y)), 2) * 0.5; return [a, a]; });
   cell(FX.fire0, fire(0)); cell(FX.fire1, fire(1)); cell(FX.fire2, fire(2)); cell(FX.fire3, fire(3));
   cell(FX.streak, (x, y) => { const a = Math.exp(-y * y * 30) * sm(-1, 0.6, x) * (1 - sm(0.85, 1, x)); return [a, a]; });
-  cell(FX.hex, (x, y, r, u, v) => { const q = Math.abs(fract(u * 7 + (Math.floor(v * 8) % 2) * 0.5) - 0.5), w = Math.abs(fract(v * 8) - 0.5), a = (sm(0.38, 0.5, Math.max(q, w)) * 0.8 + 0.2) * cl(1.05 - r * 1.05); void x; void y; return [a, a]; });
+  // one hexagonal tile: thin bright rim, faint pattern of smaller ones inside
+  cell(FX.hex, (x, y) => { const h = (a: number, b: number) => Math.max(Math.abs(a), Math.abs(a) * 0.5 + Math.abs(b) * 0.866), o = h(x, y) / 0.93, rim = sm(0.78, 0.9, o) * (1 - sm(0.94, 1, o)), k = 5, X = x * k, Y = (y * k) / 1.732; const A = [fract(X) - 0.5, (fract(Y) - 0.5) * 1.732], B = [fract(X + 0.5) - 0.5, (fract(Y + 0.5) - 0.5) * 1.732], c = Math.hypot(A[0], A[1]) < Math.hypot(B[0], B[1]) ? A : B, small = sm(0.4, 0.5, h(c[0], c[1])), a = o > 1 ? 0 : rim + 0.13 + small * 0.2 * sm(0.1, 0.9, o); return [cl(a), cl(a)]; });
   cell(FX.solid, (_x, y) => { const a = 1 - sm(0.62, 0.86, Math.abs(y)); return [a, a]; });
   cell(FX.dot, (_x, _y, r) => { const a = 1 - sm(0.55, 0.75, r); return [a, a]; });
   cell(FX.shard, (x, y) => { const a = Math.abs(x) * 1.2 + Math.abs(y) * 2.2 < 0.95 ? 1 : 0; return [a * (0.6 + 0.4 * (y > 0 ? 1 : 0)), a]; });
@@ -130,7 +149,7 @@ export function fxTexture(device: pc.GraphicsDevice) {
 }
 
 /** Sky seen through the glass roof: a pale giant planet, its rings and stars. Cube faces in +X -X +Y -Y +Z -Z order. */
-export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number], n = 512) {
+export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number], n = 512, haze = 1) {
   const faces: Uint8Array[] = [];
   const pd = norm3([-0.42, 0.78, -0.46]), pr = 0.5;
   const ux = norm3(cr3(pd, [0, 1, 0.2])), uy = cr3(ux, pd);
@@ -140,7 +159,7 @@ export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number]
       const a = ((x + 0.5) / n) * 2 - 1, e = ((y + 0.5) / n) * 2 - 1;
       const v = norm3([[1, -e, -a], [-1, -e, a], [a, 1, e], [a, -1, -e], [a, -e, 1], [-a, -e, -1]][f] as any);
       let r = 0.02, g = 0.035, b = 0.07;
-      const hz = Math.pow(cl(1 - Math.abs(v[1]) * 1.3), 3); r += hz * 0.2; g += hz * 0.32; b += hz * 0.42;
+      const hz = Math.pow(cl(1 - Math.abs(v[1]) * 1.3), 3) * haze; r += hz * 0.2; g += hz * 0.32; b += hz * 0.42;
       const sx = Math.floor((v[0] / (Math.abs(v[1]) + 1.2)) * 260), sy = Math.floor((v[2] / (Math.abs(v[1]) + 1.2)) * 260), st = h2(sx, sy, 3);
       if (st > 0.985) { const k = (st - 0.985) * 60; r += k * 0.8; g += k * 0.85; b += k; }
       const px = dot3(v, ux) / pr, py = dot3(v, uy) / pr, c = dot3(v, pd);

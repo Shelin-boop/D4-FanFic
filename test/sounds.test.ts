@@ -11,12 +11,12 @@ test('every folder names exactly the sounds that are in it', () => {
   for (const d of readdirSync('assets/sounds')) assert.deepEqual(list('assets/sounds', d).sort(), readdirSync('assets/sounds/' + d).filter((f) => f.endsWith('.ogg')).sort(), d);
 });
 test('every sound the game asks for is there', () => {
-  const src = readFileSync('src/audio/audio.ts', 'utf8') + readFileSync('src/main.ts', 'utf8'), asked = [...src.matchAll(/(?:\bv|play|at|loop)\('(\w+)'/g)].map((m) => m[1]);
-  assert.ok(asked.length > 25); for (const n of [...asked, 'cutter', 'gauss', 'hound', ...Object.keys(ENEMIES), ...Object.keys(SHOTS), 'loop_engine', 'loop_thrust', 'loop_rush', 'loop_jets']) assert.ok(names.has(n), n);
+  const src = readFileSync('src/audio/audio.ts', 'utf8') + readFileSync('src/main.ts', 'utf8'), asked = [...src.matchAll(/(?:\bv|play|at|loop|has)\('(\w+)'/g)].map((m) => m[1]).filter((n) => !n.endsWith('_'));
+  assert.ok(asked.length > 25); for (const n of [...asked, 'cutter', 'gauss', 'hound', ...Object.keys(ENEMIES), ...Object.keys(SHOTS).filter((k) => k !== 'spark'), ...Object.keys(ENEMIES).flatMap((k) => ['hum_' + k]), 'warn_bellhop', 'warn_lifeguard', 'warn_keys', 'warn_circle', 'warn_dash', 'warn_dark', 'hit_coin', 'hit_buoy', 'hit_key', 'hook_on', 'hook_off', 'duty_on', 'duty_off', 'lights_on', 'lights_off', 'ward', 'unward']) assert.ok(names.has(n), n);
 });
 test('every room has its noise and its echo', () => {
-  for (const [k, r] of Object.entries(AIR)) { for (const n of Object.keys(r.air)) assert.ok(names.has('air_' + n) || names.has('air_' + NEAREST[n]), `${k}: air_${n}`); assert.ok(existsSync('assets/sounds/music-' + r.mood), k); }
-  for (const e of Object.values(ECHO)) if (e.ir && e.ir !== 'ir_dome') assert.ok(names.has(e.ir), e.ir);
+  for (const [k, r] of Object.entries(AIR)) { for (const n of Object.keys(r.air)) assert.ok(names.has('air_' + n) || names.has('air_' + NEAREST[n]), `${k}: air_${n}`); assert.ok(r.mood === 'none' || existsSync('assets/sounds/music-' + r.mood), k); }
+  for (const e of Object.values(ECHO)) if (e.ir) assert.ok(names.has(e.ir), e.ir);
 });
 test('every spoken line has its recording', () => {
   if (!existsSync('assets/voice')) return;

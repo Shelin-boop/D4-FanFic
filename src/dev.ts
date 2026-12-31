@@ -47,5 +47,5 @@ const dim = (m: string) => { const { lo, hi } = sizeOf(m); return Math.hypot(hi[
   W.view = (x: number, y: number, z: number, tx: number, ty: number, tz: number, ex = 1, fov = 80) => {
     g.rig.setPosition(x, y, z); g.rig.lookAt(tx, ty, tz); g.app.scene.exposure = ex; g.cam.camera!.fov = fov;
   };
-  W.g = g; W.pc = pc; W.ready = true;
+  W.g = g; W.lv = lv; W.pc = pc; W.ready = true;
 })().catch((e) => { console.error('FAIL ' + (e.stack ?? e)); });

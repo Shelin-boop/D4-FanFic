@@ -1,30 +1,81 @@
 import { Quat, V3 } from '../core/math';
-import type { Speaker } from '../sim/events';
-import type { World } from '../sim/world';
-import type { Governor } from '../render/governor';
 import type { Dash } from '../render/dash';
+import type { Governor } from '../render/governor';
+import type { Ev } from '../sim/events';
+import type { World } from '../sim/world';
+import { voiceOf } from './chapters';
+import { $, h } from './el';
+import { drawFace } from './faces';
+import type { Tag } from './menus';
+import { guessMouth } from './mouth';
+import type { Settings } from './settings';
+import { SHAPE, css, type TintName } from './tints';
 
-const NAMES: Record<Speaker, string> = { biscuit: 'Biscuit', concierge: 'Concierge', juno: 'Juno', hollis: 'Hollis', night: 'Night Manager', fink: 'Mr. Fink', guest1: 'Guest', guest2: 'Guest', guest3: 'Guest', guest4: 'Guest', guest5: 'Guest', guest6: 'Guest', guest7: 'Guest', guest8: 'Guest' };
-export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+export { $ } from './el';
+/** A line that is being spoken right now. */
+export interface Spoken { id: string; who: string; text: string; place?: string; secs: number; /** shown instead of the speaker's name */ name?: string }
 
-/** Everything flat on top of the picture: goal, speech, key list, frame time. */
+/** Everything flat on top of the picture: goal, subtitles with portrait, key list, frame time. */
 export class Hud {
-  private now = 0; private dmg = { l: 0, r: 0, t: 0, b: 0 }; private goalT = 0; private bars: number[] = []; private g: CanvasRenderingContext2D; private noteT = 0; private fpsT = 0;
-  constructor(dash: Dash) { $('dash').append(dash.c); this.g = $<HTMLCanvasElement>('graph').getContext('2d')!; }
+  private dmg = { l: 0, r: 0, t: 0, b: 0 }; private goalT = 0; private bars: number[] = []; private g: CanvasRenderingContext2D; private noteT = 0; private fpsT = 0; private foundT = 0; private caps: { e: HTMLElement; t: number; text: string }[] = [];
+  private face = h('canvas', { width: 256, height: 256 }) as HTMLCanvasElement; private fg = this.face.getContext('2d')!; private now: Spoken | null = null; private t = 0; private clock = 0; private faceT = 0; private lastMouth = -1;
+  /** 0 to 1 from the voice data, null when there is none for this line */ mouth: (id: string, t: number) => number | null = () => null;
+  /** The computer lives somewhere else in the last chapter. */ coffee = false;
+  s: Settings | null = null;
+  constructor(private dash: Dash) {
+    $('dash').append(dash.c); this.g = $<HTMLCanvasElement>('graph').getContext('2d')!; $('say').replaceChildren(this.face, h('div', {}, h('b', { id: 'who' }), h('span', { id: 'line' }))); this.fg.scale(1.28, 1.28);
+  }
 
-  reset() { $('say').className = ''; this.now = 0; $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; }
-  goal(s: string) { $('goal').textContent = this.fill(s); $('goal').classList.add('new'); this.goalT = 3; }
-  note(s: string) { $('note').textContent = s; $('note').classList.add('on'); this.noteT = 2.2; }
-  /** Fills in key names: {lamp} becomes the key the player has chosen for the lamp. */
+  reset() { this.end(); $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; for (const c of this.caps) c.e.remove(); this.caps = []; $('found').className = ''; this.foundT = 0; $('note').classList.remove('on'); this.noteT = 0; }
+  /** Fills in key names: {lamp} becomes the key or button the player has chosen for the lamp. */
   keyName: (fn: string) => string = (fn) => fn;
   fill(line: string) { return line.replace(/\{(\w+)\}/g, (_, f) => this.keyName(f)); }
-  /** Subtitle of the line that is spoken right now. The speech queue calls this. */
-  line(who: Speaker, text: string) { $('who').textContent = NAMES[who]; $('line').textContent = text; $('say').className = 'on ' + who; }
-  hush() { $('say').className = ''; }
+  goal(s: string) { $('goal').textContent = this.fill(s); $('goalbox').hidden = !s; $('goal').classList.add('new'); this.goalT = 3; }
+  note(s: string, secs = 2.2) { if (!s) return; $('note').textContent = s; $('note').classList.add('on'); this.noteT = secs; }
+
+  /* ------------------------------------------------ subtitles */
+  line(l: Spoken) {
+    this.now = l; this.t = 0; this.lastMouth = -1; const v = voiceOf(l.who), e = $('say'), faces = this.s?.faces ?? true; if (this.dash && l.who === 'biscuit') this.dash.talk = l.secs;
+    if (this.s && !this.s.subs) { e.className = ''; return; } $('who').textContent = l.name ?? v.name; $('line').textContent = l.text; e.style.setProperty('--who', v.color); e.className = 'on' + (faces ? '' : ' plain'); this.face.hidden = !faces; if (faces) this.paint(0);
+  }
+  end() { this.now = null; $('say').className = this.face.hidden ? 'plain' : ''; }
+  private paint(m: number) { drawFace(this.fg, this.now!.who === 'biscuit' && this.coffee ? 'coffee' : this.now!.who, { mouth: m, t: this.clock }); }
+  /** Call once per frame, also during sequences and on the bill. */
+  speak(dt: number) {
+    this.clock += dt; const l = this.now; if (!l) return; this.t += dt; const m = this.mouth(l.id, this.t) ?? guessMouth(l.text, this.t, l.secs); if (l.who === 'biscuit' && this.dash) (this.dash as any).mouth = m;
+    this.faceT -= dt; if (this.face.hidden || this.faceT > 0) return; this.faceT = 1 / 30; this.lastMouth = this.lastMouth < 0 ? m : this.lastMouth + (m - this.lastMouth) * 0.6; this.paint(this.lastMouth);
+  }
+
+  /* ------------------------------------------------ hits, sounds, finds */
   hurt(d: V3, q: Quat, dmg: number) { const l = q.unrot(d), k = Math.min(1, 0.3 + dmg / 25); if (l.x < -0.3) this.dmg.l = Math.max(this.dmg.l, k); if (l.x > 0.3) this.dmg.r = Math.max(this.dmg.r, k); if (l.y > 0.4 || Math.abs(l.x) < 0.3) this.dmg.t = Math.max(this.dmg.t, k); if (l.y < -0.4 || l.z > 0.6) this.dmg.b = Math.max(this.dmg.b, k); }
+  tag(t: Tag, n: number) { const e = $('found'); e.replaceChildren(h('div.slip', {}, h('p.no', {}, `Luggage tag, ${n} of 63`), h('h3', {}, t.name), h('p', {}, `Room ${t.room}`), h('p', {}, t.line))); e.className = 'on'; this.foundT = 6.5; }
+  /** Written sounds for people who can't hear them, with the direction seen from the ship. */
+  hear(e: Ev, w: World) {
+    if (!this.s?.captions) return; const at = (e as any).p as V3 | undefined, me = w.player, far = at ? at.dist(me.p) : 0; let text = '';
+    if (e.t === 'warn') text = ({ head: 'Loud charging', lifeguard: 'Whistle', bellhop: 'Bell', manager: 'Low hum' } as Record<string, string>)[e.kind] ?? 'Charging'; else if (e.t === 'door' && e.open && far < 45) text = 'Door opens'; else if (e.t === 'spawn' && far < 90) text = 'Machine starts up'; else if (e.t === 'boom' && e.kind === 'machine') text = 'Machine explodes'; else if (e.t === 'solved') text = 'Chime'; else if (e.t === 'bell') text = 'Reception bell'; else if (e.t === 'break' && far < 40 && e.size > 0.6) text = 'Something breaks'; else if (e.t === 'dead') text = 'Your ship explodes';
+    if (!text) return; if (at && far > 3) { const l = me.q.unrot(at.clone().sub(me.p)).mul(1 / far); text += Math.abs(l.y) > 0.75 ? (l.y > 0 ? ', above' : ', below') : l.z > 0.55 ? ', behind you' : l.x < -0.45 ? ', left' : l.x > 0.45 ? ', right' : ', ahead'; }
+    const old = this.caps.find((c) => c.text === text); if (old) { old.t = 1.8; return; } if (this.caps.length > 3) this.caps.shift()!.e.remove(); const el = h('span', {}, text); $('caps').append(el); this.caps.push({ e: el, t: 1.8, text });
+  }
+
+  /** Shapes on things that are told apart by color. `see` turns a place into picture coordinates, null when it is behind the camera. */
+  signs(w: World, see: (p: V3) => { x: number; y: number } | null) {
+    const box = $('signs'), list: { p: V3; tint: TintName }[] = []; if (this.s?.shapes) { for (const m of w.mirrors) list.push({ p: m.c, tint: m.tint }); for (const t of w.things) if (t.visible !== false && t.data?.tint in SHAPE) list.push({ p: t.p, tint: t.data.tint }); }
+    const near = list.filter((x) => x.p.dist(w.player.p) < 70 && w.bvh.clear(w.player.p, x.p)); while (box.children.length > near.length) box.lastElementChild!.remove(); while (box.children.length < near.length) box.append(h('i'));
+    near.forEach((x, i) => { const e = box.children[i] as HTMLElement, at = see(x.p); e.hidden = !at; if (at) { e.className = SHAPE[x.tint]; e.style.setProperty('--c', css(x.tint)); e.style.transform = `translate(${at.x}px,${at.y}px)`; } });
+  }
+
+  private told = ''; private pull: HTMLElement | null = null;
+  /** What one key does right now: tow line in reach, tow line under load, or whatever the player steers instead of the ship. */
+  private prompt(w: World) {
+    const t = (w as any).tow as { near?: unknown; hooked?: boolean; lock?: boolean; strain?: number } | null | undefined, label = w.drone?.label, on = w.player.alive, key = !on ? '' : label ? 'drone:' + label : t?.hooked ? (t.lock ? 'tow' : 'tow:go') : t?.near ? 'tow:hook' : '', now = key && key + this.keyName('tow');
+    if (now !== this.told) { this.told = now; const e = $('prompt'); e.className = now ? 'on' : ''; if (now) { const line = key === 'tow:hook' ? 'Tow line' : key === 'tow:go' ? 'Let go' : ''; this.pull = key.startsWith('tow') && t?.hooked ? h('i') : null; e.replaceChildren(...[this.pull, line ? h('span', {}, h('kbd', {}, this.keyName('tow')), line) : label ? h('span', {}, this.fill(label)) : null].filter((x): x is HTMLElement => !!x)); } }
+    if (this.pull && t?.hooked) { const v = Math.min(1, t.strain ?? 0); this.pull.style.setProperty('--v', v.toFixed(2)); this.pull.className = v > 0.85 ? 'hot' : v > 0.6 ? 'mid' : ''; }
+  }
 
   frame(dt: number, w: World, third: boolean, help: boolean) {
-    this.now += dt; if (this.goalT > 0 && (this.goalT -= dt) <= 0) $('goal').classList.remove('new'); if (this.noteT > 0 && (this.noteT -= dt) <= 0) $('note').classList.remove('on');
+    this.prompt(w);
+    if (this.goalT > 0 && (this.goalT -= dt) <= 0) $('goal').classList.remove('new'); if (this.noteT > 0 && (this.noteT -= dt) <= 0) $('note').classList.remove('on'); if (this.foundT > 0 && (this.foundT -= dt) <= 0) $('found').className = '';
+    this.speak(dt); for (const c of this.caps) c.t -= dt; while (this.caps.length && this.caps[0].t <= 0) this.caps.shift()!.e.remove();
     for (const k of ['l', 'r', 't', 'b'] as const) { this.dmg[k] = Math.max(0, this.dmg[k] - dt * 1.7); const e = $('d' + k), v = this.dmg[k].toFixed(2); if (e.style.opacity !== v) e.style.opacity = v; }
     $('dash').hidden = !third || !w.player.alive; $('help').hidden = !help; $('dead').hidden = w.player.alive;
   }

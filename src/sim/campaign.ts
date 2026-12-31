@@ -12,7 +12,7 @@ export class Campaign {
   /** seconds of play in all finished chapters */ time = 0;
   /** machines and shots per weapon, for the Night Manager */ used: Record<string, number> = {};
   /** facts scripts want to remember in later chapters */ facts: Record<string, number> = {};
-  /** ammunition and shield carried over */ carry: { ammo: number; hounds: number; shield: number } | null = null;
+  /** ammunition and shield carried over */ carry: { ammo: number; hounds: number; kites?: number; shield: number } | null = null;
 
   /** ship at the last named checkpoint */ at: { p: [number, number, number]; q: [number, number, number, number] } | null = null;
 

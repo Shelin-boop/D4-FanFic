@@ -1,10 +1,12 @@
 import { DIFFS } from '../sim/config';
+import type { DoorRecord } from '../sim/campaign';
 import type { World } from '../sim/world';
 import type { BenchResult } from '../bench';
 import { fob, icon, rule, star } from './art';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn } from './binds';
 import { ABOUT, voiceOf } from './chapters';
+import { printout } from './doorlog';
 import { $, h } from './el';
 import type { Device, Kind, MenuKey } from './input';
 import { MapView, type MapData } from './map';
@@ -12,6 +14,7 @@ import { Nav } from './nav';
 import { Form, TABS, optionRows, type Tab } from './options';
 import { CHAPTERS, clock, type Chapter, type Store } from './save';
 import { DEFAULTS, saveSettings, type Settings } from './settings';
+import { setTints } from './tints';
 
 export { h } from './el';
 type El = HTMLElement;
@@ -24,6 +27,7 @@ export interface MenuActions {
   changed(k: keyof Settings): void; click(): void; tick(): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
   /** speaks a line of the log again, false when it has no recording */
   replay(id: string): boolean; map(): MapData | null; goal(): string;
+  /** the door log, once the player has seen it in chapter 6 */ doors(): DoorRecord[] | null;
 }
 const SENS: (keyof Settings)[] = ['sens', 'sensY', 'invert', 'invertX', 'mouseRoll', 'padSens', 'dead', 'invertPad', 'rumble'];
 
@@ -34,13 +38,13 @@ export class Menus {
     this.help(); this.look(); this.nav.onMove = () => a.tick(); document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach((b) => { b.textContent = this.fullText(); }));
     addEventListener('keydown', (e) => {
       if (!this.open || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return; const k = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'prev', PageDown: 'next' } as Record<string, MenuKey>)[e.code];
-      if (k) { e.preventDefault(); this.key(k); } else if ((e.code === 'Enter' || e.code === 'Space') && this.nav.at) { e.preventDefault(); if (!e.repeat) this.nav.at.click(); } else if (e.code === 'Backspace') this.escape();
+      if (k) { e.preventDefault(); this.key(k); } else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!this.nav.at) this.focusFirst(); else if (!e.repeat) this.nav.at.click(); } else if (e.code === 'Backspace') this.escape();
     });
   }
 
   /* ------------------------------------------------ frame around all pages */
   /** Text size, colors and other things the style sheet decides. */
-  look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); }
+  look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); setTints(s.colors); }
   /** The list beside the picture shows the keys as they are set now. */
   help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
   use(d: Device) { this.device = d; document.body.dataset.in = d; this.help(); document.querySelectorAll('.hints').forEach((e) => this.hints(e as El)); if (d === 'pad' && this.open && !this.nav.at) this.focusFirst(); }
@@ -63,26 +67,29 @@ export class Menus {
   private full() { const b = this.item('', () => this.a.fullscreen(!document.fullscreenElement)); b.firstElementChild!.className = 'full'; b.firstElementChild!.textContent = this.fullText(); return b; }
   /** What the buttons do, with the names of the device in use. */
   private hints(e: El) {
-    const pad = this.device === 'pad', g = (k: string) => h('kbd', { 'data-k': k }, k), t = e.dataset.tabs, parts: (El | string)[] = pad ? [g(label('P:B0')), 'Select', g(label('P:B1')), 'Back'] : [g('Enter'), 'Select', g('Esc'), 'Back'];
+    const pad = this.device === 'pad', g = (k: string) => h('kbd', { 'data-k': k }, k), t = e.dataset.tabs, one = !!e.dataset.only, parts: (El | string)[] = pad ? [g(label('P:B0')), 'Select', ...(one ? [] : [g(label('P:B1')), 'Back'])] : [g('Enter'), 'Select', ...(one ? [] : [g('Esc'), 'Back'])];
     if (t) parts.push(...(pad ? [g(label('P:B4')), g(label('P:B5')), t] : [g('Page up'), g('Page down'), t])); const x = pad ? e.dataset.pad : e.dataset.keys; if (x) for (const p of x.split('|')) { const [k, w] = p.split('='); parts.push(g(k), w); }
     e.replaceChildren(...parts);
   }
   /** Title, scrolling middle part and a footer that always stays visible. */
-  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number } = {}) {
-    const hints = h('div.hints'); if (o.tabs) hints.dataset.tabs = o.tabs; if (o.keys) hints.dataset.keys = o.keys; if (o.pad) hints.dataset.pad = o.pad;
+  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number; only?: boolean } = {}) {
+    const hints = h('div.hints'); if (o.tabs) hints.dataset.tabs = o.tabs; if (o.keys) hints.dataset.keys = o.keys; if (o.pad) hints.dataset.pad = o.pad; if (o.only) hints.dataset.only = '1';
     const foot = h('footer', {}, h('div.row', {}, ...(o.foot ?? []), o.back ? this.btn('Back', o.back) : null), hints), e = h('div.page' + (o.cls ?? ''), {}, h('header', {}, h('h2', {}, title), rule(), o.head ?? null), h('div.scroll', {}, ...body), foot);
     this.show(h('div.veil', {}, e), o.back ?? null, o.focus ?? true); return e;
   }
 
-  loading() { const bar = h('i'), txt = h('div', {}, 'Loading'); this.show(h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; }; }
+  /** With a chapter: its key, its name and where it is. */
+  loading(c?: Chapter) {
+    const bar = h('i'), txt = h('div.step', {}, 'Loading'), a = c && ABOUT[c]; this.show(a ? h('div.load.floor', {}, fob(a.no, 'open'), h('div', {}, h('p', {}, `Chapter ${a.no}`), h('h1', {}, a.title), rule(), h('p.where', {}, a.place), h('div.bar', {}, bar), txt)) : h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; };
+  }
   fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }
   /** First page: the browser allows sound and full screen only after a click or a key. */
   gate(done: () => void) {
     const p = h('p.press', {}, 'Click or press any key'), e = h('div.gate', {}, h('div.sign', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p', {}, 'Spa and Conference Hotel. Under new management.')), p); let over = false;
-    const go = () => { if (over) return; over = true; clearInterval(t); removeEventListener('keydown', key, true); removeEventListener('pointerdown', go, true); this.a.click(); done(); }, key = (ev: KeyboardEvent) => { if (/^(F\d|Meta|Alt|Control)/.test(ev.key)) return; ev.preventDefault(); ev.stopPropagation(); go(); };
+    const go = () => { if (over) return; over = true; clearInterval(t); removeEventListener('keydown', key, true); removeEventListener('click', go, true); this.a.click(); done(); }, key = (ev: KeyboardEvent) => { if (/^(F\d|Meta|Alt|Control)/.test(ev.key)) return; ev.preventDefault(); ev.stopPropagation(); go(); };
     const pressed = () => (navigator.getGamepads?.() ?? []).some((g) => g?.buttons.some((b) => b.pressed)); let was = pressed();
     const t = window.setInterval(() => { const now = pressed(); if (now && !was) { if ((navigator as any).userActivation?.hasBeenActive ?? true) go(); else p.textContent = 'The browser wants one click or key before it plays sound. After that the gamepad is enough.'; } was = now; }, 50);
-    addEventListener('keydown', key, true); addEventListener('pointerdown', go, true); this.show(e, null, false);
+    addEventListener('keydown', key, true); addEventListener('click', go, true); this.show(e, null, false);
   }
 
   /* ------------------------------------------------ title and pause */
@@ -91,7 +98,7 @@ export class Menus {
     this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are all resting. You fly the tug that was sent to look for them.'),
       h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
         this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.p.ended ? this.item('Luggage tags', () => this.tagWall(me), `${n} of 63`) : null,
-        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints')), null);
+        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints', { 'data-only': '1' })), null);
   }
   /** Difficulty before a new story. */
   private fresh() {
@@ -102,7 +109,7 @@ export class Menus {
   }
   pause(w: World | null = null, c: Chapter = 'arrivals') {
     const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
-    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'You lose what you did since then.', 'Go back', a.checkpoint, me)),
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), a.doors() ? this.item('Door log', () => this.doorLog(me)) : null, this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'You lose what you did since then.', 'Go back', a.checkpoint, me)),
       this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, 'your last checkpoint is saved')),
       h('div.slip', {}, h('p.no', {}, `Chapter ${ABOUT[c].no}`), h('h3', {}, ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
   }
@@ -158,13 +165,15 @@ export class Menus {
   }
   tagWall(back: () => void) {
     const got = new Set(this.store.p.tags), all: Tag[] = this.tags.length ? this.tags : Array.from({ length: 63 }, (_, i) => ({ id: 't' + i, name: '', room: '', line: '' })), text = h('div.tagline', {}, h('b', {}, 'Every guest has a name'), h('span', {}, 'Tags turn up in every chapter, mostly where nobody has a reason to fly.'));
-    const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? t.line : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
+    const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? `From the guest file: ${t.line}` : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
     const e = this.page(`Luggage tags, ${got.size} of ${all.length}`, [h('div.wall', {}, ...cells)], { back, cls: '.wide' }); e.querySelector('footer')!.before(text);
   }
-  credits(back: () => void, roll = false) {
-    const out: El[] = []; for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
-    const e = this.page('Credits', [h('div.credits', {}, ...out)], { back, cls: roll ? '.roll' : '' }), box = e.querySelector('.scroll') as El;
-    if (roll) { let y = 0, last = performance.now(), on = true; const f = (t: number) => { if (!on) return; const d = Math.min(100, t - last); last = t; if (Math.abs(box.scrollTop - y) > 30) y = box.scrollTop; y += d * 0.045; box.scrollTop = y; requestAnimationFrame(f); }; requestAnimationFrame(f); this.leave = () => { on = false; }; }
+  /** `roll`: moves by itself after the ending, with the names of the found guests first. It closes when it has reached the end and nobody is speaking any more. */
+  credits(back: () => void, roll: { names: Tag[]; secs: number; busy(): boolean } | null = null) {
+    const out: El[] = []; if (roll?.names.length) out.push(h('h3.big', {}, roll.names.length === 63 ? 'The guests, all of them' : 'Guests whose luggage you found'), ...roll.names.map((t) => h('p.guest', {}, h('b', {}, t.name), h('span', {}, 'Room ' + t.room)))); for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\((?:https?:\/\/)?([^)]+?)\/?\)/g, (_, a, b) => (a.toLowerCase() === b.toLowerCase() || roll ? a : `${a} (${b})`)).replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
+    const e = this.page('Credits', [h('div.credits', {}, ...out)], { back, cls: roll ? '.roll' : '' }); if (roll) e.querySelector('footer button')!.textContent = 'Skip'; const box = e.querySelector('.scroll') as El;
+    if (!roll) return; const guests = [...box.querySelectorAll<El>('.guest')].pop(), far = guests ? guests.offsetTop : 0, all = box.scrollHeight - box.clientHeight, v1 = far ? Math.max(18, Math.min(60, far / Math.max(8, roll.secs))) : 60; let y = 0, last = performance.now(), on = true, still = 0;
+    const f = (t: number) => { if (!on) return; const d = Math.min(100, t - last) / 1000; last = t; if (Math.abs(box.scrollTop - y) > 30) y = box.scrollTop; y += d * (y < far ? v1 : 60) * (innerHeight / 900); box.scrollTop = y; if (y >= all) { still += d; if (still > 2.5 && !roll.busy()) { on = false; back(); return; } } requestAnimationFrame(f); }; requestAnimationFrame(f); this.leave = () => { on = false; };
   }
 
   /* ------------------------------------------------ map and log */
@@ -174,6 +183,7 @@ export class Menus {
     const e = this.page('Map', [box], { back, cls: '.mappage', keys: 'Mouse=Turn|Wheel=Closer', pad: 'Right stick=Turn|' + label('P:B7') + '=Closer', foot: [this.btn('Back to the ship', () => view.home(), '.main')] }); e.querySelector('footer')!.before(legend);
     const view = new MapView(c, names, d, this.s.calm); this.stick = (x, y, z, dt) => view.turn(x * dt * 2.4, y * dt * 1.8, z * dt); const stop = view.run(); this.leave = stop;
   }
+  doorLog(back: () => void) { const { table, ours } = printout(this.a.doors() ?? []); for (const r of ours) r.classList.add('on'); this.page('Door log', [h('div.printout', {}, table)], { back, cls: '.wide.logsheet' }); }
   log(back: () => void) {
     const said = this.store.p.said, out: El[] = []; let ch = '';
     for (const l of said) { if (l.c !== ch) { ch = l.c; out.push(h('h3', {}, ABOUT[l.c].title)); } const v = voiceOf(l.who), e = h('button.said', { onclick: () => { if (!l.id || !this.a.replay(l.id)) this.a.tick(); } }, h('b', {}, v.name), h('span', {}, l.text)); (e.firstChild as El).style.color = v.color; out.push(e); }
@@ -181,19 +191,29 @@ export class Menus {
     this.page('What was said', out, { back, cls: '.logpage' }); const box = this.root.querySelector('.scroll'); if (box) box.scrollTop = box.scrollHeight;
   }
 
+  /* ------------------------------------------------ a question in the story */
+  /** Answers to choose from while everything waits. Works with keys 1 to 3, arrows, mouse wheel and gamepad, because the pointer is locked while flying. */
+  ask(answers: string[], done: (i: number) => void) {
+    let over = false; const pick = (i: number) => { if (over || i >= answers.length) return; over = true; removeEventListener('keydown', key, true); removeEventListener('wheel', wheel); removeEventListener('mousedown', press); this.a.click(); this.close(); done(i); };
+    const key = (e: KeyboardEvent) => { const n = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] ?? 0); if (n) { e.preventDefault(); e.stopPropagation(); pick(n - 1); } }, wheel = (e: WheelEvent) => this.key(e.deltaY > 0 ? 'down' : 'up'), t0 = performance.now();
+    const press = (e: MouseEvent) => { if (document.pointerLockElement && e.button === 0 && performance.now() - t0 > 350) { const i = this.nav.items().indexOf(this.nav.at as any); if (i >= 0) pick(i); } };
+    this.show(h('div.asking', {}, ...answers.map((t, i) => h('button.item' + (i ? '' : '.main'), { onclick: () => { if (performance.now() - t0 > 350) pick(i); } }, h('kbd', {}, String(i + 1)), h('span', {}, t))), h('div.hints')), null);
+    const hints = this.root.querySelector<El>('.hints')!; hints.dataset.only = '1'; this.hints(hints); addEventListener('keydown', key, true); addEventListener('wheel', wheel, { passive: true }); addEventListener('mousedown', press); this.leave = () => { over = true; removeEventListener('keydown', key, true); removeEventListener('wheel', wheel); removeEventListener('mousedown', press); };
+  }
+
   /* ------------------------------------------------ workshop and bill */
   workshop(c: Chapter, two: Choice[], done: (id: string) => void) {
-    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop' }); void c;
+    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true }); void c;
   }
   /** The end of a chapter: the hotel bill, then the stars. */
-  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean } = {}) {
+  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean; /** false when somebody else has already asked */ stars?: boolean } = {}) {
     const st = w.stats as any, rows = billRows(w), sum = billSum(w), t = Math.max(0, (st.end || w.time) - (st.start || 0)), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0, tb = h('table');
     for (const [a, b, n] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b), h('td', {}, credits(n)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing broken, nobody hurt'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Total'), h('td'), h('td', {}, credits(sum))));
-    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
+    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, o.stars === false ? '.go.main' : '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
     const mark = (n: number) => [...stars.children].forEach((x, i) => x.classList.toggle('on', i < n)); let given = this.store.p.stars[c] ?? 0;
     for (let n = 1; n <= 5; n++) { const b = h('button.st' + (n === (given || 5) ? '.main' : ''), { 'aria-label': n + (n > 1 ? ' stars' : ' star'), onfocus: () => mark(n), onblur: () => mark(given), onclick: () => { this.a.click(); given = n; mark(n); this.store.rate(c, n); said.textContent = o.answer?.(n) ?? ''; this.nav.focus(next); } }, star()); stars.append(b); }
-    const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
-    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, 'Please pay at reception before you leave.'), h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, this.btn('Play this chapter again', this.a.restart), o.next ? this.btn('Back to the title', this.a.title) : null))), null); mark(given);
+    mark(given); const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
+    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, this.btn('Play this chapter again', this.a.restart), o.next ? this.btn('Back to the title', this.a.title) : null))), null);
   }
 
   benchmark(text: string) { this.show(h('div.banner', {}, h('p', {}, text)), null, false); }
