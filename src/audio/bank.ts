@@ -24,7 +24,7 @@ export class Bank {
   drop(name: string) { this.ready.delete(name); }
   async open() {
     for (const f of (await open<string[]>('sfx')) ?? []) { const n = f.split('.')[0], l = this.packed.get(n); if (l) l.push(f); else this.packed.set(n, [f]); }
-    await Promise.all(this.names.filter((n) => !/^(air|hum|use|break|knock)_/.test(n)).map((n) => this.unpack(n))); return this;
+    await Promise.all(this.names.filter((n) => !/^(air|hum|use|break|knock|cine|loop_cine)_/.test(n)).map((n) => this.unpack(n))); return this;
   }
 }
 let loaded: Promise<Bank> | null = null;

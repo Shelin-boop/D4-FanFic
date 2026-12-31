@@ -22,7 +22,7 @@ interface Act { d: Def; a: Obj; talk: Obj | null; open: number }
 export interface CineOut {
   fade(v: number): void; title(text: string | null, sub?: string): void; bars(on: boolean): void;
   /** a question on the screen, the sequence waits */ ask(id: string, done: (i: number) => void): void;
-  sound?(name: string): void; /** how far the speaker's mouth is open, 0 to 1 */ mouth?(): number;
+  /** empty: a new shot has begun */ sound?(name: string): void; /** how far the speaker's mouth is open, 0 to 1 */ mouth?(): number;
   /** length of a recording in seconds, null without one */ secs?(id: string): number | null;
 }
 
@@ -53,7 +53,7 @@ export class Cine {
   private clearShot() { for (const x of this.acts) { x.a.destroy(); x.talk?.destroy(); } this.acts.length = 0; for (const l of this.lamps) l.e.destroy(); this.lamps.length = 0; }
 
   private next() {
-    this.clearShot(); this.i++; this.t = 0; this.ran = 0; this.said = 0; this.heard = 0; this.asked = false; this.out.title(null); if (this.i >= this.scene.shots.length) { this.finish(); return; }
+    this.clearShot(); this.i++; this.t = 0; this.ran = 0; this.said = 0; this.heard = 0; this.asked = false; this.out.title(null); this.out.sound?.(''); if (this.i >= this.scene.shots.length) { this.finish(); return; }
     const s = this.shot, stage = s.stage ?? this.scene.stage ?? 'level'; this.set(stage); this.zoneT = 0; this.k = this.stretch(s);
     this.steps = [...(s.do ?? [])].sort((a, b) => a[0] - b[0]); this.out.fade(s.fadeIn || this.hold ? 1 : 0);
     const look = stage === 'level' ? null : this.back!.light(stage);

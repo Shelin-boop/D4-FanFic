@@ -20,9 +20,9 @@ export const AIR: Record<Air, Place> = {
   freezer: { air: { freezer: 1 }, odd: ['ice', 'clank'], mood: 'dark' },
   relays: { air: { relays: 1, vent: 0.25 }, odd: ['relay', 'relay', 'clank'], mood: 'calm' },
   station: { air: { station: 1 }, odd: ['groan', 'drip', 'drip', 'clank'], mood: 'dark' },
-  flood: { air: { flood: 1, shaft: 0.3 }, odd: ['groan', 'clank'], mood: 'fight' },
+  flood: { air: { flood: 1, shaft: 0.3 }, odd: ['groan', 'clank'], mood: 'escape' },
   vault: { air: { vault: 1, hall: 0.4 }, odd: ['groan', 'clank'], mood: 'dark' },
-  shaft: { air: { shaft: 1, flood: 0.35 }, odd: ['groan', 'clank'], mood: 'fight' },
+  shaft: { air: { shaft: 1, flood: 0.35 }, odd: ['groan', 'clank'], mood: 'escape' },
 };
 /** What is played as long as a recording is missing. */
 export const NEAREST: Record<string, string> = { garden: 'pool', laundry: 'belt', steam: 'vent', freezer: 'vent', relays: 'lift', station: 'duct', flood: 'dock', vault: 'hall', shaft: 'wind' };
