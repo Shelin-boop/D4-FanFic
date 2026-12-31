@@ -16,11 +16,21 @@ function occlusion(o: Out, floor: boolean) {
   const pos: number[] = Array.from(o.pos), idx = o.l0.slice(); let lo = 1e9; for (let i = 1; i < pos.length; i += 3) lo = Math.min(lo, pos[i]);
   if (floor) { const b = pos.length / 3, y = lo - 0.002; pos.push(-9, y, -9, 9, y, -9, 9, y, 9, -9, y, 9); idx.push(b, b + 2, b + 1, b, b + 3, b + 2); }
   const bvh = new Bvh(new Float32Array(pos), new Uint32Array(idx)), n = o.pos.length / 3, R = 48, out = new Float32Array(n), r = Math.max(0.12, Math.min(1.5, size(o) * 0.5));
-  for (let i = 0; i < n; i++) {
-    const x = o.nrm[i * 3], y = o.nrm[i * 3 + 1], z = o.nrm[i * 3 + 2], e = 0.0015 + r * 0.004, px = o.pos[i * 3] + x * e, py = o.pos[i * 3 + 1] + y * e, pz = o.pos[i * 3 + 2] + z * e; let s = 0, w = 0;
+  const open = (X: number, Y: number, Z: number, x: number, y: number, z: number) => {
+    const e = 0.0015 + r * 0.004, px = X + x * e, py = Y + y * e, pz = Z + z * e; let s = 0, w = 0;
     for (let k = 0; k < R; k++) { const c = 1 - (2 * (k + 0.5)) / R, a = k * 2.39996, q = Math.sqrt(1 - c * c); let dx = x + Math.cos(a) * q, dy = y + Math.sin(a) * q, dz = z + c; const l = Math.hypot(dx, dy, dz); if (l < 1e-3) continue; dx /= l; dy /= l; dz /= l; w++; if (bvh.ray(px, py, pz, dx, dy, dz, r)) s += Math.min(1, bvh.hitT / r) * 0.6; else s++; }
-    out[i] = w ? s / w : 1;
+    return w ? s / w : 1;
+  };
+  // a corner under a frame says nothing about the large face next to it: every corner takes the mean of points on its triangles
+  const sum = new Float32Array(n), wt = new Float32Array(n), I = o.l0, P = o.pos, N = o.nrm;
+  for (let t = 0; t < I.length; t += 3) {
+    const v = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], ab = [0, 1, 2].map((k) => P[v[1] + k] - P[v[0] + k]), ac = [0, 1, 2].map((k) => P[v[2] + k] - P[v[0] + k]), area = Math.hypot(ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]) + 1e-9;
+    for (let c = 0; c < 3; c++) for (const m of area > 0.002 ? [0.72, 0.5] : [0.7]) {
+      const g = [(1 - m) / 2, (1 - m) / 2, (1 - m) / 2]; g[c] = m; const at = (a: Float32Array, k: number) => a[v[0] + k] * g[0] + a[v[1] + k] * g[1] + a[v[2] + k] * g[2]; let x = at(N, 0), y = at(N, 1), z = at(N, 2); const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+      const q = open(at(P, 0), at(P, 1), at(P, 2), x, y, z), w = area * (q < 0.06 ? 0.02 : 1), i = I[t + c]; sum[i] += q * w; wt[i] += w;
+    }
   }
+  for (let i = 0; i < n; i++) out[i] = wt[i] ? sum[i] / wt[i] : 1;
   return out;
 }
 function size(o: { pos: ArrayLike<number> }) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < o.pos.length; i++) { a[i % 3] = Math.min(a[i % 3], o.pos[i]); b[i % 3] = Math.max(b[i % 3], o.pos[i]); } return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); }
