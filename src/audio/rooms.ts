@@ -27,6 +27,6 @@ export const AIR: Record<Air, Place> = {
 /** What is played as long as a recording is missing. */
 export const NEAREST: Record<string, string> = { garden: 'pool', laundry: 'belt', steam: 'vent', freezer: 'vent', relays: 'lift', station: 'duct', flood: 'dock', vault: 'hall', shaft: 'wind' };
 /** Recorded echo and its volume. */
-export const ECHO: Record<Echo, { ir: string; wet: number }> = { none: { ir: '', wet: 0 }, garage: { ir: 'ir_garage', wet: 0.34 }, hall: { ir: 'ir_hall', wet: 0.3 }, tube: { ir: 'ir_tube', wet: 0.32 }, room: { ir: 'ir_room', wet: 0.22 }, dome: { ir: 'ir_dome', wet: 0.4 } };
+export const ECHO: Record<Echo, { ir: string; wet: number }> = { none: { ir: '', wet: 0 }, garage: { ir: 'ir_garage', wet: 0.146 }, hall: { ir: 'ir_hall', wet: 0.129 }, tube: { ir: 'ir_tube', wet: 0.138 }, room: { ir: 'ir_room', wet: 0.095 }, dome: { ir: 'ir_dome', wet: 0.172 } };
 /** Chapter 1, in the order of its zones, for levels that don't name their sounds. */
 export const FIRST: [Air, Echo][] = [['dock', 'garage'], ['ice', 'hall'], ['wind', 'tube'], ['pool', 'hall'], ['vent', 'room'], ['duct', 'tube'], ['belt', 'garage'], ['lift', 'room']];
