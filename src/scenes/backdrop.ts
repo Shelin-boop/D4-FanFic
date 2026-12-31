@@ -11,7 +11,7 @@ type Look = { up: number[]; down: number[]; side: number[]; spots: { d: number[]
 /** Light from all around for objects that are not in a room of the level: outside on the ice, and in the dark. */
 const LOOKS: Record<Exclude<Stage, 'level'>, Look> = {
   space: { up: [0.004, 0.006, 0.012], side: [0.03, 0.05, 0.085], down: [0.12, 0.19, 0.29], spots: [{ d: [-0.32, 0.12, -0.94], c: [0.5, 0.42, 0.34], r: 0.86 }] },
-  void: { up: [0.05, 0.045, 0.04], side: [0.022, 0.026, 0.034], down: [0.008, 0.009, 0.012], spots: [{ d: [0.5, 0.75, 0.4], c: [2.1, 1.6, 1], r: 0.9 }, { d: [-0.85, 0.3, 0.25], c: [0.3, 0.42, 0.6], r: 0.92 }] },
+  void: { up: [0.05, 0.045, 0.04], side: [0.05, 0.052, 0.062], down: [0.02, 0.017, 0.014], spots: [{ d: [0.5, 0.75, 0.4], c: [2.1, 1.6, 1], r: 0.9 }, { d: [-0.85, 0.3, 0.25], c: [0.3, 0.42, 0.6], r: 0.92 }] },
   deep: { up: [0.03, 0.15, 0.18], side: [0.008, 0.035, 0.046], down: [0.002, 0.007, 0.01], spots: [] },
 };
 const shine = (l: Look, x: number, y: number, z: number, k: number) => {

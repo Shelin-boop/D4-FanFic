@@ -46,9 +46,9 @@ export const scenes: Scene[] = [
   },
   {
     id: 'haul.bell', stage: 'void', shots: [
-      { dur: 13, fov: 36, fadeIn: 1.5, fadeOut: 0.3, exposure: 1, cam: [{ t: 0, p: [1.5, 2.5, 3.1], look: [0, 0.45, 0] }, { t: 7, p: [0.75, 1.75, 1.9], look: [0, 0.4, 0.05] }, { t: 13, p: [0.55, 1.5, 1.55], look: [0, 0.42, 0.08] }],
-        actors: [{ model: 'boards', way: [{ t: 0, p: ringP, look: [0, 0, -1] }] }, { model: 'open-trunk', way: [{ t: 0, p: ringP, look: [0, 0, -1] }] }, { model: 'bell', scale: 0.62, way: [{ t: 0, p: [0, 0.18, 0.08], look: [0, 0.18, -1] }] }],
-        lamps: [{ p: [1.1, 2.5, 1.4], color: [1, 0.76, 0.46], power: 5, range: 7 }, { p: [-1.6, 1.4, 1.6], color: [0.5, 0.7, 1], power: 1.4, range: 5 }], lines: [[1.6, 'haul.bell.1'], [9.2, 'haul.bell.2']], sounds: [[7.6, 'bell']] },
+      { dur: 13, fov: 36, fadeIn: 1.5, fadeOut: 0.3, exposure: 1, cam: [{ t: 0, p: [1.6, 2.9, 3], look: [0, 0.5, 0] }, { t: 7, p: [0.8, 2.15, 1.95], look: [0, 0.5, 0.06] }, { t: 13, p: [0.55, 1.85, 1.6], look: [0, 0.52, 0.1] }],
+        actors: [{ model: 'boards', way: [{ t: 0, p: ringP, look: [0, 0, -1] }] }, { model: 'open-trunk', way: [{ t: 0, p: ringP, look: [0, 0, -1] }] }, { model: 'bell', scale: 0.62, way: [{ t: 0, p: [0, 0.3, 0.1], look: [0, 0.3, -1] }] }],
+        lamps: [{ p: [-1.1, 2.4, 1.7], color: [1, 0.76, 0.46], power: 4, range: 7 }, { p: [1.9, 1.5, 1.5], color: [0.5, 0.7, 1], power: 1.2, range: 5 }], lines: [[1.6, 'haul.bell.1'], [9.2, 'haul.bell.2']], sounds: [[7.6, 'bell']] },
     ],
   },
 ];

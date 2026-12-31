@@ -10,16 +10,7 @@ const seat = (face: string): Actor[] => [{ model: 'biscuit', way: [{ t: 0, p: [0
 const cockpit: Lamp[] = [{ p: [0.7, 0.9, 0.9], color: [1, 0.72, 0.42], power: 0.9, range: 4 }, { p: [-0.9, 0.3, 0.8], color: [0.3, 0.8, 0.75], power: 0.7, range: 4 }];
 const glow: Lamp = { p: [9.3, -75.7, -258.4], color: [0.35, 1, 0.8], power: 1.3, range: 9 }, beam: Lamp = { p: [16, -76, -255.5], color: [1, 0.9, 0.75], power: 9, range: 17 };
 
-const JUNO: P3 = [-9, -10.05, 10.4];
 export const scenes: Scene[] = [{
-  // the way the station saw it: gate, slipway, and somebody lying at the edge of the water
-  id: 'black.intro', music: 'black', shots: [
-    { dur: 7, fov: 58, fadeIn: 2, title: { t: 1.4, dur: 5, text: '7. The Black Level', sub: 'Not on the lift buttons.' }, cam: [{ t: 0, p: [3, 6.5, -19], look: [0, -3.5, 26] }, { t: 7, p: [-1, 1, 1], look: [-6, -9.5, 16] }],
-      do: [[0, (w) => { w.power(0, 0.9, 0); w.lamp('beaconH').on = false; }], [1.2, (w) => { w.lamp('beaconH').on = true; }]], sounds: [[0, 'water.deep'], [1.2, 'lever'], [4.4, 'water.drip']] },
-    { dur: 7.5, fov: 48, fadeOut: 1.4, cam: [{ t: 0, p: [6, -10.3, 23], look: [-9, -9, 12] }, { t: 7.5, p: [-3.6, -9.5, 17.6], look: [-9, -9.7, 10.6] }], actors: [{ model: 'suit', turn: [-90, 0, 0], way: [{ t: 0, p: JUNO, look: [0, 0, 0] }] }], lamps: [{ p: [-9.3, -9.3, 9.2], color: [1, 0.92, 0.75], power: 1.2, range: 5, flicker: true }],
-      do: [[7.4, (w) => { w.power(0, 0.02, 0); w.lamp('beaconH').on = false; }]], sounds: [[1, 'water.hit'], [4, 'water.drip'], [6, 'water.drip']] },
-  ],
-}, {
   id: 'black.biscuit', music: 'farewell', shots: [
     // the gate, the ship, the socket on the wall
     { dur: 10, fov: 56, cam: [{ t: 0, p: [25.2, -79.6, -246.5], look: [12.5, -75.6, -261] }, { t: 10, p: [24, -78.8, -248], look: [12, -75.8, -260] }], actors: [ship()], lamps: [beam], lines: [[1.6, 'black.biscuit.1'], [2.8, 'black.biscuit.2'], [5, 'black.biscuit.3'], [7.6, 'black.biscuit.4']] },
