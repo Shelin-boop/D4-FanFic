@@ -10,6 +10,7 @@ export interface Mat {
   metal: number;
   gloss: number;
   kind?: 'opaque' | 'glass' | 'leaf' | 'sign' | 'water';
+  /** with emit: shines through its pictures and takes light like any other wall, such as ice with a lamp behind it */ inner?: boolean;
   /** uses the pictures of another surface, multiplied by tint */ like?: string; /** own pictures: assets/surfaces/<chapter>/<name>.c.avif, .n.avif, .o.avif */ own?: boolean; tint?: [number, number, number];
 }
 export const MATS: Mat[] = [

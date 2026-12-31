@@ -84,7 +84,7 @@ export class Toss {
       }
       if (p.gone || !p.awake || l.t < -3) { l.t = -99; out = true; continue; }
       if (pl.alive && !w.drone && p.box.sphere(pl.p, w.flight.radius * 0.98, this.n) > 0) {
-        const into = Math.max(0, -sub(pl.v, p.v).dot(this.n)); if (into > 5 && pl.inv < 1) { w.hurt(Math.min(26, 9 + p.mass * 0.24) * w.diff.damage, sub(p.c, pl.p)); pl.v.addS(this.n, Math.min(9, p.mass * 0.14)); w.ev.push({ t: 'shake', v: 0.5 }); w.props.smash(p, p.v.clone().mul(0.35)); }
+        const into = Math.max(0, -sub(pl.v, p.v).dot(this.n)); if (into > 5 && pl.inv < 1) { w.hurt(Math.min(42, Math.min(26, 9 + p.mass * 0.24) * w.diff.damage), sub(p.c, pl.p)); pl.v.addS(this.n, Math.min(9, p.mass * 0.14)); w.ev.push({ t: 'shake', v: 0.5 }); w.props.smash(p, p.v.clone().mul(0.35)); }
         l.t = -99; out = true;
       }
     }

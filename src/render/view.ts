@@ -1,9 +1,12 @@
 import * as pc from 'playcanvas';
+import { TINT } from '../ui/tints';
+import { Monitor } from './monitor';
 import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { ChapterId, ShipKind } from '../level/types';
 import type { Ev } from '../sim/events';
 import { SHIPS } from '../sim/ships';
 import type { Thing, World } from '../sim/world';
+import type { Backdrop } from '../scenes/backdrop';
 import type { Scene } from '../scenes/types';
 import { CHAPTER_MODELS } from './chapter-models';
 import { Dash } from './dash';
@@ -23,7 +26,6 @@ import { KINDS, PODS, Rig, buildShips, partsOf } from './own-ship';
 import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
-const TINT = { gold: [1, 0.72, 0.2], aqua: [0.15, 0.95, 1], coral: [1, 0.35, 0.3] } as const;
 
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
@@ -53,11 +55,16 @@ export class Actor {
   /** Color and glow of one object, on top of its model. */
   tint(c?: [number, number, number], glow = 1) {
     if (glow !== this.glows) { this.glows = glow; for (const m of this.mis) m.setParameter('material_emissiveIntensity', 3.2 * glow); } const o = this.tone; if (!c || (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2])) return;
-    this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter('material_diffuse', this.tone);
+    this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter((m.material as pc.StandardMaterial).useLighting ? 'material_diffuse' : 'material_emissive', this.tone);
   }
+  /** Color of the glowing parts, for models whose glow is white. The array may change later, it is read every frame. */
+  neon(c: [number, number, number]) { const o = this.neonC; if (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2]) return; this.neonC = [c[0], c[1], c[2]]; const v = this.neonC.map((x) => Math.pow(x, 2.2)); for (const m of this.mis) m.setParameter('material_emissive', v); }
+  private neonC: [number, number, number] | null = null;
   private glows = 1; private tone: [number, number, number] | null = null;
   /** Factor on the color of its lamps. */
   lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lit) return; this.lit = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
+  /** Light that does not come from a room: objects of a sequence outside the level. */
+  fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
   destroy() { this.cast(false); this.e.destroy(); }
 }
@@ -76,8 +83,8 @@ export class View {
   hitMark = 0; flashHurt = 0; /** Christmas decorations, only for the extra on the title screen */ festive: Festive | null = null;
 
   /** layers of a normal object, and the layer that throws shadows */
-  seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
-  constructor(private g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
+  private monitor!: Monitor; seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
+  constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   /** furniture: models of all chapters, and what stands in this one */ furniture!: PropLibrary; props!: PropSet;
   private blank!: pc.Texture;
@@ -95,8 +102,8 @@ export class View {
     buildShips(put); this.foe.build(put); this.wreck.build(put); this.life.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
-    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror(TINT[t] as any)); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
-    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true);
+    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
+    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true); this.monitor = new Monitor(this.g);
     // light pool: shots, flashes and explosions share these
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
     // lamps of the rooms: the closest ones get these
@@ -202,8 +209,16 @@ export class View {
   }
 
   /** A camera that is not the ship's: sequences, and things the player steers instead of the ship. */
-  eye: { p: V3; q: Quat; fov: number } | null = null; private cineMode = false;
+  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; private away = false; private cineMode = false;
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
+  /** A sequence plays outside the level: only its own objects are in the picture. */
+  setAway(on: boolean) { this.away = on; this.lv.day.away(on); const m = (this.g.app.scene as any).sky?.skyMesh?.meshInstance; if (m) m.visible = !on; }
+  private furnish(dt: number) { this.props.frame(dt, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
+  private outsideFrame(dt: number) {
+    const e = this.eye!; this.t += dt; this.camP.copy(e.p); this.camQ.copy(e.q); this.exp = e.exp ?? 1; this.g.app.scene.exposure = this.exp;
+    this.g.rig.setPosition(e.p.x, e.p.y, e.p.z); this.g.rig.setRotation(e.q.x, e.q.y, e.q.z, e.q.w); this.g.cam.camera!.fov = e.fov; this.furnish(dt);
+    const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.extra?.(b); this.fx.step(dt); this.fx.draw(b); b.end(); this.over.begin(this.camP, this.camQ.right(), this.camQ.up()); this.over.end();
+  }
   /** An object for a sequence. The caller places and destroys it. */
   actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); for (const [part, p] of partsOf(name)) a.child(this.models[part]).place(p, new Quat()); return a; }
 
@@ -260,7 +275,7 @@ export class View {
     near.sort((a, b) => b.s - a.s); let o = 0, c = 0, s = 2; const q = Math.min(1, this.g.q.lights / 24), maxO = Math.ceil(this.lampPool.length * q), maxS = 2 + Math.ceil((this.spotPool.length - 2) * q);
     for (const { l } of near) {
       let e: pc.Entity | undefined; if (l.spot) { if (l.cast && c < 2 && this.g.q.cast > 0) e = this.spotPool[c++]; else if (s < maxS) e = this.spotPool[s++]; } else if (o < maxO) e = this.lampPool[o++]; if (!e) continue;
-      const fl = l.flicker ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
+      const fl = l.flicker && !this.fx.calm ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
       if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl; if (L.range !== l.range) L.range = l.range;
       if (l.spot) { this.aimQ.setFromDirections(this.downV, this.aimV.set(l.spot.x, l.spot.y, l.spot.z).normalize()); e.setRotation(this.aimQ); const A = l.angle ?? 35; if (L.outerConeAngle !== A) { L.outerConeAngle = A; L.innerConeAngle = A * 0.55; } }
     }
@@ -270,6 +285,7 @@ export class View {
 
   /* -------------------------------------------------- one picture */
   frame(dt: number, ahead: number, o: ViewOptions) {
+    if (this.away && this.eye) { this.outsideFrame(dt); return; }
     this.fx.amount = this.g.q.particles;
     const w = this.w, p = w.player, root = this.g.app.root; this.t += dt; this.req.length = 0;
     const pos = p.p.clone().addS(p.v, p.alive ? ahead : 0).addS(p.push, p.alive ? ahead : 0), q = p.q, R = q.right(), U = q.up(), F = q.fwd();
@@ -286,7 +302,7 @@ export class View {
     const eye = this.eye ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
     if (eye) { this.camP.copy(eye.p); if (!w.drone || this.eye) this.camQ.copy(eye.q); else this.camQ.copy(eye.q); this.g.rig.setPosition(eye.p.x, eye.p.y, eye.p.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w); this.g.cam.camera!.fov = eye.fov; }
     // eye adaptation between bright and dark zones
-    const ex = w.level.zones[w.zone]?.exposure ?? 1; this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
+    const zone = this.eye?.zone ?? w.zone, near = eye?.p ?? pos, ex = this.eye?.exp ?? w.level.zones[zone]?.exposure ?? 1; if (this.eye) this.exp = ex; else this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
 
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
@@ -304,7 +320,7 @@ export class View {
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
     this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
-    this.actors(dt, ahead); this.roomLamps(pos);
+    this.actors(dt, ahead); this.roomLamps(near);
     // quads
     const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
@@ -315,10 +331,10 @@ export class View {
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
-    this.props.frame(dt, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360)));
-    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); b.end();
-    const beams = this.foe.searchLights(pos, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(pos); this.lv.day.frame(this.camP, w.zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.furnish(dt);
+    this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
+    const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
+    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {
@@ -331,7 +347,7 @@ export class View {
     this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
     const a = 0.62 + Math.sin(t * 0.11) * 0.2, c = v3(p.x + Math.sin(a) * 8, p.y + 0.9 + Math.sin(t * 0.17) * 0.4, p.z + Math.cos(a) * 8), q = Quat.look(p.clone().sub(c).norm()).mul(Quat.axis(0, 1, 0, 0.4));
     this.camP.copy(c); this.camQ.copy(q); this.g.rig.setPosition(c.x, c.y, c.z); this.g.rig.setRotation(q.x, q.y, q.z, q.w); this.g.cam.camera!.fov = fov; this.exp = 1; this.g.app.scene.exposure = 1; this.lampL.enabled = false;
-    this.actors(dt, 0); this.props.frame(dt, c, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((fov * Math.PI) / 360))); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
+    this.actors(dt, 0); this.furnish(dt); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
   }
 
   private actors(dt: number, ahead: number) {
@@ -341,7 +357,7 @@ export class View {
     for (const c of w.crates) if (c.dead) { const a = this.items.get(c); if (a) { a.destroy(); this.items.delete(c); } }
     w.doors.forEach((d, i) => d.boxes.forEach((b, j) => { const a = this.doorA[i][j]; a.place(b.c, b.q); a.show(d.open < 0.99); if (a.fresh) a.light(d.c, dt); }));
     w.obstacles.forEach((o, i) => o.box.forEach((b, j) => { const a = this.obsA[i][j]; a.place(b.c, b.q); if (a.fresh) a.light(o.c, dt); }));
-    w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
+    w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.neon(TINT[m.tint]); a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
     for (const t of w.things) {
       if (!t.model) continue; let a = this.things.get(t); const near = t.visible && t.p.dist(this.camP) < 260;
       if (!a) { if (!near) continue; a = this.models[t.model] || !this.furniture.has(t.model) ? new Actor(this, this.model(t.model), root) : this.props.item(t.model); this.things.set(t, a); } a.tint(t.tint, t.glow);

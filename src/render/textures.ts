@@ -28,6 +28,16 @@ type Fn = (u: number, v: number, o: Px) => void;
 
 const P: Record<string, { n: number; bump: number; f: Fn }> = {
   water: { n: 512, bump: 5, f: (u, v, o) => { const n = fbm(u, v, 4, 4, 1) * 0.6 + Math.sin((u * 3 + v * 2) * Math.PI * 2 + fbm(u, v, 3, 3, 5) * 6) * 0.2 + 0.2; o.h = n; o.r = 0.12; o.g = 0.42; o.b = 0.46; o.gl = 0.97; o.m = 0; } },
+  // the surface of the moon: old snow with wind ripples, grains and a few glittering crystals
+  snow: { n: 1024, bump: 7, f: (u, v, o) => {
+    const w = fbm(u, v, 4, 3, 11), n = fbm(u, v, 24, 5, 12), a = noise(u * 9 + w * 2.2, v * 46 + w * 7, 1e6, 13), rip = sm(0.35, 0.85, a) * sm(0.35, 0.6, w), g = noise(u * 256, v * 256, 256, 14);
+    o.h = w * 1.3 + n * 0.55 + rip * 0.3 + g * 0.05; const k = 0.8 + (n - 0.5) * 0.5 + rip * 0.07; o.r = cl(k * 0.985); o.g = cl(k * 0.995); o.b = cl(k * 1.01); o.m = 0; o.gl = h2(Math.floor(u * 1024), Math.floor(v * 1024), 15) > 0.996 ? 0.85 : 0.22 + n * 0.2;
+  } },
+  // clear old ice with cracks and bubbles
+  ice: { n: 1024, bump: 5, f: (u, v, o) => {
+    const w = fbm(u, v, 3, 4, 21), r = (p: number, s: number) => 1 - Math.abs(2 * fbm(u + w * 0.05, v, p, 4, s) - 1), c1 = sm(0.955, 0.998, r(3, 22)), c2 = sm(0.95, 0.995, r(7, 26)) * 0.6, n = fbm(u, v, 14, 5, 30), b = sm(0.8, 0.88, noise(u * 70, v * 70, 70, 34)) * sm(0.5, 0.7, w);
+    o.h = w * 1.6 + n * 0.45 - c1 * 0.35 - c2 * 0.2; const k = 0.55 + w * 0.42 + (n - 0.5) * 0.3 + (c1 + c2) * 0.42 + b * 0.25; o.r = cl(k * 0.93); o.g = cl(k); o.b = cl(k * 1.04); o.m = 0; o.gl = cl(0.62 + (w - 0.5) * 0.5 - (c1 + c2) * 0.35 - b * 0.2);
+  } },
   hull: { n: 1024, bump: 4, f: (u, v, o) => {
     // light detail for machines and ships: panel lines and scratches, colour comes from the vertices
     const a = Math.min(line(u * 3), line(v * 3 + (Math.floor(u * 3) & 1) * 0.5)) / 3, c = Math.min(line(u * 11 + 0.3), line(v * 7)) / 9;
