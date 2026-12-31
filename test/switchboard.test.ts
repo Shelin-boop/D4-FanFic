@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { v3 } from '../src/core/math';
 import { SwitchboardScript, ST } from '../src/level/switchboard-script';
-import { DISCS, DRUMS, DRUM_IN, DRUM_OUT, RINGS, RING_IN, RING_OUT, SOCKETS, STEPS, board, chain, solveBoard, solveChain } from '../src/level/switchboard-wires';
+import { WALL, page } from '../src/level/switchboard-log';
+import { DISCS, DRUMS, DRUM_IN, DRUM_OUT, RINGS, RING_IN, RING_OUT, SOCKETS, STEPS, board, chain, deadEnds, solveBoard, solveChain } from '../src/level/switchboard-wires';
 import { DIFFS, withSpeed } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
 import { noInput, type World } from '../src/sim/world';
@@ -45,4 +46,23 @@ test('switchboard: someone who does nothing drowns, comes back above the water a
   const w = newWorld(load(ID), 3); w.script.jump('breach'); w.player.p.set(0, -11, -62); w.saveCheck(); let low = 0;
   for (let i = 0; i < 60 / DT; i++) { w.step(DT, noInput()); w.ev.length = 0; if (w.player.alive) low = Math.max(low, w.depth(w.player.p)); }
   assert.ok(low < 8, 'far below the water: ' + low); assert.ok(w.script.stage === ST.climb && DIFFS.length === 4);
+});
+
+test('switchboard: tags and workshop can be reached, lamps and furniture stay inside the budget', () => {
+  const { level: L, solid, nav } = load(ID); assert.equal(L.tags!.length, 11); assert.ok(solid.bvh.clearance(L.workshop!.p, 5) >= 3.2);
+  for (const [i, t] of L.tags!.entries()) { assert.ok(solid.bvh.clearance(t, 3) >= 1.45, 'tag ' + i + ' is too close to a wall'); const n = nav.p[nav.nearest(t, solid.bvh)]; assert.ok(n.dist(t) < 6 && solid.bvh.clear(n, t), 'tag ' + i + ' cannot be reached'); }
+  for (const l of L.lamps!) assert.ok(solid.bvh.clearance(l.p, 1) > 0.05, 'lamp in a wall: ' + l.id);
+  assert.ok(L.b.triMat.length <= 150000 && L.props!.length <= 1500); for (const d of L.doors!) assert.ok(d.name && d.name.length > 5);
+});
+
+test('switchboard: the current that goes nowhere sparks where the cable ends', () => {
+  const t: Record<string, number> = Object.fromEntries([...RINGS, ...DRUMS, ...DISCS].map((r) => [r.id, r.start]));
+  for (const p of ['battery', 'long', 'board'] as const) { const l = deadEnds(p, t, true, true); assert.ok(l.length > 0 && l.every((e) => Number.isFinite(e.p.x)), p); }
+  Object.assign(t, solveBoard(t)); assert.equal(deadEnds('board', t, true, true).length, 0);
+});
+
+test('switchboard: the wall shows the doors of this player, and first what stood there before', () => {
+  const w = newWorld(load(ID), 1); w.campaign.doors.push({ chapter: 'baths', id: 'x', name: 'Baths, main hall', time: 3725, clock: 0 }, { chapter: 'switchboard', id: 'y', name: 'Telephone exchange, main door', time: 5000, clock: 0 });
+  const a = page(w, 'doors'), b = page(w, 'first'); for (const l of [...a, ...b]) assert.ok(l.length <= WALL.cols, l); assert.equal(a.length, WALL.rows);
+  assert.ok(a[1].startsWith('01:02:05  BATHS, MAIN HALL') && a[2].includes('TELEPHONE EXCHANGE, MAIN DOOR')); assert.ok(b[1].startsWith('DAY 1') && b[2].includes('63 GUESTS'));
 });
