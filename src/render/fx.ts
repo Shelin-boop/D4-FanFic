@@ -90,7 +90,7 @@ export class QuadBatch {
 interface Pt { cell: number; p: V3; v: V3; life: number; max: number; s0: number; s1: number; rot: number; vr: number; r: number; g: number; b: number; a: number; drag: number; grav: number; streak: number; fire: boolean }
 export interface LightReq { p: V3; r: number; g: number; b: number; i: number; range: number; cast?: boolean }
 interface Flash extends LightReq { life: number; max: number }
-interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number; g: number; b: number }
+interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number; g: number; b: number; /** how fast it cools down */ cool: number; /** lines around it: angle, length, brightness */ cracks?: [number, number, number][] }
 
 /** Particles, flashes and scorch marks. */
 export class Effects {
@@ -101,7 +101,7 @@ export class Effects {
     const q = this.pts[this.pts.length - 1]; q.max = q.life;
   }
   flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number, cast = false) { if (this.calm) { i *= 0.22; life = Math.max(life, 0.35); } this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life, cast }); }
-  mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; }
+  mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b, cool: 1.4 }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; return d; }
 
   sparks(p: V3, n: V3 | null, count: number, speed: number, r: number, g: number, b: number, size = 0.035, life = 0.5) {
     for (let i = 0; i < count * this.amount; i++) { const d = this.rng.dir(); if (n && d.dot(n) < 0) d.mul(-1); if (n) d.addS(n, 0.5); this.add({ cell: FX.spark, p, v: d.mul(speed * this.rng.range(0.25, 1)), life: life * this.rng.range(0.4, 1.2), s0: size, s1: size * 0.3, r, g, b, drag: 2.2, grav: 7, streak: 0.045 }); }
@@ -127,7 +127,7 @@ export class Effects {
     for (let i = 0; i < P.length; i++) { const q = P[i]; q.life -= dt; if (q.life <= 0) continue; const k = Math.exp(-q.drag * dt); q.v.x *= k; q.v.y = q.v.y * k - q.grav * dt; q.v.z *= k; q.p.addS(q.v, dt); q.rot += q.vr * dt; P[j++] = q; }
     P.length = j;
     for (const f of this.flashes) f.life -= dt; this.flashes = this.flashes.filter((f) => f.life > 0);
-    for (const d of this.decals) d.heat = Math.max(0, d.heat - dt * 1.4);
+    for (const d of this.decals) d.heat = Math.max(0, d.heat - dt * d.cool);
   }
   draw(b: QuadBatch) {
     const t = v3(), u = v3(), w = v3();
@@ -137,12 +137,14 @@ export class Effects {
       const c = Math.cos(d.rot) * d.s, s = Math.sin(d.rot) * d.s;
       const ax = u.x * c + w.x * s, ay = u.y * c + w.y * s, az = u.z * c + w.z * s, bx = w.x * c - u.x * s, by = w.y * c - u.y * s, bz = w.z * c - u.z * s;
       b.quad(FX.scorch, d.p.x, d.p.y, d.p.z, ax, ay, az, bx, by, bz, 1, 1, 1, 1);
-      if (d.heat > 0) b.quad(FX.glow, d.p.x, d.p.y, d.p.z, ax * 0.7, ay * 0.7, az * 0.7, bx * 0.7, by * 0.7, bz * 0.7, d.r * 2.5 * d.heat, d.g * 2.5 * d.heat, d.b * 2.5 * d.heat, 0);
+      if (d.cracks) for (const [q, l, m] of d.cracks) { const C = Math.cos(q) * l * d.s * 0.5, S = Math.sin(q) * l * d.s * 0.5, x = u.x * C + w.x * S, y = u.y * C + w.y * S, z = u.z * C + w.z * S, h = 0.007 / (l * d.s * 0.5); b.quad(FX.solid, d.p.x + x, d.p.y + y, d.p.z + z, x, y, z, (w.x * C - u.x * S) * h, (w.y * C - u.y * S) * h, (w.z * C - u.z * S) * h, m * 0.82, m * 0.98, m * 1.12, 0.55); }
+      // the hot spot shrinks and turns from the color of the shot to the red of cooling metal
+      if (d.heat > 0) { const h = d.heat, z = 0.26 + 0.3 * h, e = Math.min(1, (1 - h) * 2.2), i = 1.7 * h * h; b.quad(FX.glow, d.p.x, d.p.y, d.p.z, ax * z, ay * z, az * z, bx * z, by * z, bz * z, (d.r + (1 - d.r) * e) * i, (d.g + (0.3 - d.g) * e) * i, (d.b + (0.06 - d.b) * e) * i, 0); }
     }
     for (const q of this.pts) {
       const k = q.life / q.max, s = q.s0 + (q.s1 - q.s0) * (1 - k); let f = k < 0.5 ? k * 2 : 1; let { r, g, b: bl } = q;
       if (q.fire) { const h = k * k; r *= 0.15 + h; g *= 0.05 + h * h; bl *= h * h; f = Math.min(1, k * 1.6); }
-      if (q.streak) { t.copy(q.p).addS(q.v, -q.streak); b.streak(q.cell, t, q.p, s, r * f, g * f, bl * f); } else b.sprite(q.cell, q.p, s, q.rot, r * f, g * f, bl * f, q.a * f);
+      if (q.streak) { t.copy(q.p).addS(q.v, -q.streak); b.streak(q.cell, t, q.p, s, r * f, g * f, bl * f, q.a * f); } else b.sprite(q.cell, q.p, s, q.rot, r * f, g * f, bl * f, q.a * f);
     }
   }
 }
