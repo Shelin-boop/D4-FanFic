@@ -203,6 +203,9 @@ export class Daylight {
     this.reflect(p, q.mirror);
   }
 
+  /** A sequence plays outside the level: no light in the dust. */
+  away(on: boolean) { const P = (this.g.frame.volumetricFog as any)._pass; if (on && P) for (const x of [P.fogPass, P.localPass, P.combinePass]) x.enabled = false; }
+
   private reflect(p: V3, size: number) {
     let best: Pool | null = null; if (size > 0) for (const w of this.wet) if (p.y > w.y + 0.1 && p.y < w.hi.y && p.y - w.y < 45 && p.x > w.lo.x && p.x < w.hi.x && p.z > w.lo.z && p.z < w.hi.z && (!best || w.y > best.y)) best = w;
     if (best !== this.now) { for (const w of [this.now, best]) if (w) { const on = w === best; w.mat.reflectivity = on ? 0 : 1; w.mat.setParameter('uMirrorGain', 0); w.mat.update(); } this.now = best; this.mirror.enabled = !!best; }

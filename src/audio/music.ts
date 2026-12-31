@@ -1,17 +1,18 @@
 import { pieces } from './bank';
 /** What the music has to fit: flying around, dark rooms, a fight, the hotel's own speakers, the end of the level. */
-export type Mood = 'calm' | 'dark' | 'fight' | 'hotel' | 'end';
+export type Mood = 'calm' | 'dark' | 'fight' | 'hotel' | 'end' | 'none';
+type Played = Exclude<Mood, 'none'>;
 interface Deck { el: HTMLAudioElement; g: GainNode; list: string[]; at: number; on: boolean; rest: number; left: number }
 /** Seconds to fade in and out, and the silence between two pieces, in which only the rooms can be heard. */
-const FADE: Record<Mood, [number, number]> = { calm: [3, 1.2], dark: [4, 1.5], fight: [0.35, 3.5], hotel: [1.5, 2], end: [0.8, 2] };
-const REST: Record<Mood, [number, number]> = { calm: [18, 40], dark: [10, 25], fight: [0, 0], hotel: [4, 9], end: [1e9, 1e9] };
+const FADE: Record<Played, [number, number]> = { calm: [3, 1.2], dark: [4, 1.5], fight: [0.35, 3.5], hotel: [1.5, 2], end: [0.8, 2] };
+const REST: Record<Played, [number, number]> = { calm: [18, 40], dark: [10, 25], fight: [0, 0], hotel: [4, 9], end: [1e9, 1e9] };
 
 /** Plays finished pieces of music, one deck per mood. The files are read piece by piece while they play, not unpacked at the start. */
 export class Music {
-  private decks = new Map<Mood, Deck>();
+  private decks = new Map<Played, Deck>();
 
-  constructor(private c: AudioContext, private out: Partial<Record<Mood, AudioNode>> & { all: AudioNode }) { for (const mood of Object.keys(FADE) as Mood[]) void pieces(mood).then((files) => this.add(mood, files)); }
-  private add(mood: Mood, files: Blob[]) {
+  constructor(private c: AudioContext, private out: Partial<Record<Mood, AudioNode>> & { all: AudioNode }) { for (const mood of Object.keys(FADE) as Played[]) void pieces(mood).then((files) => this.add(mood, files)); }
+  private add(mood: Played, files: Blob[]) {
     const list = files.map((b) => URL.createObjectURL(b)), c = this.c; if (!list.length) return;
     const el = new Audio(), g = c.createGain(); g.gain.value = 0; el.preload = 'auto'; c.createMediaElementSource(el).connect(g); g.connect(this.out[mood] ?? this.out.all);
     const d: Deck = { el, g, list, at: Math.floor(Math.random() * list.length), on: false, rest: 0, left: 0 }; el.src = list[d.at]; this.decks.set(mood, d);

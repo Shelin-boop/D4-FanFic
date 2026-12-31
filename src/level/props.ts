@@ -1,3 +1,4 @@
+import { ARRIVALS_KINDS } from './arrivals-props';
 import SIZES from './props.json';
 
 /** What a piece of furniture is made of and how it behaves. Models and sizes: props.json, picture of all of them: docs/furniture.jpg */
@@ -31,7 +32,10 @@ export const KINDS: Record<string, PropKind> = {
   vaseA: china(6), vaseB: china(6), vaseC: china(6), vaseD: china(6), ewer: china(3), kylix: china(2), carved: wood(12, 30), panel: { ...paper, ...flat }, relay: metal(3, 20), galvano: metal(4, 20),
   puffer: shell(2, 6), jaw: shell(8, 14), crab: shell(3), staghorn: reef(10), elkhorn: reef(10), antler: reef(10), plate: reef(9), brain: { what: 'stone', mass: 30, hp: 30, crash: 7 }, mushroom: reef(5), redcoral: reef(8), cupcoral: reef(6), cauli: reef(8), cactus: reef(8), needle: reef(8), rose: reef(8), cone: shell(1), helmetshell: shell(4), slitshell: shell(2), murex: shell(2), starfish: shell(0.5, 4), spiral: shell(2), ammonite: { what: 'stone', mass: 16, hp: 26, crash: 7 }, clam: shell(20, 20), fossil: { what: 'stone', mass: 12, hp: 24, crash: 7 }, tooth: shell(2), thorny: shell(1), comb: shell(1),
   fishTrigger: fish, fishButterfly: fish, fishWrasse: fish, fishSnapper: fish, manta: fish, sunfish: fish, fishBox: fish, fishTang: fish, fishBat: fish, fishEmperor: fish, fishLion: fish, fishRegal: fish, whaleshark: { ...fish, mass: 60, hp: 60 }, hammerhead: { ...fish, mass: 30, hp: 40 }, fishMandarin: fish, fishIdol: fish, fishYellow: fish,
+  // the Orchard
+  tomatoes: plant(40, 24), sunflowers: plant(14, 12), lettuce: plant(3, 6), cabbage: plant(4, 8), lavender: plant(5, 8), roses: plant(8, 10), marigolds: plant(2, 5), orangetree: plant(48, 30), vine: plant(3, 12, { ...flat }), gardenbench: wood(38, 40), wheelbarrow: metal(26, 40), wateringcan: metal(3, 20), beehive: wood(22, 24), gnome: china(9, 8), seedlings: plant(3, 6), claypots: china(9, 5), applebasket: wood(9, 14), spade: metal(3, 24), beanbox: wood(6, 40), libraryladder: wood(30, 40), hosereel: metal(28, 40),
 };
+Object.assign(KINDS, ARRIVALS_KINDS);
 export type PropName = keyof typeof SIZES;
 type Size = { lo: [number, number, number]; hi: [number, number, number] };
 /** Corners of the model in meters, before `s`. The origin is on the floor in the middle, for hanging things where they are fixed. */
