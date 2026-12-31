@@ -32,7 +32,7 @@ export const DIFFS: Difficulty[] = [
   { id: 'norefunds', name: 'No Refunds', blurb: 'Up to five machines attack together from all sides.', react: 0.25, attackers: 5, dodge: 0.88, lead: 1, flank: 0.92, talk: 0.2, search: 60, retreat: true, aimErr: 0.015, think: 0.14, damage: 2.1, rate: 1.65, shotSpeed: 1.38, hp: 2, regen: 0 },
 ];
 
-export type ShotKind = 'cutter' | 'gauss' | 'hound' | 'flare' | 'bolt' | 'thorn' | 'parcel';
+export type ShotKind = 'cutter' | 'gauss' | 'hound' | 'flare' | 'spark' | 'kite' | 'bolt' | 'thorn' | 'parcel' | 'tip' | 'buoy' | 'key';
 export interface ShotDef { speed: number; dmg: number; life: number; r: number; splash?: number; splashDmg?: number; turn?: number; accel?: number }
 export const SHOTS: Record<ShotKind, ShotDef> = {
   cutter: { speed: 150, dmg: 13, life: 2, r: 0.35 },
@@ -41,6 +41,13 @@ export const SHOTS: Record<ShotKind, ShotDef> = {
   flare: { speed: 62, dmg: 2, life: 16, r: 0.2 },
   bolt: { speed: 44, dmg: 9, life: 4, r: 0.3 },
   thorn: { speed: 58, dmg: 5, life: 3, r: 0.2 },
+  // small charges of the Firecracker improvement, and the burst of the Kite
+  spark: { speed: 40, dmg: 9, life: 0.55, r: 0.25, splash: 3, splashDmg: 9 },
+  kite: { speed: 14, dmg: 120, life: 30, r: 0.35, splash: 9, splashDmg: 70 },
+  // coins of the Bellhops, heavy round of the Lifeguard, keys of the Night Manager
+  tip: { speed: 46, dmg: 4, life: 2, r: 0.2 },
+  buoy: { speed: 125, dmg: 24, life: 2, r: 0.35, splash: 3.5, splashDmg: 8 },
+  key: { speed: 36, dmg: 8, life: 4, r: 0.35 },
   parcel: { speed: 22, dmg: 18, life: 7, r: 0.5, splash: 6, splashDmg: 12, turn: 1.25, accel: 6 },
 };
 
@@ -51,9 +58,17 @@ export const GUNS: Record<GunDef['id'], GunDef> = {
   hound: { id: 'hound', name: 'HOUND', interval: 0.5, start: 16, max: 60, box: 8, note: 'missile, follows its target' },
 };
 
-export interface EnemyDef { name: string; r: number; hp: number; speed: number; accel: number; turn: number; near: number; far: number; fire: number; burst: number; gap: number; warn: number; shot: ShotKind; case: number; price: number }
-export const ENEMIES: Record<'porter' | 'gardener' | 'head', EnemyDef> = {
-  porter: { name: 'Porter', r: 1.7, hp: 140, speed: 13, accel: 3.2, turn: 2.6, near: 14, far: 34, fire: 2.1, burst: 3, gap: 0.16, warn: 0.5, shot: 'bolt', case: 130, price: 340 },
-  gardener: { name: 'Gardener', r: 1.25, hp: 72, speed: 22, accel: 4.6, turn: 4.4, near: 9, far: 24, fire: 1.7, burst: 2, gap: 0.2, warn: 0.32, shot: 'thorn', case: 0, price: 275 },
-  head: { name: 'Head Porter', r: 2.7, hp: 1150, speed: 12, accel: 2.4, turn: 1.9, near: 16, far: 38, fire: 1.7, burst: 6, gap: 0.12, warn: 0.6, shot: 'bolt', case: 220, price: 4900 },
+export interface EnemyDef { name: string; r: number; hp: number; speed: number; accel: number; turn: number; near: number; far: number; fire: number; burst: number; gap: number; warn: number; shot: ShotKind; case: number; price: number; /** how often it leaves to repair itself */ flees: number }
+export type EnemyKind = 'porter' | 'gardener' | 'head' | 'bellhop' | 'lifeguard' | 'manager';
+/** Machines with a door to defend: near/far: distance ship to door in m where they start and stop, rest: s until they calm down, anger: s after being shot at. */
+export const GUARD = { near: 26, far: 38, rest: 3, anger: 12 };
+export type Weapon = 'cutter' | 'gauss' | 'hound';
+export const weaponOf = (k?: ShotKind): Weapon | null => (k === 'cutter' || k === 'gauss' ? k : k === 'hound' || k === 'spark' || k === 'kite' ? 'hound' : null);
+export const ENEMIES: Record<EnemyKind, EnemyDef> = {
+  porter: { name: 'Porter', r: 1.7, hp: 140, speed: 13, accel: 3.2, turn: 2.6, near: 14, far: 34, fire: 2.1, burst: 3, gap: 0.16, warn: 0.5, shot: 'bolt', case: 130, price: 340, flees: 2 },
+  gardener: { name: 'Gardener', r: 1.25, hp: 72, speed: 22, accel: 4.6, turn: 4.4, near: 9, far: 24, fire: 1.7, burst: 2, gap: 0.2, warn: 0.32, shot: 'thorn', case: 0, price: 275, flees: 2 },
+  head: { name: 'Head Porter', r: 2.7, hp: 1150, speed: 12, accel: 2.4, turn: 1.9, near: 16, far: 38, fire: 1.7, burst: 6, gap: 0.12, warn: 0.6, shot: 'bolt', case: 220, price: 4900, flees: 1 },
+  bellhop: { name: 'Bellhop', r: 0.75, hp: 26, speed: 26, accel: 6, turn: 8, near: 6, far: 16, fire: 1, burst: 3, gap: 0.1, warn: 0.45, shot: 'tip', case: 0, price: 45, flees: 0 },
+  lifeguard: { name: 'Lifeguard', r: 1.6, hp: 130, speed: 17, accel: 2.6, turn: 2.6, near: 34, far: 80, fire: 3.4, burst: 1, gap: 0.1, warn: 1.25, shot: 'buoy', case: 0, price: 520, flees: 1 },
+  manager: { name: 'Night Manager', r: 2, hp: 1900, speed: 15, accel: 3, turn: 3.4, near: 15, far: 34, fire: 1.5, burst: 7, gap: 0.14, warn: 0.7, shot: 'key', case: 0, price: 12000, flees: 0 },
 };
