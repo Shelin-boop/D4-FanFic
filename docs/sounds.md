@@ -44,8 +44,9 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Water 02](https://freesound.org/s/161495/) | unfa | hit_buoy, water is bumped, tub is used |
 | [Insides of a Fridge 1](https://freesound.org/s/162322/) | unfa | steady noise: oven |
 | [Crash_porcelain](https://freesound.org/s/164857/) | noelpty | porcelain breaks, shell breaks |
-| [Water_dripping_echoing.wav](https://freesound.org/s/166326/) | deleted_user_2104797 | dripping water |
+| [Water_dripping_echoing.wav](https://freesound.org/s/166326/) | deleted_user_2104797 | dripping water, ship: kite |
 | [Piano C Minor Major haunting chord](https://freesound.org/s/168863/) | EKVelika | piano is used |
+| [kijjaz - Swimming Pool Pump 01](https://freesound.org/s/172598/) | kijjaz | ship: kite |
 | [Steam](https://freesound.org/s/174628/) | altfuture | steam, ship: jets |
 | [Ice Crack 2.wav](https://freesound.org/s/177212/) | ecfike | steady noise: oven, ice cracks, ship: kite |
 | [Ice Crack 7.wav](https://freesound.org/s/177215/) | ecfike | ice cracks |
@@ -55,7 +56,9 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Basement Water Pump.flac](https://freesound.org/s/189314/) | qubodup | steady noise: oven |
 | [Vending machine.wav](https://freesound.org/s/191457/) | Simply_Marta | vending is used |
 | [AMBLM wind interior howling stronger.wav](https://freesound.org/s/202519/) | LudwigMueller | room: wind, manager |
+| [Big diesel engone 2.wav](https://freesound.org/s/202719/) | vumseplutten1709 | ship: kite |
 | [Blaster 03.wav](https://freesound.org/s/204455/) | NHumphrey | Porter shot |
+| [Rusty Metal Creaking](https://freesound.org/s/207993/) | unfa | ship: kite |
 | [20131202_clattering chain_ZoomH2nXY.wav](https://freesound.org/s/209754/) | FolkaHarrie | hook_on, ship: kite, swing is used |
 | [Explosion003.wav](https://freesound.org/s/211666/) | klangfabrik | explosion |
 | [ceramicCups7.wav](https://freesound.org/s/214193/) | kikuchiyo | glass is bumped, lamp is bumped, porcelain is bumped |
@@ -68,7 +71,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Fan_Ventilation_Stereo 5.wav](https://freesound.org/s/241681/) | addiofbaddi | room: vent, steady noise: fan |
 | [Hull breach.ogg](https://freesound.org/s/244112/) | jobro | steady noise: oven |
 | [Wine Glass Hit G5](https://freesound.org/s/255653/) | spectral9 | mirror turns, relays |
-| [Wine Glass Hit G#4](https://freesound.org/s/255661/) | spectral9 | crystal breaks, steady noise: oven, mirror turns, relays, puzzle solved, unward |
+| [Wine Glass Hit G#4](https://freesound.org/s/255661/) | spectral9 | crystal breaks, steady noise: oven, ship: kite, mirror turns, relays, puzzle solved, unward |
 | [Cannonball off dock, splashing, swimming.wav](https://freesound.org/s/260131/) | SpliceSound | steady noise: oven |
 | [small crowd cheering](https://freesound.org/s/264377/) | HowardV | steady noise: oven |
 | [industrial laundry.wav](https://freesound.org/s/269042/) | schafferdavid | ship: kite |
@@ -77,7 +80,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [rotary phone ring long.wav](https://freesound.org/s/274288/) | AberNStein | ship: kite |
 | [breaking_glass_mirror_Audio_Technica_MB2K.wav](https://freesound.org/s/276939/) | gladkiy | crystal breaks |
 | [Twig Snap 06.wav](https://freesound.org/s/322415/) | Glitchedtones | plant breaks |
-| [Big stereo metal hit](https://freesound.org/s/329515/) | LPA134 | own ship is hit |
+| [Big stereo metal hit](https://freesound.org/s/329515/) | LPA134 | own ship is hit, ship: kite |
 | [FXLM drone quadrocopter launch close T01 xy.wav](https://freesound.org/s/329527/) | LudwigMueller | steady noise: gardener, steady noise: head, steady noise: porter, ship: darter, warn_bellhop |
 | [Cloth Flapping On A Clothesline Thickly](https://freesound.org/s/330638/) | leonelmail | ship: kite |
 | [Cloth Flapping On A Clothesline Gently](https://freesound.org/s/330639/) | leonelmail | ship: kite |
@@ -85,7 +88,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [metal-gate-slam](https://freesound.org/s/335976/) | newagesoup | steady noise: oven, ship: kite, vanish |
 | [Doerener Tunnel 01.wav by BeatsBasteln](https://freesound.org/s/345345/) | prodepha | echo in other sounds, recorded echo: tube |
 | [Winding Toy 2.wav](https://freesound.org/s/346185/) | VSokorelos | warn_circle |
-| [Switch Light 07.wav](https://freesound.org/s/348223/) | tbrook | menu click |
+| [Switch Light 07.wav](https://freesound.org/s/348223/) | tbrook | ship: kite, menu click |
 | [Water Flowing Through Close Rapids 6](https://freesound.org/s/349067/) | Yoyodaman234 | steady noise: oven |
 | [Tilt Train Door Open 3A](https://freesound.org/s/349139/) | Yoyodaman234 | door, ship: kite |
 | [Mixed Whip Crack 1.wav](https://freesound.org/s/351267/) | peterbullmusic | hook_off, steady noise: oven, ship: kite |
@@ -99,7 +102,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Piano slamming; close.wav](https://freesound.org/s/389670/) | TylerAM | piano is bumped |
 | [METAL SFX &amp; FOLEY, long metal scrapes (empty metal canister).wav](https://freesound.org/s/392074/) | Alexbuk | ship: kite |
 | [Electric Arc Sparks](https://freesound.org/s/393822/) | Wakerone | arc |
-| [Small Mechanism Switch Stretch Servo Neumann RSM 191 Gadi Raz.wav](https://freesound.org/s/393905/) | gadiraz | Gardener calls, steady noise: oven, mirror turns, Head Porter shot, machine moves |
+| [Small Mechanism Switch Stretch Servo Neumann RSM 191 Gadi Raz.wav](https://freesound.org/s/393905/) | gadiraz | Gardener calls, steady noise: oven, ship: kite, mirror turns, Head Porter shot, machine moves |
 | [Electric Sparks.wav](https://freesound.org/s/396470/) | kev_durr | lamp breaks, vending breaks, own ship explodes, energy pickup, own ship is hit, sparkle, machine warns before a heavy shot |
 | [Reception Bell](https://freesound.org/s/398281/) | FlashTrauma | reception bell, bellhop, steady noise: oven, warn_bellhop |
 | [170722_MediumFerry_BelowDeck_F.wav](https://freesound.org/s/398850/) | blaukreuz | ship: drayhorse, ship: engine, ship: thrust, new ship |
@@ -111,16 +114,17 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [36.Chandelier_trembling.wav](https://freesound.org/s/408608/) | miguelab1998 | crystal breaks, crystal is bumped |
 | [amb int air installation ventilation system drone loud](https://freesound.org/s/413268/) | corkob | room: duct |
 | [Finger Snap 2.wav](https://freesound.org/s/418727/) | Lynx_5969 | warn_dark |
-| [Spooky Vending Machine Hum](https://freesound.org/s/418793/) | jbierfeldt | steady noise: tubes, steady noise: vending |
+| [Spooky Vending Machine Hum](https://freesound.org/s/418793/) | jbierfeldt | steady noise: tubes, steady noise: vending, ship: kite |
 | [1. Cutting a bush with scissors.wav](https://freesound.org/s/419608/) | 14GPanskaMacakova_Anna | steady noise: oven |
 | [MetalGrowlEQuarter.wav](https://freesound.org/s/424345/) | milesperhour425 | Head Porter calls, manager |
 | [Sweden - Frozen Lake Ambience](https://freesound.org/s/425489/) | EpicWizard | room: ice |
 | [Roomtone Warehouse Fans Vents Large](https://freesound.org/s/427861/) | leonelmail | room: hall |
 | [Distant rifle shot with reverb.wav](https://freesound.org/s/431824/) | moosegravy | buoy |
 | [Large Splash](https://freesound.org/s/436792/) | roboroo | steady noise: oven |
+| [G27-11-Ship Creaks.wav](https://freesound.org/s/438357/) | craigsmith | ship: kite |
 | [G39-24-Steam Hiss.wav](https://freesound.org/s/438641/) | craigsmith | steam, ship: kite |
 | [G45-24-Submarine Interior Engine Room.wav](https://freesound.org/s/438726/) | craigsmith | room: station, ship: drayhorse |
-| [G45-30-Submarine Hatch Opening.wav](https://freesound.org/s/438732/) | craigsmith | steady noise: oven, lifeguard |
+| [G45-30-Submarine Hatch Opening.wav](https://freesound.org/s/438732/) | craigsmith | steady noise: oven, lifeguard, ship: kite |
 | [Rushing-Through-Canal-Lock_03_StereoXY_192000.wav](https://freesound.org/s/439232/) | Sonicquinn | room: flood, steady noise: oven, lifeguard, ship: kite |
 | [Rikochet V1 Light 1](https://freesound.org/s/440653/) | SeanSecret | bounce, ricochet |
 | [Rikochet V2_Medium 2](https://freesound.org/s/440657/) | SeanSecret | bounce, ricochet |
@@ -129,10 +133,10 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Spaceship Blaster](https://freesound.org/s/440663/) | SeanSecret | Cutter shot |
 | [Heavy Anti Air Blaster](https://freesound.org/s/440664/) | SeanSecret | Porter shot |
 | [Rocket 02.wav by LilMati](https://freesound.org/s/441500/) | MATRIXXX_ | Hound missile launch |
-| [Robot moves his arm.wav](https://freesound.org/s/448375/) | Audionauten | Gardener calls |
+| [Robot moves his arm.wav](https://freesound.org/s/448375/) | Audionauten | Gardener calls, ship: kite |
 | [Bolt Lock 3](https://freesound.org/s/448410/) | LordForklift | ship: kite |
 | [Squeaky Toy 4.wav](https://freesound.org/s/448823/) | arc241 | duck is bumped |
-| [flare fire into sky with tail.wav](https://freesound.org/s/450833/) | kyles | flare, steady noise: oven |
+| [flare fire into sky with tail.wav](https://freesound.org/s/450833/) | kyles | flare, steady noise: oven, ship: kite |
 | [ice cracks big.flac](https://freesound.org/s/452244/) | kyles | ice cracks |
 | [neon sign buzz close nice detail 2 pitches +1st one has cool zap jolt in.flac](https://freesound.org/s/452512/) | kyles | steady noise: tubes |
 | [Heavy Gate Metal 01 (underground bunker of civil defense, Vsetin City, Club Vesmir)](https://freesound.org/s/452780/) | ALEFF-ATMOS | steady noise: oven, ship: kite |
@@ -145,7 +149,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [boiler room, loud steam hiss, ambience - Stereo preview.wav](https://freesound.org/s/460781/) | be_a_hero_not_a_patriot | room: steam, ship: kite |
 | [Cuckoo Clock Ticking.aif](https://freesound.org/s/462929/) | DiArchangeli | manager, vanish |
 | [Gun_Pickup.wav](https://freesound.org/s/464529/) | pcmac | pickup |
-| [Match Strike, 2x](https://freesound.org/s/468076/) | Kinoton | flare |
+| [Match Strike, 2x](https://freesound.org/s/468076/) | Kinoton | flare, ship: kite |
 | [Shotgun Shot 03.wav by LilMati](https://freesound.org/s/473846/) | MATRIXXX_ | Gauss gun shot |
 | [Print Shop Conveyor 1](https://freesound.org/s/474448/) | ecfike | ship: kite |
 | [Vinyl Noise, Crackles for Looping](https://freesound.org/s/474813/) | f-r-a-g-i-l-e | steady noise: oven |
@@ -156,16 +160,17 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Knuckles Bone Crack 1_2](https://freesound.org/s/477640/) | Joao_Janz | coral breaks |
 | [Gong_Rolls_SS_TC1_HQ.wav](https://freesound.org/s/478942/) | SkibkaMusic | chapter done |
 | [R27-12-Heavy Splashing in Water.wav](https://freesound.org/s/480852/) | craigsmith | ship: kite |
-| [Metallic groan long.wav](https://freesound.org/s/481787/) | Crinkem | Head Porter calls, lifeguard, Porter calls, swing is used |
+| [Metallic groan long.wav](https://freesound.org/s/481787/) | Crinkem | Head Porter calls, lifeguard, ship: kite, Porter calls, swing is used |
 | [R22-39-Big Ratchet in Large Room.wav](https://freesound.org/s/481888/) | craigsmith | ship: kite, warn_circle |
-| [R20-16-Mechanical Clock Tick-Tocks.wav](https://freesound.org/s/482772/) | craigsmith | manager |
+| [R20-16-Mechanical Clock Tick-Tocks.wav](https://freesound.org/s/482772/) | craigsmith | ship: kite, manager |
 | [R20-21-Telephone Rings - Metal Bell.wav](https://freesound.org/s/483339/) | craigsmith | ship: kite |
 | [Centerfire Rifle Gun Shot 02.wav by LilMati](https://freesound.org/s/483536/) | MATRIXXX_ | explosion, Gauss gun shot |
 | [Charge up](https://freesound.org/s/483883/) | SamsterBirdies | machine warns before a heavy shot |
 | [Bone Cracking 1_5](https://freesound.org/s/484025/) | Joao_Janz | coral breaks, shell breaks |
-| [Wooden Desk Hit 3_10](https://freesound.org/s/485235/) | Joao_Janz | wood is bumped |
+| [Wooden Desk Hit 3_10](https://freesound.org/s/485235/) | Joao_Janz | wood is bumped, ship: kite |
 | [Coins Drop - 6](https://freesound.org/s/485755/) | SpaceJoe | hit_coin, tip |
 | [squeaky toy](https://freesound.org/s/486956/) | nathanmanaker | steady noise: oven, duck is used |
+| [Refrigerator _02.wav](https://freesound.org/s/487860/) | BenDrain | ship: kite |
 | [bathroom room tone with vent D100 ORTF.wav](https://freesound.org/s/488749/) | Archos | room: vent |
 | [Creaking Metal.wav](https://freesound.org/s/489442/) | Soapuel | steady noise: oven |
 | [10 - straightening the laundry - flick.wav](https://freesound.org/s/497164/) | 16FPanskaLelkova_Veronika | ship: kite |
@@ -198,21 +203,22 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [PlasticImpactA2.wav](https://freesound.org/s/525093/) | jomse | plastic breaks, hit on a suitcase |
 | [PlasticImpactA8.wav](https://freesound.org/s/525095/) | jomse | hit on a suitcase, plastic is bumped |
 | [PlasticImpactB2.wav](https://freesound.org/s/525102/) | jomse | hit on a suitcase, plastic is bumped |
-| [Servo Glitch 4.wav](https://freesound.org/s/527231/) | Brett_Lavallee | machine moves |
+| [Servo Glitch 4.wav](https://freesound.org/s/527231/) | Brett_Lavallee | ship: kite, machine moves |
 | [Sci-Fi Bass Blast](https://freesound.org/s/528816/) | magnuswaker | Cutter shot |
 | [Clothesline metallic squeak](https://freesound.org/s/530036/) | AlexLane | ship: kite |
 | [POOL CANONBALL DIVE 4](https://freesound.org/s/530152/) | tbsounddesigns | water breaks, steady noise: oven |
 | [Chik-Chak 1 (Gun Slide)](https://freesound.org/s/530225/) | magnuswaker | lockon, pickup, gun change |
 | [Elevator ride](https://freesound.org/s/530308/) | GreatCorn | room: lift |
-| [Grinding Gears and Steady Clinking.wav](https://freesound.org/s/535021/) | Ted_Erski | Gardener calls |
-| [Locking Metal Deadbolt on Wood Door](https://freesound.org/s/537740/) | steeltowngaming | steady noise: oven, ward |
+| [Grinding Gears and Steady Clinking.wav](https://freesound.org/s/535021/) | Ted_Erski | Gardener calls, ship: kite |
+| [Locking Metal Deadbolt on Wood Door](https://freesound.org/s/537740/) | steeltowngaming | steady noise: oven, ship: kite, ward |
 | [Coins Fall 4.mp3](https://freesound.org/s/537927/) | belanhud | coins breaks, vending breaks, coins is bumped, vending is bumped |
 | [CARD SHUFFLE.mp3](https://freesound.org/s/538525/) | escobarrb26 | ship: kite |
 | [Rocket Blast](https://freesound.org/s/540091/) | magnuswaker | boost, buoy, Hound missile launch, ship: kite, Head Porter shot |
 | [Hydraulic Door 1](https://freesound.org/s/540240/) | Sheyvan | door, ship: kite |
 | [GASP_Explosion_2.wav](https://freesound.org/s/542025/) | Rob_Marion | explosion |
 | [OWI_Crystalclass shatter.wav](https://freesound.org/s/542565/) | matthewHoldenSound | crystal breaks, glass breaks |
-| [Deep Metal Hull Scrape.mp3](https://freesound.org/s/543627/) | belanhud | steady noise: oven |
+| [Start-up Sound - U.S. Army M1A1 Tank - Gas Turbine Engine.mp3](https://freesound.org/s/542582/) | adr1911 | ship: kite |
+| [Deep Metal Hull Scrape.mp3](https://freesound.org/s/543627/) | belanhud | steady noise: oven, ship: kite |
 | [boxing mitt punches strike thud whack.wav](https://freesound.org/s/545523/) | rsellick | hit_buoy, steady noise: oven |
 | [growler glass clink rattle.wav](https://freesound.org/s/545563/) | rsellick | steady noise: oven |
 | [Futuristic gun shot.wav by Wax_vibe](https://freesound.org/s/546625/) | Daniel-ms | Gardener shot, tip |
@@ -223,17 +229,22 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Charge Up](https://freesound.org/s/555060/) | magnuswaker | machine warns before a heavy shot |
 | [Rotary Dial 7 by cookies+policy](https://freesound.org/s/556478/) | cookies+policy | ship: kite |
 | [Rotary Phone Pick up and Hang up Hard by cookies+policy](https://freesound.org/s/556492/) | cookies+policy | steady noise: oven |
-| [Dropping Bag.wav](https://freesound.org/s/557381/) | JakeEaton | leather breaks, leather is bumped, swing is used |
+| [Power Switch Off by cookies+policy](https://freesound.org/s/556626/) | cookies+policy | ship: kite |
+| [Wheelchair Hydraulic 1.wav](https://freesound.org/s/557323/) | maxlacaria | ship: kite |
+| [Dropping Bag.wav](https://freesound.org/s/557381/) | JakeEaton | leather breaks, leather is bumped, ship: kite, swing is used |
 | [Mech Power-up](https://freesound.org/s/557593/) | Breviceps | energy pickup, reserve, new ship, puzzle solved |
 | [Deep Whoosh #5](https://freesound.org/s/558827/) | Kinoton | speed ring |
 | [Fluorescent Lightbulb Break.wav](https://freesound.org/s/558969/) | sandb1ns | lamp breaks |
+| [Foley_Impact_Metal_Fence_Mono.wav](https://freesound.org/s/561043/) | Nox_Sound | ship: kite |
 | [TIJERAS PODAR PRUNING SHEARS](https://freesound.org/s/563654/) | fernandogisbert | steady noise: oven |
 | [20180227_Under thin ice.wav](https://freesound.org/s/563978/) | cabled_mess | ice cracks |
 | [Small Explosion by Jakegwizdak](https://freesound.org/s/565481/) | JakeGwizdak | explosion, chapter done, ship: kite, crate breaks, sparkle |
-| [Lightbulb Break 1.wav](https://freesound.org/s/565637/) | jc.sg | lamp breaks |
+| [Turbine Loop by Jakegwizdak](https://freesound.org/s/565492/) | JakeGwizdak | ship: kite |
+| [Lightbulb Break 1.wav](https://freesound.org/s/565637/) | jc.sg | lamp breaks, ship: kite |
 | [Lightbulb Break 3.wav](https://freesound.org/s/565638/) | jc.sg | lamp breaks |
 | [inside a car wash](https://freesound.org/s/567690/) | Valo | ship: kite |
 | [IR_artisan_garage_B2_01_balloon_stereo](https://freesound.org/s/568072/) | kirkpatrick.live | echo in other sounds, recorded echo: garage |
+| [Impact: Small Stone 1 (1)](https://freesound.org/s/568424/) | Sheyvan | ship: kite |
 | [swish/whoosh 2](https://freesound.org/s/568835/) | JSilverSound | ship: kite |
 | [Metal Impact Container 1 4.wav](https://freesound.org/s/569406/) | Sheyvan | own ship bumps into something, ship: kite |
 | [Metal Impact Container 1 3.wav](https://freesound.org/s/569407/) | Sheyvan | ship: kite |
@@ -254,7 +265,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Sci-Fi Door Closing](https://freesound.org/s/570761/) | snappeastudios | door |
 | [Flyby3.wav](https://freesound.org/s/572213/) | BaDoink | speed ring |
 | [Nfld harbor water cave 09.flac](https://freesound.org/s/575269/) | TRP | room: dock |
-| [S_O_1_Rocks_Falling_05.wav](https://freesound.org/s/576108/) | Tim_Verberne | coral breaks, stone breaks, steady noise: oven |
+| [S_O_1_Rocks_Falling_05.wav](https://freesound.org/s/576108/) | Tim_Verberne | coral breaks, stone breaks, steady noise: oven, ship: kite |
 | [radio speaker noise 2.WAV](https://freesound.org/s/577431/) | martian | duty_off, duty_on, radio off, radio on |
 | [Balloon in my hallway 2IR.wav](https://freesound.org/s/579129/) | jonsept | echo in other sounds, recorded echo: room |
 | [car wash drying process.wav](https://freesound.org/s/579307/) | piwilliwillski | ship: kite |
@@ -272,7 +283,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Scrap metal dropping / crashing](https://freesound.org/s/587443/) | SamsterBirdies | large explosion, metal breaks, vending breaks, own ship explodes, wreckage falling |
 | [Explosion large](https://freesound.org/s/587886/) | SamsterBirdies | large explosion, explosion, own ship explodes, Gauss gun impact, steady noise: oven |
 | [Huge explosion](https://freesound.org/s/591998/) | SamsterBirdies | large explosion, own ship explodes, steady noise: oven, ship: kite |
-| [EP-322_One_Shot_Vibraphone_C_High_mf_legato_01.wav](https://freesound.org/s/593536/) | jonwalter43 | chapter done, goal reached, relays, puzzle solved |
+| [EP-322_One_Shot_Vibraphone_C_High_mf_legato_01.wav](https://freesound.org/s/593536/) | jonwalter43 | chapter done, goal reached, ship: kite, relays, puzzle solved |
 | [Jumping on balloon21100214.wav](https://freesound.org/s/594509/) | werrie.f_ | steady noise: oven |
 | [Sea shells.WAV](https://freesound.org/s/595630/) | Lian3 | shell is bumped |
 | [Old Phone Ringing](https://freesound.org/s/610191/) | BennettFilmTeacher | ship: kite |
