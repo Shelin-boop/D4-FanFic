@@ -84,7 +84,7 @@ def enamel():
     s = Blank(); a = noise(3, 40, 1.4); f = noise(100, 900, .5); sc = np.zeros((N, N), np.float32)
     for _ in range(260):
         x, y, t, l = *rng.random(2) * N, rng.normal() * .5, rng.integers(40, 420); k = np.arange(l); xx, yy = (x + k * np.cos(t)).astype(int) % N, (y + k * np.sin(t) + np.sin(k / 90) * 6).astype(int) % N; sc[yy, xx] = np.maximum(sc[yy, xx], rng.random() * np.sin(k / l * np.pi))
-    s.c = np.repeat((.80 * (.93 + .07 * a) * (.985 + .03 * f) * (1 - .22 * sc))[..., None], 3, 2) * np.array([1, .99, .965]); s.g = .86 - .06 * a - .3 * sc; relief(s, a, 6); relief(s, noise(20, 120, 1.2), 1.6); return s
+    s.c = np.repeat((.80 * (.93 + .07 * a) * (.985 + .03 * f) * (1 - .22 * sc))[..., None], 3, 2) * np.array([1, .99, .965]); s.g = .86 - .06 * a - .3 * sc; relief(s, a, 2.2); relief(s, noise(20, 120, 1.2), .35); return s
 
 def sand():
     """ground of the sea: ripples, grains, small shells"""

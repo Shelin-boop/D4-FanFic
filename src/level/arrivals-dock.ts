@@ -59,11 +59,11 @@ export function dock(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[];
     for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const x = -w + ((i * 2 + 1) * 2 * w) / 6, a = s < 0 ? 0 : 1; b.box(v3(x + s * 0.0, y1 - 1.2, 0), v3(0.05, 1.2, 0.1), M.brass, { dens: 1 }); void a; }
     b.quad(v3(-w, y0, -0.06), v3(w, y0, -0.06), v3(w, y1, -0.06), v3(-w, y1, -0.06), { mat: M.glass, occlude: false });
     // box of deep water
-    const D = 42, W = 40, lo = -30, hi = 26, z = -0.4, f = { ...k, occlude: true, dens: 0.6 }; b.wall(v3(-W, lo, -D), X, Y, 2 * W, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(-W, lo, z), nZ, Y, D, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W, lo, -D), pZ, Y, D, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(-W, hi, -D), X, pZ, 2 * W, D, null, { mat: SEA, ...f }); b.wall(v3(-W, lo, z), X, nZ, 2 * W, D, null, { mat: SEA, ...f });
-    b.wall(v3(-W, lo, z), Y, X, hi - lo, W - w - 0.1, null, { mat: M.dark, ...f }); b.wall(v3(w + 0.1, lo, z), Y, X, hi - lo, W - w - 0.1, null, { mat: M.dark, ...f }); b.wall(v3(-w - 0.1, lo, z), Y, X, y0 - lo, 2 * w + 0.2, null, { mat: M.dark, ...f }); b.wall(v3(-w - 0.1, y1, z), Y, X, hi - y1, 2 * w + 0.2, null, { mat: M.dark, ...f });
+    const D = 42, W0 = -15.4, W1 = 46, lo = -30, hi = 26, z = -0.4, L = W1 - W0, f = { ...k, occlude: true, dens: 0.6 }; b.wall(v3(W0, lo, -D), X, Y, L, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W0, lo, z), nZ, Y, D, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W1, lo, -D), pZ, Y, D, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W0, hi, -D), X, pZ, L, D, null, { mat: SEA, ...f }); b.wall(v3(W0, lo, z), X, nZ, L, D, null, { mat: SEA, ...f });
+    b.wall(v3(W0, lo, z), Y, X, hi - lo, -w - 0.1 - W0, null, { mat: M.dark, ...f }); b.wall(v3(w + 0.1, lo, z), Y, X, hi - lo, W1 - w - 0.1, null, { mat: M.dark, ...f }); b.wall(v3(-w - 0.1, lo, z), Y, X, y0 - lo, 2 * w + 0.2, null, { mat: M.dark, ...f }); b.wall(v3(-w - 0.1, y1, z), Y, X, hi - y1, 2 * w + 0.2, null, { mat: M.dark, ...f });
     // ice above, light that comes through it
-    for (let i = 0; i < 60; i++) { const x = rng.range(-W, W), zz = -rng.range(1, D), s = rng.range(2, 6), h = rng.range(1, 5) * (0.4 + Math.abs(zz) / D); b.lathe(v3(x, hi - 4, zz), [[0.05, -h], [s * 0.45, -h * 0.35], [s, 4.2]], 6, ICE, { ...f, flat: true, a0: i, a1: i + TAU }); }
-    for (const [x, zz, s] of [[-20, -26, 5], [4, -34, 7], [22, -20, 4], [-4, -14, 3.2], [-32, -12, 3]] as const) b.quad(v3(x - s, hi - 5.2, zz - s * 0.7), v3(x + s, hi - 5.2, zz - s * 0.7), v3(x + s, hi - 5.2, zz + s * 0.7), v3(x - s, hi - 5.2, zz + s * 0.7), { mat: M.cool, ...k });
+    for (let i = 0; i < 60; i++) { const x = rng.range(W0 + 2, W1 - 2), zz = -rng.range(1, D), s = rng.range(2, 6), h = rng.range(1, 5) * (0.4 + Math.abs(zz) / D); b.lathe(v3(x, hi - 4, zz), [[0.05, -h], [s * 0.45, -h * 0.35], [s, 4.2]], 6, ICE, { ...f, flat: true, a0: i, a1: i + TAU }); }
+    for (const [x, zz, s] of [[33, -26, 5], [4, -34, 7], [22, -20, 4], [-4, -14, 3.2], [41, -12, 3]] as const) b.quad(v3(x - s, hi - 5.2, zz - s * 0.7), v3(x + s, hi - 5.2, zz - s * 0.7), v3(x + s, hi - 5.2, zz + s * 0.7), v3(x - s, hi - 5.2, zz + s * 0.7), { mat: M.cool, ...k });
     // towers of the hotel hang from the ice
     const tower = (x: number, zz: number, R: number, L: number, n: number, near: boolean) => {
       const top = hi - 3; let y = top, rad = R; const seg = near ? 12 : 8;
@@ -74,7 +74,7 @@ export function dock(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[];
       }
       b.lathe(v3(x, y - 0.5, zz), [[0.03, -3.2], [0.2, -1.6], [rad * 0.9, -0.2], [rad, 0]], seg, M.brass, { ...f, dens: 1 }); b.lathe(v3(x, y - 4, zz), [[0.02, -0.25], [0.25, 0], [0.02, 0.25]], 8, M.red, { ...k });
     };
-    tower(-8.5, -15, 3.4, 22, 4, true); tower(7, -24, 4.6, 30, 5, true); tower(-21, -28, 4, 20, 4, false); tower(20, -18, 2.6, 16, 3, true); tower(-3, -36, 3.4, 25, 4, false); tower(30, -34, 4.4, 27, 4, false); tower(-33, -20, 3, 14, 3, false);
+    tower(-8.5, -15, 3.4, 22, 4, true); tower(7, -24, 4.6, 30, 5, true); tower(15, -36, 4, 20, 4, false); tower(20, -18, 2.6, 16, 3, true); tower(-3, -36, 3.4, 25, 4, false); tower(30, -34, 4.4, 27, 4, false); tower(39, -20, 3.2, 17, 3, false);
     // a glass bridge between two of them, a round window with light below the dock
     b.cyl(v3(-5.6, 9, -16.8), v3(3.4, 6.4, -22), 0.75, 10, M.brass, { ...f, dens: 1 }); for (let i = 1; i < 8; i++) { const t = i / 8, p = v3(-5.6 + 9 * t, 9 - 2.6 * t, -16.8 - 5.2 * t); b.quad(add(p, v3(-0.35, -0.25, 0.78)), add(p, v3(0.35, -0.4, 0.5)), add(p, v3(0.35, 0.25, 0.6)), add(p, v3(-0.35, 0.35, 0.85)), { mat: M.warm, ...k, light: false }); }
     for (const [x, y, zz] of [[-13, -9, -4], [10, -12, -5]] as const) b.quad(v3(x - 2, y, zz + 0.5), v3(x + 2, y, zz + 0.5), v3(x + 2, y, zz - 0.5), v3(x - 2, y, zz - 0.5), { mat: M.cool, ...k });

@@ -5,15 +5,22 @@ import { KINDS, isProp } from '../src/level/props';
 import SIZES from '../src/level/props.json';
 import type { PropDef } from '../src/level/types';
 import { withSpeed } from '../src/sim/config';
+import { LevelBuilder } from '../src/level/builder';
+import { grayBox } from '../src/level/gray';
+import { Nav } from '../src/level/nav';
+import { subset } from '../src/level/world-geo';
 import { loadLevel, newWorld } from '../src/sim/create';
 import { noInput } from '../src/sim/world';
 
 const DT = 1 / 120, data = loadLevel('arrivals');
-/** the free floor of the atrium */
-const F = v3(0, 0, 16);
-const world = (props: PropDef[]) => { const w = newWorld({ ...data, level: { ...data.level, props } }, 1); w.enemies.length = 0; w.script.tick = () => {}; w.player.p.set(0, 8, 30); w.check.p.copy(w.player.p); return w; };
+// an empty room of its own, so that a change in a chapter can't stand in the way
+const level = (() => { const b = new LevelBuilder(); grayBox(b, v3(0, 14, 0), v3(30, 14, 30), 0); return { ...data.level, b, crates: [], obstacles: [], doors: [], things: [] }; })();
+const solid = subset(level.b, 1), empty = { ...data, level, solid, nav: new Nav(level as any, solid.bvh, solid.zone) } as any;
+/** the middle of the floor */
+const F = v3(0, 0, 0);
+const world = (props: PropDef[]) => { const w = newWorld({ ...empty, level: { ...level, props } }, 1); w.enemies.length = 0; w.script.tick = () => {}; w.player.p.set(0, 8, 14); w.check.p.copy(w.player.p); return w; };
 const run = (w: ReturnType<typeof world>, s: number) => { let ev: any[] = []; for (let n = 0; n < s * 120; n++) { w.step(DT, noInput()); ev = ev.concat(w.ev); w.ev = []; } return ev; };
-const floor = (() => { const b = data.solid.bvh; assert.ok(b.ray(F.x, 6, F.z, 0, -1, 0, 30)); return 6 - b.hitT; })();
+const floor = (() => { const b = solid.bvh; assert.ok(b.ray(F.x, 6, F.z, 0, -1, 0, 30)); return 6 - b.hitT; })();
 const on = (m: string, dx = 0, dy = 0, dz = 0): PropDef => ({ m, p: v3(F.x + dx, floor + dy, F.z + dz) });
 
 test('every model has a kind and every kind a model', () => { for (const m of Object.keys(SIZES)) assert.ok(KINDS[m], m); for (const m of Object.keys(KINDS)) assert.ok(isProp(m), m); });

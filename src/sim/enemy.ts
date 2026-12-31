@@ -1,6 +1,7 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import type { EnemyKind, SpawnDef } from '../level/types';
 import { ENEMIES, EnemyDef, GUARD, SHOTS, ShotKind, pace } from './config';
+import { Toss } from './toss';
 import type { Door, World } from './world';
 
 export type Mode = 'idle' | 'fight' | 'search' | 'retreat' | 'leave';
@@ -21,7 +22,7 @@ export class Enemy {
   /** the door it defends, null: attacks everywhere */
   post: Door | null = null; onDuty = true; angryT = -99; private dutyT = -99;
   /** seconds: covered in foam, blinded by a flare */
-  foam = 0; blind = 0; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0;
+  foam = 0; blind = 0; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
 
   constructor(protected w: World, public kind: EnemyKind, p: V3, public group: string, public spec: Partial<SpawnDef> = {}) {
     this.def = ENEMIES[kind]; this.p = p.clone(); this.home = p.clone(); this.max = this.hp = this.def.hp * w.diff.hp;
@@ -107,6 +108,7 @@ export class Enemy {
       return;
     }
     if (this.mode === 'idle') {
+      if (!w.stealth && t > this.jobT) { if (w.squad.toss.job(this)) return; this.jobT = t + w.rng.range(1, 2.5); }
       const r = this.spec.patrol;
       if (r?.length) { if (!this.hasGoal && t > this.restT) { const n = Math.max(1, 2 * r.length - 2), k = this.leg % n; this.go(w.nav.nearest(r[k < r.length ? k : n - k])); if (this.hasGoal) { this.leg++; this.restT = t + 1.2; } } }
       else if (!this.hasGoal && t > this.restT) { this.go(this.nearNode(this.home, 3, 14)); this.restT = t + w.rng.range(2, 7); }
@@ -127,7 +129,7 @@ export class Enemy {
       let s = -Math.abs(l - pref) * 0.35 - this.p.dist(q) * 0.07;
       const clear = w.bvh.clear(q, pl);
       if (this.role === 'hold') s += clear ? -3 * smart : 2; else s += clear ? 7 : -5;
-      if (front > 0.94) s -= 7 * smart;
+      if (front > 0.94) s -= 7 * smart; if (clear && w.squad.toss.stock(this, q)) s += 5;
       if (this.role === 'flank') s -= front * 9 * smart;
       for (const e of w.enemies) if (e !== this && e.hp > 0) { const g = e.hasGoal ? e.goal : e.p; const a = g.dist(q); if (a < 7) s -= (7 - a) * 1.2; }
       if (this.post) { const g = this.post.c, a = q.dist(g); s -= Math.max(0, a - 16) * 0.7; if (a < pl.dist(g)) s += 5; }
@@ -140,6 +142,8 @@ export class Enemy {
     for (let k = 0; k < Math.min(16, c.length); k++) { const i = c[w.rng.int(c.length)], q = nav.p[i]; if (nav.clear[i] < this.clearR) continue; const s = Math.min(45, q.dist(this.known)) - this.p.dist(q) * 0.35 + (w.bvh.clear(q, this.known) ? -30 : 0); if (s > bs) { bs = s; best = i; } }
     if (best >= 0) this.go(best, true);
   }
+  /** Flies to a place not farther than r from p, for machines at work. */
+  visit(p: V3, r: number) { this.go(this.nearNode(p, 0, r)); }
   protected nearNode(p: V3, r0: number, r1: number) { const w = this.w, c: number[] = []; w.nav.around(p, r1, (i, d2) => { if (d2 >= r0 * r0 && w.nav.clear[i] >= this.clearR) c.push(i); }); return c.length ? c[w.rng.int(c.length)] : w.nav.nearest(p); }
 
   protected go(node: number, sly = false) {
@@ -188,7 +192,7 @@ export class Enemy {
   /** For kinds with their own way of moving: fills in the wanted speed and returns true. */
   protected steer(_dt: number, _want: V3, _speed: number): boolean { return false; }
   /** For kinds that look somewhere special. */
-  protected face(): V3 | null { return null; }
+  protected face(): V3 | null { const t = this.w.squad.toss, l = this.mode === 'idle' ? t.list.find((x) => x.e === this && x.tidy)?.p ?? (t.water.get(this)?.on ? t.water.get(this)!.p : null) : null; return l ? sub(l.c, this.p) : null; }
 
 
   protected dodge(dt: number) {
@@ -205,7 +209,7 @@ export class Enemy {
   }
 
   protected placeCases(dt: number) {
-    const k = this.kind; this.open += ((this.warnT > 0 || this.burst > 0 ? 1 : 0) - this.open) * damp(9, dt);
+    const k = this.kind; this.open += ((this.warnT > 0 || this.burst > 0 || (this.kind !== 'bellhop' && this.w.squad.toss.loads(this)) ? 1 : 0) - this.open) * damp(9, dt);
     for (const c of this.cases) {
       if (k === 'porter') { c.off.set(this.open * 1.55, -0.1 - this.open * 0.25, -this.def.r - 0.35 + this.open * 0.5); c.box.q.copy(this.q).mul(Quat.axis(0, 1, 0, -this.open * 0.75)); this.q.rot(c.off, c.box.c).add(this.p); } else {
         c.a += dt * (0.9 + (1 - this.hp / this.max) * 1.3); const r = this.def.r + 0.9 + this.open * 0.5; c.off.set(Math.sin(c.a) * r, -0.2, Math.cos(c.a) * r); c.box.q.copy(this.q).mul(Quat.axis(0, 1, 0, c.a)); this.q.rot(c.off, c.box.c).add(this.p);
@@ -214,7 +218,7 @@ export class Enemy {
   }
 
   protected shoot(dt: number) {
-    const w = this.w, D = w.diff, d = this.def; this.fireT -= dt * D.rate;
+    const w = this.w, D = w.diff, d = this.def; this.fireT -= dt * D.rate; if (w.squad.toss.loads(this)) { this.warnT = 0; this.burst = 0; return; }
     if (this.warnT > 0) { this.warnT -= dt; if (this.warnT <= 0) { this.burst = d.burst; this.burstT = 0; } return; }
     if (this.burst > 0) {
       this.burstT -= dt; if (this.burstT > 0) return; this.burstT = d.gap; this.burst--;
@@ -229,15 +233,15 @@ export class Enemy {
     }
     if (this.fireT <= 0 && this.token && this.sees && this.mode === 'fight') {
       const to = sub(w.player.p, this.p), l = to.len();
-      if (l < 85 && to.dot(this.q.fwd(this.a)) / l > 0.8) { this.warnT = d.warn; this.fireT = d.fire * w.rng.range(0.8, 1.25); w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: d.warn }); }
+      if (l < 85 && to.dot(this.q.fwd(this.a)) / l > 0.8) { if ((this.kind === 'porter' || this.kind === 'head') && l > 8 && w.squad.toss.one(this)) { this.fireT = d.fire * 1.4; return; } this.warnT = d.warn; this.fireT = d.fire * w.rng.range(0.8, 1.25); w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: d.warn }); }
     }
   }
 }
 
 /** Shares sightings within a group and decides who may attack. */
 export class Squad {
-  budget = 1; /** ring of the Bellhops: axis, angle, time until the next dive */ ring = { axis: v3(0, 0, -1), a: 0, next: 0, diving: 0 }; private t = 0; private turnT = 0; private calls: { e: Enemy; at: number; p: V3 }[] = [];
-  constructor(private w: World) {}
+  budget = 1; toss: Toss; /** ring of the Bellhops: axis, angle, time until the next dive */ ring = { axis: v3(0, 0, -1), a: 0, next: 0, diving: 0 }; private t = 0; private turnT = 0; private calls: { e: Enemy; at: number; p: V3 }[] = [];
+  constructor(private w: World) { this.toss = new Toss(w); }
 
   noise(p: V3, r: number) { for (const e of this.w.enemies) if (e.hp > 0 && e.mode === 'idle' && e.p.dist(p) < r && (e.p.dist(p) < r * 0.5 || this.w.bvh.clear(e.p, p))) e.hear(p, this.w.diff.react + 0.2); }
   alert(by: Enemy) { const k = this.w.diff.talk; if (!k) return; for (const e of this.w.enemies) if (e !== by && e.hp > 0 && e.mode !== 'fight' && e.p.dist(by.p) < 60) this.calls.push({ e, at: this.w.time + k, p: this.w.player.p.clone() }); }
@@ -245,11 +249,11 @@ export class Squad {
   doorBetween(a: V3, b: V3) { const d = sub(b, a), l = d.len(); d.mul(1 / (l || 1)); for (const o of this.w.doors) if (o.open < 0.85) for (const x of o.boxes) if (x.ray(a, d, l) < l) return true; return false; }
 
   step(dt: number) {
-    const w = this.w; this.budget = Math.min(1, this.budget + dt * 50);
+    const w = this.w; this.budget = Math.min(1, this.budget + dt * 50); this.toss.step(dt);
     for (let i = this.calls.length - 1; i >= 0; i--) if (this.calls[i].at <= w.time) { const c = this.calls[i]; this.calls.splice(i, 1); if (c.e.hp > 0) { c.e.hear(c.p, 0); if (c.e.mode === 'search') c.e.hasGoal = false; } }
     this.bells(dt); this.t -= dt; this.turnT -= dt; if (this.t > 0) return; this.t = 0.25;
     const f = w.enemies.filter((e) => e.hp > 0 && e.mode === 'fight' && e.kind !== 'bellhop');
-    if (this.turnT <= 0) { this.turnT = w.rng.range(2.2, 4); for (const e of f) if (!e.warnT && !e.burst) e.token = false; }
+    if (this.turnT <= 0) { this.turnT = w.rng.range(2.2, 4); for (const e of f) if (!e.warnT && !e.burst && !this.toss.loads(e)) e.token = false; }
     let n = 0; for (const e of w.enemies) if (e.token && e.hp > 0) { if (e.mode !== 'fight') e.token = false; else n++; }
     // whoever sees the player, is close and has waited longest gets the next turn
     const wait = f.filter((e) => !e.token && e.sees).sort((a, b) => a.fireT - b.fireT + (a.p.dist(w.player.p) - b.p.dist(w.player.p)) * 0.03);
