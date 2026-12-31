@@ -22,7 +22,7 @@ export class Enemy {
   /** the door it defends, null: attacks everywhere */
   post: Door | null = null; onDuty = true; angryT = -99; private dutyT = -99;
   /** seconds: covered in foam, blinded by a flare */
-  foam = 0; blind = 0; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
+  foam = 0; blind = 0; /** has lost its hat */ bare = false; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
 
   constructor(protected w: World, public kind: EnemyKind, p: V3, public group: string, public spec: Partial<SpawnDef> = {}) {
     this.def = ENEMIES[kind]; this.p = p.clone(); this.home = p.clone(); this.max = this.hp = this.def.hp * w.diff.hp;
@@ -54,6 +54,7 @@ export class Enemy {
     this.hp -= d; this.hitT = 0.12;
     if (byShot && !this.sees) { this.known.copy(from); this.seenT = this.w.time - 0.1; if (this.mode === 'idle') this.mode = 'fight'; this.hasGoal = false; }
     if (this.hp <= 0) this.die();
+    else if (!this.bare && this.hp < this.max * 0.5) { this.bare = true; this.w.ev.push({ t: 'hat', p: this.p.clone(), kind: this.kind }); if (!this.warnT && !this.burst) this.fireT = Math.max(this.fireT, 0.8); }
   }
   hitCase(c: Case, d: number) { if (this.post) this.anger(); c.hp -= d; if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
   protected die() {
