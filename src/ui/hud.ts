@@ -37,7 +37,8 @@ export class Hud {
 
   /* ------------------------------------------------ subtitles */
   line(l: Spoken) {
-    this.now = l; this.t = 0; this.lastMouth = -1; const v = voiceOf(l.who), e = $('say'), faces = this.s?.faces ?? true; this.feel = l.who === 'biscuit' ? feeling(lineOf(l.id)?.mood) : 'ok'; if (this.dash && l.who === 'biscuit') { this.dash.talk = l.secs; this.dash.said = this.feel; this.dash.saidT = l.secs + 1.5; }
+    this.now = l; this.t = 0; this.lastMouth = -1; const v = voiceOf(l.who), e = $('say'), faces = (this.s?.faces ?? true) && (l.who === 'fink' || !l.id.startsWith('guest.')); // the guests have voices, not portraits
+    this.feel = l.who === 'biscuit' ? feeling(lineOf(l.id)?.mood) : 'ok'; if (this.dash && l.who === 'biscuit') { this.dash.talk = l.secs; this.dash.said = this.feel; this.dash.saidT = l.secs + 1.5; }
     if (this.s && !this.s.subs) { e.className = ''; return; } $('who').textContent = l.name ?? v.name; $('line').textContent = l.text; e.style.setProperty('--who', v.color); e.className = 'on' + (faces ? '' : ' plain'); this.face.hidden = !faces; if (faces) this.paint(0);
   }
   end() { this.now = null; $('say').className = this.face.hidden ? 'plain' : ''; }
