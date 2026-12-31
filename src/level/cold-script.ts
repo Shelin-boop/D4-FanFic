@@ -128,7 +128,7 @@ export class ColdScript extends ChapterScript {
     const w = this.w; if (this.round > 2 || this.stage !== 3 || this.rest > 0) return; const s = this.seqs[this.round];
     if (this.show >= 0) { this.show = -1; this.at = 0; this.clearWins(); } this.quietT = 0;
     if (s[this.at] !== i) { this.at = 0; this.rest = 1.6; this.clearWins(); w.use('tone.wrong', w.thing('win10').p); return; }
-    const t = this.wins[this.at][i]; t.visible = true; t.glow = 1; this.at++;
+    const t = this.wins[this.at][i]; t.visible = true; t.glow = 0.55; this.at++;
     if (this.at === s.length) this.bolt();
   }
   private bolt() {
@@ -139,20 +139,20 @@ export class ColdScript extends ChapterScript {
   }
   private lockStep(dt: number) {
     const w = this.w;
-    for (const b of this.bells) { if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 1.4); if (b.swing > 0.01) { b.swing *= 1 - 0.7 * dt; const l = -11.5 - b.p0.y, a = Q(b.dir.z, 0, -b.dir.x, -Math.sin(this.t * 2.2) * 0.07 * b.swing); a.rot(v3(0, -l, 0), b.t.p); b.t.p.x += b.p0.x; b.t.p.y += b.p0.y + l; b.t.p.z += b.p0.z; b.t.q.copy(a).mul(b.q); } b.t.glow = 0.3 + b.hit * 1.4; w.lamp(b.t.id).dim = 0.45 + b.hit * 1.5; }
+    for (const b of this.bells) { if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 1.4); if (b.swing > 0.01) { b.swing *= 1 - 0.7 * dt; const l = -11.5 - b.p0.y, a = Q(b.dir.z, 0, -b.dir.x, -Math.sin(this.t * 2.2) * 0.07 * b.swing); a.rot(v3(0, -l, 0), b.t.p); b.t.p.x += b.p0.x; b.t.p.y += b.p0.y + l; b.t.p.z += b.p0.z; b.t.q.copy(a).mul(b.q); } b.t.glow = 0.22 + b.hit * 0.6; w.lamp(b.t.id).dim = 0.45 + b.hit * 1.5; }
     this.bolts.forEach((b, i) => { const to = i < this.round ? 1 : 0; if (b.k !== to) { b.k = clamp(b.k + dt / 1.5, 0, to); const e = b.k * b.k * (3 - 2 * b.k); b.t.p.x = b.x0 + b.t.data.x * 16 * e; if (b.k === 1) b.t.visible = false; } else if (to && b.t.visible) { b.t.p.x = b.x0 + b.t.data.x * 16; b.t.visible = false; } });
     if (this.stage !== 3 || this.round > 2) { if (this.stage > 3 && this.rest > 0 && (this.rest -= dt) <= 0) this.clearWins(); return; }
     const calm = w.alive('bells') === 0 && w.zone === 4; if (!calm) return;
     const s = this.seqs[this.round]; this.puzzleT += dt;
     this.once('tones', true, () => { w.say('cold.tones'); this.rest = 1.2; });
     if (this.rest > 0) { if ((this.rest -= dt) <= 0) this.play(); } else if (this.show >= 0) {
-      const beat = 0.8 * this.slow; if ((this.showT -= dt) <= 0) { if (this.show > 0) this.wins[this.show - 1][s[this.show - 1]].visible = false; if (this.show < s.length) { const i = s[this.show]; const t = this.wins[this.show][i]; t.visible = true; t.glow = 1.6; w.use('tone' + i, t.p); this.show++; this.showT = beat; } else { this.show = -1; this.quietT = 0; } }
+      const beat = 0.8 * this.slow; if ((this.showT -= dt) <= 0) { if (this.show > 0) this.wins[this.show - 1][s[this.show - 1]].visible = false; if (this.show < s.length) { const i = s[this.show]; const t = this.wins[this.show][i]; t.visible = true; t.glow = 0.75; w.use('tone' + i, t.p); this.show++; this.showT = beat; } else { this.show = -1; this.quietT = 0; } }
     } else if ((this.quietT += dt) > (this.at ? 11 : 6)) this.play();
     this.once('h1', this.puzzleT > 90, () => { w.say('cold.tones.h1'); this.slow = 1.6; });
     this.once('h2', this.puzzleT > 180, () => { w.say('cold.tones.h2'); this.help = true; });
     this.once('h3', this.puzzleT > 300, () => { w.say('cold.tones.h3'); this.round = 2; for (let i = 0; i < 3; i++) this.fired.add('bells2'); this.bolt(); });
     // Biscuit writes the order on the windscreen
-    const f = w.player.q.fwd(), u = w.player.q.up(), r = w.player.q.right(); this.glass.forEach((g, k) => g.forEach((t, i) => { t.visible = this.help && k >= this.at && s[k] === i; if (t.visible) { t.p.copy(w.player.p).addS(f, 1.9).addS(u, 0.62).addS(r, (k - (s.length - 1) / 2) * 0.22); t.q.copy(w.player.q); t.glow = k === this.at ? 1.5 : 0.7; } }));
+    const f = w.player.q.fwd(), u = w.player.q.up(), r = w.player.q.right(); this.glass.forEach((g, k) => g.forEach((t, i) => { t.visible = this.help && k >= this.at && s[k] === i; if (t.visible) { t.p.copy(w.player.p).addS(f, 1.9).addS(u, 0.62).addS(r, (k - (s.length - 1) / 2) * 0.22); t.q.copy(w.player.q); t.glow = k === this.at ? 0.8 : 0.35; } }));
   }
 
   hit(t: Thing, s: Shot) {
