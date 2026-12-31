@@ -458,7 +458,7 @@ function build(): LevelDef {
     pickups: [{ kind: 'shield', p: v3(-2, -21, -52) }, { kind: 'shield', p: v3(-16, -21, -118) }, { kind: 'shield', p: v3(24, -22, -146) }, { kind: 'shield', p: v3(-3, -38, -212) }, { kind: 'shield', p: v3(33, -66, -186) }, { kind: 'shield', p: v3(24, -79, -254) }],
     rooms: { ship: { c: AT.ship.clone(), r: 4 }, gallery: { c: v3(-4, -4.5, -39), r: 14 }, pumpsIn: { c: v3(-24, -4.5, -50), r: 6 }, pumpGate: { c: v3(16, -16, -102), r: 7 }, mess: { c: v3(-19, -19, -122), r: 11 }, lab: { c: L.clone(), r: 17 }, wellIn: { c: v3(16, -16, -176), r: 6 }, wellOut: { c: v3(16, -80, -225), r: 6 }, lock: { c: AT.hover.clone(), r: 9 }, fork: { c: AT.fork.clone(), r: 9 } },
     tags: [v3(18.6, -8.2, -19.6), v3(-18.6, -13, 24), v3(-27.4, -7.6, -42.4), v3(-32, -22.6, -47.6), v3(28.4, -22.4, -61.5), v3(-28.6, -22, -129.6), v3(31.5, -24.4, -158), v3(42.4, -53.4, -200), v3(-8.6, -90.2, -192), v3(22.4, -80.6, -262), v3(-12.5, -79, -294)],
-    workshop: { p: v3(16, -7.2, -15), q: Quat.look(X) },
+    workshop: { p: v3(13.2, -5.2, -14), q: Quat.look(nZ) },
     signs: OWN,
   };
 }
