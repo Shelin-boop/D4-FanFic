@@ -1,10 +1,10 @@
 // Offline light baker. Traces light panels and bounced light into a lightmap, plus light probes and
-// reflection cubes. The sun counts for the bounced light only: the game draws it with real shadows. Runs on all CPU cores: npm run bake [-- --rays 160]
+// reflection cubes. The sun counts for the bounced light only: the game draws it with real shadows. Runs on all CPU cores: npm run bake laundry [-- --rays 160]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { cpus } from 'node:os';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { buildArrivals } from '../src/level/arrivals';
+import { CHAPTERS, chapterOf } from '../src/level/chapters';
 import { subset } from '../src/level/world-geo';
 import { Nav } from '../src/level/nav';
 import { MATS } from '../src/level/materials';
@@ -14,8 +14,11 @@ import { PROBE_CUBE, encodeBake, toHalf } from '../src/level/bakefile';
 
 const arg = (n: string, d: number) => { const i = process.argv.indexOf('--' + n); return i > 0 ? Number(process.argv[i + 1]) : d; };
 
+const NAME: string = isMainThread ? process.argv[2] ?? 'arrivals' : workerData.name;
+if (!CHAPTERS.some((c) => c.id === NAME)) { console.error('Which chapter? ' + CHAPTERS.map((c) => c.id).join(', ')); process.exit(1); }
+
 function setup() {
-  const L = buildArrivals(), b = L.b, occ = subset(b, 2);
+  const L = chapterOf(NAME).build(), b = L.b, occ = subset(b, 2);
   const W = b.atlasW, H = b.atlasH;
   return { L, b, occ, W, H };
 }
@@ -29,7 +32,7 @@ function worker() {
   const { L, b, occ, W, H } = setup(), bvh = occ.bvh, N = W * H;
   const uv = b.uv1, idx = b.idx;
   const lum = (r: number, g: number, c: number) => r * 0.3 + g * 0.59 + c * 0.11;
-  const sun = b.lights.find((l) => l.kind === 'sun') as Extract<BakeLight, { kind: 'sun' }>;
+  const sun = b.lights.find((l) => l.kind === 'sun') as Extract<BakeLight, { kind: 'sun' }> | undefined;
   const rects = b.lights.filter((l) => l.kind === 'rect') as Extract<BakeLight, { kind: 'rect' }>[];
   const areas = rects.map((r) => 4 * r.u.len() * r.v.len());
   // spatial buckets for lights
@@ -44,8 +47,8 @@ function worker() {
   const S = v3(), D = v3(), O = v3();
   /** direct light at a point; n = null gathers without cosine (for probes) */
   const direct = (p: V3, n: V3 | null, add: (r: number, g: number, b: number, d: V3, fromSun?: boolean) => void) => {
-    const d = D.copy(sun.d).mul(-1), c = n ? d.dot(n) : 1;
-    if (c > 0) {
+    const d = sun ? D.copy(sun.d).mul(-1) : D, c = !sun ? 0 : n ? d.dot(n) : 1;
+    if (sun && c > 0) {
       let vis = 0;
       for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4, x = Math.cos(a) * sun.spread, y = Math.sin(a) * sun.spread; const q = O.set(d.x + x, d.y, d.z + y).norm(); if (!bvh.ray(p.x, p.y, p.z, q.x, q.y, q.z, 500)) vis += 0.25; }
       if (vis) add(sun.col[0] * c * vis, sun.col[1] * c * vis, sun.col[2] * c * vis, d, true);
@@ -217,7 +220,7 @@ async function main() {
   const sh9 = alloc(nv.p.length * 27, Float32Array) as Float32Array, sz = PROBE_CUBE, cubes = alloc(L.zones.length * 6 * sz * sz * 3, Float32Array) as Float32Array;
   log(`atlas ${W}x${H}, ${used} texels, ${b.triMat.length} triangles, ${b.lights.length} lights, ${nv.p.length} probes`);
   const n = Math.max(1, cpus().length), ws: Worker[] = [];
-  await Promise.all(Array.from({ length: n }, () => new Promise<void>((ok, no) => { const w = new Worker(__filename, { workerData: { sh, nav, sh9, cubes, rays, cubeCount: L.zones.length } }); ws.push(w); w.once('message', () => ok()); w.once('error', no); })));
+  await Promise.all(Array.from({ length: n }, () => new Promise<void>((ok, no) => { const w = new Worker(__filename, { workerData: { name: NAME, sh, nav, sh9, cubes, rays, cubeCount: L.zones.length } }); ws.push(w); w.once('message', () => ok()); w.once('error', no); })));
   const run = async (job: number, count: number, chunk: number, name: string) => {
     sh.ctl[0] = 0;
     await Promise.all(ws.map((w) => new Promise<void>((ok) => { w.once('message', () => ok()); w.postMessage({ job, chunk, count }); })));
@@ -257,7 +260,7 @@ async function main() {
   const half = (a: Float32Array) => { const h = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) h[i] = toHalf(a[i]); return h; };
   const bin = encodeBake({ hash: b.hash(), w: W, h: H, light, dir, probes: half(sh9), cubes: half(cubes) });
   const gz = gzipSync(bin, { level: 9 });
-  writeFileSync('assets/arrivals.light.gz', gz);
+  mkdirSync('assets/light', { recursive: true }); writeFileSync(`assets/light/${NAME}.light.gz`, gz);
   let avg = 0; for (let i = 0; i < N * 3; i++) avg += sh.total[i];
   log(`written: ${(gz.length / 1e6).toFixed(2)} MB, mean ${(avg / used / 3).toFixed(3)}`);
 }

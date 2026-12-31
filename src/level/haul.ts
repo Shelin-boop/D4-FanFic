@@ -1,6 +1,7 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Opt, Path, oct, tunnel } from './builder';
 import { M, SIGNS } from './materials';
+import type { LevelDef, PickupKind } from './types';
 
 /** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
 const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
@@ -31,7 +32,7 @@ export interface HaulPlaces {
 export function buildHaul() {
   const b = new LevelBuilder(), rng = new Rng(1700);
   const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
-  const zones: any[] = [], props: any[] = [], lamps: any[] = [], emitters: any[] = [], tags: V3[] = [], hums: any[] = [];
+  const zones: LevelDef['zones'] = [], props: NonNullable<LevelDef['props']> = [], lamps: NonNullable<LevelDef['lamps']> = [], emitters: NonNullable<LevelDef['emitters']> = [], tags: V3[] = [], hums: { what: string; p: V3 }[] = [];
 
   /* ------------------------------------------------------------ helpers */
   /** corner k of a 16-sided ring; side j lies between corners j - 1 and j, its direction is j * 22.5 degrees from +x towards -z */
@@ -70,27 +71,36 @@ export function buildHaul() {
   };
   const hole = (u: number, y: number, y0: number, hw: number, hh: number, c: number): Hole => ({ u, v: y - y0, hw, hh, c });
 
-  /* ------------------------------------------------------------ pipe from the old station */
+  /* ------------------------------------------------------------ corridor from the tug shed to reception */
+  const S = { lo: v3(52, -18, 106), hi: v3(92, 8, 146) }, K = { lo: v3(-20, -16, 52), hi: v3(20, 9, 92) };
   b.zone = Z.pipe;
-  zones[Z.pipe] = { name: 'Old main', probe: v3(6, -10, 92), exposure: 1.6, gain: 4, air: 'duct', echo: 'tube', mood: 'dark' };
-  const pipe = new Path([v3(34, -16, 122), v3(28, -15, 108), v3(12, -11, 95), v3(0, -8, 84), v3(0, -8, 72)], v3(-0.2, 0, -1).norm(), nZ, 2.2);
-  const P0 = { hw: 4, hh: 4, c: 1.4 };
-  tunnel(b, pipe, { ...P0, floor: M.grate, low: M.concrete, side: M.concrete, high: M.dark, ceil: M.dark, strip: { mat: M.red, every: 7, on: 1, phase: 2 }, rib: { mat: M.dark, every: 4, depth: 0.4, width: 0.5 }, pipes: [{ a: 3.3, b: 2, r: 0.28, mat: M.dark }, { a: -3.4, b: 1.2, r: 0.2, mat: M.brass }] });
-  b.poly(pipe.pts[0], cross(pipe.tan[0], Y).norm().mul(-1), Y, oct(4, 4, 1.4), { mat: M.dark });
+  const P0 = { hw: 6.4, hh: 5.4, c: 1.8 };
+  const pipe = new Path([v3(S.lo.x, -7, 126), v3(40, -7, 127), v3(20, -7, 126), v3(5, -7.4, 117), v3(0, -8, 104), v3(0, -8, K.hi.z)], nX, nZ, 2.2);
+  zones[Z.pipe] = { name: 'Cellar corridor', probe: pipe.at(pipe.len * 0.5).p, exposure: 1.4, gain: 2.6, air: 'duct', echo: 'hall', mood: 'dark' };
+  tunnel(b, pipe, { ...P0, floor: M.checker, low: M.wood, side: M.concrete, high: M.concrete, ceil: M.concrete, strip: { mat: M.warm, every: 6, on: 1, phase: 2 }, rib: { mat: M.wood, every: 4, depth: 0.5, width: 0.7 }, pipes: [{ a: 5.4, b: 3, r: 0.28, mat: M.brass }, { a: -5.5, b: 2.6, r: 0.2, mat: M.dark }] });
 
-  /* ------------------------------------------------------------ pressure lock */
+  /* ------------------------------------------------------------ reception, lower level */
   b.zone = Z.lock;
-  zones[Z.lock] = { name: 'Pressure lock', probe: v3(0, -6, 62), exposure: 1.3, gain: 2.2, air: 'station', echo: 'garage', mood: 'dark' };
-  const K = { lo: v3(-11, -16, 52), hi: v3(11, 5, 72) };
-  box(K.lo, K.hi, { wall: M.concrete, floor: M.grate, ceil: M.dark }, { Z: [hole(0, -8, -16, 4, 4, 1.4)], z: [hole(0, -8, -16, 4.5, 4.5, 1.6)], x: [hole(62, -1, -16, 3.6, 3.6, 1.4)] });
-  b.frame(v3(0, -8, K.lo.z), pZ, 4.5, 4.5, 1.6, 0.9, 0.8, M.dark); b.frame(v3(0, -8, K.hi.z), nZ, 4, 4, 1.4, 0.5, 0.4, M.hazard); b.frame(v3(K.lo.x, -1, 62), X, 3.6, 3.6, 1.4, 0.5, 0.5, M.brass);
-  b.sign(v3(0, -0.6, K.lo.z + 0.25), pZ, 11, 1.2, sg(1), M.dark); b.sign(v3(0.4, 1.2, K.lo.z + 0.35), pZ, 9, 1.3, sg(0), M.wood);
+  zones[Z.lock] = { name: 'Reception, lower level', probe: v3(0, -2, 78), exposure: 1.15, gain: 1.6, air: 'station', echo: 'hall', mood: 'quiet' };
+  box(K.lo, K.hi, { wall: M.wood, floor: M.checker, ceil: M.coffer }, { Z: [hole(0, -8, K.lo.y, 6.4, 5.4, 1.8)], z: [hole(0, -8, K.lo.y, 5.4, 5.4, 1.8)], x: [hole(62, 2, K.lo.y, 3.6, 3.6, 1.4)], X: [hole(74, 2, K.lo.y, 3, 3, 1)] });
+  b.frame(v3(0, -8, K.lo.z), pZ, 5.4, 5.4, 1.8, 0.9, 0.8, M.brass); b.frame(v3(0, -8, K.hi.z), nZ, 6.4, 5.4, 1.8, 0.7, 0.5, M.brass); b.frame(v3(K.lo.x, 2, 62), X, 3.6, 3.6, 1.4, 0.5, 0.5, M.brass); b.frame(v3(K.hi.x, 2, 74), nX, 3, 3, 1, 0.5, 0.5, M.dark);
+  b.sign(v3(0, -0.9, K.lo.z + 0.25), pZ, 9, 1, sg(2)); b.sign(v3(0, 3.2, K.lo.z + 0.25), pZ, 17, 1.9, 0);
+  // columns, wall lamps, cornice
+  for (const x of [-12.5, 12.5]) for (const z of [57.5, 86.5]) { b.lathe(v3(x, K.lo.y, z), [[1.7, 0], [1.7, 1], [1.2, 1.5], [1.1, 21], [1.7, 22.6], [1.9, 25]], 20, [M.brass, M.brass, M.marbleT, M.brass, M.brass]); }
+  for (const s of [-1, 1]) for (const z of [57, 66.5, 78, 87]) { if (s < 0 && z === 66.5) continue; const w = v3(s * 20, z === 78 && s > 0 ? -8 : -4, z), q = Quat.look(v3(s, 0, 0)); b.push(w, q); b.box(v3(0, -2.5, 0.15), v3(3.2, 6.4, 0.18), M.marbleB, { faces: 'xXyYZ' }); b.box(v3(0, -9.6, 0.5), v3(3.4, 0.4, 0.5), M.brass, { faces: 'xXZY' }); b.pop(); plate(add(w, v3(-s * 0.3, 2.6, 0)), q, 1.6, 0.22, M.warm); }
+  for (const z of [K.lo.z + 0.5, K.hi.z - 0.5]) b.box(v3(0, 8.2, z), v3(20, 0.8, 0.5), M.brass, { faces: 'yzZ' }); for (const x of [-19.5, 19.5]) b.box(v3(x, 8.2, 72), v3(0.5, 0.8, 20), M.brass, { faces: 'yxX' });
+  // desk with the same unreasonably large bell as upstairs
+  const deskAt = v3(0, K.lo.y, 66);
+  b.lathe(deskAt, [[9, 0], [9, 0.4], [8.6, 0.5], [0.03, 0.5]], 40, [M.brass, M.brass, M.carpet]);
+  b.push(add(deskAt, v3(0, 0.5, 0))); b.box(v3(0, 1.1, 0), v3(4.2, 1.1, 1.1), M.wood, { faces: 'xXYzZ' }); b.box(v3(0, 2.3, 0), v3(4.5, 0.12, 1.4), M.brass); b.sign(v3(0, 1.2, 1.15), pZ, 6, 0.8, 9); b.pop();
+  const bell = add(deskAt, v3(0, 2.92, 0));
+  { const p = v3(0, 1.5, 72); b.lathe(p, [[3.4, 0], [3.7, 0.3], [3.4, 0.7], [3, 0.7]], 32, M.brass, { collide: false }); b.lathe(p, [[3, 0.02], [3.4, 0]], 32, M.warm, { collide: false, flat: true }); b.lathe(p, [[1.6, 1.2], [1.8, 1.4], [1.6, 1.7]], 24, M.brass, { collide: false }); b.lathe(p, [[1.3, 1.22], [1.6, 1.2]], 24, M.warm, { collide: false, flat: true }); b.cyl(add(p, v3(0, 0.6, 0)), add(p, v3(0, 7.5, 0)), 0.12, 6, M.brass, { collide: false, dens: 0.5 }); }
 
   /* ------------------------------------------------------------ cellar */
   b.zone = Z.cellar;
   const C = v3(), CR = 30, PR = 19, yT = -16, yP = -28, yC = 24;
   zones[Z.cellar] = { name: 'Wine cellar', probe: v3(12, -4, 12), exposure: 1.15, gain: 1.6, air: 'vault', echo: 'dome', mood: 'quiet' };
-  const PH: Record<number, { y: number; hw: number; hh: number; c: number; mat: number }> = { 12: { y: -8, hw: 4.5, hh: 4.5, c: 1.6, mat: M.brass }, 0: { y: -8, hw: 3.6, hh: 3.6, c: 1.2, mat: M.brass }, 2: { y: -6, hw: 5.2, hh: 5, c: 1.6, mat: M.hazard }, 10: { y: 13.5, hw: 3.6, hh: 3.6, c: 1.4, mat: M.wood } };
+  const PH: Record<number, { y: number; hw: number; hh: number; c: number; mat: number }> = { 12: { y: -8, hw: 5.4, hh: 5.4, c: 1.8, mat: M.brass }, 10: { y: 13.5, hw: 3.6, hh: 3.6, c: 1.4, mat: M.wood } };
   const mid = v3(0, 0, 0);
   for (let j = 0; j < 16; j++) {
     const P = PH[j], low = P && P.y < 0 ? P : null, high = P && P.y > 0 ? P : null, d = dir(j), q = lookAt(j);
@@ -133,52 +143,44 @@ export function buildHaul() {
     b.pop();
   }
   // catwalk to the intercom
-  const W13 = 13; b.push(v3(0, -5.6, 0), lookAt(W13)); b.box(v3(0, 0, -18.5), v3(1.6, 0.16, 11), M.grate, {}); for (const s of [-1, 1]) { b.box(v3(s * 1.6, 1.1, -18.5), v3(0.05, 0.05, 11), M.brass, { collide: false }); for (let i = 0; i < 8; i++) b.box(v3(s * 1.6, 0.6, -8 - i * 3), v3(0.04, 0.5, 0.04), M.brass, { collide: false, faces: 'xXzZ' }); } b.pop();
+  const W13 = 11; b.push(v3(0, -5.6, 0), lookAt(W13)); b.box(v3(0, 0, -18.5), v3(1.6, 0.16, 11), M.grate, {}); for (const s of [-1, 1]) { b.box(v3(s * 1.6, 1.1, -18.5), v3(0.05, 0.05, 11), M.brass, { collide: false }); for (let i = 0; i < 8; i++) b.box(v3(s * 1.6, 0.6, -8 - i * 3), v3(0.04, 0.5, 0.04), M.brass, { collide: false, faces: 'xXzZ' }); } b.pop();
   const phone = add(scale(dir(W13), 8.6), v3(0, -4.2, 0));
-  // reception, lower level: same desk, same bell
-  const deskAt = add(scale(dir(15), 24.2), v3(0, yT, 0));
-  b.push(deskAt, Quat.look(dir(15)));
-  b.box(v3(0, 1.1, 0), v3(4.2, 1.1, 1.1), M.wood, { faces: 'xXYzZ' }); b.box(v3(0, 2.3, 0), v3(4.5, 0.12, 1.4), M.brass); b.sign(v3(0, 1.2, 1.15), pZ, 6, 0.8, 9);
-  b.pop();
-  const bell = add(deskAt, v3(0, 2.42, 0));
-  b.sign(at(C, CR - 0.7, 0, -2.9), nX, 6.4, 0.8, sg(2)); b.sign(at(C, CR - 0.7, 2, 0.4), scale(dir(2), -1), 9, 0.9, sg(3), M.hazard);
+  b.sign(at(C, CR - 0.7, 12, -0.8), v3(0, 0, -1), 9, 1, sg(0), M.wood); b.sign(at(C, CR - 0.7, 4, 6), v3(0, 0, 1), 13, 1.1, sg(1), M.dark);
   // chandeliers
   for (const j of [1, 5, 9, 13]) { const p = at(C, 17, j, 17); b.lathe(p, [[2.2, 0], [2.4, 0.2], [2.2, 0.45], [1.9, 0.45]], 24, [M.brass, M.brass, M.brass], { collide: false }); b.lathe(p, [[1.9, 0.02], [2.2, 0]], 24, M.warm, { collide: false, flat: true }); b.cyl(add(p, v3(0, 0.4, 0)), add(p, v3(0, 14, 0)), 0.07, 4, M.brass, { collide: false, dens: 0.4 }); }
 
-  /* ------------------------------------------------------------ ways into the cellar */
+  /* ------------------------------------------------------------ two ways into the cellar */
   b.zone = Z.lock;
   const entry = new Path([v3(0, -8, 52), v3(0, -8, 41), v3(0, -8, CR)], nZ, nZ, 2.2);
-  tunnel(b, entry, { hw: 4.5, hh: 4.5, c: 1.6, floor: M.carpet, low: M.wood, side: M.concrete, high: M.concrete, ceil: M.concrete, strip: { mat: M.warm, every: 4, on: 1, phase: 1 }, rib: { mat: M.wood, every: 3, depth: 0.45, width: 0.6 } });
-  const loft = new Path([v3(K.lo.x, -1, 62), v3(-24, 0, 60), v3(-35, 5, 48), v3(-32, 11, 33), at(C, CR, 10, 13.5)], nX, scale(dir(10), -1), 2.2);
+  tunnel(b, entry, { hw: 5.4, hh: 5.4, c: 1.8, floor: M.carpet, low: M.wood, side: M.concrete, high: M.concrete, ceil: M.concrete, strip: { mat: M.warm, every: 4, on: 1, phase: 1 }, rib: { mat: M.wood, every: 3, depth: 0.45, width: 0.6 } });
+  const loft = new Path([v3(K.lo.x, 2, 62), v3(-28, 3, 60), v3(-36, 6, 48), v3(-32, 11, 33), at(C, CR, 10, 13.5)], nX, scale(dir(10), -1), 2.2);
   tunnel(b, loft, { hw: 3.6, hh: 3.6, c: 1.4, floor: M.wood, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood, strip: { mat: M.amber, every: 6, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.25, width: 0.4 } });
 
   /* ------------------------------------------------------------ tug shed */
   b.zone = Z.shed;
-  zones[Z.shed] = { name: 'Tug shed', probe: v3(70, -6, -12), exposure: 1.15, gain: 1.8, air: 'hall', echo: 'garage', mood: 'quiet' };
-  const S = { lo: v3(52, -18, -34), hi: v3(92, 8, 4) };
-  const staff = new Path([v3(CR, -8, 0), v3(38, -8, 0), v3(45, -8, -3), v3(S.lo.x, -8, -4)], X, X, 2.2), gate = new Path([at(C, CR, 2, -6), v3(31, -6, -27), v3(42, -7, -24.5), v3(S.lo.x, -7, -24)], dir(2), X, 2.2);
-  tunnel(b, staff, { hw: 3.6, hh: 3.6, c: 1.2, floor: M.tile, low: M.wood, side: M.plaster, high: M.plaster, ceil: M.plaster, strip: { mat: M.cool, every: 4, on: 1 }, rib: { mat: M.wood, every: 4, depth: 0.25, width: 0.35 } });
-  tunnel(b, gate, { hw: 5.2, hh: 5, c: 1.6, floor: M.grate, low: M.hazard, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.amber, every: 4, on: 2 }, rib: { mat: M.brass, every: 4, depth: 0.3, width: 0.5 } });
-  box(S.lo, S.hi, { wall: M.concrete, floor: M.grate, ceil: M.dark }, { x: [hole(-4, -8, S.lo.y, 3.6, 3.6, 1.2), hole(-24, -7, S.lo.y, 5.2, 5, 1.6)], Z: [hole(74, -13, S.lo.y, 3, 3, 1)] });
-  b.frame(v3(S.lo.x, -8, -4), X, 3.6, 3.6, 1.2, 0.5, 0.4, M.wood); b.frame(v3(S.lo.x, -7, -24), X, 5.2, 5, 1.6, 0.8, 0.6, M.hazard); b.frame(v3(74, -13, S.hi.z), nZ, 3, 3, 1, 0.4, 0.4, M.brass);
-  const dray = v3(74, -9.5, -15);
+  zones[Z.shed] = { name: 'Tug shed', probe: v3(70, -6, 128), exposure: 1.15, gain: 1.8, air: 'hall', echo: 'garage', mood: 'quiet' };
+  box(S.lo, S.hi, { wall: M.concrete, floor: M.grate, ceil: M.dark }, { x: [hole(126, -7, S.lo.y, 6.4, 5.4, 1.8)], z: [hole(74, -13, S.lo.y, 3, 3, 1)] });
+  b.frame(v3(S.lo.x, -7, 126), X, 6.4, 5.4, 1.8, 0.8, 0.6, M.hazard); b.frame(v3(74, -13, S.lo.z), pZ, 3, 3, 1, 0.4, 0.4, M.brass);
+  const dray = v3(74, -9.5, 126);
   b.lathe(v3(dray.x, S.lo.y, dray.z), [[6.5, 0], [6.5, 0.6], [6, 0.8], [0.03, 0.8]], 32, [M.hazard, M.brass, M.grate]); b.lathe(v3(dray.x, S.lo.y, dray.z), [[1.4, 0.8], [1.1, 1.6], [0.8, 5], [1.6, 5.8], [0.03, 5.9]], 20, [M.dark, M.brass, M.dark, M.dark]);
-  for (const s of [-1, 1]) { b.box(v3(72, 6.6, -15 + s * 9), v3(20, 0.7, 0.6), M.hazard, { faces: 'yzZ' }); for (let i = 0; i < 4; i++) { const c = v3(57 + i * 10, 3.4, -15 + s * 9); b.lathe(c, [[1.5, 0], [0.4, 0.8], [0.12, 1], [0.05, 3]], 16, [M.brass, M.brass, M.dark], { collide: false }); b.quad(add(c, v3(-0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, 0.8)), add(c, v3(-0.8, 0.12, 0.8)), { mat: M.warm, collide: false }); } }
-  b.sign(v3(74, 0.5, S.lo.z + 0.2), pZ, 13, 1.3, sg(3), M.hazard); b.sign(v3(74, -8.6, S.hi.z - 0.25), nZ, 5, 0.7, sg(4));
+  for (const s of [-1, 1]) { b.box(v3(72, 6.6, 126 + s * 9), v3(20, 0.7, 0.6), M.hazard, { faces: 'yzZ' }); for (let i = 0; i < 4; i++) { const c = v3(57 + i * 10, 3.4, 126 + s * 9); b.lathe(c, [[1.5, 0], [0.4, 0.8], [0.12, 1], [0.05, 3]], 16, [M.brass, M.brass, M.dark], { collide: false }); b.quad(add(c, v3(-0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, 0.8)), add(c, v3(-0.8, 0.12, 0.8)), { mat: M.warm, collide: false }); } }
+  b.sign(v3(74, 1.5, S.hi.z - 0.2), nZ, 13, 1.3, sg(3), M.hazard); b.sign(v3(74, -8.6, S.lo.z + 0.25), pZ, 5, 0.7, sg(4));
   // workbench, tyres, shelves
-  b.box(v3(88.6, -16.4, -12), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, -12), v3(0.6, 3, 9), M.panel, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, -12), Quat.look(X), 7, 0.25, M.cool, M.dark);
-  for (const [x, z, n] of [[56, -31, 5], [59.4, -31.2, 3], [57.5, -14, 4], [84, 1, 4]] as const) for (let i = 0; i < n; i++) b.lathe(v3(x, S.lo.y + 0.1 + i * 0.85, z), [[1.5, 0], [1.6, 0.4], [1.5, 0.8], [0.8, 0.8], [0.7, 0.4]], 18, M.rubber, {});
-  b.box(v3(66, -15.8, 2.4), v3(3.4, 2.2, 1.4), M.teal, { faces: 'xXzY' }); b.box(v3(60, -16.6, 2.2), v3(1.8, 1.4, 1.6), M.case, { faces: 'xXzY' });
+  b.box(v3(88.6, -16.4, 128), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, 128), v3(0.6, 3, 9), M.panel, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, 128), Quat.look(X), 7, 0.25, M.cool, M.dark);
+  for (const [x, z, n] of [[56, 142.5, 5], [59.4, 142.8, 3], [55.5, 113, 4], [84, 143, 4]] as const) for (let i = 0; i < n; i++) b.lathe(v3(x, S.lo.y + 0.1 + i * 0.85, z), [[1.5, 0], [1.6, 0.4], [1.5, 0.8], [0.8, 0.8], [0.7, 0.4]], 18, M.rubber, {});
+  b.box(v3(64, -15.8, 107.5), v3(3.4, 2.2, 1.4), M.teal, { faces: 'xXZY' }); b.box(v3(58, -16.6, 107.8), v3(1.8, 1.4, 1.6), M.case, { faces: 'xXZY' });
 
-  /* ------------------------------------------------------------ staff room of the porters */
+  /* ------------------------------------------------------------ staff room of the porters, and the duct behind it */
   b.zone = Z.rest;
-  zones[Z.rest] = { name: 'Staff room', probe: v3(76, -11, 16), exposure: 1.05, gain: 1.4, air: 'hall', echo: 'room', mood: 'quiet' };
-  const T = { lo: v3(64, -18, 9), hi: v3(86, -8, 24) };
-  tunnel(b, new Path([v3(74, -13, 4), v3(74, -13, 9)], pZ, pZ, 2.5), { hw: 3, hh: 3, c: 1, floor: M.parquet, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood });
-  box(T.lo, T.hi, { wall: M.wallpaper, floor: M.carpet, ceil: M.plaster }, { z: [hole(74, -13, T.lo.y, 3, 3, 1)] });
-  b.box(v3(75, -17, 23.6), v3(11, 1, 0.4), M.wood, { faces: 'yYz' }); b.box(v3(64.4, -17, 16.5), v3(0.4, 1, 7.5), M.wood, { faces: 'XY' }); b.box(v3(85.6, -17, 16.5), v3(0.4, 1, 7.5), M.wood, { faces: 'xY' });
-  b.sign(v3(75, -9.3, 23.7), nZ, 8, 0.8, sg(5));
-  for (const x of [69, 80]) { b.lathe(v3(x, -10.6, 16), [[1.3, 0], [0.4, 0.7], [0.1, 0.9], [0.05, 2.6]], 18, [M.teal, M.brass, M.dark], { collide: false }); b.quad(v3(x - 0.7, -10.5, 15.3), v3(x + 0.7, -10.5, 15.3), v3(x + 0.7, -10.5, 16.7), v3(x - 0.7, -10.5, 16.7), { mat: M.warm, collide: false }); }
+  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 1.4, air: 'hall', echo: 'room', mood: 'quiet' };
+  const T = { lo: v3(60, -18, 84), hi: v3(84, -8, 101) };
+  tunnel(b, new Path([v3(74, -13, 106), v3(74, -13, 101)], nZ, nZ, 2.5), { hw: 3, hh: 3, c: 1, floor: M.parquet, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood });
+  box(T.lo, T.hi, { wall: M.wallpaper, floor: M.carpet, ceil: M.plaster }, { Z: [hole(74, -13, T.lo.y, 3, 3, 1)], x: [hole(92, -12.6, T.lo.y, 3, 3, 1)] });
+  b.box(v3(72, -17, 84.4), v3(12, 1, 0.4), M.wood, { faces: 'YZ' }); b.box(v3(83.6, -17, 92.5), v3(0.4, 1, 8.5), M.wood, { faces: 'xY' });
+  b.sign(v3(72, -9.3, 84.3), pZ, 8, 0.8, sg(5)); b.frame(v3(60, -12.6, 92), X, 3, 3, 1, 0.4, 0.3, M.dark);
+  for (const x of [66, 78]) { b.lathe(v3(x, -10.6, 92.5), [[1.3, 0], [0.4, 0.7], [0.1, 0.9], [0.05, 2.6]], 18, [M.teal, M.brass, M.dark], { collide: false }); b.quad(v3(x - 0.7, -10.5, 91.8), v3(x + 0.7, -10.5, 91.8), v3(x + 0.7, -10.5, 93.2), v3(x - 0.7, -10.5, 93.2), { mat: M.warm, collide: false }); }
+  const duct = new Path([v3(60, -12.6, 92), v3(50, -11.5, 91), v3(40, -5, 84), v3(30, 1, 76), v3(20, 2, 74)], nX, nX, 2);
+  tunnel(b, duct, { hw: 3, hh: 3, c: 1, floor: M.grate, low: M.dark, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.amber, every: 7, on: 1, phase: 3 }, rib: { mat: M.dark, every: 4, depth: 0.25, width: 0.35 } });
 
   /* ------------------------------------------------------------ the shaft */
   const shaft = new Path([
@@ -323,29 +325,31 @@ export function buildHaul() {
   const levers = [lever('lever0', 1, 27.6, -4, 0, 'bell'), lever('lever1', 5, 27.6, 12.5, 1, 'leaf'), lever('lever2', 9, 17.6, -20.5, 2, 'drop'), lever('lever3', 14, 22, 20, 3, 'cup')];
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', up?: V3) => ({ id, name, c, q: Quat.look(axis, up), hw, hh, mode });
   const gates = [{ id: 'gate6', y: 236 }, { id: 'gate5', y: 446 }, { id: 'gate4', y: 676 }, { id: 'gate1', y: 1380 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
-  const places: HaulPlaces = { shaft, bell, phone, dock: v3(74, -8.8, -15), dray, pad, padR, door0: at(C, CR + 1.4, 0, -8), levers, arms, landings, ice: [], gates, ledge: v3(0, yT, 0) };
-  const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind });
+  const places: HaulPlaces = { shaft, bell, phone, dock: v3(74, -8.6, 126), dray, pad, padR, door0: v3(0, -8, 50.6), levers, arms, landings, ice: [], gates, ledge: v3(0, yT, 0) };
+  const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
   return {
-    name: 'The Long Haul', b, zones, sun, sky: [1.05, 1.3, 1.75] as [number, number, number], water: -24,
-    ship: 'darter',
-    paths: { pipe, entry, loft, staff, gate, shaft },
-    start: { p: pipe.at(5).p, q: Quat.look(pipe.at(8).t) },
+    name: 'The Long Haul', b, zones, sun, sky: [1.05, 1.3, 1.75] as [number, number, number],
+    ship: 'drayhorse' as const,
+    paths: { pipe, entry, loft, duct, shaft } as Record<string, Path>,
+    start: { p: v3(74, -8.6, 126), q: Quat.look(nX) },
     exit: { c: add(pad, v3(0, 8, 0)), r: 6 },
-    navSeeds: [v3(0, -8, 60), v3(14, 4, 14), v3(74, -4, -6), v3(76, -12, 16), v3(20, TOP + 8, 0)],
-    navPaths: [pipe, entry, loft, staff, gate, shaft],
+    navSeeds: [v3(0, -6, 78), v3(14, 4, 14), v3(74, 0, 126), v3(72, -13, 92), v3(20, TOP + 8, 0)],
+    navPaths: [pipe, entry, loft, duct, shaft],
     doors: [
-      door('lock', 'Pressure lock, wine cellar', v3(0, -8, 50.6), nZ, 4.5, 4.5, 'auto'), door('staff', 'Staff entrance', at(C, CR + 1.4, 0, -8), X, 3.6, 3.6, 'locked'), door('shed', 'Tug shed', at(C, CR + 1.6, 2, -6), dir(2), 5.2, 5, 'locked'),
-      door('rest', 'Staff room', v3(74, -13, 6.5), pZ, 3, 3, 'auto'),
+      door('hall', 'Reception, lower level', v3(0, -8, K.hi.z + 1.4), nZ, 6.4, 5.4, 'auto'), door('staff', 'Staff entrance', v3(0, -8, K.lo.z - 1.4), nZ, 5.4, 5.4, 'locked'), door('loft', 'Tasting stairs', v3(K.lo.x - 1.4, 2, 62), nX, 3.6, 3.6, 'locked'),
+      door('rest', 'Staff room', v3(74, -13, 103.5), nZ, 3, 3, 'auto'), door('duct', 'Air duct, reception', v3(K.hi.x + 1.4, 2, 74), X, 3, 3, 'auto'),
       ...gates.map((g) => { const f = shaft.at(g.s); return door(g.id, 'Pressure gate', f.p, f.t, 12.2, 12.2, 'locked', pZ); }),
     ],
     boosts: [], obstacles: [], signs: HAUL_SIGNS, props, lamps, emitters, tags, hums,
     waters: [{ id: 'sea', y: -24, box: { c: v3(0, 800, 0), h: v3(90, 860, 90) } }],
-    workshop: { p: v3(88, -14, -12), q: Quat.look(X) },
-    crates: [G('ammo', v3(58, -16.9, -20)), G('shield', v3(60.5, -16.9, -21), 1.05, 0.5), G('energy', v3(68, -16.9, 1.5), 1.05, 0.2)],
-    pickups: [{ kind: 'shield', p: v3(0, -8, 78) }, { kind: 'shield', p: v3(-20, -10, -14) }, { kind: 'ammo', p: v3(20, 12, -14) }],
-    groups: { angry: [{ kind: 'porter', p: v3(12, -6, 14) }, { kind: 'porter', p: v3(-12, -6, 14) }, { kind: 'gardener', p: v3(8, 4, 16) }, { kind: 'gardener', p: v3(-8, 4, 16) }] },
-    rooms: { lock: { c: v3(0, -6, 62), r: 13 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(72, -6, -14), r: 24 }, rest: { c: v3(75, -13, 16), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
-    puzzle: { src: v3(), dir: v3(0, -1, 0), mirrors: [], fixed: [], target: v3(0, -900, 0), targetR: 1, door: 'none' }, registry: v3(),
+    workshop: { p: v3(87.6, -13.6, 128), q: Quat.look(X) },
+    crates: [G('ammo', v3(58, -16.9, 136)), G('shield', v3(60.5, -16.9, 138), 1.05, 0.5), G('energy', v3(80, -16.9, 109), 1.05, 0.2)],
+    pickups: [{ kind: 'shield' as const, p: v3(30, -9, 126) }, { kind: 'ammo' as const, p: v3(34, -9, 128) }, { kind: 'shield' as const, p: v3(40, -5, 84) }, { kind: 'shield' as const, p: v3(-20, -10, -14) }, { kind: 'energy' as const, p: v3(20, 12, -14) }],
+    groups: {
+      last: [{ kind: 'porter', p: pipe.at(pipe.len * 0.62).p, guard: 'hall' }, { kind: 'porter', p: pipe.at(pipe.len * 0.8).p, guard: 'hall' }, { kind: 'gardener', p: pipe.at(pipe.len * 0.7).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.76).p, guard: 'hall' }, { kind: 'bellhop', p: pipe.at(pipe.len * 0.88).p, guard: 'hall' }],
+      angry: [{ kind: 'porter', p: v3(9, -6, 60) }, { kind: 'porter', p: v3(-9, -6, 60) }, { kind: 'gardener', p: v3(12, 0, 62) }, { kind: 'gardener', p: v3(-12, 0, 62) }],
+    } as LevelDef['groups'],
+    rooms: { lock: { c: v3(0, -5, 72), r: 22 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(72, -6, 126), r: 24 }, rest: { c: v3(72, -13, 92), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
     places,
   };
 }

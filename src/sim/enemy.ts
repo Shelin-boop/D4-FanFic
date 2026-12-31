@@ -1,5 +1,6 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import { ENEMIES, EnemyDef, SHOTS, pace } from './config';
+import type { EnemyKind, SpawnDef } from '../level/types';
 import type { World } from './world';
 
 export type Mode = 'idle' | 'fight' | 'search' | 'retreat';
@@ -19,7 +20,7 @@ export class Enemy {
   dodgeT = 0; jink = v3(); repairs = 0; hitT = 0; goneT = 1; home: V3; token = false; phase: number; clearR: number;
   private a = v3(); private b = v3(); private lastD = 0;
 
-  constructor(private w: World, public kind: 'porter' | 'gardener' | 'head', p: V3, public group: string) {
+  constructor(private w: World, public kind: EnemyKind, p: V3, public group: string, public spec?: SpawnDef) {
     this.def = ENEMIES[kind]; this.p = p.clone(); this.home = p.clone(); this.max = this.hp = this.def.hp * w.diff.hp;
     this.thinkT = w.rng.range(0, 0.4); this.phase = w.rng.range(0, 6); this.clearR = Math.max(1.8, Math.min(2.4, this.def.r + 0.5));
     this.fireT = w.rng.range(0.6, 1.6);
