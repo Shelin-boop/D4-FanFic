@@ -41,6 +41,7 @@ export class LevelView {
   light!: pc.Texture; dir!: pc.Texture; day!: Daylight; private wet: WetLight;
   /** brightness of the baked light per zone, kept up to date by update() */ dim: Float32Array;
   private junk: { destroy(): void }[] = []; private leaves: pc.MeshInstance[] = [];
+  /** rooms that a water surface mirrors */ wet = new Set<number>();
   sh: Float32Array; private count: number;
 
   constructor(private gfx: Gfx, private lib: Library, public level: LevelDef, private bake: Bake, private nav: Nav) {
@@ -78,7 +79,7 @@ export class LevelView {
     const groups = new Map<string, number[]>();
     for (let t = 0; t < b.triMat.length; t++) { const k = b.triZone[t] + ':' + b.triMat[t]; let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(t); }
     const remap = new Int32Array(b.pos.length / 3), leaves = this.leaves;
-    const wet = new Set<number>(); // rooms that a water surface mirrors
+    const wet = this.wet;
     for (let t = 0; t < b.triMat.length; t++) if (MATS[b.triMat[t]].kind === 'water') wet.add(b.triZone[t]);
     for (const w of this.level.waters ?? []) this.level.zones.forEach((z, i) => { if (Math.abs(z.probe.x - w.box.c.x) < w.box.h.x && Math.abs(z.probe.z - w.box.c.z) < w.box.h.z) wet.add(i); });
     for (const [k, tris] of groups) {
@@ -167,6 +168,14 @@ export class LevelView {
     const dim = this.dim[this.nav.zone[best]] ?? 1;
     for (let k = 0; k < 27; k++) out[k] += (this.sh[o + k] * dim - out[k]) * blend;
     return this.nav.zone[best];
+  }
+
+  /** Average light around p for something that stands there: four numbers per color. Returns the room. */
+  probe(p: V3, out: Float32Array): number {
+    out.fill(0); let sum = 0, best = -1, bd = 1e9; for (const r of [4, 9, 20]) { this.nav.around(p, r, (i, d) => { if (i >= this.count) return; if (d < bd) { bd = d; best = i; } }); if (best >= 0) break; }
+    if (best < 0) return Math.max(0, this.nav.zone[0]); const z = this.nav.zone[best], reach = Math.sqrt(bd) + 3;
+    this.nav.around(p, Math.min(20, reach), (i, d) => { if (i >= this.count || this.nav.zone[i] !== z) return; const w = 1 / (d + 0.6); sum += w; for (let k = 0; k < 4; k++) for (let c = 0; c < 3; c++) out[c * 4 + k] += this.sh[i * 27 + k * 3 + c] * w; });
+    if (sum > 0) for (let k = 0; k < 12; k++) out[k] /= sum; return z;
   }
 
   private lastDim = new Map<number, number>(); private lastZone = -2;
