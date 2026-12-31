@@ -103,7 +103,7 @@ export class BlackScript extends ChapterScript {
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
   private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('switch', t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
-  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = true; w.goal('black.goal.alone'); this.to(6); }
+  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
@@ -128,7 +128,7 @@ export class BlackScript extends ChapterScript {
       }
       case 3:
         if (w.zone === 4) this.once('mess', this.near('mess'), () => w.say('black.mess'));
-        this.once('lab', this.near('lab', 0.95), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5, () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
+        this.once('lab', this.near('lab', 0.95), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5 && (!w.talking || t > 30), () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
         if (w.zone === 6) { this.to(4); w.goal('black.goal.well'); w.saveCheck('well'); w.say('black.well'); }
         break;
       case 4:
@@ -137,7 +137,7 @@ export class BlackScript extends ChapterScript {
         break;
       case 5:
         this.once('door', this.near('lock'), () => { w.say('black.door'); this.lines = this.stageT; });
-        if (this.did('door') && this.once('scene', this.stageT - this.lines > 12.5, () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
+        if (this.did('door') && this.once('scene', this.stageT - this.lines > (w.talking === undefined ? 12.5 : 3) && (!w.talking || this.stageT - this.lines > 30), () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
         if (this.did('scene') && this.stageT > this.quiet) this.after();
         break;
       default: this.alone(dt);

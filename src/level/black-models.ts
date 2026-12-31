@@ -1,6 +1,7 @@
 import { Quat, Rng, V3, v3 } from '../core/math';
 import { Kit, Rgb } from '../render/kit';
 import { darter } from '../render/ships';
+import { models as told } from '../scenes/models';
 
 const P = Math.PI, rx = (a: number) => Quat.axis(1, 0, 0, a), ry = (a: number) => Quat.axis(0, 1, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 const IRON: Rgb = [0.2, 0.21, 0.21], STEEL: Rgb = [0.52, 0.54, 0.55], BRASS: Rgb = [0.8, 0.6, 0.28], GREEN: Rgb = [0.09, 0.2, 0.15], RED: Rgb = [0.42, 0.05, 0.04], CREAM: Rgb = [0.72, 0.68, 0.55], BLACK: Rgb = [0.04, 0.04, 0.045], HAZ: Rgb = [0.75, 0.48, 0.08], RUST: Rgb = [0.36, 0.17, 0.08];
@@ -109,10 +110,6 @@ function lever() {
 function socket() {
   const k = new Kit(); k.uvs = 0.6; k.use('paint', GREEN).box(v3(0, 0, 0.06), v3(0.55, 0.5, 0.08), 0.04); k.at(v3(0, 0.04, 0.14), rx(P / 2), () => { k.use('metal', BRASS).lathe([[0.36, 0], [0.38, 0.1], [0.3, 0.12], [0.28, 0.02]], 28); k.use('paint', BLACK).lathe([[0.28, 0.02], [0.0001, 0.0]], 22); }); k.use('metal', STEEL); for (let i = 0; i < 5; i++) { const a = (i / 5) * P * 2; k.cyl(v3(Math.cos(a) * 0.15, 0.04 + Math.sin(a) * 0.15, 0.14), v3(Math.cos(a) * 0.15, 0.04 + Math.sin(a) * 0.15, 0.2), 0.022, 0.022, 8); } k.use('glow', [0.4, 1, 0.5]).box(v3(0, -0.38, 0.15), v3(0.12, 0.03, 0.01), 0.005); return k;
 }
-/** Biscuit's display, once it sits in the socket. */
-function face() {
-  const k = new Kit(); k.at(v3(0, 0.04, 0.3), rx(P / 2), () => { k.use('metal', BRASS).lathe([[0.3, -0.16], [0.36, -0.1], [0.37, 0.02], [0.3, 0.05], [0.27, 0.02]], 28); k.use('paint', BLACK).lathe([[0.27, 0.02], [0.0001, 0.025]], 22); }); k.use('glow', [0.55, 1, 0.62]); for (const x of [-0.09, 0.09]) k.ball(v3(x, 0.1, 0.33), v3(0.03, 0.045, 0.012), 10, 7); k.box(v3(0, -0.06, 0.33), v3(0.08, 0.012, 0.008), 0.004); return k;
-}
 
 /** One drum of the accident counter, digits 0 to 9 around it, zero toward +Z. */
 function wheel() {
@@ -124,6 +121,6 @@ function wheel() {
 
 /** Own objects of chapter 7, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, face, wheel,
+  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, wheel, biscuit: told.biscuit, 'face-brave': told['face-brave'],
   ...Object.fromEntries(FLOORS.map((_, i) => ['floor' + i, () => stationFloor(i)])),
 };
