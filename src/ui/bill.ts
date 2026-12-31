@@ -1,0 +1,17 @@
+import { ENEMIES } from '../sim/config';
+
+export type Row = [what: string, count: string, credits: number];
+const names: Record<string, string> = {};
+/** The hotel bill of one chapter. Only reads numbers, so it works for every chapter and in the tests. */
+export function billRows(w: any): Row[] {
+  const st = w.stats ?? {}, rows: Row[] = [], add = (what: string, n: number, each: number) => { if (n > 0) rows.push([what, String(n), Math.round(n * each)]); };
+  for (const [k, n] of Object.entries(st.kills ?? {}) as [string, number][]) { const d = (ENEMIES as any)[k]; if (d) add(`Replacement ${(names[k] ?? d.name).toLowerCase()}`, n, d.price); }
+  add('Removing Gauss slugs from the walls', st.gauss, 2); add('Pet fee, Hound missiles', st.hounds, 45); add('Kite, not returned', st.kites, 120); add('Damaged luggage', st.crates, 60); add('Broken furniture', st.broken, 35);
+  add('Doors opened without asking', st.doors, 80); add('Scratched brass', st.bumps, 15); add('Reception bell', st.bell, 1);
+  if (st.chute > 0) rows.push([`Luggage Express, one way (${st.chute.toFixed(1)} s)`, '1', 25]);
+  add('Wreck removal', st.deaths, 800);
+  const left = (w.enemies ?? []).filter((e: any) => e.hp > 0).length; if (left > 0) rows.push(['Discount for staff left in working order', String(left), -left * 90]);
+  return rows;
+}
+export const billSum = (w: any) => billRows(w).reduce((a, r) => a + r[2], 0);
+export const credits = (n: number) => n.toLocaleString('en-US') + ' cr';

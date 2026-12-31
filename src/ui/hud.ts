@@ -4,35 +4,27 @@ import type { World } from '../sim/world';
 import type { Governor } from '../render/governor';
 import type { Dash } from '../render/dash';
 
-const NAMES: Record<Speaker, string> = { biscuit: 'Biscuit', concierge: 'Concierge', juno: 'Juno' };
+const NAMES: Record<Speaker, string> = { biscuit: 'Biscuit', concierge: 'Concierge', juno: 'Juno', hollis: 'Hollis', night: 'Night Manager', fink: 'Mr. Fink', guest1: 'Guest', guest2: 'Guest', guest3: 'Guest', guest4: 'Guest', guest5: 'Guest', guest6: 'Guest', guest7: 'Guest', guest8: 'Guest' };
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** Everything flat on top of the picture: goal, speech, key list, frame time. */
 export class Hud {
-  private q: { who: Speaker; text: string; at: number; stage: number }[] = []; private left = 0; private now = 0; private dmg = { l: 0, r: 0, t: 0, b: 0 }; private goalT = 0; private bars: number[] = []; private g: CanvasRenderingContext2D; private noteT = 0; private fpsT = 0;
-  onLine: (who: Speaker, text: string, secs: number) => void = () => {};
+  private now = 0; private dmg = { l: 0, r: 0, t: 0, b: 0 }; private goalT = 0; private bars: number[] = []; private g: CanvasRenderingContext2D; private noteT = 0; private fpsT = 0;
   constructor(dash: Dash) { $('dash').append(dash.c); this.g = $<HTMLCanvasElement>('graph').getContext('2d')!; }
 
-  reset() { this.q.length = 0; this.left = 0; $('say').className = ''; this.now = 0; $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; }
-  goal(s: string) { $('goal').textContent = s; $('goal').classList.add('new'); this.goalT = 3; }
+  reset() { $('say').className = ''; this.now = 0; $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; }
+  goal(s: string) { $('goal').textContent = this.fill(s); $('goal').classList.add('new'); this.goalT = 3; }
   note(s: string) { $('note').textContent = s; $('note').classList.add('on'); this.noteT = 2.2; }
   /** Fills in key names: {lamp} becomes the key the player has chosen for the lamp. */
   keyName: (fn: string) => string = (fn) => fn;
-  say(who: Speaker, line: string, stage: number) {
-    const text = line.replace(/\{(\w+)\}/g, (_, f) => this.keyName(f));
-    this.q.push({ who, text, at: this.now, stage });
-    // when a lot happens at once, old small talk is dropped instead of running late
-    while (this.q.length > 5) this.q.shift();
-  }
+  fill(line: string) { return line.replace(/\{(\w+)\}/g, (_, f) => this.keyName(f)); }
+  /** Subtitle of the line that is spoken right now. The speech queue calls this. */
+  line(who: Speaker, text: string) { $('who').textContent = NAMES[who]; $('line').textContent = text; $('say').className = 'on ' + who; }
+  hush() { $('say').className = ''; }
   hurt(d: V3, q: Quat, dmg: number) { const l = q.unrot(d), k = Math.min(1, 0.3 + dmg / 25); if (l.x < -0.3) this.dmg.l = Math.max(this.dmg.l, k); if (l.x > 0.3) this.dmg.r = Math.max(this.dmg.r, k); if (l.y > 0.4 || Math.abs(l.x) < 0.3) this.dmg.t = Math.max(this.dmg.t, k); if (l.y < -0.4 || l.z > 0.6) this.dmg.b = Math.max(this.dmg.b, k); }
 
   frame(dt: number, w: World, third: boolean, help: boolean) {
     this.now += dt; if (this.goalT > 0 && (this.goalT -= dt) <= 0) $('goal').classList.remove('new'); if (this.noteT > 0 && (this.noteT -= dt) <= 0) $('note').classList.remove('on');
-    if (this.left > 0) { this.left -= dt; if (this.left <= 0) $('say').className = ''; } else if (this.q.length) {
-      let n = this.q.shift()!; const st = w.script.stage; while (((this.now - n.at > 4 && n.stage < st) || this.now - n.at > 16) && this.q.length) n = this.q.shift()!;
-      if (n.stage < st && this.now - n.at > 9) return;
-      this.left = Math.max(2.4, 1 + n.text.length * 0.052); $('who').textContent = NAMES[n.who]; $('line').textContent = n.text; $('say').className = 'on ' + n.who; this.onLine(n.who, n.text, this.left);
-    }
     for (const k of ['l', 'r', 't', 'b'] as const) { this.dmg[k] = Math.max(0, this.dmg[k] - dt * 1.7); const e = $('d' + k), v = this.dmg[k].toFixed(2); if (e.style.opacity !== v) e.style.opacity = v; }
     $('dash').hidden = !third || !w.player.alive; $('help').hidden = !help; $('dead').hidden = w.player.alive;
   }

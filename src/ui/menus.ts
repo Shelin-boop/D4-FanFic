@@ -1,119 +1,210 @@
-import { DIFFS, ENEMIES } from '../sim/config';
+import { DIFFS } from '../sim/config';
 import type { World } from '../sim/world';
-import { GROUPS, bind, defaultBinds, keylist, label, nameOf } from './binds';
-import { $ } from './hud';
-import type { Kind } from './input';
-import { DEFAULTS, Settings, saveSettings } from './settings';
 import type { BenchResult } from '../bench';
+import { fob, icon, rule, star } from './art';
+import { billRows, billSum, credits } from './bill';
+import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn } from './binds';
+import { ABOUT, voiceOf } from './chapters';
+import { $, h } from './el';
+import type { Device, Kind, MenuKey } from './input';
+import { MapView, type MapData } from './map';
+import { Nav } from './nav';
+import { Form, TABS, optionRows, type Tab } from './options';
+import { CHAPTERS, clock, type Chapter, type Store } from './save';
+import { DEFAULTS, saveSettings, type Settings } from './settings';
 
+export { h } from './el';
 type El = HTMLElement;
-/** Tiny element builder: h('button.main', { onclick }, 'Text') */
-export function h(sel: string, props: Record<string, any> = {}, ...kids: (El | string | null)[]): El {
-  const [tag, ...cls] = sel.split('.'), e = document.createElement(tag || 'div'); if (cls.length) e.className = cls.join(' ');
-  for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) (e as any)[k] = v; else if (k in e && k !== 'list') (e as any)[k] = v; else e.setAttribute(k, v);
-  for (const c of kids) if (c !== null) e.append(c); return e;
+export interface Tag { id: string; name: string; room: string; line: string; chapter?: string }
+export interface Choice { id: string; name: string; what: string; icon?: string }
+export interface MenuActions {
+  /** new story from chapter 1, saved story, one chapter from the key board */
+  play(): void; continueSaved(): void; start(c: Chapter): void;
+  resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void;
+  changed(k: keyof Settings): void; click(): void; tick(): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
+  /** speaks a line of the log again, false when it has no recording */
+  replay(id: string): boolean; map(): MapData | null; goal(): string;
 }
-export interface MenuActions { play(): void; resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void; changed(k: keyof Settings): void; click(): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void }
+const SENS: (keyof Settings)[] = ['sens', 'sensY', 'invert', 'invertX', 'mouseRoll', 'padSens', 'dead', 'invertPad', 'rumble'];
 
 export class Menus {
-  private root = $('screen'); private back: (() => void) | null = null;
-  constructor(private s: Settings, private a: MenuActions) { this.help(); document.addEventListener('fullscreenchange', () => document.querySelectorAll('button.full').forEach((b) => { b.textContent = this.fullText(); })); }
+  private root = $('screen'); private back: (() => void) | null = null; private device: Device = 'mouse'; private tabStep: ((d: number) => void) | null = null; private stick: ((x: number, y: number, z: number, dt: number) => void) | null = null; private leave: (() => void) | null = null;
+  nav = new Nav(this.root); /** table of the luggage tags and the text of the credits, filled in by the story */ tags: Tag[] = []; about = ''; hide: Fn[] = [];
+  constructor(private s: Settings, private a: MenuActions, private store: Store) {
+    this.help(); this.look(); this.nav.onMove = () => a.tick(); document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach((b) => { b.textContent = this.fullText(); }));
+    addEventListener('keydown', (e) => {
+      if (!this.open || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return; const k = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'prev', PageDown: 'next' } as Record<string, MenuKey>)[e.code];
+      if (k) { e.preventDefault(); this.key(k); } else if ((e.code === 'Enter' || e.code === 'Space') && this.nav.at) { e.preventDefault(); if (!e.repeat) this.nav.at.click(); } else if (e.code === 'Backspace') this.escape();
+    });
+  }
+
+  /* ------------------------------------------------ frame around all pages */
+  /** Text size, colors and other things the style sheet decides. */
+  look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); }
   /** The list beside the picture shows the keys as they are set now. */
-  help() { $('help').replaceChildren(...keylist(this.s.binds).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
-  private fullText() { return document.fullscreenElement ? 'Leave full screen' : 'Full screen'; }
-  private full() { return h('button.full', { onclick: () => { this.a.click(); this.a.fullscreen(!document.fullscreenElement); } }, this.fullText()); }
-  close() { this.root.replaceChildren(); this.back = null; }
+  help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
+  use(d: Device) { this.device = d; document.body.dataset.in = d; this.help(); document.querySelectorAll('.hints').forEach((e) => this.hints(e as El)); if (d === 'pad' && this.open && !this.nav.at) this.focusFirst(); }
   get open() { return this.root.childElementCount > 0; }
+  close() { this.leave?.(); this.leave = null; this.root.replaceChildren(); this.back = null; this.tabStep = null; this.stick = null; }
   /** Escape inside a sub page goes one page back. Returns false when there is nothing to go back to. */
-  escape() { if (this.back) { this.back(); return true; } return false; }
-  private show(e: El, back: (() => void) | null = null, focus = true) { this.root.replaceChildren(e); this.back = back; if (focus) (e.querySelector('button.main') as El | null)?.focus({ preventScroll: true }); }
-  private btn(t: string, f: () => void, main = false) { return h(main ? 'button.main' : 'button', { onclick: () => { this.a.click(); f(); } }, t); }
+  escape() { if (this.back) { this.a.click(); this.back(); return true; } return false; }
+  key(k: MenuKey) { if (!this.open) return; if (k === 'back') this.escape(); else if (k === 'prev' || k === 'next') { this.tabStep?.(k === 'next' ? 1 : -1); } else this.nav.key(k); }
+  sticks(x: number, y: number, z: number, dt: number) { if (this.stick) this.stick(x, y, z, dt); else { const e = this.root.querySelector('.scroll'); if (e && y) e.scrollTop += y * dt * 1400; } }
 
-  loading() { const bar = h('i'), txt = h('div', {}, 'Loading'); this.show(h('div.load', {}, h('h1', {}, 'Tolliver Deep'), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; }; }
-  fail(msg: string) { this.show(h('div.page.panel', {}, h('h2', {}, 'The game could not start'), h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)), null, false); }
-
-  private diffs() {
-    const blurb = h('p.blurb', {}, DIFFS[this.s.diff].blurb), row = h('div.diffs', { role: 'group', 'aria-label': 'Difficulty' });
-    DIFFS.forEach((d, i) => row.append(h('button', { 'aria-pressed': String(i === this.s.diff), onclick: () => { this.a.click(); this.s.diff = i; [...row.children].forEach((c, k) => c.setAttribute('aria-pressed', String(k === i))); blurb.textContent = d.blurb; this.save('diff'); } }, d.name)));
-    return [row, blurb];
+  private show(e: El, back: (() => void) | null = null, focus: boolean | number = true) {
+    this.leave?.(); this.leave = null; this.root.replaceChildren(e); this.back = back; this.tabStep = null; this.stick = null; this.root.querySelectorAll('.hints').forEach((x) => this.hints(x as El));
+    if (typeof focus === 'number') this.nav.focus(this.nav.items()[focus]); else if (focus) this.focusFirst();
   }
-  private save(k: keyof Settings) { saveSettings(this.s); this.a.changed(k); }
+  private focusFirst() { this.nav.focus(this.root.querySelector<El>('.main,[data-first]') ?? this.nav.items()[0]); }
+  private btn(t: string, f: () => void, cls = '') { return h('button' + cls, { onclick: () => { this.a.click(); f(); } }, t); }
+  /** Line of a big menu, with a small remark on the right. */
+  private item(t: string, f: () => void, note = '', cls = '') { return h('button.item' + cls, { onclick: () => { this.a.click(); f(); } }, h('span', {}, t), note ? h('small', {}, note) : null); }
+  private fullText() { return document.fullscreenElement ? 'Leave full screen' : 'Full screen'; }
+  private full() { const b = this.item('', () => this.a.fullscreen(!document.fullscreenElement)); b.firstElementChild!.className = 'full'; b.firstElementChild!.textContent = this.fullText(); return b; }
+  /** What the buttons do, with the names of the device in use. */
+  private hints(e: El) {
+    const pad = this.device === 'pad', g = (k: string) => h('kbd', { 'data-k': k }, k), t = e.dataset.tabs, parts: (El | string)[] = pad ? [g(label('P:B0')), 'Select', g(label('P:B1')), 'Back'] : [g('Enter'), 'Select', g('Esc'), 'Back'];
+    if (t) parts.push(...(pad ? [g(label('P:B4')), g(label('P:B5')), t] : [g('Page up'), g('Page down'), t])); const x = pad ? e.dataset.pad : e.dataset.keys; if (x) for (const p of x.split('|')) { const [k, w] = p.split('='); parts.push(g(k), w); }
+    e.replaceChildren(...parts);
+  }
+  /** Title, scrolling middle part and a footer that always stays visible. */
+  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number } = {}) {
+    const hints = h('div.hints'); if (o.tabs) hints.dataset.tabs = o.tabs; if (o.keys) hints.dataset.keys = o.keys; if (o.pad) hints.dataset.pad = o.pad;
+    const foot = h('footer', {}, h('div.row', {}, ...(o.foot ?? []), o.back ? this.btn('Back', o.back) : null), hints), e = h('div.page' + (o.cls ?? ''), {}, h('header', {}, h('h2', {}, title), rule(), o.head ?? null), h('div.scroll', {}, ...body), foot);
+    this.show(h('div.veil', {}, e), o.back ?? null, o.focus ?? true); return e;
+  }
 
+  loading() { const bar = h('i'), txt = h('div', {}, 'Loading'); this.show(h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; }; }
+  fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }
+  /** First page: the browser allows sound and full screen only after a click or a key. */
+  gate(done: () => void) {
+    const p = h('p.press', {}, 'Click or press any key'), e = h('div.gate', {}, h('div.sign', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p', {}, 'Spa and Conference Hotel. Under new management.')), p); let over = false;
+    const go = () => { if (over) return; over = true; clearInterval(t); removeEventListener('keydown', key, true); removeEventListener('pointerdown', go, true); this.a.click(); done(); }, key = (ev: KeyboardEvent) => { if (/^(F\d|Meta|Alt|Control)/.test(ev.key)) return; ev.preventDefault(); ev.stopPropagation(); go(); };
+    const pressed = () => (navigator.getGamepads?.() ?? []).some((g) => g?.buttons.some((b) => b.pressed)); let was = pressed();
+    const t = window.setInterval(() => { const now = pressed(); if (now && !was) { if ((navigator as any).userActivation?.hasBeenActive ?? true) go(); else p.textContent = 'The browser wants one click or key before it plays sound. After that the gamepad is enough.'; } was = now; }, 50);
+    addEventListener('keydown', key, true); addEventListener('pointerdown', go, true); this.show(e, null, false);
+  }
+
+  /* ------------------------------------------------ title and pause */
   title() {
-    this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are all resting. You fly the tug that was sent to look for them.'), ...this.diffs(),
-      h('div.row', {}, this.btn('Play', this.a.play, true), this.btn('Options', () => this.options(() => this.title())), this.btn('Controls', () => this.keys(() => this.title())), this.btn('Frame rate test', this.a.bench), this.btn('Christmas flight', this.a.flight), this.full()))));
+    const g = this.store.game, n = this.store.p.tags.length, me = () => this.title();
+    this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are all resting. You fly the tug that was sent to look for them.'),
+      h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
+        this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.p.ended ? this.item('Luggage tags', () => this.tagWall(me), `${n} of 63`) : null,
+        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints')), null);
   }
-  pause() {
-    this.show(h('div.page.panel', {}, h('h2', {}, 'Paused'), ...this.diffs(), h('div.row', {}, this.btn('Continue', this.a.resume, true), this.btn('Back to last checkpoint', this.a.checkpoint), this.btn('Restart level', this.a.restart)),
-      h('div.row', {}, this.btn('Options', () => this.options(() => this.pause())), this.btn('Controls', () => this.keys(() => this.pause())), this.full(), this.btn('Back to the title', this.a.title))), null);
+  /** Difficulty before a new story. */
+  private fresh() {
+    const s = this.s, back = () => this.title(), g = this.store.game;
+    this.page('How would you like your stay?', [h('div.cards.four', {}, ...DIFFS.map((d, i) => h('button.card' + (i === s.diff ? '.main' : ''), { onclick: () => { this.a.click(); s.diff = i; this.save('diff'); this.a.play(); } }, h('b', {}, d.name), h('span', {}, d.blurb)))),
+      h('p.fine', {}, 'You can change this at any time in the pause menu. The amount of ammunition is the same everywhere.'), g ? h('p.fine.warn', {}, `This replaces your saved game in chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}. Your stars, best times and luggage tags stay.`) : null,
+      h('p.fine', {}, 'Subtitles, text size, puzzle colors, aiming help and all keys can be changed under Options.')], { back, foot: [this.btn('Options', () => this.options(() => this.fresh()))] });
   }
-  /** Every function with its keys, plus everything about mouse, sticks and flight speed. */
-  keys(back: () => void, scroll = 0, message = '') {
-    const s = this.s, page = h('div.page.panel.wide'), msg = h('p.msg', { role: 'status' }, message), again = (m = '') => { saveSettings(s); this.help(); this.keys(back, page.scrollTop, m); };
-    const show: Record<string, () => void> = {}, pair = (k: string) => { if (s.boost >= s.speed || (k !== 'speed' && k !== 'boost')) return; const o = k === 'speed' ? 'boost' : 'speed'; s[o] = s[k]; show[o](); this.save(o); }; // boost is never slower than normal flight
-    const range = (k: 'sens' | 'sensY' | 'padSens' | 'dead' | 'speed' | 'boost', min: number, max: number, step: number, f: (v: number) => string) => { const o = h('output', {}, f(s[k])), i = h('input', { type: 'range', min, max, step, oninput: (e: Event) => { s[k] = +(e.target as HTMLInputElement).value; o.textContent = f(s[k]); this.save(k); pair(k); } }) as HTMLInputElement; i.value = String(s[k]); show[k] = () => { i.value = String(s[k]); o.textContent = f(s[k]); }; return h('span.v', {}, i, o); };
-    const check = (k: 'invert' | 'invertX' | 'invertPad' | 'level') => h('input', { type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; this.save(k); } }), L = (t: string, e: El) => h('label', {}, t, e);
-    const side = h('select', { onchange: (e: Event) => { s.mouseRoll = (e.target as HTMLSelectElement).selectedIndex === 1; this.save('mouseRoll'); } }, h('option', { selected: !s.mouseRoll }, 'Turns the ship'), h('option', { selected: s.mouseRoll }, 'Rolls the ship'));
-    const mps = (v: number) => v + ' m/s', x2 = (v: number) => v.toFixed(2), table = h('table.binds');
+  pause(w: World | null = null, c: Chapter = 'arrivals') {
+    const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'You lose what you did since then.', 'Go back', a.checkpoint, me)),
+      this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, 'your last checkpoint is saved')),
+      h('div.slip', {}, h('p.no', {}, `Chapter ${ABOUT[c].no}`), h('h3', {}, ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
+  }
+  private sure(q: string, text: string, yes: string, f: () => void, back: () => void) { this.page(q, [h('p', {}, text)], { back, cls: '.small', foot: [this.btn(yes, f, '.main')] }); }
+  private save(k: keyof Settings) { saveSettings(this.s); this.look(); this.a.changed(k); }
+
+  /* ------------------------------------------------ options */
+  options(back: () => void, tab: Tab = 'game', focus: boolean | number = true, scroll = 0, message = '') {
+    const s = this.s, form = new Form(s, (k) => { if (k === 'speed' && s.boost < s.speed) s.boost = s.speed; if (k === 'boost' && s.speed > s.boost) s.speed = s.boost; form.refresh(); this.save(k); if (k === 'diff') { /* same for both menus */ } }, () => this.a.tick());
+    const tabs = h('div.tabs', { role: 'tablist' }, ...TABS.map(([t, name]) => h('button.tab', { role: 'tab', 'aria-selected': String(t === tab), onclick: () => { this.a.click(); this.options(back, t); } }, name))), about = h('p.about', { role: 'status' }, message);
+    const again = (m = '') => { const i = this.nav.items().indexOf(this.nav.at as any); saveSettings(s); this.help(); this.options(back, tab, i < 0 ? true : i, box.scrollTop, m); };
+    const rows = h('div.opts', {}, ...optionRows(tab, form, s, (k) => this.save(k))); (rows.firstElementChild as El).dataset.first = '1';
+    const e = this.page('Options', [rows, tab === 'controls' ? this.table(about, again) : null, tab === 'picture' ? h('p.fine', {}, this.a.info()) : null], { back, tabs: 'Other page', head: tabs, focus, foot: [this.btn(tab === 'controls' ? 'Restore the default controls' : 'Restore the defaults of this page', () => { if (tab === 'controls') { s.binds = defaultBinds(); for (const k of SENS) (s as any)[k] = (DEFAULTS as any)[k]; } else { const keep = { ...s }; for (const [k, v] of Object.entries(DEFAULTS)) if (PAGE[tab].includes(k as keyof Settings)) (s as any)[k] = v; for (const k of PAGE[tab]) if ((keep as any)[k] !== (s as any)[k]) this.a.changed(k); this.look(); } again('Everything on this page is back to the default.'); })] });
+    const box = e.querySelector('.scroll') as El; e.querySelector('footer')!.before(about); if (scroll) box.scrollTop = scroll;
+    e.addEventListener('focusin', (ev) => { const t = (ev.target as El).dataset?.about; about.textContent = t ?? ''; }); if (!message) about.textContent = this.nav.at?.dataset.about ?? ''; this.tabStep = (d) => { this.a.click(); this.options(back, TABS[(TABS.findIndex((t) => t[0] === tab) + d + TABS.length) % TABS.length][0]); };
+  }
+  /** Every function with its keys. */
+  private table(msg: El, again: (m?: string) => void) {
+    const s = this.s, table = h('table.binds');
     for (const [group, list] of GROUPS) {
       table.append(h('tr', {}, h('th', {}, group), h('th', {}, 'Key or mouse'), h('th', {}, 'Second key'), h('th', {}, 'Gamepad')));
       for (const [fn, name] of list) {
         const row = h('tr', {}, h('td', {}, name));
         s.binds[fn].forEach((code, i) => {
-          const pad = i === 2, b = h('button.bind', { title: 'Click to change', 'aria-label': `${name}, ${['first key', 'second key', 'gamepad'][i]}: ${label(code) || 'not set'}` }, label(code) || 'not set');
+          const pad = i === 2, b = h('button.bind' + (code ? '' : '.none'), { 'aria-label': `${name}, ${['first key', 'second key', 'gamepad'][i]}: ${label(code) || 'not set'}` }, label(code) || 'not set');
           b.onclick = () => { this.a.click(); b.textContent = pad ? 'Press or move ...' : 'Press ...'; b.classList.add('wait'); msg.textContent = `${name}: ${pad ? 'press a button or move a stick' : 'press a key or a mouse button, or turn the wheel'}. Esc keeps the old one, Delete removes it.`; this.a.listen(pad ? 'pad' : 'key', (c) => { if (c === null) { again(); return; } const lost = bind(s.binds, fn, i, c); again(lost ? `${label(c)} is now used for "${name}". "${nameOf(lost)}" no longer has it.` : ''); }); };
           row.append(h('td', {}, b));
         });
         table.append(row);
       }
     }
-    page.append(h('h2', {}, 'Controls'), h('div.opts', {},
-      L('Flight speed', range('speed', 10, 40, 1, mps)), L('Boost speed', range('boost', 20, 80, 1, mps)),
-      L('Mouse speed, sideways', range('sens', 0.1, 4, 0.05, x2)), L('Mouse speed, up and down', range('sensY', 0.1, 4, 0.05, x2)),
-      L('Invert mouse, sideways', check('invertX')), L('Invert mouse, up and down', check('invert')),
-      L('Moving the mouse sideways', side), L('Level the ship by itself', check('level')),
-      L('Stick turning speed', range('padSens', 0.2, 2, 0.05, x2)), L('Stick dead zone', range('dead', 0, 0.4, 0.01, (v) => Math.round(v * 100) + '%')), L('Invert stick, up and down', check('invertPad'))),
-      table, h('p.fine', {}, 'Esc always pauses. Joysticks and throttles work too: click a field in the gamepad column and move them. You can smash crates by boosting through them.'),
-      h('div.stay', {}, msg, h('div.row', {}, this.btn('Back', back, true), this.btn('Restore the default controls', () => { s.binds = defaultBinds(); for (const k of ['sens', 'sensY', 'invert', 'invertX', 'mouseRoll', 'padSens', 'dead', 'invertPad', 'speed', 'boost', 'level'] as const) (s as any)[k] = DEFAULTS[k]; this.a.changed('speed'); again('All controls are back to the defaults.'); }))));
-    this.show(page, back, !scroll && !message); page.scrollTop = scroll;
+    return h('div', {}, table, h('p.fine', {}, 'Esc always pauses. Joysticks and throttles work too: choose a field in the gamepad column and move them. You can smash crates by boosting through them.'));
   }
 
-  options(back: () => void) {
-    const s = this.s, range = (k: 'fov' | 'volume' | 'music', min: number, max: number, step: number, f: (v: number) => string) => { const o = h('output', {}, f(s[k])), i = h('input', { type: 'range', min, max, step, oninput: (e: Event) => { s[k] = +(e.target as HTMLInputElement).value; o.textContent = f(s[k]); this.save(k); } }) as HTMLInputElement; i.value = String(s[k]); return h('span.v', {}, i, o); };
-    const check = (k: 'sway' | 'shake' | 'help' | 'fps' | 'fullscreen' | 'third') => h('input', { type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; this.save(k); } });
-    const pick = <K extends 'target' | 'quality' | 'api'>(k: K, o: [Settings[K], string][]) => { const e = h('select', { onchange: (ev: Event) => { s[k] = o[(ev.target as HTMLSelectElement).selectedIndex][0]; this.save(k); } }) as HTMLSelectElement; for (const [v, t] of o) e.append(h('option', { selected: v === s[k] }, t)); return e; };
-    const L = (t: string, e: El) => h('label', {}, t, e), pc = (v: number) => Math.round(v * 100) + '%';
-    this.show(h('div.page.panel', {}, h('h2', {}, 'Options'), h('div.opts', {},
-      L('Graphics quality', pick('quality', [['auto', 'Automatic'], ['full', 'Always high'], ['fast', 'Always low']])), L('Target frame rate', pick('target', [[0, 'Automatic'], [60, '60 fps'], [90, '90 fps'], [120, '120 fps'], [240, 'Monitor maximum']])),
-      L('Field of view', range('fov', 70, 120, 1, (v) => v + '°')), L('Graphics API', pick('api', [['auto', 'WebGPU'], ['webgl2', 'WebGL 2']])),
-      L('Play in full screen', check('fullscreen')), L('Show frame rate', check('fps')),
-      L('Cockpit sway', check('sway')), L('Show controls', check('help')),
-      L('Screen shake', check('shake')), L('Start in the outside view', check('third')),
-      L('Sound', range('volume', 0, 1, 0.05, pc)), L('Music', range('music', 0, 1, 0.05, pc))),
-      h('p.fine', {}, this.a.info()), h('div.row', {}, this.btn('Back', back, true), this.btn('Controls and flight speed', () => this.keys(() => this.options(back))))), back);
+  extras(back: () => void) {
+    const me = () => this.extras(back);
+    this.page('Extras', [h('div.list', {}, this.item('Christmas flight', this.a.flight, 'the computer flies, you watch', '.main'), this.item('Frame rate test', this.a.bench, 'about two minutes'), this.item('Credits', () => this.credits(me)),
+      this.item('Keep a copy of the saved game', () => { const u = URL.createObjectURL(new Blob([this.store.text()], { type: 'application/json' })), l = h('a', { href: u, download: 'tolliver-deep-save.json' }) as HTMLAnchorElement; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }, 'as a file'),
+      this.item('Load a saved game from a file', () => { const f = h('input', { type: 'file', accept: '.json,application/json' }) as HTMLInputElement; f.onchange = async () => { const t = await f.files?.[0]?.text(); if (t !== undefined) this.notice(this.store.take(t) ? 'The saved game is loaded.' : 'This file is not a saved game of Tolliver Deep.', () => this.title()); }; f.click(); })),
+      this.store.kept ? null : h('p.fine.warn', {}, 'This browser does not let the game save anything, probably because of a private window. Keep a copy as a file before you close the page.')], { back });
+  }
+  notice(text: string, then: () => void) { this.page(text, [], { back: then, cls: '.small' }); }
+
+  /* ------------------------------------------------ chapters, tags, credits */
+  chapters(back: () => void) {
+    const st = this.store, slip = h('div.slip'), tell = (c: Chapter) => {
+      const a = ABOUT[c], b = st.p.best[c], open = st.isOpen(c), stars = st.p.stars[c];
+      slip.replaceChildren(h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, open ? a.title : 'No key for this floor yet'), open ? h('p', {}, a.place) : h('p', {}, 'Finish the chapter before it.'), h('dl', {}, ...(b ? [h('dt', {}, 'Best time'), h('dd', {}, `${clock(b.time)} on ${DIFFS[b.diff]?.name ?? ''}`), h('dt', {}, 'Bill'), h('dd', {}, credits(b.bill)), h('dt', {}, 'Your rating'), h('dd', {}, stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : 'none')] : [])));
+    };
+    const keys = CHAPTERS.map((c) => { const a = ABOUT[c], open = st.isOpen(c), b = h('button.key' + (open ? '' : '.shut') + (c === (st.game?.chapter ?? 'arrivals') ? '.main' : ''), { 'aria-label': open ? `Chapter ${a.no}, ${a.title}` : `Chapter ${a.no}, locked`, onfocus: () => tell(c), onclick: () => { this.a.click(); if (open) this.a.start(c); else tell(c); } }, fob(a.no, !open ? 'shut' : st.p.done.includes(c) ? 'done' : 'open'), h('span', {}, open ? a.title : '')); return b; });
+    this.page('Key board', [h('div.board', {}, ...keys), slip], { back, cls: '.wide', foot: st.p.open.length < CHAPTERS.length ? [this.btn('Hand me all keys', () => this.sure('All keys?', 'You can then start any chapter, but the names and the order give away parts of the story.', 'Hand them over', () => { st.openAll(); this.chapters(back); }, () => this.chapters(back)))] : [] });
+    tell(st.game?.chapter ?? 'arrivals'); if (st.game) (slip as El).append(h('p.fine', {}, 'Playing a chapter from here does not touch your saved game.'));
+  }
+  tagWall(back: () => void) {
+    const got = new Set(this.store.p.tags), all: Tag[] = this.tags.length ? this.tags : Array.from({ length: 63 }, (_, i) => ({ id: 't' + i, name: '', room: '', line: '' })), text = h('div.tagline', {}, h('b', {}, 'Every guest has a name'), h('span', {}, 'Tags turn up in every chapter, mostly where nobody has a reason to fly.'));
+    const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? t.line : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
+    const e = this.page(`Luggage tags, ${got.size} of ${all.length}`, [h('div.wall', {}, ...cells)], { back, cls: '.wide' }); e.querySelector('footer')!.before(text);
+  }
+  credits(back: () => void, roll = false) {
+    const out: El[] = []; for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
+    const e = this.page('Credits', [h('div.credits', {}, ...out)], { back, cls: roll ? '.roll' : '' }), box = e.querySelector('.scroll') as El;
+    if (roll) { let y = 0, last = performance.now(), on = true; const f = (t: number) => { if (!on) return; const d = Math.min(100, t - last); last = t; if (Math.abs(box.scrollTop - y) > 30) y = box.scrollTop; y += d * 0.045; box.scrollTop = y; requestAnimationFrame(f); }; requestAnimationFrame(f); this.leave = () => { on = false; }; }
   }
 
-  /** The end of the level: a hotel bill. */
-  bill(w: World) {
-    const st = w.stats, rows: [string, string, number][] = [], t = st.end - st.start, mm = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-    for (const k of ['porter', 'gardener', 'head'] as const) if (st.kills[k]) rows.push([`Replacement ${ENEMIES[k].name.toLowerCase()}`, String(st.kills[k]), st.kills[k] * ENEMIES[k].price]);
-    if (st.gauss) rows.push(['Removing Gauss slugs from the walls', String(st.gauss), st.gauss * 2]);
-    if (st.hounds) rows.push(['Pet fee, Hound missiles', String(st.hounds), st.hounds * 45]);
-    if (st.crates) rows.push(['Damaged luggage', String(st.crates), st.crates * 60]);
-    if (st.bumps) rows.push(['Scratched brass', String(st.bumps), st.bumps * 15]);
-    if (st.bell) rows.push(['Reception bell', String(st.bell), st.bell]);
-    rows.push([`Luggage Express, one way (${st.chute.toFixed(1)} s)`, '1', 25]); if (st.deaths) rows.push(['Wreck removal', String(st.deaths), st.deaths * 800]);
-    const sum = rows.reduce((a, r) => a + r[2], 0), tb = h('table'), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0; for (const [a, b, c] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b), h('td', {}, c.toLocaleString('en-US') + ' cr'))); tb.append(h('tr.sum', {}, h('td', {}, 'Total'), h('td'), h('td', {}, sum.toLocaleString('en-US') + ' cr')));
-    this.show(h('div.page.bill', {}, h('h2', {}, 'Your bill'), h('p', {}, `Difficulty: ${w.diff.name}. Time: ${mm}. Shots on target: ${acc}%.`), tb, h('p', {}, 'Please pay at reception before you leave. This is the end of the first level, the next one is not built yet.'),
-      h('div.row', {}, this.btn('Play again', this.a.restart, true), this.btn('Back to the title', this.a.title))));
+  /* ------------------------------------------------ map and log */
+  map(back: () => void) {
+    const d = this.a.map(); if (!d) { this.notice('There is no map of this floor.', back); return; }
+    const c = h('canvas.mapc') as HTMLCanvasElement, names = h('div.names'), box = h('div.mapbox', {}, c, names); const legend = h('div.legend', {}, ...([['you', 'You'], ['goal', 'Goal'], ['shut', 'Locked door'], ['door', 'Door'], ['shop', 'Workshop'], ['tag', 'Tag you have seen']] as const).filter(([k]) => k === 'you' || d.marks.some((m) => m.kind === k)).map(([k, t]) => h('span.' + k, {}, t)));
+    const e = this.page('Map', [box], { back, cls: '.mappage', keys: 'Mouse=Turn|Wheel=Closer', pad: 'Right stick=Turn|' + label('P:B7') + '=Closer', foot: [this.btn('Back to the ship', () => view.home(), '.main')] }); e.querySelector('footer')!.before(legend);
+    const view = new MapView(c, names, d, this.s.calm); this.stick = (x, y, z, dt) => view.turn(x * dt * 2.4, y * dt * 1.8, z * dt); const stop = view.run(); this.leave = stop;
+  }
+  log(back: () => void) {
+    const said = this.store.p.said, out: El[] = []; let ch = '';
+    for (const l of said) { if (l.c !== ch) { ch = l.c; out.push(h('h3', {}, ABOUT[l.c].title)); } const v = voiceOf(l.who), e = h('button.said', { onclick: () => { if (!l.id || !this.a.replay(l.id)) this.a.tick(); } }, h('b', {}, v.name), h('span', {}, l.text)); (e.firstChild as El).style.color = v.color; out.push(e); }
+    if (!said.length) out.push(h('p', {}, 'Nobody has said anything yet.')); else (out[out.length - 1] as El).dataset.first = '1';
+    this.page('What was said', out, { back, cls: '.logpage' }); const box = this.root.querySelector('.scroll'); if (box) box.scrollTop = box.scrollHeight;
   }
 
-  benchmark(text: string) { this.show(h('div', { style: 'margin:auto auto 6vh' }, h('p.panel', { style: 'padding:.8rem 1.4rem;font-size:1.3rem' }, text)), null, false); }
+  /* ------------------------------------------------ workshop and bill */
+  workshop(c: Chapter, two: Choice[], done: (id: string) => void) {
+    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop' }); void c;
+  }
+  /** The end of a chapter: the hotel bill, then the stars. */
+  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean } = {}) {
+    const st = w.stats as any, rows = billRows(w), sum = billSum(w), t = Math.max(0, (st.end || w.time) - (st.start || 0)), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0, tb = h('table');
+    for (const [a, b, n] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b), h('td', {}, credits(n)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing broken, nobody hurt'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Total'), h('td'), h('td', {}, credits(sum))));
+    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
+    const mark = (n: number) => [...stars.children].forEach((x, i) => x.classList.toggle('on', i < n)); let given = this.store.p.stars[c] ?? 0;
+    for (let n = 1; n <= 5; n++) { const b = h('button.st' + (n === (given || 5) ? '.main' : ''), { 'aria-label': n + (n > 1 ? ' stars' : ' star'), onfocus: () => mark(n), onblur: () => mark(given), onclick: () => { this.a.click(); given = n; mark(n); this.store.rate(c, n); said.textContent = o.answer?.(n) ?? ''; this.nav.focus(next); } }, star()); stars.append(b); }
+    const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
+    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, 'Please pay at reception before you leave.'), h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, this.btn('Play this chapter again', this.a.restart), o.next ? this.btn('Back to the title', this.a.title) : null))), null); mark(given);
+  }
+
+  benchmark(text: string) { this.show(h('div.banner', {}, h('p', {}, text)), null, false); }
   result(r: BenchResult) {
-    const f = (v: number, d = 1) => (v > 0 ? v.toFixed(d) : '?'), t = h('table.res'); t.append(h('tr', {}, ...['Resolution', 'Average', 'Slowest 1%', 'Below 60 fps', 'CPU', 'GPU', 'Without limit'].map((x) => h('th', {}, x))));
-    for (const p of r.rows) t.append(h('tr', {}, h('td', {}, p.name), h('td', {}, f(p.fps, 0) + ' fps'), h('td', {}, f(p.p99) + ' ms'), h('td', {}, f2(p.late)), h('td', {}, f(p.cpu) + ' ms'), h('td', {}, f(p.gpu) + ' ms'), h('td', {}, p.room > 0 ? '~' + Math.round(p.room) + ' fps' : '?')));
-    function f2(v: number) { return v === 0 ? 'none' : (v * 100).toFixed(1) + '%'; }
-    const b = h('button', { onclick: async () => { this.a.click(); const x = r.text(); let ok = false; try { await navigator.clipboard.writeText(x); ok = true; } catch { const a = h('textarea', { value: x }) as HTMLTextAreaElement; document.body.append(a); a.select(); ok = document.execCommand('copy'); a.remove(); } b.textContent = ok ? 'Copied' : 'Could not copy, please take a screenshot'; } }, 'Copy result');
-    this.show(h('div.page.panel', {}, h('h2', {}, 'Frame rate test'), t, h('p.fine', {}, `${r.device}. ${r.api}. The browser draws at most ${r.refresh} frames per second on this monitor. "Without limit" is an estimate based on the CPU and GPU times.`), h('div.row', {}, b, this.btn('Back', this.a.title, true))), () => this.a.title());
+    const f = (v: number, d = 1) => (v > 0 ? v.toFixed(d) : '?'), late = (v: number) => (v === 0 ? 'none' : (v * 100).toFixed(1) + '%'), t = h('table.res'); t.append(h('tr', {}, ...['Resolution', 'Average', 'Slowest 1%', 'Below 60 fps', 'CPU', 'GPU', 'Without limit'].map((x) => h('th', {}, x))));
+    for (const p of r.rows) t.append(h('tr', {}, h('td', {}, p.name), h('td', {}, f(p.fps, 0) + ' fps'), h('td', {}, f(p.p99) + ' ms'), h('td', {}, late(p.late)), h('td', {}, f(p.cpu) + ' ms'), h('td', {}, f(p.gpu) + ' ms'), h('td', {}, p.room > 0 ? '~' + Math.round(p.room) + ' fps' : '?')));
+    const b = h('button.main', { onclick: async () => { this.a.click(); const x = r.text(); let ok = false; try { await navigator.clipboard.writeText(x); ok = true; } catch { const a = h('textarea', { value: x }) as HTMLTextAreaElement; document.body.append(a); a.select(); ok = document.execCommand('copy'); a.remove(); } b.textContent = ok ? 'Copied' : 'Could not copy, please take a screenshot'; } }, 'Copy result');
+    this.page('Frame rate test', [t, h('p.fine', {}, `${r.device}. ${r.api}. The browser draws at most ${r.refresh} frames per second on this monitor. "Without limit" is an estimate based on the CPU and GPU times.`)], { back: () => this.a.title(), foot: [b] });
   }
 }
+const PAGE: Record<Tab, (keyof Settings)[]> = {
+  game: ['diff', 'aim', 'speed', 'boost', 'level', 'third', 'help', 'boostToggle', 'fireToggle'], picture: ['quality', 'target', 'fov', 'fullscreen', 'fps', 'api'], sound: ['volume', 'music', 'voice', 'captions'],
+  reading: ['text', 'subs', 'subSize', 'subBack', 'faces', 'colors', 'shapes', 'calm', 'shake', 'sway'], controls: SENS,
+};

@@ -1,0 +1,135 @@
+import { V3, clamp, cross, raySphere, sub, v3 } from '../core/math';
+import { GUNS, SHOTS, ShotKind, pace } from './config';
+import type { Enemy } from './enemy';
+import { SHIPS } from './ships';
+import type { Input, World } from './world';
+
+export interface Shot {
+  kind: ShotKind; p: V3; d: V3; speed: number; life: number; mine: boolean; dmg: number; target: Enemy | null; stuck: boolean; id: number; owner: Enemy | null; seen: boolean;
+  /** bounces left */ bounce: number; /** machines and trunks a Breaker slug has already gone through */ through: object[] | null;
+}
+
+/** Everything that is fired: the ship's weapons, flying shots, hits and explosions. */
+export class Arms {
+  shots: Shot[] = []; private id = 1; private a = v3();
+  constructor(private w: World) {}
+
+  /** The ship's weapons, once per step. */
+  step(dt: number, i: Input) {
+    const w = this.w, p = w.player, S = SHIPS[w.ship]; p.cool -= dt; p.cool2 -= dt; p.coolF -= dt;
+    p.energy = Math.min(100, p.energy + 8.5 * dt);
+    if (S.flares && p.flares < S.flares.max && (p.flareT += dt / S.flares.back) >= 1) { p.flareT = 0; p.flares++; }
+    if (!S.gauss) p.gun = 'cutter';
+    const f = p.q.fwd(), from = p.q.rot(w.camOff).add(p.p), used = w.campaign.used;
+    const muzzle = (m: V3) => { const o = p.q.rot(m).add(p.p), d = sub(o, p.p), l = d.len(); return w.bvh.cast(p.p, d.mul(1 / (l || 1)), l) ? p.p.clone().addS(d, Math.max(0, w.bvh.hitT - 0.2)) : o; };
+    if (i.fire && p.cool <= 0) {
+      const g = GUNS[p.gun], cost = g.energy! * (w.has('heatsink') ? 0.5 : 1), ok = p.gun === 'cutter' ? p.energy >= cost : p.ammo >= 1;
+      if (!ok) { w.ev.push({ t: 'empty', gun: p.gun }); p.cool = 0.4; p.gun = p.gun === 'cutter' && p.ammo > 0 && S.gauss ? 'gauss' : 'cutter'; w.ev.push({ t: 'select', gun: p.gun }); } else {
+        p.cool = Math.max(g.interval, p.cool + g.interval); used[p.gun] = (used[p.gun] ?? 0) + g.interval;
+        const hit = from.clone().addS(f, this.aim(from, f)), shoot = (m: V3, kind: ShotKind) => { const o = muzzle(m); return this.fire(kind, o, sub(hit, o).norm(), true); };
+        if (p.gun === 'cutter') {
+          p.energy -= cost; for (const m of S.guns.cutter.slice(0, w.has('barrel3') ? 3 : 2)) { const s = shoot(m, 'cutter'); s.dmg *= S.cutter * (w.has('heatsink') ? 1.25 : 1); w.stats.shots++; } p.recoil = 0.25;
+        } else { p.ammo--; w.stats.gauss++; w.stats.shots++; p.side = -p.side; shoot(S.guns.gauss[p.side > 0 ? 0 : S.guns.gauss.length - 1], 'gauss'); p.recoil = 1; }
+      }
+    }
+    if (i.fire2 && p.cool2 <= 0 && S.hounds) {
+      if (p.hounds < 1) { w.ev.push({ t: 'empty', gun: 'hound' }); p.cool2 = 0.5; } else {
+        p.hounds--; p.cool2 = GUNS.hound.interval; w.stats.hounds++; w.stats.shots++; used.hound = (used.hound ?? 0) + GUNS.hound.interval * 2;
+        const hit = from.clone().addS(f, this.aim(from, f)), r = p.q.right(), twin = w.has('twin');
+        for (const x of twin ? [-0.45, 0.45] : [0]) { const o = muzzle(S.guns.hound.clone().add(v3(x, 0, 0))), s = this.fire('hound', o, sub(hit, o).norm().addS(r, x * 0.12).norm(), true); s.target = p.lock; s.speed += Math.max(0, p.v.dot(f)); } p.recoil = 0.7;
+      }
+    }
+  }
+  flare() { const w = this.w, p = w.player; if (!p.alive || p.coolF > 0) return; if (p.flares < 1) { w.ev.push({ t: 'empty', gun: 'flare' }); p.coolF = 0.35; return; } p.flares--; p.coolF = 0.35; const f = p.q.fwd(); this.fire('flare', p.p.clone().addS(f, 1).addS(p.q.up(), -0.5), f, true); }
+  select(g: 'cutter' | 'gauss') { const w = this.w, p = w.player; if (p.gun === g || (g === 'gauss' && !SHIPS[w.ship].gauss)) return; p.gun = g; p.cool = Math.max(p.cool, 0.08); w.ev.push({ t: 'select', gun: g }); }
+
+  fire(kind: ShotKind, p: V3, d: V3, mine: boolean, owner: Enemy | null = null): Shot {
+    const w = this.w, def = SHOTS[kind], s: Shot = { kind, p: p.clone(), d: d.clone(), speed: def.speed * (mine ? 1 : w.diff.shotSpeed * pace(w.flight)), life: def.life, mine, dmg: def.dmg * (mine ? 1 : w.diff.damage), target: null, stuck: false, id: this.id++, owner, seen: false, bounce: mine && kind === 'cutter' && w.has('skipper') ? 2 : 0, through: null };
+    this.shots.push(s); if (kind !== 'spark') w.ev.push({ t: 'fire', kind, p: p.clone(), d: d.clone(), mine });
+    if (mine && kind !== 'flare' && kind !== 'spark') w.squad.noise(p, kind === 'cutter' ? 42 : 60);
+    return s;
+  }
+
+  /** What the crosshair points at, seen from the camera position. */
+  aim(from: V3, dir: V3, max = 260) {
+    const w = this.w; let t = w.bvh.cast(from, dir, max) ? w.bvh.hitT : max;
+    for (const e of w.enemies) if (e.hp > 0) t = Math.min(t, raySphere(from, dir, e.p, e.def.r, max));
+    for (const k of w.things) if (k.visible) t = Math.min(t, k.ray(from, dir, t, 0, this.a));
+    return Math.max(t, 6);
+  }
+  findLock() {
+    const w = this.w, p = w.player, f = p.q.fwd(this.a); let best = 0.93; p.lock = null;
+    for (const e of w.enemies) if (e.hp > 0) { const d = sub(e.p, p.p), l = d.len(), c = d.dot(f) / l; if (l < 130 && c > best && w.bvh.clear(p.p, e.p)) { best = c; p.lock = e; } }
+  }
+
+  /** Flying shots, once per step. */
+  move(dt: number) {
+    const w = this.w, pl = w.player, keep: Shot[] = [], list = this.shots; this.shots = [];
+    for (const s of list) {
+      s.life -= dt;
+      if (s.life <= 0) { if (s.kind === 'hound' || s.kind === 'parcel' || s.kind === 'spark') this.explode(s, s.p, v3(0, 1, 0)); continue; }
+      if (s.stuck) { keep.push(s); continue; }
+      const def = SHOTS[s.kind];
+      if (def.accel) s.speed = Math.min(s.kind === 'hound' ? 92 : 34 * w.diff.shotSpeed, s.speed + def.accel * dt);
+      if (s.kind === 'spark') { s.speed *= Math.exp(-2.4 * dt); s.d.y -= 0.5 * dt; s.d.norm(); }
+      if (def.turn) {
+        const tp = s.mine ? (s.target && s.target.hp > 0 ? s.target.p : null) : pl.alive ? pl.p : null;
+        if (tp && s.life < def.life - 0.12) { const u = sub(tp, s.p).norm(), c = clamp(u.dot(s.d), -1, 1), a = Math.acos(c); if (a > 1e-3) { const t = Math.min(1, (def.turn * dt) / a); s.d.lerp(u, t).norm(); } }
+      }
+      const step = s.speed * dt;
+      let t = step, hit: (() => void) | null = null, wall = false; const n = v3(-s.d.x, -s.d.y, -s.d.z), n2 = v3(), solid = () => { wall = true; hit = () => this.impact(s, 'wall', n); };
+      if (w.bvh.cast(s.p, s.d, step)) { t = w.bvh.hitT; n.copy(w.bvh.hitN); solid(); }
+      for (const d of w.doors) if (d.open < 0.97 && d.c.dist(s.p) < 9 + step) for (const b of d.boxes) { const q = b.ray(s.p, s.d, t, 0, n2); if (q < t) { t = q; n.copy(n2); solid(); } }
+      const thing = (f: () => void) => { wall = false; hit = f; };
+      for (const o of w.obstacles) if (o.c.dist(s.p) < 9 + step) for (const b of o.box) { const q = b.ray(s.p, s.d, t, 0, n2); if (q < t) { t = q; n.copy(n2); thing(() => this.impact(s, 'thing', n)); } }
+      for (const c of w.crates) if (!c.dead && c.box.c.dist(s.p) < 4 + step) { const q = c.box.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); thing(() => { this.impact(s, 'thing', n); if (s.mine) w.hitCrate(c, s.dmg); }); } }
+      for (const k of w.things) if (k.visible && (s.mine || k.solid) && k.p.dist(s.p) < k.reach + 1 + step) { const q = k.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); thing(() => { this.impact(s, 'thing', n); w.hitThing(k, s); }); } }
+      if (s.mine) {
+        for (const m of w.mirrors) { const q = raySphere(s.p, s.d, m.c, 1.75, t); if (q < t) { t = q; thing(() => { this.impact(s, 'mirror', n); if (s.kind !== 'flare') w.turnMirror(m); }); } }
+        for (const e of w.enemies) if (e.hp > 0) {
+          if (e.p.dist(s.p) > 8 + step) continue;
+          for (const c of e.cases) if (c.hp > 0 && !s.through?.includes(c)) { const q = c.box.ray(s.p, s.d, t, def.r * 0.5, n2); if (q < t) { t = q; n.copy(n2); thing(() => { this.impact(s, 'case', n); w.stats.hits++; e.hitCase(c, s.dmg * (s.kind === 'gauss' ? 1.5 : 1)); this.pierce(s, c); }); } }
+          if (s.through?.includes(e)) continue;
+          const q = raySphere(s.p, s.d, e.p, e.def.r + def.r, t); if (q < t) { t = q; n.copy(s.p).addS(s.d, q).sub(e.p).norm(); thing(() => { this.impact(s, 'machine', n); w.stats.hits++; e.damage(s.dmg, pl.p, true, s.kind); if (s.kind === 'gauss' && w.has('jumper')) this.jump(e, s.dmg); this.pierce(s, e); }); }
+        }
+      } else if (pl.alive && !w.drone) {
+        const q = raySphere(s.p, s.d, pl.p, w.flight.radius * 0.92 + def.r, t); if (q < t) { t = q; thing(() => { this.impact(s, 'ship', n); if (pl.inv < 1) w.hurt(s.dmg, sub(s.p, pl.p).addS(s.d, -4)); }); }
+      }
+      s.p.addS(s.d, t);
+      if (hit && wall && s.bounce > 0) { s.bounce--; s.d.addS(n, -2 * s.d.dot(n)).norm(); s.p.addS(n, 0.08); w.ev.push({ t: 'bounce', p: s.p.clone(), n: n.clone() }); keep.push(s); continue; }
+      if (hit) { const had = s.through?.length ?? 0; (hit as () => void)(); if (s.stuck || (s.through?.length ?? 0) > had) keep.push(s); } else keep.push(s);
+    }
+    this.shots = keep.concat(this.shots);
+  }
+
+  /** Breaker slugs fly on. */
+  private pierce(s: Shot, o: object) { if (s.kind === 'gauss' && this.w.has('breaker') && (s.through?.length ?? 0) < 4) (s.through ??= []).push(o); }
+  /** The arc of the Jumper coil: to the two closest machines in sight. */
+  private jump(from: Enemy, dmg: number) {
+    const w = this.w, near = w.enemies.filter((e) => e !== from && e.hp > 0 && e.p.dist(from.p) - e.def.r < 12).sort((a, b) => a.p.dist(from.p) - b.p.dist(from.p)); let n = 0;
+    for (const e of near) { if (n >= 2) break; if (!w.bvh.clear(from.p, e.p)) continue; n++; w.ev.push({ t: 'arc', a: from.p.clone(), b: e.p.clone() }); e.damage(dmg * 0.55, w.player.p, true, 'gauss'); }
+  }
+
+  private impact(s: Shot, on: 'wall' | 'machine' | 'case' | 'ship' | 'mirror' | 'thing', n: V3) {
+    if (s.kind === 'flare' && on === 'wall') { s.stuck = true; s.p.addS(n, 0.15); return; }
+    this.w.ev.push({ t: 'impact', kind: s.kind, p: s.p.clone(), n: n.clone(), on });
+    if (SHOTS[s.kind].splash) this.explode(s, s.p, n);
+  }
+  private explode(s: Shot, p: V3, n: V3) {
+    const w = this.w; this.blast(s.kind, p.clone().addS(n, 0.3), s.mine);
+    if (s.kind === 'hound' && s.mine && w.has('firecracker')) for (let i = 0; i < 8; i++) { const z = 1 - ((i + 0.5) / 8) * 2, a = i * 2.39996 + s.id, r = Math.sqrt(1 - z * z), d = v3(r * Math.cos(a), z, r * Math.sin(a)).addS(n, 0.7).norm(), c = this.fire('spark', p.clone().addS(n, 0.4), d, true); c.life *= 0.7 + ((i * 7) % 5) * 0.12; }
+  }
+  /** An explosion of this kind at c. Scripts may use it too. */
+  blast(kind: ShotKind, c: V3, mine: boolean) {
+    const w = this.w, def = SHOTS[kind], r = def.splash!, heavy = kind === 'hound' || kind === 'kite';
+    if (kind !== 'gauss') w.ev.push({ t: 'boom', p: c, size: kind === 'kite' ? 2 : kind === 'hound' ? 1.5 : kind === 'spark' ? 0.45 : kind === 'buoy' ? 0.8 : 1.2, kind: 'shot' });
+    if (mine) {
+      const foam = heavy && w.has('foamer');
+      for (const e of w.enemies) if (e.hp > 0) { const d = e.p.dist(c) - e.def.r; if (d < r && w.bvh.clear(c, e.p)) { if (foam) e.foam = 5; e.damage(def.splashDmg! * (1 - Math.max(0, d) / r), w.player.p, true, kind); e.v.addS(sub(e.p, c).norm(), heavy ? 9 : 2.5); } }
+      for (const k of w.crates) if (!k.dead && k.box.c.dist(c) < r + 1) w.hitCrate(k, def.splashDmg!);
+    }
+    const pd = w.player.p.dist(c) - 1.4;
+    if (pd < r && w.player.alive && (!mine || heavy)) w.hurt(def.splashDmg! * (1 - Math.max(0, pd) / r) * (mine ? 0.35 : w.diff.damage), sub(c, w.player.p));
+  }
+}
+void cross;

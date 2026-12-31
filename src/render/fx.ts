@@ -64,6 +64,14 @@ export class QuadBatch {
     const c = Math.cos(rot) * size, s = Math.sin(rot) * size, R = this.camR, U = this.camU;
     this.quad(cell, p.x, p.y, p.z, R.x * c + U.x * s, R.y * c + U.y * s, R.z * c + U.z * s, U.x * c - R.x * s, U.y * c - R.y * s, U.z * c - R.z * s, r, g, b, a);
   }
+  /** A cone of light seen from the side: narrow at a, wide at b, fading towards its edges and its end. Cut into steps, so that the picture on it is not bent. */
+  fan(cell: number, a: V3, b: V3, side: V3, w0: number, w1: number, r: number, g: number, bl: number) {
+    const N = 6, u0 = (cell % 4) * 0.25 + 0.002, v0 = (cell >> 2) * 0.25 + 0.002, um = u0 + 0.123, d = this.data;
+    for (let i = 0; i < N; i++) {
+      const o0 = this.n * 36; if (o0 + 36 > d.length) { this.dropped++; return; } this.n++; const t0 = i / N, t1 = (i + 1) / N; let o = o0;
+      for (const [t, s] of [[t0, -1], [t0, 1], [t1, 1], [t1, -1]]) { const w = w0 + (w1 - w0) * t, f = Math.pow(1 - t, 1.3) / (0.35 + t * 1.4); d[o] = a.x + (b.x - a.x) * t + side.x * w * s; d[o + 1] = a.y + (b.y - a.y) * t + side.y * w * s; d[o + 2] = a.z + (b.z - a.z) * t + side.z * w * s; d[o + 3] = um + s * 0.12; d[o + 4] = v0 + 0.123; d[o + 5] = r * f; d[o + 6] = g * f; d[o + 7] = bl * f; d[o + 8] = 0; o += 9; }
+    }
+  }
   /** Line from a to b that always shows its broad side to the camera. */
   streak(cell: number, a: V3, b: V3, w: number, r: number, g: number, bl: number, al = 0) {
     const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = (a.z + b.z) / 2, dx = (b.x - a.x) / 2, dy = (b.y - a.y) / 2, dz = (b.z - a.z) / 2;
