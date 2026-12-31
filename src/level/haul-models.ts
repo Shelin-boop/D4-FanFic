@@ -106,7 +106,13 @@ function mount() {
 function arrow() { const k = new Kit(); k.use('glow', [0.35, 0.95, 1]).plate([[-0.16, 0], [0.16, 0], [0.16, 1.3], [0.5, 1.3], [0, 2.1], [-0.5, 1.3], [-0.16, 1.3]], 0.03); return k; }
 /** The unreasonably large bell. */
 export function bell() {
-  const k = new Kit(); k.use('metal', [0.95, 0.72, 0.32]).lathe([[1.35, 0], [1.35, 0.15], [1.2, 0.3], [1.05, 0.8], [0.65, 1.2], [0.2, 1.35], [0.2, 1.6], [0.001, 1.62]], 44); k.at(v3(0, 0.16, 0), undefined, () => k.torus(1.33, 0.05, 44, 8)); return k;
+  const k = new Kit(); k.use('metal', [0.95, 0.72, 0.32]).lathe([[1.35, 0], [1.35, 0.15], [1.2, 0.3], [1.05, 0.8], [0.65, 1.2], [0.2, 1.35], [0.2, 1.6], [0.001, 1.62]], 44); k.at(v3(0, 0.16, 0), undefined, () => k.torus(1.33, 0.05, 44, 8)); k.use('glow', [1, 0.62, 0.24]).at(v3(0, 0.05, 0), undefined, () => k.torus(1.42, 0.035, 44, 6)); return k;
+}
+/** The hotel's loudspeaker above the staff door: a brass funnel behind bars, with bulbs around it. Looks along +Z. */
+function voicebox() {
+  const k = new Kit(); k.at(v3(), rx(P / 2), () => { k.use('metal', BRASS).lathe([[1.28, 0], [1.28, 0.16], [1.18, 0.26], [0.92, 0.26], [0.86, 0.18], [0.5, 0.06], [0.16, 0.03]], 48); k.use('metal', GUN).ball(v3(0, 0.05, 0), v3(0.17, 0.12, 0.17), 14, 8); k.use('metal', BRASS); for (const r of [0.3, 0.52, 0.74]) k.at(v3(0, 0.24, 0), undefined, () => k.torus(r, 0.022, 40, 6)); });
+  for (let i = 0; i < 3; i++) k.at(v3(0, 0, 0.24), rz((i * P) / 3), () => k.box(v3(), v3(0.88, 0.022, 0.016), 0.008));
+  k.use('glow', [1, 0.66, 0.28]); for (let i = 0; i < 20; i++) { const a = (i / 20) * P * 2; k.ball(v3(Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0.28), v3(0.065, 0.065, 0.05), 8, 6); } return k;
 }
 /** Intercom with a brass funnel and a light. */
 function phone() {
@@ -127,15 +133,16 @@ function block(n: number) {
 function mark() { const k = new Kit(); k.use('glow', [1, 0.16, 0.05]).torus(2.6, 0.06, 40, 6); k.torus(1.9, 0.04, 36, 6); for (let i = 0; i < 4; i++) k.at(v3(), ry((i * P) / 2), () => k.box(v3(0, 0, 2.6), v3(0.06, 0.05, 0.5), 0.02)); return k; }
 /** Lump of ice about 1 m in radius: a cloudy core and crystals that grow out of it. */
 function ice(n: number) {
-  const k = new Kit(), r = dice(77 + n * 31), N = 14, M = 9; k.uvs = 0.05;
-  const g: V3[][] = []; for (let y = 0; y <= M; y++) { g.push([]); for (let x = 0; x < N; x++) { const a = ((x + (y % 2) * 0.5) / N) * P * 2, e = (y / M - 0.5) * P, q = 0.62 + (y === 0 || y === M ? 0 : r() * 0.2); g[y].push(v3(Math.cos(e) * Math.cos(a) * q, Math.sin(e) * q, Math.cos(e) * Math.sin(a) * q)); } }
-  const shade = (y: number) => { const l = 0.8 + 0.12 * (y / M) + r() * 0.08; k.use('enamel', [l * 0.7, l * 0.94, l * 1.04]); };
-  for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) { const a = g[y][x], b = g[y][(x + 1) % N], c = g[y + 1][(x + 1) % N], d = g[y + 1][x]; shade(y); k.tri(a, d, c); shade(y); k.tri(a, c, b); }
-  for (let i = 0; i < 34; i++) { // crystals: six-sided, cut off at a slant
-    const u = 1 - (2 * (i + 0.5)) / 34, a = i * 2.39996 + r(), q = Math.sqrt(1 - u * u), d = v3(q * Math.cos(a) + (r() - 0.5) * 0.5, u + (r() - 0.5) * 0.5, q * Math.sin(a) + (r() - 0.5) * 0.5).norm(), L = 0.42 + r() * r() * 0.62, w = 0.07 + r() * 0.1, clear = i % 4 === 1, l = 0.86 + r() * 0.14;
-    k.use(clear ? 'glass' : 'enamel', clear ? [0.7, 0.92, 1] : [l * 0.78, l * 0.97, l * 1.05]); k.at(d.clone().mul(0.4), Quat.look(d).mul(rx(-P / 2)).mul(ry(r() * 3)), () => k.lathe([[w * 0.8, 0], [w, L * 0.55], [w * 0.86, L * 0.86], [w * 0.2, L], [0.001, L * 1.01]], 6, 0, P * 2, false));
+  const k = new Kit(), r = dice(77 + n * 31), N = 30, M = 18, wave = Array.from({ length: 9 }, () => ({ d: v3(r() - 0.5, r() - 0.5, r() - 0.5).norm(), f: 2 + r() * 5, o: r() * 6.3 })); k.uvs = 0.3;
+  // the lump: broad steps with sharp edges in between, like ice that broke and froze again
+  const at = (a: number, e: number) => { const d = v3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); let q = 0; for (const w of wave) q += Math.abs(Math.sin(d.dot(w.d) * w.f + w.o)); q = Math.round((q / 9) * 9) / 9 * 0.75 + (q / 9) * 0.25; return d.mul(0.36 + q * 0.66); };
+  const g: V3[][] = []; for (let y = 0; y <= M; y++) { g.push([]); for (let x = 0; x < N; x++) g[y].push(at((x / N) * P * 2, (y / M - 0.5) * P)); }
+  const tone = (p: V3) => { const l = Math.min(1, Math.max(0, (p.len() - 0.68) / 0.2)); k.use('ice', [0.08 + l * 0.86, 0.27 + l * 0.7, 0.38 + l * 0.6]); };
+  for (let y = 0; y < M; y++) for (let x = 0; x < N; x++) { const a = g[y][x], b = g[y][(x + 1) % N], c = g[y + 1][(x + 1) % N], d = g[y + 1][x]; tone(a); if (y < M - 1) k.tri(a, d, c); if (y > 0) k.tri(a, c, b); }
+  for (let i = 0; i < 46; i++) { // crystals: six-sided, cut off at a slant
+    const u = 1 - (2 * (i + 0.5)) / 46, a = i * 2.39996 + r(), q = Math.sqrt(1 - u * u), d = v3(q * Math.cos(a) + (r() - 0.5) * 0.5, u + (r() - 0.5) * 0.5, q * Math.sin(a) + (r() - 0.5) * 0.5).norm(), L = 0.42 + r() * r() * 0.62, w = 0.045 + r() * 0.07, clear = i % 5 === 0, l = 0.62 + r() * 0.36;
+    k.use(clear ? 'glass' : 'ice', clear ? [0.7, 0.9, 1] : [l * 0.94, l * 0.99, l]); k.at(d.clone().mul(0.4), Quat.look(d).mul(rx(-P / 2)).mul(ry(r() * 3)), () => k.lathe([[w * 0.8, 0], [w, L * 0.55], [w * 0.86, L * 0.86], [w * 0.2, L], [0.001, L * 1.01]], 6, 0, P * 2, false));
   }
-  k.use('glow', [0.16, 0.34, 0.42]); for (let i = 0; i < 5; i++) { const a = r() * 6.3, e = r() - 0.5; k.ball(v3(Math.cos(a) * 0.68, e, Math.sin(a) * 0.68), v3(0.05, 0.05, 0.05), 6, 4); }
   return k;
 }
 /** Ball of branches and leaves about 1 m in radius. */
@@ -161,7 +168,7 @@ function manager1() { return manager(true); }
 
 /** Own objects of chapter 8, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  vault, hatch: () => hatch(), gangway, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, phone, link, mark, jet, hoop,
+  vault, hatch: () => hatch(), gangway, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, voicebox, phone, link, mark, jet, hoop,
   block0: () => block(0), block1: () => block(1), block2: () => block(2), ice0: () => ice(0), ice1: () => ice(1), bush0: () => bush(0), bush1: () => bush(1),
   porter: () => porter(), porterOk: () => calm(porter()), trunk, gardener: () => gardener(), gardenerOk: () => calm(gardener()), hop, hopOk: () => calm(hop()), guard: () => lifeguard(), guardOk: () => calm(lifeguard()),
   oldmanager: manager1, gloveL: () => glove(-1), gloveR: () => glove(1),

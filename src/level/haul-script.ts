@@ -31,6 +31,11 @@ class Helper {
   }
 }
 
+/** In a headset the view is never turned for the player. */
+const HEADSET = /vr\.html$/.test((globalThis as { location?: { pathname?: string } }).location?.pathname ?? '');
+/** Between the hotel's name and the door for staff, and a place from where all of it is in the picture. */
+const DESK = v3(0, -6.2, 54), STAND = v3(0, -6.6, 77);
+
 /** Story, goals and own rules of chapter 8. */
 export class HaulScript extends ChapterScript {
   private P = places(); private kid = { good: false }; crew: Helper[] = []; private plan: Step[] = []; private planT = 0; private n = v3();
@@ -49,6 +54,8 @@ export class HaulScript extends ChapterScript {
     for (const l of this.P.levers) { t.add(l.id, l.p.clone().addS(l.d, 2.35)); t.point(l.id)!.on = false; }
     for (const g of this.P.gates) if (g.id !== 'gate0') w.door(g.id).want = true;
     w.water('sea').speed = 0.4; w.mute('biscuit');
+    // points in the middle of the shaft where no ray finds a wall get the room of the floor far below or room 0: give them the room of their height, otherwise the light and the fog of the cellar come up there
+    const nav = w.nav; for (let i = 0; i < nav.p.length; i++) { const y = nav.p[i].y; if (y < CUT[0] + 1) continue; let k = 0; while (k < 7 && y > CUT[k + 1]) k++; const z = y > TOP - 1 ? Z.top : Z.s7 + k; if (Math.abs(nav.zone[i] - z) > 1) nav.zone[i] = z; }
   }
 
   /* -------------------------------------------------- small helpers */
@@ -67,6 +74,23 @@ export class HaulScript extends ChapterScript {
   private yOf(s: number) { return this.path(s).p.y; }
   /** a point in the shaft: height, angle around the middle, distance from the middle */
   private inShaft(s: number, a: number, r: number) { const f = this.path(s), e = cross(f.t, v3(0, 0, 1)).norm(), g = cross(f.t, e); return f.p.addS(e, Math.cos(a) * r).addS(g, Math.sin(a) * r); }
+
+  /** Turns the view gently towards a point and takes the ship to a good place. Whoever steers in the meantime keeps the wheel. */
+  private guide(to: V3, stand: V3 | null, left: number) { if (!HEADSET) this.eye = { to, stand, left, t: 0, moved: 0, q: null }; }
+  private eye: { to: V3; stand: V3 | null; left: number; t: number; moved: number; q: Quat | null } | null = null;
+  private turnView(dt: number) {
+    const e = this.eye, p = this.w.player; if (!e) return; e.t += dt; if (!p.alive || e.t > e.left) { this.eye = null; return; }
+    if (e.q) { const a = e.q, b = p.q; e.moved = e.moved * (1 - damp(2, dt)) + 2 * Math.acos(Math.min(1, Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w))); }
+    if (e.t > 0.6 && (e.moved > 0.3 || p.v.len() > 9)) { this.eye = null; return; }
+    const soft = Math.min(1, e.t / 0.7, (e.left - e.t) / 0.5); p.q.slerp(Quat.look(sub(e.to, p.p).norm()), damp(2.3 * soft, dt)); e.q = p.q.clone();
+    if (e.stand) { const d = sub(e.stand, p.p), l = d.len(); p.push.lerp(d.mul(Math.min(4.6, l * 1.2) / (l || 1)), damp(3 * soft, dt)); }
+  }
+  /** The bell, a ring of bulbs above the staff door and a lamp there glow with the voice of the Concierge. */
+  private glow = 0; private low = 1;
+  private voiceLight(dt: number) {
+    const w = this.w, on = w.speaker === 'concierge', to = on ? 0.5 + 0.5 * Math.abs(Math.sin(this.t * 6.1) * Math.sin(this.t * 3.7 + 1)) : 0; this.glow += (to - this.glow) * damp(on ? 13 : 5, dt);
+    w.thing('voicebox').glow = 0.12 + this.glow * 1.3; w.thing('bell').glow = 0.2 + this.glow * 1.2; w.lamp('voice').dim = this.glow; w.lamp('bell').dim = this.low * (1 + this.glow * 1.5);
+  }
 
   /* -------------------------------------------------- where to go */
   target(): V3 | null {
@@ -127,11 +151,11 @@ export class HaulScript extends ChapterScript {
     if (!quiet) { w.saveCheck('desk'); w.say('haul.desk'); } w.goal(G + 'ring');
   }
   private ring() {
-    const w = this.w; w.ev.push({ t: 'bell', p: this.P.bell.clone() }); w.stats.bell++; if (this.stage !== 1) return; this.to(2); w.goal(G + 'vault');
+    const w = this.w; w.ev.push({ t: 'bell', p: this.P.bell.clone() }); w.stats.bell++; if (this.stage !== 1) return; this.to(2); w.goal(G + 'vault'); this.guide(DESK, STAND, 4.2);
     const zones = [Z.pipe, Z.lock];
     this.run({ wait: 1.8 }, { say: 'haul.ring' }, { ask: 'haul.talk1', then: (i) => this.plan.unshift({ say: 'haul.talk1' + 'abc'[i] }, { say: 'haul.why' }) }, { wait: 0.4 }, { ask: 'haul.talk2', then: (i) => this.plan.unshift({ say: 'haul.talk2' + 'abc'[i] }, { say: 'haul.hired' }) },
-      { go: () => { for (const z of zones) w.power(z, 0.35, 3); for (const l of ['desk', 'bell', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 0.3; this.mood([Z.lock], 'none'); }, wait: 2.6 }, { say: 'haul.flood' }, { wait: 0.8 }, { ask: 'haul.talk3', then: (i) => this.plan.unshift({ say: 'haul.talk3' + 'abc'[i] }) }, { wait: 0.6 },
-      { go: () => { for (const z of zones) w.power(z, 1, 2.5); for (const l of ['desk', 'bell', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 1; this.mood([Z.lock, Z.cellar], 'hotel'); this.hire(false); } }, { say: 'haul.staff' });
+      { go: () => { for (const z of zones) w.power(z, 0.35, 3); this.low = 0.3; this.guide(DESK, null, 2.6); for (const l of ['desk', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 0.3; this.mood([Z.lock], 'none'); }, wait: 2.6 }, { say: 'haul.flood' }, { wait: 0.8 }, { ask: 'haul.talk3', then: (i) => this.plan.unshift({ say: 'haul.talk3' + 'abc'[i] }) }, { wait: 0.6 },
+      { go: () => { for (const z of zones) w.power(z, 1, 2.5); this.low = 1; this.guide(DESK, null, 2.8); for (const l of ['desk', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 1; this.mood([Z.lock, Z.cellar], 'hotel'); this.hire(false); } }, { say: 'haul.staff' });
   }
   /** From here on the staff works for Juno: green lamps, trunks down, the door behind the desk opens. */
   private hire(quiet: boolean) {
@@ -307,7 +331,7 @@ export class HaulScript extends ChapterScript {
 
   /* -------------------------------------------------- */
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level, t = this.tow; this.talk(dt);
+    const w = this.w, p = w.player.p, L = w.level, t = this.tow; this.talk(dt); if (this.stage < 4) { this.turnView(dt); this.voiceLight(dt); }
     if (this.stage >= 7) { const y = w.water('sea').y; w.thing('hotelglow').p.y = y - 2.2; w.lamp('hotel').p.y = y + 3; } // the lights of the hotel, in the water below the hall
     switch (this.stage) {
       case 0:

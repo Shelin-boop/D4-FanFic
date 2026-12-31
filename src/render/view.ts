@@ -109,7 +109,7 @@ export class View {
     const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
-    this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass };
+    this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass } as Record<Part, pc.StandardMaterial>;
     this.furniture = new PropLibrary(dev); await this.furniture.load(this.lib.half, (t) => step(t * 0.85, 'Carrying in the furniture'));
     await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit, dark?: number) => { M[n] = k.meshes(dev, dark); for (const m of M[n]) (m.mesh as any).incRefCount(); if (dark !== 0) this.wreck.cut(n, k, put); }; // shared by many objects: must survive when the last one of them is removed
@@ -148,8 +148,10 @@ export class View {
     for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
+  /** old ice with cracks, made when the first model asks for it */
+  private frozen() { const m = this.mat.enamel.clone(), t = paint(this.g.device, 'ice', true); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.gloss = 1; m.bumpiness = 1; m.diffuse = new pc.Color(1.7, 1.75, 1.75); m.emissive = new pc.Color(0.012, 0.05, 0.075); m.update(); return m; }
   /** Adds a model that belongs to the chapter. It goes away with it. A name that every chapter has already stays as it is. */
-  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
+  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; if (k.bufs.ice && !this.mat.ice) this.mat.ice = this.frozen(); const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
   /** Before a chapter is removed: nothing of it may stay in the scene. */
   leave() { this.clear(); this.props.destroy(); }
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }

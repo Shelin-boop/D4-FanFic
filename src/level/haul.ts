@@ -5,8 +5,12 @@ import type { LevelDef, PickupKind, ThingDef } from './types';
 import type { Chapter } from './chapter';
 import { HaulScript } from './haul-script';
 import { furnish } from './haul-furnish';
-/** The ice on the surface: drifts of clean snow */
-const SNOW = addMat('plaster', 'haul-snow', { tint: [1, 1.12, 1.32], gloss: 0.4, tile: 5, albedo: [0.7, 0.78, 0.86] });
+/** The ground outside the dome, own pictures: tools/surfaces/haul.py */
+const MOON = addMat('plaster', 'moon', { own: true, gloss: 0.28, tile: 38, albedo: [0.12, 0.15, 0.2] });
+/** smooth noise about -1..1 without sin(), so that the baked light fits in every browser */
+const dots = (i: number, j: number) => { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
+const soft = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (dots(i, j) * (1 - u) + dots(i + 1, j) * u) * (1 - w) + (dots(i, j + 1) * (1 - u) + dots(i + 1, j + 1) * u) * w; };
+const ridge = (x: number, y: number) => 1 - Math.abs(soft(x, y)) * 2;
 
 /** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
 const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
@@ -238,7 +242,7 @@ function build(): LevelDef {
     { zone: Z.s1, name: 'Shaft, arrivals', a: M.panel, c: M.wood, rib: M.brass, light: M.warm, every: 3, pipe: M.brass, exposure: 1.1, gain: 3 },
     { zone: Z.s0, name: 'Shaft, daylight', a: M.panel, c: M.marbleT, rib: M.brass, light: M.warm, every: 9, pipe: M.brass, exposure: 1, gain: 2.2 },
   ];
-  W.forEach((w, k) => { const m = shaft.pts[ringAt((CUT[k] + CUT[k + 1]) / 2)]; zones[w.zone] = { name: w.name, probe: m.clone(), exposure: w.exposure, gain: w.gain, air: 'shaft', echo: 'tube', mood: 'fight', dust: w.zone === Z.s0 ? 0.003 : 0.012 }; });
+  W.forEach((w, k) => { const m = shaft.pts[ringAt((CUT[k] + CUT[k + 1]) / 2)]; zones[w.zone] = { name: w.name, probe: m.clone(), exposure: w.exposure, gain: w.gain, air: 'shaft', echo: 'tube', mood: 'fight', dust: w.zone === Z.s0 ? 0.0012 : 0.012 }; });
   // landings: four sides open into a room, three rings high
   const LAND = [{ n: 7, y: 66, j: 4 }, { n: 6, y: 282, j: 10 }, { n: 5, y: 504, j: 2 }, { n: 4, y: 852, j: 14 }, { n: 3, y: 1070, j: 6 }, { n: 2, y: 1136, j: 12 }, { n: 1, y: 1346, j: 2 }].map((l) => ({ ...l, i: ringAt(l.y) - 1 }));
   const open = (i: number, j: number) => LAND.some((l) => i >= l.i && i < l.i + 3 && [l.j - 1, l.j, l.j + 1, l.j + 2].some((q) => ((q % 16) + 16) % 16 === j));
@@ -342,18 +346,32 @@ function build(): LevelDef {
   b.sign(v3(0, yE + 11.4, -ER + 0.9), pZ, 13, 1.7, sg(13)); b.sign(v3(0, yE + 11.4, ER - 0.9), nZ, 13, 1.7, sg(15));
   /* ------------------------------------------------------------ the ice outside */
   b.zone = Z.out; b.density = 0.12;
-  zones[Z.out] = { name: 'Surface', probe: v3(0, TOP + 14, 0), exposure: 0.62, gain: 0.45, sun: { c: v3(0, TOP + 8, 0), h: v3(42, 28, 42) }, air: 'wind', echo: 'none', dust: 0.0004 };
-  const H = (x: number, z: number) => { // flat around the dome, then drifts, far away the edge of a crater
-    const r = Math.hypot(x, z), a = Math.atan2(z, x), k = Math.min(1, Math.max(0, (r - 52) / 120)), far = Math.max(0, (r - 260) / 300);
-    return TOP - 1.2 + k * (5 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.052) + 9 * Math.sin(x * 0.017 + z * 0.011) * Math.cos(z * 0.019) + 3 * Math.sin(x * 0.11 - z * 0.07)) - k * 5 * Math.max(0, 1 - Math.abs(r - 150) / 60) + far * (62 + 26 * Math.sin(a * 7 + 1) + 16 * Math.sin(a * 17) + 9 * Math.sin(a * 31 + 2));
+  zones[Z.out] = { name: 'Surface', probe: v3(0, TOP + 14, 0), exposure: 0.62, gain: 0.12, sun: { c: v3(0, TOP + 8, 0), h: v3(42, 28, 42) }, air: 'wind', echo: 'none', dust: 0.0004 };
+  // the ground of the opening: flat around the dome, then low hills with ridges, far away the edge of a crater
+  const H = (x: number, z: number) => {
+    const r = Math.hypot(x, z), ramp = (a: number, e: number) => Math.min(1, Math.max(0, (r - a) / (e - a))), k = ramp(58, 230), far = ramp(300, 560);
+    return TOP - 1.2 + k * (soft(x / 90, z / 90) * 8 + Math.max(0, ridge(x / 140 + 7, z / 140)) ** 3 * 22 + soft(x / 23, z / 23) * 1.8) + ramp(40, 70) * soft(x / 9, z / 9) * 0.4 + far * (24 + 62 * Math.max(0, ridge(x / 150 + 3, z / 150)) ** 2 + 12 * soft(x / 37, z / 37));
   };
-  const rr = [38.5, 46, 54, 64, 76, 90, 106, 125, 148, 175, 205, 240, 280, 330, 390, 460, 560]; const ice = (r: number, q: number) => { const a = (q / 72) * TAU, x = Math.cos(a) * r, z = -Math.sin(a) * r; return v3(x, H(x, z), z); }, up = (p: V3) => v3(H(p.x - 1.5, p.z) - H(p.x + 1.5, p.z), 3, H(p.x, p.z - 1.5) - H(p.x, p.z + 1.5)).norm();
-  for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 72; k++) { const c = [ice(rr[i], k), ice(rr[i + 1], k), ice(rr[i + 1], k + 1), ice(rr[i], k + 1)] as const; b.quad(c[0], c[1], c[2], c[3], { mat: SNOW, collide: false, uvScale: 0.3, n: c.map(up) as [V3, V3, V3, V3], dens: rr[i] < 100 ? 0.3 : 0.12 }); }
+  const rr = [38.5]; while (rr[rr.length - 1] < 560) rr.push(Math.min(560, rr[rr.length - 1] * 1.105 + 0.4)); const SEG = 104;
+  const ground = (r: number, q: number) => { const a = ((q % SEG) / SEG) * TAU, x = Math.cos(a) * r, z = -Math.sin(a) * r; return v3(x, H(x, z), z); }, up = (p: V3) => v3(H(p.x - 1.2, p.z) - H(p.x + 1.2, p.z), 2.4, H(p.x, p.z - 1.2) - H(p.x, p.z + 1.2)).norm();
+  for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < SEG; k++) {
+    const c: [V3, V3, V3, V3] = [ground(rr[i], k), ground(rr[i + 1], k), ground(rr[i + 1], k + 1), ground(rr[i], k + 1)], n = c.map(up) as [V3, V3, V3, V3], at0 = b.pos.length / 3;
+    b.quad(...c, { mat: MOON, collide: false, n, dens: rr[i] < 90 ? 1.3 : rr[i] < 180 ? 0.75 : rr[i] < 330 ? 0.32 : 0.12 });
+    // one picture over all of it, seen from above, instead of one piece per quad
+    c.forEach((p, j) => { const t = v3(1, 0, 0).addS(n[j], -n[j].x).norm(), v = at0 + j; b.uv0[v * 2] = p.x / 38; b.uv0[v * 2 + 1] = -p.z / 38; b.tan.splice(v * 4, 4, t.x, t.y, t.z, 1); });
+  }
+  // blocks of ice, for the scale: a few big ones, many small ones
+  const g = new Rng(31);
+  for (let i = 0; i < 270; i++) {
+    const a = g.range(0, TAU), r = 43 + g.next() ** 2 * 330, x = Math.cos(a) * r, z = Math.sin(a) * r, s = g.range(0.25, 1) ** 3 * (r < 60 ? 2.2 : 4.6) + 0.35, turn = g.range(0, 6), wide = g.range(0.7, 1.3), high = g.range(0.6, 1.1); if (x > 40 && Math.abs(z) < 14) { continue; }
+    const P = [[1.02, -0.5], [1.12, 0.3], [0.62, 0.86]].map(([q, y]) => Array.from({ length: 6 }, (_, j) => { const e = turn + (j / 6) * TAU + g.range(-0.2, 0.2), l = q * s * g.range(0.78, 1.15); return v3(x + Math.cos(e) * l * wide, H(x, z) + s * high * (y + g.range(-0.14, 0.14)), z - Math.sin(e) * l); })), o = { mat: MOON, collide: false, dens: r < 90 ? 1.5 : 0.7, uvScale: 9 };
+    for (let k = 0; k < 2; k++) for (let j = 0; j < 6; j++) { const e = (j + 1) % 6; b.quad(P[k][j], P[k][e], P[k + 1][e], P[k + 1][j], o); } const T = P[2]; b.quad(T[0], T[1], T[2], T[3], o); b.quad(T[0], T[3], T[4], T[5], o);
+  }
   // a lit lane across the ice for ships that take guests home
   for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const x = 50 + i * 13, z = e * 9, y = H(x, z); b.box(v3(x, y + 0.5, z), v3(0.25, 0.9, 0.25), M.dark, { faces: 'xXzZ', collide: false }); b.box(v3(x, y + 1.6, z), v3(0.4, 0.25, 0.4), M.aqua, { collide: false }); }
   b.density = 3.4;
 
-  const sun = v3(-0.08, -0.5, 0.86).norm();
+  const sun = v3(0.12, -0.36, -0.93).norm(); // low and from the side, as in the opening: long shadows, half of the planet lit
   b.lights.push({ kind: 'sun', d: sun, col: [10, 8.1, 5.6], spread: 0.02 });
   b.pack();
 
@@ -362,7 +380,7 @@ function build(): LevelDef {
   const levers = [lever('lever0', at(C, 26.6, 1, -5), scale(dir(1), -1).add(v3(0, 0.15, 0)), 3), lever('lever1', at(C, 22.4, 5, 9.4), Y, 1), lever('lever2', at(C, 16.6, 9, -20.4), cross(dir(9), Y).addS(dir(9), -0.55).add(v3(0, 0.25, 0)), 2), lever('lever3', at(C, 21.5, 14, 20), v3(0, -1, 0), 0)];
   const th = (id: string, model: string, p: V3, q = new Quat(), o: Partial<ThingDef> = {}): ThingDef => ({ id, model, p, q, shape: { r: 1 }, solid: false, ...o });
   const things: ThingDef[] = [
-    th('vault', 'vault', VAULT.p, new Quat(), { shape: { h: v3(3.4, 4.9, 3.4) }, solid: true }), th('bell', 'deskbell', bell, new Quat(), { shape: { r: 1.35 }, solid: true }), th('phone', 'phone', phone, Quat.look(scale(dir(W13), -1)), { shape: { r: 0.6 }, solid: true }),
+    th('vault', 'vault', VAULT.p, new Quat(), { shape: { h: v3(3.4, 4.9, 3.4) }, solid: true }), th('bell', 'deskbell', bell, new Quat(), { shape: { r: 1.35 }, solid: true }), th('voicebox', 'voicebox', v3(0, 1.15, 52.6), new Quat(), { shape: { r: 1 } }), th('phone', 'phone', phone, Quat.look(scale(dir(W13), -1)), { shape: { r: 0.6 }, solid: true }),
     ...arms.map(({ a, d }, i) => th('jaw' + i, 'jaw', scale(d, 7).add(v3(0, 1.5, 0)), Quat.look(scale(d, -1)), { shape: { r: 1.2 }, solid: true })),
     ...levers.flatMap((l) => { const q = aim(l.d); return [th(l.id, 'lever', l.p, q, { shape: { r: 0.7 }, solid: true }), th(l.id + 'm', 'mount', l.p, q), th(l.id + 'a', 'arrow', l.p.clone().addS(l.d, 4.2), q, { visible: false })]; }),
     th('hatch', 'hatch', v3(0, -60, 0), new Quat(), { shape: { r: 0.5 } }), th('hoop', 'hoop', add(pad, v3(0, 0.7, 0)), new Quat(), { visible: false }),
@@ -384,7 +402,7 @@ function build(): LevelDef {
   const deco = furnish({ dir, shaft, landings, top: TOP, bell, phone, levers }); things.push(...deco.things);
   const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
   return {
-    name: 'The Long Haul', b, zones, sun, haze: 0.2, sky: [0.5, 0.66, 1] as [number, number, number],
+    name: 'The Long Haul', b, zones, sun, haze: 0.03, sky: [0.3, 0.42, 0.68] as [number, number, number], planet: { d: v3(0.96, 0.235, -0.13).norm(), r: 0.25 },
     ship: 'drayhorse' as const,
     paths: { pipe, entry, loft, duct, shaft } as Record<string, Path>,
     start: { p: v3(74, -8.6, 126), q: Quat.look(nX) },

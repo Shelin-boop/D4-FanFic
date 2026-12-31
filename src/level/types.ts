@@ -43,6 +43,7 @@ export interface LevelDef {
   zones: ZoneDef[];
   /** direction of the sunlight. Without a sun: straight down, and no light of kind 'sun' in the builder */
   sun: V3; sky: RGB; /** brightness of the blue haze at the horizon, 1 = as seen from the atrium */ haze?: number;
+  /** the planet as a mesh behind everything: direction, and apparent radius in radians. Without it the sky has a painted one */ planet?: { d: V3; r: number };
   /** height of a still water surface made of the material 'water' */ water?: number;
   paths: Record<string, Path>;
   start: { p: V3; q: Quat };

@@ -6,6 +6,7 @@ import { Daylight, LIT, SUNLIT } from './daylight';
 import { Gfx, lin } from './gfx';
 import { WetLight } from './water';
 import type { Library } from './surfaces';
+import { planet } from './planet';
 import { signTexture, skyCube } from './textures';
 import type { World } from '../sim/world';
 import { Screens } from './screens';
@@ -74,7 +75,7 @@ export class LevelView {
       cube.destroy();
     }
     const sunny = this.level.zones.some((z) => z.sun);
-    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512, this.level.haze); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); } else this.gfx.app.scene.skybox = null as any;
+    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512, this.level.haze, !this.level.planet); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); const pl = this.level.planet, out = this.level.zones.find((z) => z.sun); if (pl && out) this.root.addChild(planet(device, this.level.sun, pl.d, pl.r, new V3(out.sun!.c.x, out.sun!.c.y, out.sun!.c.z))); } else this.gfx.app.scene.skybox = null as any;
     await step(0.88, 'Folding the towels');
 
     // one mesh per zone and surface
