@@ -3,6 +3,9 @@ import type { Input, Shot, Thing, World } from '../sim/world';
 import { Night, WatchDef } from './black-watch';
 import { ChapterScript } from './chapter';
 
+/** Zone of the gate room, ZB.lock in black.ts. */
+const LOCK = 7;
+
 const Y = v3(0, 1, 0), P = { lo: v3(-34, -24, -106), hi: v3(30, 4, -46) }, well = (lo: number, hi: number) => ({ lo: v3(-12, lo, -228), hi: v3(44, hi, -172) });
 const ring = (y: number, r: number, dir: number, a0 = y) => Array.from({ length: 10 }, (_, i) => { const a = a0 + (dir * i * Math.PI) / 5; return v3(16 + Math.sin(a) * r, y, -200 + Math.cos(a) * r); });
 /** The way along the wall, through the holes in the ribs: dark, but it is patrolled against the direction one comes from. */
@@ -105,7 +108,7 @@ export class BlackScript extends ChapterScript {
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
   private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('floor.on' + i, t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
-  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
+  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.lamp('lever').on = false; w.power(LOCK, 0.24, 0.05); w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
