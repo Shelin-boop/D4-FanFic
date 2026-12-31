@@ -127,7 +127,7 @@ export class HaulScript extends ChapterScript {
     if (!quiet) { w.saveCheck('desk'); w.say('haul.desk'); } w.goal(G + 'ring');
   }
   private ring() {
-    const w = this.w; w.ev.push({ t: 'bell', p: this.P.bell.clone() }); w.stats.bell++; if (this.stage !== 1) return; this.to(2); w.goal('');
+    const w = this.w; w.ev.push({ t: 'bell', p: this.P.bell.clone() }); w.stats.bell++; if (this.stage !== 1) return; this.to(2); w.goal(G + 'vault');
     const zones = [Z.pipe, Z.lock];
     this.run({ wait: 1.8 }, { say: 'haul.ring' }, { ask: 'haul.talk1', then: (i) => this.plan.unshift({ say: 'haul.talk1' + 'abc'[i] }, { say: 'haul.why' }) }, { wait: 0.4 }, { ask: 'haul.talk2', then: (i) => this.plan.unshift({ say: 'haul.talk2' + 'abc'[i] }, { say: 'haul.hired' }) },
       { go: () => { for (const z of zones) w.power(z, 0.35, 3); for (const l of ['desk', 'bell', 'staffdoor', 'chand', 'lobby-12', 'lobby12']) w.lamp(l).dim = 0.3; this.mood([Z.lock], 'none'); }, wait: 2.6 }, { say: 'haul.flood' }, { wait: 0.8 }, { ask: 'haul.talk3', then: (i) => this.plan.unshift({ say: 'haul.talk3' + 'abc'[i] }) }, { wait: 0.6 },
