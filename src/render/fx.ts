@@ -4,11 +4,11 @@ import { FX } from './textures';
 
 const VG = `
 attribute vec3 aPos; attribute vec2 aUv; attribute vec4 aCol;
-uniform mat4 matrix_viewProjection; varying vec2 vUv; varying vec4 vCol;
-void main(void) { gl_Position = matrix_viewProjection * vec4(aPos, 1.0); vUv = aUv; vCol = aCol; }`;
+uniform mat4 matrix_viewProjection; varying vec2 vUv; varying vec4 vCol; varying vec3 vPos;
+void main(void) { gl_Position = matrix_viewProjection * vec4(aPos, 1.0); vUv = aUv; vCol = aCol; vPos = aPos; }`;
 const FG = `
-varying vec2 vUv; varying vec4 vCol; uniform sampler2D fxMap;
-void main(void) { vec4 t = texture2D(fxMap, vUv); gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a); }`;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vPos; uniform sampler2D fxMap; uniform vec4 uEye;
+void main(void) { vec4 t = texture2D(fxMap, vUv); float k = uEye.w > 0.0 && vCol.a > 0.001 ? smoothstep(uEye.w * 0.6, uEye.w, distance(vPos, uEye.xyz)) : 1.0; gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a) * k; }`;
 // the engine reads these declarations line by line: exactly one per line
 const VW = `
 attribute aPos: vec3f;
@@ -17,23 +17,27 @@ attribute aCol: vec4f;
 uniform matrix_viewProjection: mat4x4f;
 varying vUv: vec2f;
 varying vCol: vec4f;
-@vertex fn vertexMain(input: VertexInput) -> VertexOutput { var output: VertexOutput; output.position = uniform.matrix_viewProjection * vec4f(input.aPos, 1.0); output.vUv = input.aUv; output.vCol = input.aCol; return output; }`;
+varying vPos: vec3f;
+@vertex fn vertexMain(input: VertexInput) -> VertexOutput { var output: VertexOutput; output.position = uniform.matrix_viewProjection * vec4f(input.aPos, 1.0); output.vUv = input.aUv; output.vCol = input.aCol; output.vPos = input.aPos; return output; }`;
 const FW = `
 varying vUv: vec2f;
 varying vCol: vec4f;
+varying vPos: vec3f;
+uniform uEye: vec4f;
 var fxMap: texture_2d<f32>;
 var fxMapSampler: sampler;
-@fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput { var output: FragmentOutput; let t: vec4f = textureSample(fxMap, fxMapSampler, input.vUv); output.color = vec4f(t.rgb * input.vCol.rgb, t.a * input.vCol.a); return output; }`;
+@fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput { var output: FragmentOutput; let t: vec4f = textureSample(fxMap, fxMapSampler, input.vUv); let k: f32 = select(1.0, smoothstep(uniform.uEye.w * 0.6, uniform.uEye.w, distance(input.vPos, uniform.uEye.xyz)), uniform.uEye.w > 0.0 && input.vCol.a > 0.001); output.color = vec4f(t.rgb * input.vCol.rgb, t.a * input.vCol.a) * k; return output; }`;
 
 /** Draws any number of glowing or smoky quads in one draw call. */
 export class QuadBatch {
   private data: Float32Array; private n = 0; private tiers: { vb: pc.VertexBuffer; mi: pc.MeshInstance; cap: number }[] = [];
+  private mat!: pc.ShaderMaterial; private eye = new Float32Array(4); /** smoke closer than this to the camera is invisible, so that it never hides the instruments */ near = 0;
   cam = v3(); camR = v3(1); camU = v3(0, 1); dropped = 0;
 
   constructor(app: pc.AppBase, tex: pc.Texture, max: number, overlay = false, layers: number[] = [pc.LAYERID_WORLD]) {
     const dev = app.graphicsDevice;
     const mat = new pc.ShaderMaterial({ uniqueName: 'fxQuad', vertexGLSL: VG, fragmentGLSL: FG, vertexWGSL: VW, fragmentWGSL: FW, attributes: { aPos: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_ATTR10 } });
-    mat.blendType = pc.BLEND_PREMULTIPLIED; mat.depthWrite = false; mat.depthTest = !overlay; mat.cull = pc.CULLFACE_NONE; mat.setParameter('fxMap', tex); mat.update();
+    mat.blendType = pc.BLEND_PREMULTIPLIED; mat.depthWrite = false; mat.depthTest = !overlay; mat.cull = pc.CULLFACE_NONE; mat.setParameter('fxMap', tex); mat.setParameter('uEye', this.eye); mat.update(); this.mat = mat;
     this.data = new Float32Array(max * 4 * 9);
     const fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_FLOAT32 }]);
     const ent = new pc.Entity(overlay ? 'overlay' : 'fx'), mis: pc.MeshInstance[] = [];
@@ -48,7 +52,7 @@ export class QuadBatch {
     }
     ent.addComponent('render', { meshInstances: mis, castShadows: false, layers }); app.root.addChild(ent);
   }
-  begin(cam: V3, r: V3, u: V3) { this.n = 0; this.cam.copy(cam); this.camR.copy(r); this.camU.copy(u); }
+  begin(cam: V3, r: V3, u: V3) { this.eye[0] = cam.x; this.eye[1] = cam.y; this.eye[2] = cam.z; this.eye[3] = this.near; this.mat.setParameter('uEye', this.eye); this.n = 0; this.cam.copy(cam); this.camR.copy(r); this.camU.copy(u); }
 
   /** Quad from centre and two half axes. a = 0 is additive, a = 1 covers what is behind. */
   quad(cell: number, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, g: number, b: number, a: number) {
@@ -95,10 +99,11 @@ interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number;
 /** Particles, flashes and scorch marks. */
 export class Effects {
   pts: Pt[] = []; flashes: Flash[] = []; decals: Decal[] = []; private di = 0; rng = new Rng(99); amount = 1; /** option "Less flashing": weak flashes that fade slowly, lamps do not flicker */ calm = false;
+  /** light of the room at a place: smoke, steam and splinters do not glow by themselves */ light: ((p: V3) => ArrayLike<number>) | null = null;
   add(o: Partial<Pt> & { cell: number; p: V3 }) {
     if (this.pts.length > 2200 * this.amount + 200) return;
     this.pts.push({ v: v3(), life: 0.5, max: 0, s0: 0.3, s1: 0.3, rot: this.rng.range(0, 6.3), vr: 0, r: 1, g: 1, b: 1, a: 0, drag: 1.5, grav: 0, streak: 0, fire: false, ...o, p: o.p.clone() });
-    const q = this.pts[this.pts.length - 1]; q.max = q.life;
+    const q = this.pts[this.pts.length - 1]; q.max = q.life; if (q.a > 0 && !q.fire && this.light) { const l = this.light(q.p); q.r *= l[0]; q.g *= l[1]; q.b *= l[2]; }
   }
   flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number, cast = false) { if (this.calm) { i *= 0.22; life = Math.max(life, 0.35); } this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life, cast }); }
   mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b, cool: 1.4 }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; return d; }
