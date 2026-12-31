@@ -113,10 +113,10 @@ function person({ h, skin, hair, long, bald, robe = [0.93, 0.92, 0.88], wide = 1
   const k = new Kit(), s = h / 1.75; k.uvs = 1.2; k.push(v3(), undefined, v3(s * wide, s, s * wide));
   k.use('paint', [0.86, 0.84, 0.8]); for (const x of [-0.11, 0.11]) k.box(v3(x, 0.05, -0.05), v3(0.06, 0.05, 0.14), 0.03);
   k.use('paint', skin); for (const x of [-0.1, 0.1]) k.cyl(v3(x, 0.05, 0), v3(x, 0.45, 0), 0.05, 0.06, 8);
-  k.use('paint', robe).lathe([[0.25, 0.36], [0.23, 0.6], [0.19, 0.95], [0.2, 1.1], [0.23, 1.32], [0.18, 1.44], [0.08, 1.5]], 18); k.lathe([[0.02, 0.42], [0.25, 0.36]], 18);
-  k.use('paint', mix(robe, [0.35, 0.5, 0.5], 0.5)).at(v3(0, 0.98, 0), undefined, () => k.torus(0.195, 0.022, 20, 6)); k.box(v3(0.05, 0.86, -0.2), v3(0.02, 0.12, 0.012), 0.006).box(v3(0.1, 0.88, -0.19), v3(0.02, 0.1, 0.012), 0.006);
-  k.use('paint', mix(robe, [1, 1, 1], 0.4)); for (const x of [-1, 1]) k.cyl(v3(x * 0.1, 1.46, -0.07), v3(x * 0.02, 1.05, -0.2), 0.03, 0.026, 6);
-  for (const x of [-1, 1]) { const up = x > 0 ? arm : 0, e = up ? v3(x * 0.36, 1.45 + up * 0.18, -0.1) : v3(x * 0.3, 1.08, -0.02), g = up ? v3(x * 0.3, 1.62 + up * 0.3, -0.12) : v3(x * 0.24, 0.86, -0.2); k.use('paint', robe).cyl(v3(x * 0.19, 1.38, 0), e, 0.075, 0.07, 9).cyl(e, g, 0.07, 0.075, 9); k.use('paint', skin).ball(g.clone().add(v3(0, up ? 0.06 : -0.04, -0.02)), v3(0.045, 0.06, 0.04), 8, 6); if (glass && x < 0) { k.use('glass', [0.5, 0.08, 0.12]).cyl(g.clone().add(v3(0, 0.04, -0.06)), g.clone().add(v3(0, 0.14, -0.06)), 0.02, 0.05, 10); } }
+  k.use('cloth', robe).lathe([[0.25, 0.36], [0.23, 0.6], [0.19, 0.95], [0.2, 1.1], [0.23, 1.32], [0.18, 1.44], [0.08, 1.5]], 18); k.lathe([[0.02, 0.42], [0.25, 0.36]], 18);
+  k.use('cloth', mix(robe, [0.35, 0.5, 0.5], 0.5)).at(v3(0, 0.98, 0), undefined, () => k.torus(0.195, 0.022, 20, 6)); k.box(v3(0.05, 0.86, -0.2), v3(0.02, 0.12, 0.012), 0.006).box(v3(0.1, 0.88, -0.19), v3(0.02, 0.1, 0.012), 0.006);
+  k.use('cloth', mix(robe, [1, 1, 1], 0.4)); for (const x of [-1, 1]) k.cyl(v3(x * 0.1, 1.46, -0.07), v3(x * 0.02, 1.05, -0.2), 0.03, 0.026, 6);
+  for (const x of [-1, 1]) { const up = x > 0 ? arm : 0, e = up ? v3(x * 0.36, 1.45 + up * 0.18, -0.1) : v3(x * 0.3, 1.08, -0.02), g = up ? v3(x * 0.3, 1.62 + up * 0.3, -0.12) : v3(x * 0.24, 0.86, -0.2); k.use('cloth', robe).cyl(v3(x * 0.19, 1.38, 0), e, 0.075, 0.07, 9).cyl(e, g, 0.07, 0.075, 9); k.use('paint', skin).ball(g.clone().add(v3(0, up ? 0.06 : -0.04, -0.02)), v3(0.045, 0.06, 0.04), 8, 6); if (glass && x < 0) { k.use('glass', [0.5, 0.08, 0.12]).cyl(g.clone().add(v3(0, 0.04, -0.06)), g.clone().add(v3(0, 0.14, -0.06)), 0.02, 0.05, 10); } }
   k.use('paint', skin).cyl(v3(0, 1.46, 0), v3(0, 1.56, 0), 0.052, 0.05, 10).ball(v3(0, 1.67, -0.005), v3(0.092, 0.12, 0.105), 16, 12); k.box(v3(0, 1.655, -0.112), v3(0.013, 0.024, 0.016), 0.008);
   if (!bald) { k.use('paint', hair).ball(v3(0, 1.695, 0.012), v3(0.104, 0.116, 0.112), 16, 10, -0.12, 1); k.ball(v3(0, 1.655, 0.045), v3(0.1, 0.11, 0.085), 14, 8); if (long) k.ball(v3(0, 1.53, 0.075), v3(0.1, 0.17, 0.06), 14, 8); }
   k.pop(); return k;
@@ -130,13 +130,13 @@ export const PEOPLE = LOOKS.length;
 
 /** Juno in the emergency suit, swimming: head towards +Y */
 function suit() {
-  const k = new Kit(); k.uvs = 1; k.use('paint', ORANGE).lathe([[0.1, 0.5], [0.2, 0.62], [0.24, 0.95], [0.22, 1.25], [0.12, 1.4]], 16); k.use('paint', CREAM).ball(v3(0, 1.56, 0), v3(0.19, 0.2, 0.19), 18, 12); k.use('glass', [0.2, 0.35, 0.4]).ball(v3(0, 1.57, -0.06), v3(0.15, 0.14, 0.15), 16, 10);
-  k.use('metal', GUN).box(v3(0, 1.05, 0.24), v3(0.17, 0.26, 0.08), 0.05); k.use('paint', ORANGE); for (const s of [-1, 1]) { k.cyl(v3(s * 0.2, 1.28, 0), v3(s * 0.42, 1.55, -0.12), 0.08, 0.07, 9).cyl(v3(s * 0.42, 1.55, -0.12), v3(s * 0.34, 1.9, -0.2), 0.07, 0.055, 9); k.cyl(v3(s * 0.1, 0.55, 0), v3(s * 0.15, 0.1, 0.1 * s), 0.1, 0.08, 9).cyl(v3(s * 0.15, 0.1, 0.1 * s), v3(s * 0.13, -0.35, 0.22 * s), 0.08, 0.06, 9); }
+  const k = new Kit(); k.uvs = 1; k.use('cloth', ORANGE).lathe([[0.1, 0.5], [0.2, 0.62], [0.24, 0.95], [0.22, 1.25], [0.12, 1.4]], 16); k.use('paint', CREAM).ball(v3(0, 1.56, 0), v3(0.19, 0.2, 0.19), 18, 12); k.use('glass', [0.2, 0.35, 0.4]).ball(v3(0, 1.57, -0.06), v3(0.15, 0.14, 0.15), 16, 10);
+  k.use('metal', GUN).box(v3(0, 1.05, 0.24), v3(0.17, 0.26, 0.08), 0.05); k.use('cloth', ORANGE); for (const s of [-1, 1]) { k.cyl(v3(s * 0.2, 1.28, 0), v3(s * 0.42, 1.55, -0.12), 0.08, 0.07, 9).cyl(v3(s * 0.42, 1.55, -0.12), v3(s * 0.34, 1.9, -0.2), 0.07, 0.055, 9); k.cyl(v3(s * 0.1, 0.55, 0), v3(s * 0.15, 0.1, 0.1 * s), 0.1, 0.08, 9).cyl(v3(s * 0.15, 0.1, 0.1 * s), v3(s * 0.13, -0.35, 0.22 * s), 0.08, 0.06, 9); }
   k.use('glow', [1, 0.92, 0.75]).ball(v3(0, 1.79, -0.08), v3(0.05, 0.03, 0.05), 10, 6); return k;
 }
 /** The reception bell */
 function bell() {
-  const k = new Kit(); k.uvs = 0.6; k.use('paint', [0.22, 0.1, 0.05]).cyl(v3(0, 0, 0), v3(0, 0.1, 0), 0.62, 0.58, 36); k.use('metal', BRASS).lathe([[0.56, 0.12], [0.55, 0.2], [0.5, 0.36], [0.38, 0.5], [0.2, 0.58], [0.06, 0.6]], 40); k.cyl(v3(0, 0.58, 0), v3(0, 0.72, 0), 0.035, 0.035, 12).ball(v3(0, 0.75, 0), v3(0.07, 0.05, 0.07), 14, 8); return k;
+  const k = new Kit(); k.uvs = 0.6; k.use('hide', [0.22, 0.1, 0.05]).cyl(v3(0, 0, 0), v3(0, 0.1, 0), 0.62, 0.58, 36); k.use('metal', BRASS).lathe([[0.56, 0.12], [0.55, 0.2], [0.5, 0.36], [0.38, 0.5], [0.2, 0.58], [0.06, 0.6]], 40); k.cyl(v3(0, 0.58, 0), v3(0, 0.72, 0), 0.035, 0.035, 12).ball(v3(0, 0.75, 0), v3(0.07, 0.05, 0.07), 14, 8); return k;
 }
 /** Rescue barge of the cooperative */
 function barge() {
@@ -171,7 +171,7 @@ function coffee() {
   const k = new Kit(); k.uvs = 0.8;
   k.use('paint', [0.4, 0.035, 0.045]).box(v3(0, 0.62, 0), v3(0.55, 0.2, 0.32), 0.09); k.use('paint', [0.62, 0.55, 0.42]).box(v3(0, 0.62, 0.02), v3(0.5, 0.13, 0.312), 0.03).box(v3(0, 0.25, -0.16), v3(0.52, 0.22, 0.16), 0.05); k.use('metal', STEEL).box(v3(0, 0.05, 0), v3(0.58, 0.05, 0.36), 0.03); k.use('paint', [0.05, 0.05, 0.05]); for (let i = 0; i < 15; i++) k.box(v3(-0.42 + i * 0.06, 0.101, 0.12), v3(0.012, 0.002, 0.2), 0.001); k.use('metal', BRASS).box(v3(0, 0.84, 0), v3(0.5, 0.025, 0.28), 0.015);
   for (const x of [-0.28, 0.28]) { k.use('metal', GUN).cyl(v3(x, 0.44, 0.1), v3(x, 0.36, 0.1), 0.055, 0.05, 14); k.cyl(v3(x, 0.4, 0.12), v3(x, 0.38, 0.34), 0.02, 0.026, 8); k.use('metal', STEEL).cyl(v3(x + 0.2, 0.6, 0.3), v3(x + 0.22, 0.3, 0.33), 0.009, 0.007, 6); k.use('paint', CREAM).at(v3(x, 0.1, 0.12), undefined, () => { k.lathe([[0.03, 0], [0.05, 0.03], [0.058, 0.09], [0.052, 0.09], [0.044, 0.04]], 18); k.use('paint', [0.3, 0.17, 0.09]).lathe([[0.053, 0.082], [0.001, 0.084]], 18); }); }
-  k.at(v3(0, 0.64, 0.3), rx(Math.PI / 2), () => { k.use('metal', BRASS).torus(0.17, 0.02, 36, 8); k.use('paint', [0.015, 0.025, 0.03]).lathe([[0.17, 0.03], [0.001, 0.034]], 32); });
+  k.at(v3(0, 0.64, 0.325), rx(Math.PI / 2), () => { k.use('metal', BRASS).torus(0.17, 0.02, 36, 8); k.use('paint', [0.015, 0.025, 0.03]).lathe([[0.17, 0.03], [0.001, 0.034]], 32); });
   for (let i = 0; i < 5; i++) { k.use('metal', BRASS).ball(v3(-0.46 + (i % 5) * 0.06, 0.56, 0.32), v3(0.018, 0.018, 0.014), 8, 5); } for (let i = 0; i < 7; i++) k.use('paint', CREAM).at(v3(-0.4 + i * 0.13, 0.87, -0.02), undefined, () => k.lathe([[0.03, 0], [0.05, 0.03], [0.055, 0.08], [0.05, 0.08], [0.001, 0.02]], 14)); return k;
 }
 /** A piece of dark sea with small waves, 60 m wide */
@@ -182,18 +182,40 @@ function sea() {
 }
 /** Air bubbles in a loose column, 1 m wide, 6 m high */
 function bubbles() { const k = new Kit(), g = new Rng(8); k.use('glass', [0.6, 0.85, 0.95]); for (let i = 0; i < 90; i++) { const r = g.range(0.01, 0.07); k.ball(v3(g.range(-0.5, 0.5) * (1 + i / 60), g.range(0, 6), g.range(-0.5, 0.5) * (1 + i / 60)), v3(r, r * 0.85, r), 8, 5); } return k; }
+/** Deep water all around: a little light from above, nothing below. 70 m wide */
+function deep() {
+  const k = new Kit(), S = 40, H = 40, c = (y: number): Rgb => { const u = Math.max(0, (y + 0.35) / 1.35), v = u * u; return [0.005 + 0.012 * v, 0.022 + 0.1 * v, 0.03 + 0.12 * v]; };
+  const P = (i: number, j: number) => { const a = (i / H) * Math.PI, b = (j / S) * TAU; return v3(Math.sin(a) * Math.sin(b), Math.cos(a), Math.sin(a) * Math.cos(b)); };
+  for (let i = 0; i < H; i++) for (let j = 0; j < S; j++) { const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], y = (q[0].y + q[3].y) / 2; k.use('glow', c(y)); const w = q.map((p) => p.clone().mul(70)); k.quad(w[0], w[1], w[2], w[3]); k.quad(w[3], w[2], w[1], w[0]); } return k;
+}
+/** The surface seen from below: patches of light that get lost to the sides. 80 m wide */
+function surface() {
+  const k = new Kit(), n = 130, s = 80, q = (i: number) => (i / n - 0.5) * s, L = (x: number, z: number) => { const r = Math.hypot(x + 3, z + 6), a = 1 - Math.abs(noise(x / 3.1, z / 2.3)), b = 1 - Math.abs(noise(x / 1.3 + 7, z / 1.1)); return (0.16 + 1.1 * Math.pow(a, 5) * Math.pow(b, 3)) * Math.exp(-r * r / 190); };
+  const C = (i: number, j: number): Rgb => { const v = L(q(i), q(j)); return [0.006 + 0.1 * v, 0.024 + 0.42 * v, 0.032 + 0.46 * v]; }, P = (i: number, j: number) => v3(q(i), noise(q(i) / 4, q(j) / 4) * 0.3, q(j)), D = v3(0, -1, 0); k.use('glow', [1, 1, 1]);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const, a = c.map(([x, y]) => P(x, y)) as [V3, V3, V3, V3], b = c.map(([x, y]) => C(x, y)) as [Rgb, Rgb, Rgb, Rgb]; shaded(k, a, [D, D, D, D], b); shaded(k, [a[3], a[2], a[1], a[0]], [D, D, D, D], [b[3], b[2], b[1], b[0]]); } return k;
+}
+/** The floor of the sea: dunes of silt, stones, and what the hotel has lost over the years */
+function seabed() {
+  const k = new Kit(), g = new Rng(31); k.uvs = 0.35; const n = 70, s = 80, q = (i: number) => (i / n - 0.5) * s, h = (x: number, z: number) => { const r = Math.hypot(x, z); return (noise(x / 9, z / 6) * 1.5 + noise(x / 2.6 + 4, z / 1.9) * 0.22) * Math.min(1, r / 9) - 0.12 * Math.exp(-r * r / 6) + Math.max(0, r - 14) * 0.09; };
+  const V = (i: number, j: number) => v3(q(i), h(q(i), q(j)), q(j)), N = (x: number, z: number) => v3(h(x - 0.3, z) - h(x + 0.3, z), 0.6, h(x, z - 0.3) - h(x, z + 0.3)).norm();
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { k.use('paint', mix([0.1, 0.13, 0.13], [0.17, 0.19, 0.17], 0.5 + 0.5 * noise(i * 0.4, j * 0.4))); k.quad(V(i, j), V(i, j + 1), V(i + 1, j + 1), V(i + 1, j), [N(q(i), q(j)), N(q(i), q(j + 1)), N(q(i + 1), q(j + 1)), N(q(i + 1), q(j))]); }
+  for (let i = 0; i < 26; i++) { const a = g.range(0, TAU), r = g.range(4, 26), x = Math.sin(a) * r, z = Math.cos(a) * r, w = g.range(0.2, 1.1); k.use('paint', mix([0.07, 0.09, 0.1], [0.13, 0.15, 0.15], g.next())).ball(v3(x, h(x, z) - w * 0.15, z), v3(w * g.range(0.8, 1.5), w * g.range(0.4, 0.8), w), 9, 6); }
+  // a chair and a suitcase
+  k.at(v3(-4.4, h(-4.4, -1.6) + 0.1, -1.6), ry(0.7).mul(rx(-0.3)), () => { k.use('paint', [0.3, 0.12, 0.09]).box(v3(0, 0.45, 0), v3(0.24, 0.04, 0.24), 0.02).box(v3(0, 0.82, -0.23), v3(0.24, 0.3, 0.03), 0.02); for (const x of [-0.2, 0.2]) for (const z of [-0.2, 0.2]) k.box(v3(x, 0.2, z), v3(0.02, 0.24, 0.02), 0.01); });
+  k.at(v3(3.4, h(3.4, -3.2) + 0.14, -3.2), ry(-0.5).mul(rx(0.25)), () => { k.use('paint', [0.34, 0.2, 0.08]).box(v3(0, 0.14, 0), v3(0.42, 0.17, 0.28), 0.04); k.use('metal', BRASS); for (const x of [-0.25, 0.25]) k.box(v3(x, 0.18, 0.285), v3(0.04, 0.05, 0.01), 0.005); }); return k;
+}
 /** An open trunk, for the very last picture */
 function openTrunk() {
-  const k = new Kit(); k.uvs = 0.5; const L: Rgb = [0.4, 0.2, 0.1], D: Rgb = [0.22, 0.1, 0.05], R: Rgb = [0.5, 0.08, 0.12];
-  k.use('paint', L).box(v3(0, 0.04, 0), v3(1.2, 0.04, 0.7), 0.02); for (const s of [-1, 1]) { k.box(v3(s * 1.17, 0.4, 0), v3(0.04, 0.38, 0.7), 0.02); k.box(v3(0, 0.4, s * 0.67), v3(1.2, 0.38, 0.04), 0.02); } k.use('paint', R).box(v3(0, 0.12, 0), v3(1.12, 0.06, 0.62), 0.05); for (const s of [-1, 1]) k.box(v3(s * 1.11, 0.42, 0), v3(0.025, 0.33, 0.62), 0.02);
-  k.at(v3(0, 0.78, -0.72), rx(-0.35), () => { k.use('paint', L).box(v3(0, 0.68, -0.18), v3(1.22, 0.7, 0.05), 0.03); for (const s of [-1, 1]) k.box(v3(s * 1.18, 0.68, 0), v3(0.04, 0.7, 0.2), 0.02); k.box(v3(0, 1.35, 0), v3(1.22, 0.04, 0.2), 0.02); k.use('paint', R).box(v3(0, 0.68, -0.1), v3(1.13, 0.62, 0.03), 0.02); });
-  k.use('paint', D); for (const x of [-0.6, 0.6]) k.box(v3(x, 0.4, 0.71), v3(0.1, 0.4, 0.03), 0.02); k.use('metal', BRASS); for (const x of [-1.1, 1.1]) for (const y of [0.1, 0.72]) k.box(v3(x, y, 0.68), v3(0.14, 0.1, 0.06), 0.03); k.box(v3(0, 0.66, 0.72), v3(0.16, 0.1, 0.03), 0.02); return k;
+  const k = new Kit(); k.uvs = 0.9; const L: Rgb = [0.17, 0.075, 0.035], D: Rgb = [0.07, 0.03, 0.016], R: Rgb = [0.24, 0.022, 0.035];
+  k.use('hide', L).box(v3(0, 0.04, 0), v3(1.2, 0.04, 0.7), 0.02); for (const s of [-1, 1]) { k.box(v3(s * 1.17, 0.4, 0), v3(0.04, 0.38, 0.7), 0.02); k.box(v3(0, 0.4, s * 0.67), v3(1.2, 0.38, 0.04), 0.02); } k.use('cloth', R).box(v3(0, 0.12, 0), v3(1.12, 0.06, 0.62), 0.05); for (const s of [-1, 1]) k.box(v3(s * 1.11, 0.42, 0), v3(0.025, 0.33, 0.62), 0.02);
+  k.at(v3(0, 0.78, -0.72), rx(-0.35), () => { k.use('hide', L).box(v3(0, 0.68, -0.18), v3(1.22, 0.7, 0.05), 0.03); for (const s of [-1, 1]) k.box(v3(s * 1.18, 0.68, 0), v3(0.04, 0.7, 0.2), 0.02); k.box(v3(0, 1.35, 0), v3(1.22, 0.04, 0.2), 0.02); k.use('cloth', R).box(v3(0, 0.68, -0.1), v3(1.13, 0.62, 0.03), 0.02); });
+  k.use('hide', D); for (const x of [-0.6, 0.6]) k.box(v3(x, 0.4, 0.71), v3(0.1, 0.4, 0.03), 0.02); k.use('metal', BRASS); for (const x of [-1.1, 1.1]) for (const y of [0.1, 0.72]) k.box(v3(x, y, 0.68), v3(0.14, 0.1, 0.06), 0.03); k.box(v3(0, 0.66, 0.72), v3(0.16, 0.1, 0.03), 0.02); return k;
 }
 /** Plain dark floor boards under it */
-function boards() { const k = new Kit(); k.uvs = 0.5; for (let i = -9; i <= 9; i++) k.use('paint', mix([0.16, 0.1, 0.07], [0.24, 0.16, 0.11], Math.abs(hash(i, 4)))).box(v3(i * 0.62, -0.06, 0), v3(0.295, 0.06, 6), 0.015); return k; }
+function boards() { const k = new Kit(); k.uvs = 0.5; for (let i = -9; i <= 9; i++) k.use('hide', mix([0.16, 0.1, 0.07], [0.24, 0.16, 0.11], Math.abs(hash(i, 4)))).box(v3(i * 0.62, -0.06, 0), v3(0.295, 0.06, 6), 0.015); return k; }
 
 export const models: Record<string, () => Kit> = {
-  suit, biscuit, 'face-talk': face('calm', true), 'face-calm': face('calm'), 'face-happy': face('happy'), 'face-brave': face('brave'), coffee, sea, bubbles, 'open-trunk': openTrunk, boards,
+  suit, biscuit, 'face-talk': face('calm', true), 'face-calm': face('calm'), 'face-happy': face('happy'), 'face-brave': face('brave'), coffee, sea, surface, bubbles, deep, seabed, 'open-trunk': openTrunk, boards,
   ice, planet, rings, shaft, collar, portal, seat, 'sign-off': signOff, bell, barge,
   ...Object.fromEntries([...SIGN].flatMap((c, i) => (c === ' ' ? [] : [['sign-' + i, letter(i)]]))),
   ...Object.fromEntries(LOOKS.map((l, i) => ['guest-' + i, () => person(l)])),

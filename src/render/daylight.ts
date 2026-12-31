@@ -98,6 +98,8 @@ uniform uMirrorGain: f32;
 var uMirror: texture_2d<f32>;
 var uMirrorSampler: sampler;
 fn getEmission() {
+	// no water inside the cockpit
+	if (distance(uniform.view_position, vPositionW) < 1.7) { discard; }
 	dEmission = uniform.material_emissive * uniform.material_emissiveIntensity;
 	if (uniform.uMirrorGain > 0.0) {
 		let p: vec4f = uniform.uMirrorVP * vec4f(vPositionW, 1.0);
@@ -118,6 +120,7 @@ uniform mat4 uMirrorVP;
 uniform float uMirrorGain;
 uniform sampler2D uMirror;
 void getEmission() {
+	if (distance(view_position, vPositionW) < 1.7) discard;
 	dEmission = material_emissive * material_emissiveIntensity;
 	if (uMirrorGain > 0.0) {
 		vec4 p = uMirrorVP * vec4(vPositionW, 1.0);

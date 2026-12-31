@@ -22,14 +22,16 @@ function build(): LevelDef {
       { id: 'gate', name: 'Upper gate, Grand Bath', c: v3(0, 15, -61.4), q: new Quat(), hw: 4, hh: 4, mode: 'locked' },
     ],
     waters: [
-      { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, 25), h: v3(37, 12, 92) }, light: { zones: [1], color: [0.55, 1, 0.92], power: 1.1, size: 6, reach: 10, above: 0.4 } },
-      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 5, reach: 7, above: 0.42 } },
+      { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, -6), h: v3(37, 12, 61) }, light: { zones: [1], color: [0.55, 1, 0.92], power: 1.1, size: 6, reach: 10, above: 0.4 } },
+      // the same water one door further, a sheet of its own because the light is another one there
+      { id: 'change', y: HALL_WATER[0], box: { c: v3(0, 0, 86), h: v3(14, 12, 31) }, light: { zones: [0], color: [0.3, 1, 0.8], power: 0.35, size: 5, reach: 6, above: 0.5 } },
+      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 5, reach: 7, above: 0.26 } },
       // the sea behind the glass: only its light, nobody swims in it
       { id: 'tank', y: 28, box: { c: v3(81, 0, -60), h: v3(0.01, 0.01, 0.01) }, light: { zones: [5], color: [0.4, 0.85, 1], power: 1.5, size: 7 } },
     ],
     currents: [{ path: 'slide', r: 6, speed: 24, zone: 7 }, { path: 'flow', r: 6, speed: 9, zone: 4 }],
     boosts: [0.05, 0.2, 0.34, 0.48, 0.62, 0.76].map((t) => { const a = P.slide.at(t * P.slide.len); return { c: a.p, d: a.t, r: 4 }; }),
-    things: things(r), lamps: lamps(), emitters: emitters(r), props: furniture(r), tags: TAGS, workshop: { p: v3(TW.x + 6.5, TW.y, TW.z - 4), q: look(-1, 0, 0) },
+    things: things(r), lamps: lamps(), emitters: emitters(r), props: furniture(r), tags: TAGS, workshop: { p: v3(TW.x + 4.6, 11.4, TW.z - 4.6), q: look(-1, 0, 0) },
     hums: [{ what: 'cascade', p: v3(0, 3, -46) }, { what: 'pump', p: v3(-118, 0, 1) }, { what: 'aquarium', p: v3(81, 8, -24) }, { what: 'fountain', p: v3(H.x, 6, H.z) }],
     crates: [[8, 1.06, 41], [-13, 1.06, 39], [14, 1.06, -40.5], [-23.5, 11.06, -6], [23.5, 11.06, 26], [-22, 11.06, -42], [8, 1.06, 94]].map(([x, y, z], i) => ({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, i * 0.8), drop: (['ammo', 'shield', 'hound', 'ammo', 'shield', 'ammo', 'energy'] as const)[i] })),
     pickups: [
@@ -39,6 +41,10 @@ function build(): LevelDef {
       ...pick('energy', [-21, 4, 6], [TW.x, 50, TW.z], [-90, 9, 56]),
     ],
     groups: {
+      change: [{ kind: 'porter', p: v3(0, 6, 64) }, { kind: 'bellhop', p: v3(-6, 6.4, 60) }, { kind: 'bellhop', p: v3(6, 6.4, 60) }],
+      drain: [{ kind: 'porter', p: v3(-112, 5, 41) }, { kind: 'porter', p: v3(-109, 5.6, 46) }, { kind: 'gardener', p: v3(-104, 6.6, 51) }],
+      // the shaft is high enough for a Lifeguard: it sits above the slide and looks straight down
+      tower: [{ kind: 'lifeguard', p: v3(TW.x - 3, 57, TW.z + 4) }, { kind: 'bellhop', p: v3(TW.x + 5, 30, TW.z) }, { kind: 'bellhop', p: v3(TW.x - 5, 37, TW.z - 3) }, { kind: 'bellhop', p: v3(TW.x, 44, TW.z + 5) }],
       first: [{ kind: 'lifeguard', p: v3(0, 14, -42), guard: 'steam' }, { kind: 'porter', p: v3(-20, 4, -20), guard: 'steam' }, { kind: 'porter', p: v3(-14, 5, -34), guard: 'steam' }, { kind: 'gardener', p: v3(-22, 13.5, -30), guard: 'steam' }, { kind: 'gardener', p: v3(14, 8, -8) }],
       steam: [{ kind: 'gardener', p: v3(H.x, 9, H.z + 10) }, { kind: 'gardener', p: v3(H.x - 8, 12, H.z - 6) }, { kind: 'bellhop', p: v3(H.x - 4, 15, H.z + 2) }],
       second: [{ kind: 'lifeguard', p: v3(0, 14, -40), guard: 'aquarium' }, { kind: 'lifeguard', p: v3(12, 15, 38), guard: 'aquarium' }, { kind: 'porter', p: v3(20, 5, -28), guard: 'aquarium' }, { kind: 'bellhop', p: v3(8, 7, -10), guard: 'aquarium' }, { kind: 'bellhop', p: v3(14, 9, -24), guard: 'aquarium' }, { kind: 'porter', p: v3(6, 6, -26), guard: 'aquarium' }],
@@ -49,7 +55,7 @@ function build(): LevelDef {
   };
 }
 type Rooms = ReturnType<typeof rooms>;
-const TAGS = [v3(-8.6, 3.4, 94), v3(24.6, 2, 45), v3(-25, 13, -45), v3(0, -6.4, -31), v3(0, 12, -57), v3(-64, 7.5, -13.6), v3(-146, 3, 26), v3(-125, 9, -52), v3(61.5, 12, 13), v3(138, 8.4, -31), v3(9.4, -3.2, 30)];
+const TAGS = [v3(-8.2, 3.8, 94), v3(24.6, 2, 45), v3(-25, 13, -45), v3(0, -5.6, -31), v3(0, 12, -57), v3(-64, 8.3, -13.8), v3(-146, 3, 26), v3(-125.2, 9, -52.2), v3(61.5, 12, 13), v3(137.6, 8.4, -30.6), v3(9.4, -3.4, 30)];
 
 /** Everything that moves. */
 function things(r: Rooms): ThingDef[] {
@@ -66,12 +72,12 @@ function things(r: Rooms): ThingDef[] {
   T.push({ id: 'duck', p: v3(-3, 0.2, 14), q: Quat.axis(0, 1, 0, 2.6), shape: ball(1.7), solid: false, model: 'duck', data: { float: 'duck', r: 1.7, sit: 0.55, rest: 1.05, phase: 1, yaw: 2.6 } });
   T.push({ id: 'ball', p: v3(0, 0.6, -4), shape: ball(1.3), solid: false, model: 'beachball', data: { float: 'ball', r: 1.3, sit: 0.8, rest: 1.3 } });
   for (const s of [-1, 1]) T.push({ id: 'goal' + s, p: v3(0, 0, s * 31.6), q: Quat.axis(0, 1, 0, s > 0 ? Math.PI : 0), shape: { h: v3(0.1, 0.1, 0.1) }, solid: false, model: 'goal', data: { float: 'goal' } });
-  for (let i = 0; i < 6; i++) T.push({ id: 'digit' + i, p: v3(20.1 + 0, 9.9, 0), q: Quat.look(v3(1, 0, 0)), shape: { h: v3(0.1, 0.1, 0.1) }, solid: false, model: 'digit' + i, glow: 1, visible: i === 0 });
+  for (let i = 0; i < 6; i++) T.push({ id: 'digit' + i, p: v3(15.95, 9.9, 8.35), q: Quat.axis(0, 1, 0, -Math.PI / 2), shape: { h: v3(0.1, 0.1, 0.1) }, solid: false, model: 'digit' + i, glow: 1, visible: i === 0 });
   let n = 0; const drift = (m: string, x: number, z: number, y0: number, yaw: number, scale: number, r0: number, sit: number) => T.push({ id: 'drift' + n, p: v3(x, y0, z), q: Quat.axis(0, 1, 0, yaw), shape: ball(r0), solid: false, model: m, scale, data: { float: 'drift', r: r0, sit, rest: 0, phase: n++ * 1.7, yaw } });
   for (const s of [-1, 1]) for (const z of [-21, -14.5, 3.5, 10, 21, 27.5]) { drift('deck', s * 13.6, z, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2, 1.25, 0.9, -0.15); }
   for (const [x, z] of [[5, 24], [-6, -18], [7, -12], [-5, 2], [3, -26], [-8, 28]] as const) drift('swimring', x, z, -0.8, rng.range(0, 6), 1.9, 0.8, -0.12);
   // aquarium
-  const c = v3(81, 0, -24), fish = (m: string, scale: number, a: number, b: number, y: number, h: number, s: number, o: number, off = v3(), w = 0.6) => T.push({ id: 'fish' + n++, p: c.clone(), shape: ball(0.5), solid: false, model: m, scale, data: { swim: { a, b, y, h, s, o, c, off, w }, head: HEAD[m] ?? 0 } });
+  const c = v3(81, 0, -24), fish = (m: string, scale: number, a: number, b: number, y: number, h: number, s: number, o: number, off = v3(), w = 0.6) => T.push({ id: 'fish' + n++, p: c.clone(), shape: ball(0.5), solid: false, model: m, scale, tint: [1.7, 1.7, 1.7], data: { swim: { a, b, y, h, s, o, c, off, w }, flat: m === 'manta' } });
   fish('whaleshark', 1.35, 23, 13.5, 6.5, 15.5, 0.115, 0.4, v3(), 0.8); fish('hammerhead', 1.5, 27, 14, 4, 18, -0.2, 2.1); fish('manta', 1.1, 20, 12.5, 11, 11.5, 0.17, 3.9, v3(), 1.4); fish('manta', 0.85, 25, 14, 15, 7, 0.19, 5.2, v3(), 1); fish('sunfish', 1.25, 26, 14.5, 13, 9, -0.09, 0.2); fish('fishWrasse', 1.6, 24, 11, 3, 17, 0.24, 1.2);
   const kinds = ['fishTang', 'fishYellow', 'fishRegal', 'fishButterfly', 'fishSnapper', 'fishBat'];
   for (let k = 0; k < 6; k++) { const a = rng.range(19, 27), b = rng.range(10.5, 14.5), y = rng.range(3, 9), s = rng.range(0.16, 0.3) * (k % 2 ? 1 : -1), o = rng.range(0, 6), h = Math.max(0, 20 - y); for (let i = 0; i < 8; i++) fish(kinds[k], rng.range(2.2, 3.1), a, b, y, h, s, o + rng.range(-0.07, 0.07), v3(rng.range(-1.6, 1.6), rng.range(-1.3, 1.3), rng.range(-1.4, 1.4)), 0.4); }
@@ -80,20 +86,20 @@ function things(r: Rooms): ThingDef[] {
   T.push({ id: 'grille', p: v3(r.H.x, 11.8, r.H.z - 18.3), shape: { h: v3(2.8, 2.8, 0.2) }, hp: 40, model: 'grille' });
   return T;
 }
-/** which way the scanned fish look: turn from the front to -z */
-const HEAD: Record<string, number> = {};
-
 /** Live lamps. The ones called night only burn after dark. */
 function lamps(): LampDef[] {
   const L: LampDef[] = [];
-  for (const s of [-1, 1]) for (const z of [-28, -16.8, -5.6, 5.6, 16.8, 28]) L.push({ id: `night-pool${s}${z}`, p: v3(s * 9.4, -2.2, z), color: [0.12, 0.8, 1], power: 30, range: 15, on: false });
-  for (const s of [-1, 1]) for (const z of [-36, -12, 12, 36]) L.push({ id: `night-wall${s}${z}`, p: v3(s * 15.2, 8.2, z), color: [1, 0.5, 0.16], power: 16, range: 12, on: false });
+  for (const s of [-1, 1]) for (const z of [-28, -16.8, -5.6, 5.6, 16.8, 28]) L.push({ id: `night-pool${s}${z}`, p: v3(s * 8, -2.2, z), color: [0.12, 0.8, 1], power: 13, range: 15, on: false });
+  for (const s of [-1, 1]) for (const z of [-36, -12, 12, 36]) L.push({ id: `night-wall${s}${z}`, p: v3(s * 15.2, 8.2, z), color: [1, 0.5, 0.16], power: 10, range: 12, on: false });
   // a shaft of daylight on the hot stone, embers around it
   L.push({ id: 'dome', p: v3(-64, 25.5, -30), color: [0.85, 0.95, 1], power: 60, range: 24, spot: v3(0, -1, 0), angle: 17, beam: 0.8, cast: true });
   for (const k of [1, 3, 5, 7]) { const a = (k * Math.PI) / 4; L.push({ id: 'ember' + k, p: v3(-64 + Math.sin(a) * 14.5, 6.6, -30 + Math.cos(a) * 14.5), color: [1, 0.42, 0.14], power: 9, range: 10 }); }
   // light that falls into the sea from above, on both sides of the glass
   for (const [i, [x, z]] of ([[62, -36], [80, -12], [98, -36]] as const).entries()) L.push({ id: 'sea' + i, p: v3(x, 27, z), color: [0.35, 0.85, 1], power: 90, range: 30, spot: v3(0.06, -1, i % 2 ? 0.05 : -0.05), angle: 16, beam: 0.7 });
   L.push({ id: 'top', p: v3(130, 57, -20), color: [1, 0.72, 0.45], power: 26, range: 14 }, { id: 'lobby', p: v3(130, 13, -23), color: [1, 0.78, 0.55], power: 18, range: 13 });
+  // reading lamps in the quiet room, and the sea that shines through its window
+  for (const [i, [x, z]] of ([[36.4, 12.2], [48.2, 0.6], [60.8, 0.6]] as const).entries()) L.push({ id: 'read' + i, p: v3(x, 13.6, z), color: [1, 0.68, 0.36], power: 6, range: 11 });
+  L.push({ id: 'window', p: v3(55, 14.5, 1.5), color: [0.2, 0.75, 1], power: 8, range: 11 });
   L.push({ id: 'night-gate', p: v3(0, 13, -55), color: [1, 0.55, 0.2], power: 40, range: 14, on: false });
   TUBES.forEach((t, i) => L.push({ id: 'tube' + i, p: v3(t.x, 3.5, t.z - 3), color: ([[1, 0.62, 0.15], [0.12, 0.85, 1], [1, 0.32, 0.22]] as const)[i] as any, power: 14, range: 11 }));
   return L;

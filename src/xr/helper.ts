@@ -4,14 +4,20 @@ import type { World } from '../sim/world';
 
 /** Biscuit at the controls: follows the way to the goal and waits where there is something to shoot or to solve. */
 export class Helper {
-  private path: V3[] = []; private t = 0; waiting = '';
+  private path: V3[] = []; private t = 0; private hookT = 0; waiting = ''; /** the ship should pull with all it has */ boost = false; /** the tow line has to be used right now */ hook = false;
   /** Direction to fly, not longer than 1. */
   steer(w: World, dt: number, hurry: boolean): V3 {
-    const p = w.player, go = v3(); this.waiting = ''; if (!p.alive || w.asking || w.drone) return go;
+    const p = w.player, go = v3(); this.waiting = ''; this.boost = this.hook = false; this.hookT -= dt; if (!p.alive || w.asking || w.drone) return go;
     if (!hurry) for (const e of w.enemies) if (e.hp > 0 && e.mode !== 'leave' && e.p.dist(p.p) < 48 && this.minds(e) && w.bvh.clear(p.p, e.p)) { this.waiting = 'machine'; return go; }
     const aid = w.script.aid(), direct = (g: V3) => { go.copy(g).sub(p.p); const l = go.len(); return l < 0.3 ? go.set(0, 0, 0) : go.mul(Math.min(1, l / 3) / l); };
     if (aid && !hurry) {
-      if (aid.shoot && w.bvh.clear(p.p, aid.shoot) && aid.shoot.dist(p.p) < 45) { this.waiting = 'puzzle'; return go; }
+      this.boost = !!aid.boost; if (aid.hook && this.hookT <= 0) { this.hook = true; this.hookT = 0.9; }
+      if (aid.shoot) {
+        if (this.free(w, p.p, aid.shoot) && aid.shoot.dist(p.p) < 45) { this.waiting = 'puzzle'; this.spot = null; return go; }
+        // from here something is in the way: look for the nearest place with a view
+        if (!this.spot || this.spot.dist(p.p) < 1 || !this.spotFor || this.spotFor.dist(aid.shoot) > 0.5) { let best = 1e9; this.spot = null; this.spotFor = aid.shoot.clone(); for (const n of w.nav.p) { const d = n.dist(p.p); if (d > 1 && d < best && n.dist(aid.shoot) < 40 && n.dist(aid.shoot) > 5 && w.bvh.clear(p.p, n) && this.free(w, n, aid.shoot)) { best = d; this.spot = n; } } }
+        if (this.spot) return direct(this.spot);
+      }
       if (aid.go && w.bvh.clear(p.p, aid.go)) return direct(aid.go);
       if (aid.wait && !aid.shoot) { this.waiting = 'puzzle'; return go; }
     }
@@ -22,6 +28,11 @@ export class Helper {
     }
     if (!this.path.length) return go;
     let k = 0; while (k < this.path.length - 1 && k < 8 && w.bvh.clear(p.p, this.path[k + 1])) k++; go.copy(this.path[k]).sub(p.p); const l = go.len(), last = k === this.path.length - 1; return l < 0.3 ? go.set(0, 0, 0) : go.mul((last ? Math.min(1, l / 3) : 1) / l);
+  }
+  private spot: V3 | null = null; private spotFor: V3 | null = null; private n = v3();
+  /** No wall and no other thing of the chapter between the two places. */
+  private free(w: World, a: V3, b: V3) {
+    if (!w.bvh.clear(a, b)) return false; const d = sub(b, a), l = d.len(); d.mul(1 / (l || 1)); let t = l, hit: V3 | null = null; for (const k of w.things) if (k.visible) { const q = k.ray(a, d, t, 0.15, this.n); if (q < t) { t = q; hit = k.p; } } return !hit || hit.dist(b) < 1.5;
   }
   private minds(e: Enemy) { return e.sees || e.hot || e.notice > 0.2; }
 }

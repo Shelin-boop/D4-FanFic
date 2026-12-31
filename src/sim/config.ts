@@ -34,6 +34,9 @@ export const DIFFS: Difficulty[] = [
   { id: 'norefunds', name: 'No Refunds', blurb: 'Up to five machines attack together from all sides.', react: 0.25, attackers: 5, dodge: 0.88, lead: 1, flank: 0.92, talk: 0.2, search: 60, retreat: true, aimErr: 0.015, think: 0.14, damage: 2.1, rate: 1.65, shotSpeed: 1.38, hp: 2, regen: 0 },
 ];
 
+/** The hotel warms up: share of the damage that machines do in each chapter, and how many may attack at once at most. */
+export const HEAT: Record<string, [damage: number, attackers: number]> = { arrivals: [0.65, 2], orchard: [0.75, 3], laundry: [0.85, 4], cold: [0.92, 4], baths: [0.96, 5] };
+
 export type ShotKind = 'cutter' | 'gauss' | 'hound' | 'flare' | 'spark' | 'kite' | 'bolt' | 'thorn' | 'parcel' | 'tip' | 'buoy' | 'key';
 export interface ShotDef { speed: number; dmg: number; life: number; r: number; splash?: number; splashDmg?: number; turn?: number; accel?: number }
 export const SHOTS: Record<ShotKind, ShotDef> = {

@@ -9,7 +9,7 @@ import { Input, World, noInput } from './world';
 
 /** Simple computer pilot. Plays the chapters in tests and flies the frame rate test. */
 export class Pilot {
-  private path: V3[] = []; private t = 0; private strafe = v3(); private st = 0; private stuck = 0; private last = v3(); private avoid = 0;
+  private path: V3[] = []; private t = 0; private strafe = v3(); private st = 0; private stuck = 0; private last = v3(); private avoid = 0; private aimP = v3(1e9); private aimT = 0;
   private seenT = 0; private wob = v3(); private foe: Enemy | null = null; private burstT = 0; private wardT = 0; private ward: Weapon | null = null; private hookT = 0;
   /** godly: never loses its shield. human: slower and less precise, for balancing the machines */
   constructor(private w: World, public godly = false, public human = false) {}
@@ -46,7 +46,9 @@ export class Pilot {
   private puzzle(aid: Aid, i: Input, go: V3, want: V3 | null) {
     const w = this.w, p = w.player; if (aid.boost) i.boost = true; if (aid.gun) w.select(aid.gun);
     if (aid.hook && this.hookT <= 0) { i.tow = true; if (this.hookT < -0.1) this.hookT = 0.8; }
-    if (aid.shoot && w.bvh.clear(p.p, aid.shoot)) { want = sub(aid.shoot, p.p); if (want.len() < 14) go.set(0, 0, 0); const f = p.q.fwd(); if (!aid.wait && f.dot(want.clone().norm()) > 0.998 && p.cool < -0.35) i.fire = true; }
+    if (aid.shoot && w.bvh.clear(p.p, aid.shoot)) { want = sub(aid.shoot, p.p); if (want.len() < 5) go.copy(want).mul(-1); else if (want.len() < 14) go.set(0, 0, 0); const f = p.q.fwd(); if (!aid.wait && f.dot(want.clone().norm()) > 0.998 && p.cool < -0.35) i.fire = true;
+      // furniture may be in the way: look for another angle
+      if (this.aimP.dist(aid.shoot) > 0.2) { this.aimP.copy(aid.shoot); this.aimT = w.time; } else if (!aid.wait && w.time - this.aimT > 4.5) { this.aimT = w.time; this.avoid = 0.8; w.rng.dir(this.strafe); } }
     else if (aid.go && w.bvh.clear(p.p, aid.go)) { go.copy(aid.go).sub(p.p); want = go.clone(); }
     else if (aid.wait && !aid.shoot) go.set(0, 0, 0);
     return want;

@@ -58,7 +58,7 @@ export class Cine {
     this.steps = [...(s.do ?? [])].sort((a, b) => a[0] - b[0]); this.out.fade(s.fadeIn || this.hold ? 1 : 0);
     const look = stage === 'level' ? null : this.back!.light(stage);
     const make = (d: Def, name: string) => { const a = this.view.actor(name); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); if (!(a instanceof Body)) return a; if (look) { a.fixed(name === 'planet' ? DARK : look.sh, look.env); }
-      const M = this.view.mat, B = (this.view.back ??= new Backdrop(this.view.g)); for (const x of a.mis) if (x.material === M.paint || x.material === M.metal) { const m = B.skin(name, x.material === M.metal, x.material as pc.StandardMaterial); if (m) x.material = m; } if (/planet|rings|bubbles/.test(name)) a.cast(false); return a; };
+      const M = this.view.mat, B = (this.view.back ??= new Backdrop(this.view.g)); for (const x of a.mis) if (x.material === M.paint || x.material === M.metal) { const m = B.skin(name, x.material === M.metal, x.material as pc.StandardMaterial); if (m) x.material = m; } if (/planet|rings|bubbles|deep|surface/.test(name)) a.cast(false); return a; };
     for (const d of s.actors ?? []) this.acts.push({ d, a: make(d, d.model), talk: d.talks ? make(d, 'face-talk') : null, open: 0 });
     for (const d of s.lamps ?? []) { const e = new pc.Entity('cine-lamp'); e.addComponent('light', { type: 'omni', color: new pc.Color(...d.color.map((c) => Math.pow(c, 1 / 2.2)) as P3), intensity: d.power, range: d.range, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.view.g.lightLayers }); this.view.g.app.root.addChild(e); this.lamps.push({ d, e }); }
     this.pictures(0);
@@ -108,7 +108,7 @@ export class Cine {
     if (this.stage === 'level' && (this.zoneT -= dt) <= 0) { this.zoneT = 0.25; const n = w.nav.nearest(p, w.bvh); this.zone = w.nav.zone[n] ?? w.zone; }
     V.eye = { p, q, fov, exp: s.exposure !== undefined || this.stage !== 'level' ? (s.exposure ?? 1) : undefined, zone: this.zone }; this.back?.frame(p);
     for (const x of this.acts) {
-      const at = place(x.d, t), ap = this.q.rot(at.p).add(this.o), aq = this.q.clone().mul(at.q), on = shown(x.d.show, t), k = x.d.flicker ? tube(t - (x.d.show?.[0] ?? 0), x.d.way[0].p[0]) : 1;
+      const at = place(x.d, t), own = s.follow ? w.player : null, ap = (own?.q ?? this.q).rot(at.p).add(own?.p ?? this.o), aq = (own?.q ?? this.q).clone().mul(at.q), on = shown(x.d.show, t), k = x.d.flicker ? tube(t - (x.d.show?.[0] ?? 0), x.d.way[0].p[0]) : 1;
       let talk = false; if (x.talk) { const m = this.speech.speaking === x.d.talks ? Math.max(this.out.mouth?.() ?? 0, 0) || (Math.sin(this.t * 21) + Math.sin(this.t * 13.7) > 0.2 ? 0.6 : 0) : 0; x.open += (m - x.open) * Math.min(1, dt * 30); talk = x.open > 0.3; x.talk.show(on && talk); x.talk.place(ap, aq); }
       x.a.show(on && !talk && (!x.d.flicker || k > 0)); if (x.d.flicker) x.a.tint(undefined, Math.max(0.02, k)); x.a.place(ap, aq); if (this.stage === 'level') { x.a.light(ap, dt); x.talk?.light(ap, dt); }
     }
@@ -118,6 +118,12 @@ export class Cine {
   private draw(b: QuadBatch) {
     // air around the planet, on the side of the sun
     const pl = this.acts.find((x) => x.d.model === 'planet'), sun = this.scene.sun?.d; if (pl && sun) { const p = place(pl.d, 0).p, R = pl.d.scale ?? 1; b.sprite(FX.glow, p.add(this.o).addS(vec(sun).norm(), -R * 0.22), R * 1.75, 0, 0.1, 0.07, 0.045); }
+    // deep water: light from the surface, and small things that float
+    if (this.stage === 'deep') {
+      const c = this.view.camP, y = (this.acts.find((x) => x.d.model === 'surface') ? place(this.acts.find((x) => x.d.model === 'surface')!.d, 0).p.y : 26) + this.o.y;
+      for (let i = 0; i < 9; i++) { const a = i * 2.4 + Math.sin(this.t * 0.11 + i) * 0.12, r = 3 + (i * 37 % 11), w = 0.55 + 0.45 * Math.sin(this.t * 0.35 + i * 1.9), p = v3(this.o.x + Math.sin(a) * r, y, this.o.z + Math.cos(a) * r - 5); b.streak(FX.glow, p, v3(p.x + 3 + i * 0.3, y - 24, p.z + 1.5), 1.7, 0.02 * w, 0.11 * w, 0.125 * w); }
+      for (let i = 0; i < 110; i++) { const f = (n: number) => { const v = Math.sin(i * n) * 43758.5; return v - Math.floor(v); }, W = (v: number, m: number) => ((v % m) + m) % m, p = v3(c.x - 8 + W(f(12.9) * 16 + this.t * 0.1 - c.x, 16), c.y - 5 + W(f(78.2) * 10 - this.t * (0.06 + f(3.1) * 0.12) - c.y, 10), c.z - 8 + W(f(39.4) * 16 - c.z, 16)), d = p.dist(c), k = clamp((d - 0.8) / 1.5, 0, 1) * clamp((8 - d) / 4, 0, 1) * (0.4 + f(7.7)); b.sprite(FX.dot, p, 0.012 + f(5.3) * 0.018, 0, 0.09 * k, 0.17 * k, 0.18 * k); }
+    }
     const f = 0.88 + Math.sin(this.t * 50) * 0.1; for (const x of this.acts) if (x.d.model === 'tern' && x.a instanceof Body && x.a.e.enabled) {
       const m = x.a.e.getWorldTransform().data, z = v3(m[8], m[9], m[10]).norm(); for (const [px, py, pz] of [[-1.5, 0, 0.6], [1.5, 0, 0.6], [0, 0.12, 2.05]]) { const c = v3(m[0] * px + m[4] * py + m[8] * pz + m[12], m[1] * px + m[5] * py + m[9] * pz + m[13], m[2] * px + m[6] * py + m[10] * pz + m[14]); b.sprite(FX.glow, c, 0.5, 0, 0.8 * f, 2 * f, 4 * f); b.streak(FX.streak, c.clone().addS(z, 1.3), c, 0.2, 0.7 * f, 1.7 * f, 3.6 * f); }
     }

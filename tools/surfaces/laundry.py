@@ -96,14 +96,14 @@ def terry():
 def pile():
     """a heap of used towels, sheets and robes: many pieces, each with its own color, folds and direction. 4 m"""
     N = 2048; r = np.random.default_rng(17); warp = (noise(N, r, 2.1, 2, 26) * .02, noise(N, r, 2.1, 2, 26) * .02); y, x = np.mgrid[0:N, 0:N]; X, Y = (x + warp[0] * N).astype(int) % N, (y + warp[1] * N).astype(int) % N
-    pts = [(a, b, w) for (a, b), w in zip(r.random((64, 2)), r.uniform(.75, 1.35, 64))]; idx, d1, e = (q[Y, X] for q in cells(N, pts)); n = len(pts); u, v = grid(N)
-    pal = [(.80, .77, .70)] * 9 + [(.76, .70, .60)] * 4 + [(.72, .36, .33), (.62, .17, .12), (.16, .37, .38), (.80, .55, .19), (.45, .60, .53), (.82, .80, .77), (.70, .47, .42), (.30, .47, .55)]; base = np.array([pal[k] for k in r.integers(0, len(pal), n)], np.float32); trim = np.array([pal[k] for k in r.integers(9, len(pal), n)], np.float32)
-    ang = r.uniform(0, np.pi, n)[idx]; s = (u * np.cos(ang) + v * np.sin(ang)); wav = noise(N, r, 2, 2, 16); st = (s * 9 + wav * .12) % 1; has = (r.random(n) < .42)[idx]; stripe = has * ((np.abs(st - .3) < .07) | (np.abs(st - .52) < .035))
+    pts = [(a, b, w) for (a, b), w in zip(r.random((38, 2)), r.uniform(.75, 1.35, 38))]; idx, d1, e = (q[Y, X] for q in cells(N, pts)); n = len(pts); u, v = grid(N)
+    pal = [(.80, .77, .70)] * 14 + [(.76, .70, .60)] * 6 + [(.72, .36, .33), (.62, .17, .12), (.16, .37, .38), (.80, .55, .19), (.45, .60, .53), (.82, .80, .77), (.70, .47, .42), (.30, .47, .55)]; base = np.array([pal[k] for k in r.integers(0, len(pal), n)], np.float32); trim = np.array([pal[k] for k in r.integers(9, len(pal), n)], np.float32)
+    ang = r.uniform(0, np.pi, n)[idx]; s = (u * np.cos(ang) + v * np.sin(ang)); wav = noise(N, r, 2, 2, 16); st = (s * 9 + wav * .12) % 1; has = (r.random(n) < .3)[idx]; stripe = has * ((np.abs(st - .3) < .07) | (np.abs(st - .52) < .035))
     c = np.where(stripe[..., None], trim[idx], base[idx]); lift = r.uniform(0, 1, n)[idx]; soft = sm(0, .035, e)
-    # folds: ridges that run across every piece
-    a2 = r.uniform(0, np.pi, n)[idx]; k = r.uniform(7, 15, n)[idx]; q = (u * np.cos(a2) + v * np.sin(a2)) * k + wav * .55; ridge = (1 - np.abs((q % 1) * 2 - 1)) ** 1.6; rg2 = 1 - np.abs(noise(N, r, 2, 3, 40)); hh = ridge * 17 + rg2 * 8 + lift * 7 + soft * 24
-    loops = noise(N, r, .25, 180, 700); H = blur(hh, 2.2); c = c * (1 + .05 * loops[..., None]) * shade(H, 26, .026)[..., None] * (.45 + .55 * soft)[..., None]
-    return save('l-pile', c, normal(H * .85 + loops * .5), cl((.3 + .7 * soft) * shade(H, 30, .03)), .1, 0.)
+    # folds: crumpled cloth, in every piece another direction
+    a2 = r.uniform(0, np.pi, n)[idx]; k = r.uniform(5, 9, n)[idx]; q = (u * np.cos(a2) + v * np.sin(a2)) * k + wav * .7; ridge = (1 - np.abs((q % 1) * 2 - 1)) ** 2; f1 = 1 - np.abs(noise(N, r, 1.9, 3, 40)); f2 = 1 - np.abs(noise(N, r, 1.6, 9, 110)); hh = ridge * 9 + f1 * 15 + f2 * 5 + lift * 26 + soft * 5
+    loops = noise(N, r, .25, 180, 700); H = blur(hh, 2.2); c = c * (1 + .05 * loops[..., None]) * shade(H, 30, .02)[..., None]
+    return save('l-pile', c, normal(H * .85 + loops * .5), cl(shade(H, 30, .03)), .1, 0.)
 
 def pad():
     """padded cloth on the presses, stitched in diamonds, scorched a little. 2 m"""

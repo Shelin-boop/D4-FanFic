@@ -6,12 +6,13 @@ import { M, type MatName, SIGNS, addMat } from './materials';
 import type { ZoneDef } from './types';
 
 /** Surfaces of this chapter. Pictures: assets/surfaces/baths, calculated by tools/surfaces/baths.py. */
-const ENAMEL = addMat('plaster', 'enamel', { own: true, tile: 3, albedo: [0.78, 0.77, 0.75], gloss: 0.84 }); (M as Record<string, number>).enamel = ENAMEL;
+const ENAMEL = addMat('plaster', 'b-enamel', { own: true, tile: 3, albedo: [0.78, 0.77, 0.75], gloss: 0.84 }); (M as Record<string, number>).enamel = ENAMEL;
 export const BATH = {
-  mosaic: addMat('teal', 'mosaic', { own: true, tile: 4, albedo: [0.07, 0.215, 0.231], gloss: 0.8 }), gold: addMat('brass', 'gold', { own: true, tile: 2, albedo: [0.55, 0.35, 0.134], metal: 0.65, gloss: 0.7 }),
-  zel: addMat('teal', 'zellige', { own: true, tile: 2, albedo: [0.04, 0.208, 0.17], gloss: 0.85 }), stone: addMat('plaster', 'travertine', { own: true, tile: 4, albedo: [0.653, 0.514, 0.353], gloss: 0.73 }),
-sand: addMat('plaster', 'sand', { own: true, tile: 4, albedo: [0.5, 0.39, 0.26], gloss: 0.12 }),
-  white: ENAMEL, coral: addMat('enamel' as MatName, 'coral', { tint: [0.95, 0.16, 0.1] }), lemon: addMat('enamel' as MatName, 'lemon', { tint: [1.05, 0.62, 0.07] }), sea: addMat('enamel' as MatName, 'sea', { tint: [0.05, 0.42, 0.45] }),
+  mosaic: addMat('teal', 'b-mosaic', { own: true, tile: 4, albedo: [0.07, 0.215, 0.231], gloss: 0.8 }), gold: addMat('brass', 'b-gold', { own: true, tile: 2, albedo: [0.55, 0.35, 0.134], metal: 0.65, gloss: 0.7 }),
+  zel: addMat('teal', 'b-zellige', { own: true, tile: 2, albedo: [0.04, 0.208, 0.17], gloss: 0.85 }), stone: addMat('plaster', 'b-travertine', { own: true, tile: 4, albedo: [0.653, 0.514, 0.353], gloss: 0.73 }),
+sand: addMat('plaster', 'b-sand', { own: true, tile: 4, albedo: [0.5, 0.39, 0.26], gloss: 0.12 }),
+  white: ENAMEL, coral: addMat('enamel' as MatName, 'b-coral', { tint: [0.95, 0.16, 0.1] }), lemon: addMat('enamel' as MatName, 'b-lemon', { tint: [1.05, 0.62, 0.07] }), sea: addMat('enamel' as MatName, 'b-sea', { tint: [0.05, 0.42, 0.45] }),
+  deep: addMat('enamel' as MatName, 'b-deep', { tint: [0.012, 0.075, 0.14], gloss: 0.2 }), surf: addMat('enamel' as MatName, 'b-surface', { tint: [0.3, 0.95, 1.1], gloss: 0.9 }), reef: addMat('concrete', 'b-reef', { tint: [2.3, 1.5, 1.7], gloss: 0.2 }),
 };
 export const ZONE = { change: 0, bath: 1, steam: 2, cistern: 3, overflow: 4, aquarium: 5, tower: 6, slide: 7, quiet: 8, exit: 9, vent: 10 } as const;
 const zn = ZONE;
@@ -32,7 +33,7 @@ export const WELL_E = v3(23.4, 0, -6), WELL_N = v3(-13.6, 0, -45.2), WELL = 1.75
 export function rooms() {
   const b = new LevelBuilder(), rng = new Rng(505);
   // surfaces of this chapter, with stand-ins as long as the shared table does not have them
-  const { mosaic, gold, zel, stone, sand, coral, lemon, white } = BATH;
+  const { mosaic, gold, zel, stone, sand, coral, lemon, white, deep, surf, reef } = BATH;
   const zones: ZoneDef[] = [];
   const sgn = (i: number) => SIGNS.length + i;
 
@@ -162,6 +163,8 @@ export function rooms() {
   b.sign(v3(0, 12.4, L - 0.2), nZ, 15, 1.7, sgn(0), gold); b.sign(v3(-N + 1.6, 12.2, L - 0.2).add(v3(4, -4.6, 0)), nZ, 5, 0.75, sgn(1), gold);
   b.sign(v3(0, 24.2, -L + 0.2), Z, 13, 1.5, sgn(0), gold);
   b.sign(v3(-N + 0.95, 9.9, -30), X, 9.5, 0.75, sgn(4), gold); b.sign(v3(N - 0.95, 9.9, -18), nX, 10.5, 0.75, sgn(5), gold); b.sign(v3(W - 0.3, 18.8, 6), nX, 8, 0.7, sgn(3), gold);
+  // who won at water polo: the last figure is a thing
+  b.sign(v3(N - 0.95, 9.9, 4), nX, 7.6, 0.8, sgn(9), gold);
   b.sign(v3(0, 20.2, -L - ND + 0.2), Z, 8, 0.8, sgn(15), gold);
   // depth signs on two posts, right at the rim: dry on the first visit only
   for (const [x, z, d] of [[-PW - 0.7, 14, 1], [PW + 0.7, -14, -1], [PW + 0.7, 26, -1]] as const) {
@@ -183,7 +186,7 @@ export function rooms() {
   for (let i = iw + 3; i < iN; i += 4) hoop(b, slide, i, 3.4, 3.4, 1.62, 0, 0.22, 0.3, gold, { collide: false });
   hoop(b, slide, iN, 3.1, 3.1, 1.5, 0, 0.55, 0.5, coral);
   for (const i of [iw + 6, iN - 4]) { const p = slide.pts[i]; b.cyl(v3(p.x, p.y + 3.3, p.z), v3(p.x, T + VR * Math.sqrt(Math.max(0.05, 1 - (p.x / VW) ** 2)) - 0.2, p.z), 0.12, 6, M.brass, { collide: false, dens: 0.8 }); }
-  zones[zn.bath] = { name: 'The Grand Bath', probe: v3(8, 7, 6), exposure: 1, gain: 1, sun: { c: v3(0, 11, -4), h: v3(28, 23, 57) }, air: 'pool', echo: 'hall' };
+  zones[zn.bath] = { name: 'The Grand Bath', probe: v3(8, 7, 6), exposure: 1, gain: 1.9, sun: { c: v3(0, 11, -4), h: v3(28, 23, 57) }, air: 'pool', echo: 'hall' };
 
   /* ============================================================ changing rooms */
   b.zone = zn.change;
@@ -208,7 +211,7 @@ export function rooms() {
   tunnel(b, new Path([v3(0, 5, 116), v3(0, 5, CZ1)], nZ, nZ, 2), { ...low, floor: M.tile, low: M.brass, side: M.panel, high: M.panel, ceil: M.brass, strip: { mat: M.warm, every: 3, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.35, width: 0.5 } });
   b.poly(v3(0, 5, 116), nX, Y, oct(4, 4, 1.2), { mat: M.wood }); b.box(v3(0, 5, 115.7), v3(2.8, 3, 0.25), M.brass, { faces: 'xXyYz' });
   b.sign(v3(0, 9.7, CZ1 - 0.2), nZ, 6, 0.7, sgn(8), gold); b.sign(v3(0, 9.7, CZ0 + 0.2), Z, 7, 0.8, sgn(0), gold);
-  zones[zn.change] = { name: 'Changing rooms', probe: v3(0, 5, 77), exposure: 1.1, gain: 1, air: 'hall', echo: 'tube' };
+  zones[zn.change] = { name: 'Changing rooms', probe: v3(0, 5, 77), exposure: 1.1, gain: 1.7, air: 'hall', echo: 'tube' };
 
   /* ============================================================ steam bath */
   b.zone = zn.steam;
@@ -244,14 +247,14 @@ export function rooms() {
     for (let j = 0; j < cnt; j++) { const off = ((j + 0.5) / cnt - 0.5) * w * 0.82, c = m.clone().addS(t, off), R = 0.5 - i * 0.03, v = cross(n, t).norm(); star(b, c, t, v, R, i % 2 ? M.cool : M.warm); }
   }
   b.sign(v3(H.x + HRo - 0.3, 14.3, -30), nX, 5, 0.6, sgn(0), gold); b.sign(v3(H.x - HRo + 0.3, 14.3, -30), X, 6, 0.65, sgn(7), gold); b.sign(v3(H.x, 14.75, H.z - HRo + 0.3), Z, 2.2, 0.36, sgn(17), gold);
-  zones[zn.steam] = { name: 'Steam bath', probe: v3(H.x, 11, H.z), exposure: 1.2, gain: 1, air: 'steam', echo: 'dome' };
+  zones[zn.steam] = { name: 'Steam bath', probe: v3(H.x, 11, H.z), exposure: 1.2, gain: 1.3, air: 'steam', echo: 'dome' };
 
   /* ============================================================ vent: the way around */
   b.zone = zn.vent;
   const small = { hw: 2.8, hh: 2.8, c: 1 };
   const vent = new Path([v3(H.x, 11.8, H.z - HRo), v3(-65, 12, -58), v3(-82, 12.6, -68), v3(-108, 11.5, -64), v3(-130, 9, -50), v3(-142, 6, -32), v3(-143, 4.5, -20), v3(-143, 4.5, -12)], nZ, Z, 2.2);
   tunnel(b, vent, { ...small, floor: M.grate, low: M.dark, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.amber, every: 7, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.25, width: 0.4 }, pipes: [{ a: 2.3, b: 1.2, r: 0.22, mat: M.brass }, { a: -2.4, b: -0.6, r: 0.16, mat: M.brass }] });
-  zones[zn.vent] = { name: 'Vent', probe: vent.at(vent.len * 0.5).p, exposure: 1.35, gain: 2, air: 'vent', echo: 'tube' };
+  zones[zn.vent] = { name: 'Vent', probe: vent.at(vent.len * 0.5).p, exposure: 1.35, gain: 2.6, air: 'vent', echo: 'tube' };
 
   /* ============================================================ cistern */
   b.zone = zn.cistern;
@@ -285,39 +288,39 @@ export function rooms() {
   { const y = -0.6, z = 1.4; pipe(v3(TUBES[2].x, y, 6.2), v3(TUBES[2].x, y, z)); pipe(v3(TUBES[2].x, y, z), v3(TUBES[0].x, y, z)); pipe(v3(TUBES[0].x, y, z), v3(TUBES[0].x, y, 6.2)); for (const k of [0, 2]) sphere(b, v3(TUBES[k].x, y, z), 0.62, gold); const v = VALVES[2]; pipe(v3(v.x, y, z), v3(v.x, 1.2, z), 0.4); pipe(v3(v.x, 1.2, z), v3(v.x, 2.4, z - 0.8), 0.3); sphere(b, v3(v.x, y, z), 0.75, gold); }
   b.frame(v3(-113, 4.5, C.z0), Z, low.hw, low.hh, low.c, 0.55, 0.5, gold); b.frame(v3(-113, 4.5, C.z1), nZ, low.hw, low.hh, low.c, 0.8, 0.7, gold); b.frame(v3(-143, 4.5, C.z0), Z, small.hw, small.hh, small.c, 0.4, 0.4, M.brass);
   b.sign(v3(-113, 9.55, C.z1 - 0.3), nZ, 5, 0.6, sgn(16), gold);
-  zones[zn.cistern] = { name: 'Cistern', probe: v3(-113, 3, 3), exposure: 1.3, gain: 1.4, air: 'vault', echo: 'dome' };
+  zones[zn.cistern] = { name: 'Cistern', probe: v3(-113, 3, 3), exposure: 1.3, gain: 2.2, air: 'vault', echo: 'dome' };
 
   /* ============================================================ overflow: back to the hall with the water */
   b.zone = zn.overflow;
   const flow = new Path([v3(-113, 4.5, C.z1), v3(-112, 5, 42), v3(-98, 8, 55), v3(-76, 11, 56), v3(-56, 13.6, 42), v3(-42, 14.2, 30.6), v3(-W, 14.2, 30)], Z, X, 2.1);
-  tunnel(b, flow, { ...up, hw: 3.8, floor: mosaic, low: mosaic, side: stone, high: stone, ceil: gold, strip: { mat: M.aqua, every: 4, on: 1 }, rib: { mat: gold, every: 6, depth: 0.3, width: 0.6 } });
-  zones[zn.overflow] = { name: 'Overflow', probe: flow.at(flow.len * 0.5).p, exposure: 1.2, gain: 1.6, air: 'duct', echo: 'tube' };
+  tunnel(b, flow, { ...up, hw: 3.8, floor: mosaic, low: mosaic, side: stone, high: stone, ceil: gold, strip: { mat: M.warm, every: 5, on: 1 }, rib: { mat: gold, every: 6, depth: 0.3, width: 0.6 } });
+  zones[zn.overflow] = { name: 'Overflow', probe: flow.at(flow.len * 0.5).p, exposure: 1.2, gain: 2.2, air: 'duct', echo: 'tube' };
 
   /* ============================================================ aquarium */
   b.zone = zn.aquarium;
   const A = { x0: 49, x1: 113, z0: -44, z1: -4, y0: -4, y1: 29 };
   const toA = new Path([v3(W, 4.5, -18), v3(32, 5.1, -18), v3(42, 9, -18), v3(A.x0, 9.4, -18)], X, X, 1.6);
   tunnel(b, toA, { ...low, floor: M.marbleT, low: gold, side: M.marbleT, high: M.marbleT, ceil: gold, strip: { mat: M.cool, every: 4, on: 1 } });
-  wall(b, v3(A.x0, A.y0, A.z1), nZ, 40, [[M.teal, 33]], [{ u: 14, v: 13.4, ...low }], {}, 13); wall(b, v3(A.x1, A.y0, A.z0), Z, 40, [[M.teal, 33]], [{ u: 21, v: 16, ...low }], {}, 13);
-  wall(b, v3(A.x0, A.y0, A.z0), X, 64, [[M.teal, 33]], [], {}, 13);
-  wall(b, v3(A.x1, A.y0, A.z1), nX, 64, [[M.teal, 33]], [{ u: A.x1 - 55, v: 18.3, hw: 5.2, hh: 3, c: 0.6 }], {}, 13);
+  wall(b, v3(A.x0, A.y0, A.z1), nZ, 40, [[deep, 33]], [{ u: 14, v: 13.4, ...low }], {}, 13); wall(b, v3(A.x1, A.y0, A.z0), Z, 40, [[deep, 33]], [{ u: 21, v: 16, ...low }], {}, 13);
+  wall(b, v3(A.x0, A.y0, A.z0), X, 64, [[deep, 33]], [], {}, 13);
+  wall(b, v3(A.x1, A.y0, A.z1), nX, 64, [[deep, 33]], [{ u: A.x1 - 55, v: 18.3, hw: 5.2, hh: 3, c: 0.6 }], {}, 13);
   // sea bed: soft dunes
   const NX = 16, NZ = 10, hgt = (x: number, z: number) => A.y0 + 1.1 + Math.sin(x * 0.21 + z * 0.13) * 0.9 + Math.sin(z * 0.37 - x * 0.09) * 0.6 + Math.max(0, Math.abs(z + 24) - 11) * 0.42;
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
     const p = (a: number, c: number) => { const x = A.x0 + (a * 64) / NX, z = A.z0 + (c * 40) / NZ; return v3(x, hgt(x, z), z); }, n = (a: number, c: number) => { const q = p(a, c); return v3(hgt(q.x - 1, q.z) - hgt(q.x + 1, q.z), 2, hgt(q.x, q.z - 1) - hgt(q.x, q.z + 1)).norm(); };
     b.quad(p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j), { mat: sand, dens: 2, n: [n(i, j + 1), n(i + 1, j + 1), n(i + 1, j), n(i, j)] });
   }
-  ceil(A.x0, A.x1, A.z0, A.z1, A.y1, M.dark, 13, { dens: 1 });
+  ceil(A.x0, A.x1, A.z0, A.z1, A.y1, surf, 13, { dens: 1 });
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) panel(v3(A.x0 + 7 + i * 12.5, A.y1 - 0.06, A.z0 + 7 + j * 13), v3(0, -1, 0), X, 2.6, 1.5, (i + j) % 2 ? M.cool : M.aqua);
   const glassP = new Path([v3(A.x0, 9.4, -18), v3(64, 10, -21), v3(80, 11, -26.5), v3(97, 11.8, -25.5), v3(A.x1, 12, -23)], X, X, 2);
   skin(b, glassP, 0, glassP.pts.length - 1, low.hw, low.hh, low.c, (k) => (k === 0 ? M.checker : k === 1 || k === 7 ? gold : null), false);
   skin(b, glassP, 0, glassP.pts.length - 1, low.hw, low.hh, low.c, (k) => (k > 1 && k < 7 ? M.glass : null), false, { occlude: false, dens: 0.6 });
   skin(b, glassP, 0, glassP.pts.length - 1, low.hw + 0.25, low.hh + 0.25, low.c + 0.1, (k) => (k === 0 || k === 1 || k === 7 ? M.dark : null), true, { collide: false });
   for (let i = 1; i < glassP.pts.length; i += 5) hoop(b, glassP, i, low.hw, low.hh, low.c, 0.12, 0.3, 0.45, gold);
-  for (let i = 0; i < 26; i++) { const x = rng.range(A.x0 + 3, A.x1 - 3), side = i % 2 ? 1 : -1, z = -24 + side * rng.range(9, 18), r = rng.range(0.8, 2.6); rock(b, rng, v3(x, hgt(x, z) + r * 0.2, z), r, stone); }
-  for (const [x, z, h] of [[60, -35, 13], [74, -10, 11], [101, -37, 15], [90, -9, 9]] as const) for (let i = 0; i < 6; i++) rock(b, rng, v3(x + rng.range(-1.4, 1.4), hgt(x, z) + (i * h) / 6, z + rng.range(-1.4, 1.4)), 3.4 - i * 0.38, stone);
+  for (let i = 0; i < 26; i++) { const x = rng.range(A.x0 + 3, A.x1 - 3), side = i % 2 ? 1 : -1, z = -24 + side * rng.range(9, 18), r = rng.range(0.8, 2.6); rock(b, rng, v3(x, hgt(x, z) + r * 0.2, z), r, reef); }
+  for (const [x, z, h] of [[60, -35, 13], [74, -10, 11], [101, -37, 15], [90, -9, 9]] as const) for (let i = 0; i < 6; i++) rock(b, rng, v3(x + rng.range(-1.4, 1.4), hgt(x, z) + (i * h) / 6, z + rng.range(-1.4, 1.4)), 3.4 - i * 0.38, reef);
   b.frame(v3(A.x0, 9.4, -18), X, low.hw, low.hh, low.c, 0.6, 0.6, gold); b.frame(v3(A.x1, 12, -23), nX, low.hw, low.hh, low.c, 0.6, 0.6, gold);
-  zones[zn.aquarium] = { name: 'Aquarium', probe: v3(80, 13, -26.5), exposure: 1.15, gain: 1.5, air: 'vault', echo: 'tube' };
+  zones[zn.aquarium] = { name: 'Aquarium', probe: v3(80, 13, -26.5), exposure: 1.15, gain: 2.2, air: 'vault', echo: 'tube' };
 
   /* ============================================================ tower with the water slide */
   b.zone = zn.tower;
@@ -335,12 +338,12 @@ export function rooms() {
   panel(v3(TW.x, top - 0.05, TW.z), v3(0, -1, 0), X, 5, 5, M.warm); b.box(v3(TW.x, top - 0.1, TW.z), v3(5.4, 0.12, 0.25), gold); b.box(v3(TW.x, top - 0.1, TW.z), v3(0.25, 0.12, 5.4), gold);
   b.frame(v3(TW.x, 54, TW.z + TR), nZ, tube.hw, tube.hh, tube.c, 0.8, 0.6, coral); b.frame(v3(TW.x - TR, 12, TW.z), X, low.hw, low.hh, low.c, 0.6, 0.5, gold);
   b.sign(v3(TW.x, 59, TW.z + TR - 0.3), nZ, 7, 0.9, sgn(6), gold); b.sign(v3(TW.x + TR - 0.3, 14, TW.z), nX, 8, 1, sgn(6), gold);
-  zones[zn.tower] = { name: 'Slide tower', probe: v3(TW.x, 30, TW.z), exposure: 1.05, gain: 1.2, air: 'shaft', echo: 'room' };
+  zones[zn.tower] = { name: 'Slide tower', probe: v3(TW.x, 30, TW.z), exposure: 1.05, gain: 1.9, air: 'shaft', echo: 'room' };
 
   b.zone = zn.slide;
   skin(b, slide, 0, iN, tube.hw, tube.hh, tube.c, (k, i) => (k === 0 ? mosaic : k === 1 || k === 7 ? gold : stripes[Math.floor(i / 5) % 6]), false);
   for (let i = 4; i < iN - 1; i += 5) hoop(b, slide, i, tube.hw, tube.hh, tube.c, 0.07, 0, 0.55, i % 2 ? M.warm : M.aqua, { collide: false });
-  zones[zn.slide] = { name: 'Water slide', probe: slide.at(slide.len * 0.5).p, exposure: 1.05, gain: 1, air: 'duct', echo: 'tube' };
+  zones[zn.slide] = { name: 'Water slide', probe: slide.at(slide.len * 0.5).p, exposure: 1.05, gain: 1.6, air: 'duct', echo: 'tube' };
 
   /* ============================================================ quiet room */
   b.zone = zn.quiet;
@@ -356,14 +359,14 @@ export function rooms() {
   for (const s of [0, 1]) { const z = s ? R.z1 - 0.12 : R.z0 + 0.12; for (const [x, w] of s ? [[41, 6.6], [55.5, 7]] : [[41, 6.4]]) b.box(v3(x, R.y0 + 1.2, z), v3(w, 1.2, 0.12), M.wood, { faces: 'xXYzZ' }); }
   for (const x of [40, 49, 58]) { panel(v3(x, R.y1 - 0.05, 6.5), v3(0, -1, 0), Z, 3.4, 0.3, M.warm); b.box(v3(x, R.y1 - 0.08, 6.5), v3(0.5, 0.1, 3.7), gold, { faces: 'xXzZ', collide: false }); }
   b.sign(v3(R.x1 - 0.25, 17.4, 6.5), nX, 7, 0.7, sgn(3), gold);
-  zones[zn.quiet] = { name: 'Quiet room', probe: v3(48, 14.5, 7), exposure: 1.2, gain: 1.3, air: 'none', echo: 'room' };
+  zones[zn.quiet] = { name: 'Quiet room', probe: v3(48, 14.5, 7), exposure: 1.25, gain: 2.6, air: 'none', echo: 'room' };
 
   /* ============================================================ way out */
   b.zone = zn.exit;
   const out = new Path([GATE.clone(), v3(0, 15, -L - ND - 32)], nZ, nZ, 2);
   tunnel(b, out, { ...low, floor: M.parquet, low: M.brass, side: M.marbleT, high: M.marbleT, ceil: M.brass, strip: { mat: M.amber, every: 3, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.3, width: 0.5 }, pipes: [{ a: 3.5, b: 1.9, r: 0.12, mat: M.brass }, { a: 3.55, b: 1.55, r: 0.1, mat: M.rubber }, { a: 3.5, b: 1.2, r: 0.14, mat: M.brass }, { a: -3.5, b: 1.9, r: 0.12, mat: M.rubber }, { a: -3.55, b: 1.5, r: 0.12, mat: M.brass }] });
   b.poly(v3(0, 15, -L - ND - 32), X, Y, oct(4, 4, 1.2), { mat: M.wood }); b.box(v3(0, 15, -L - ND - 31.7), v3(2.9, 3.1, 0.25), M.brass, { faces: 'xXyYZ' });
-  zones[zn.exit] = { name: 'Cable corridor', probe: v3(0, 15, -76), exposure: 1.2, gain: 1.4, air: 'relays', echo: 'tube' };
+  zones[zn.exit] = { name: 'Cable corridor', probe: v3(0, 15, -76), exposure: 1.2, gain: 2.2, air: 'relays', echo: 'tube' };
 
   const sunD = v3(0.3, -0.88, 0.34).norm();
   b.lights.push({ kind: 'sun', d: sunD, col: [7.6, 6.8, 5.6], spread: 0.02 });

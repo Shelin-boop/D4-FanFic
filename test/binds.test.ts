@@ -32,5 +32,6 @@ test('a new function never takes a key the player already uses, and the map gets
 test('every default input and the list on the screen have readable names', () => {
   for (const f of FNS) for (const c of defaultBinds()[f]) if (c) assert.match(label(c), /^[A-Za-z0-9][A-Za-z0-9 -]*$/, c);
   for (const pad of [false, true]) for (const [k, what] of keylist(defaultBinds(), { pad })) assert.ok(k && what && !k.includes('?'), what);
+  for (const pad of [false, true]) for (const steer of ['kite', 'pipe', 'walk'] as const) for (const [k, what] of keylist(defaultBinds(), { pad, steer })) assert.ok(k && what && !k.includes('?'), steer + ' ' + what);
   const pad = Object.fromEntries(keylist(defaultBinds(), { pad: true }).map(([k, v]) => [v, k])); assert.equal(pad.Look, 'Right stick'); assert.equal(pad.Fly, 'Left stick'); assert.equal(pad.Fire, 'RT'); assert.equal(pad.Pause, 'Start');
 });
