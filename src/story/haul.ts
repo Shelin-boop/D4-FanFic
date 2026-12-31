@@ -13,7 +13,7 @@ export const lines: Lines = {
   "haul.talk1a.1": { who: "juno", text: "I read your door log.", mood: "plain", place: "radio", cut: false },
   "haul.talk1a.2": { who: "concierge", text: "Then you know more than my guests do.", mood: "kind", place: "hotel", cut: false },
   "haul.talk1b.1": { who: "juno", text: "I'm sorry about the doors.", mood: "quiet, ashamed", place: "radio", cut: false },
-  "haul.talk1b.2": { who: "concierge", text: "Thank you. I don't believe anybody has apologized to me before.", mood: "taken aback", place: "hotel", cut: false },
+  "haul.talk1b.2": { who: "concierge", text: "Thank you. I do not believe anybody has apologized to me before.", mood: "taken aback", place: "hotel", cut: false },
   "haul.talk1c.1": { who: "juno", text: "Could I see the wine list?", mood: "deadpan", place: "radio", cut: false },
   "haul.talk1c.2": { who: "concierge", text: "It is downstairs, with the guests. They have been very thorough.", mood: "grateful for the joke", place: "hotel", cut: false },
   "haul.why.1": { who: "juno", text: "Why didn't you just tell me?", mood: "not angry, really asking", place: "radio", cut: false },

@@ -11,7 +11,7 @@ export const lines: Lines = {
   "common.again.first.3": { who: "juno", text: "Neither do I.", mood: "tired", place: "radio", cut: false },
   "common.again.1": { who: "concierge", text: "Your ship is as good as new. Please be more careful with it.", mood: "brisk, kind", place: "hotel", cut: false, set: "common.again" },
   "common.again.2": { who: "concierge", text: "Housekeeping found you in the corridor. You are quite all right.", mood: "gentle", place: "hotel", cut: false, set: "common.again" },
-  "common.again.3": { who: "concierge", text: "I have had the dents taken out. Shall we say no more about it?", mood: "discreet", place: "hotel", cut: false, set: "common.again" },
+  "common.again.3": { who: "concierge", text: "I have had the dents taken out. Shall we leave it at that?", mood: "discreet", place: "hotel", cut: false, set: "common.again" },
   "common.again.4": { who: "concierge", text: "There you are. We were worried.", mood: "relieved, almost forgets the manners", place: "hotel", cut: false, set: "common.again" },
   "common.again.5": { who: "concierge", text: "The workshop is starting to know you by name.", mood: "dry", place: "hotel", cut: false, set: "common.again" },
   "common.again.6": { who: "concierge", text: "Once more, then. We have plenty of paint.", mood: "encouraging", place: "hotel", cut: false, set: "common.again" },

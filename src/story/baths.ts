@@ -26,7 +26,7 @@ export const lines: Lines = {
   "baths.third.2": { who: "juno", text: "How many doors have we opened down here?", mood: "thinking", place: "radio", cut: false },
   "baths.third.3": { who: "biscuit", text: "Since the last time? Two.", mood: "counting", place: "radio", cut: false },
   "baths.third.4": { who: "juno", text: "Keep counting.", mood: "quiet", place: "radio", cut: false },
-  "baths.night.1": { who: "concierge", text: "It is after ten. The Night Manager is on duty now. I am sorry. It has no manners.", mood: "uneasy", place: "hotel", cut: false },
+  "baths.night.1": { who: "concierge", text: "It is after ten. The Night Manager is on duty now. I apologize in advance for its manners.", mood: "uneasy", place: "hotel", cut: false },
   "baths.night.2": { who: "night", text: "The bar is closed.", mood: "slow, flat", place: "room", cut: false },
   "baths.night.3": { who: "night", text: "Get away from the door.", mood: "slow, flat", place: "room", cut: false },
   "baths.nightgone.1": { who: "night", text: "I'll remember that gun.", mood: "unimpressed", place: "room", cut: false },
