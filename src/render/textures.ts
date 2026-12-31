@@ -148,20 +148,18 @@ export function fxTexture(device: pc.GraphicsDevice) {
   return new pc.Texture(device, { name: 'fx', width: N, height: N, format: pc.PIXELFORMAT_RGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [d] });
 }
 
-/** Sky seen through the glass roof: a pale giant planet, its rings and stars. Cube faces in +X -X +Y -Y +Z -Z order. */
+/** Sky seen through the glass roof: a pale giant planet, its rings and stars. Cube faces in +X -X +Y -Y +Z -Z order. n: size of the soft parts, the stars are drawn into pictures of twice that size. */
 export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number], n = 512, haze = 1) {
-  const faces: Uint8Array[] = [];
+  const N = n * 2, soft: Float32Array[] = [];
   const pd = norm3([-0.42, 0.78, -0.46]), pr = 0.5;
   const ux = norm3(cr3(pd, [0, 1, 0.2])), uy = cr3(ux, pd);
   for (let f = 0; f < 6; f++) {
-    const d = new Uint8Array(n * n * 4);
+    const d = new Float32Array(n * n * 4);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const a = ((x + 0.5) / n) * 2 - 1, e = ((y + 0.5) / n) * 2 - 1;
       const v = norm3([[1, -e, -a], [-1, -e, a], [a, 1, e], [a, -1, -e], [a, -e, 1], [-a, -e, -1]][f] as any);
-      let r = 0.02, g = 0.035, b = 0.07;
+      let r = 0.02, g = 0.035, b = 0.07, clear = 1;
       const hz = Math.pow(cl(1 - Math.abs(v[1]) * 1.3), 3) * haze; r += hz * 0.2; g += hz * 0.32; b += hz * 0.42;
-      const sx = Math.floor((v[0] / (Math.abs(v[1]) + 1.2)) * 260), sy = Math.floor((v[2] / (Math.abs(v[1]) + 1.2)) * 260), st = h2(sx, sy, 3);
-      if (st > 0.985) { const k = (st - 0.985) * 60; r += k * 0.8; g += k * 0.85; b += k; }
       const px = dot3(v, ux) / pr, py = dot3(v, uy) / pr, c = dot3(v, pd);
       if (c > 0) {
         const R = Math.hypot(px, py);
@@ -169,17 +167,29 @@ export function skyCube(device: pc.GraphicsDevice, sun: [number, number, number]
         const ring = rr > 1.25 && rr < 2.05 ? (0.35 + 0.65 * noise(rr * 38, 1, 256, 2)) * sm(1.25, 1.32, rr) * (1 - sm(1.95, 2.05, rr)) : 0;
         if (R < 1) {
           const z = Math.sqrt(1 - R * R), bnd = noise(4, py * 9 + Math.sin(px * 3 + py * 5) * 0.35 + 20, 64, 7), nl = cl(z * 0.45 + px * 0.55 + py * 0.5 + 0.12), k = nl * (1 - sm(0.97, 1, R));
-          const w = sm(0.96, 1, R); r = r * w + (0.95 - bnd * 0.35) * k; g = g * w + (0.72 - bnd * 0.24) * k; b = b * w + (0.52 - bnd * 0.05) * k;
+          const w = sm(0.96, 1, R); r = r * w + (0.95 - bnd * 0.35) * k; g = g * w + (0.72 - bnd * 0.24) * k; b = b * w + (0.52 - bnd * 0.05) * k; clear = w;
         }
-        if (ring > 0 && (R > 1 || front)) { r = r * (1 - ring * 0.7) + ring * 0.75; g = g * (1 - ring * 0.7) + ring * 0.66; b = b * (1 - ring * 0.7) + ring * 0.55; }
+        if (ring > 0 && (R > 1 || front)) { r = r * (1 - ring * 0.7) + ring * 0.75; g = g * (1 - ring * 0.7) + ring * 0.66; b = b * (1 - ring * 0.7) + ring * 0.55; clear *= 1 - ring; }
       }
       const s = -(v[0] * sun[0] + v[1] * sun[1] + v[2] * sun[2]); const gl = Math.pow(cl(s), 900) * 6 + Math.pow(cl(s), 60) * 0.5 + Math.pow(cl(s), 8) * 0.12;
-      r += gl; g += gl * 0.93; b += gl * 0.8;
-      const k = (y * n + x) * 4; d[k] = Math.sqrt(cl(r)) * 255; d[k + 1] = Math.sqrt(cl(g)) * 255; d[k + 2] = Math.sqrt(cl(b)) * 255; d[k + 3] = 255;
+      const k = (y * n + x) * 4; d[k] = r + gl; d[k + 1] = g + gl * 0.93; d[k + 2] = b + gl * 0.8; d[k + 3] = clear * cl(1 - gl * 3);
     }
-    faces.push(d);
+    soft.push(d);
   }
-  return new pc.Texture(device, { name: 'sky', width: n, height: n, cubemap: true, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] as any });
+  // twice the size, smooth in between
+  const big = soft.map((d) => {
+    const o = new Float32Array(N * N * 4); for (let y = 0; y < N; y++) { const fy = Math.min(n - 1, Math.max(0, y / 2 - 0.25)), y0 = Math.floor(fy), y1 = Math.min(n - 1, y0 + 1), ty = fy - y0; for (let x = 0; x < N; x++) { const fx = Math.min(n - 1, Math.max(0, x / 2 - 0.25)), x0 = Math.floor(fx), x1 = Math.min(n - 1, x0 + 1), tx = fx - x0, a = (y0 * n + x0) * 4, b = (y0 * n + x1) * 4, c = (y1 * n + x0) * 4, e = (y1 * n + x1) * 4, k = (y * N + x) * 4; for (let q = 0; q < 4; q++) o[k + q] = (d[a + q] * (1 - tx) + d[b + q] * tx) * (1 - ty) + (d[c + q] * (1 - tx) + d[e + q] * tx) * ty; } }
+    return o;
+  });
+  // stars: small round points, few bright ones, most of them faint, slightly blue or orange
+  for (let i = 0; i < 5200; i++) {
+    const z = h2(i, 1, 5) * 2 - 1, w = h2(i, 2, 5) * Math.PI * 2, q = Math.sqrt(1 - z * z), v: T3 = [q * Math.cos(w), z, q * Math.sin(w)], m = v.map(Math.abs), ax = m[0] >= m[1] && m[0] >= m[2] ? 0 : m[1] >= m[2] ? 1 : 2, f = ax * 2 + (v[ax] < 0 ? 1 : 0), l = m[ax];
+    const a = [-v[2], v[2], v[0], v[0], v[0], -v[0]][f] / l, e = [-v[1], -v[1], v[2], -v[2], -v[1], -v[1]][f] / l, X = ((a + 1) / 2) * N - 0.5, Y = ((e + 1) / 2) * N - 0.5;
+    const pow = 0.1 + 1.9 * Math.pow(h2(i, 3, 5), 9), size = (0.5 + 0.4 * Math.min(1, pow)) * (N / 1024), t = h2(i, 4, 5), o = big[f], c0 = o[(Math.min(N - 1, Math.max(0, Math.round(Y))) * N + Math.min(N - 1, Math.max(0, Math.round(X)))) * 4 + 3];
+    for (let y = Math.max(0, Math.floor(Y - 2)); y <= Math.min(N - 1, Y + 3); y++) for (let x = Math.max(0, Math.floor(X - 2)); x <= Math.min(N - 1, X + 3); x++) { const g = Math.exp(-((x - X) ** 2 + (y - Y) ** 2) / (2 * Math.max(0.45, size) ** 2)) * pow * c0, k = (y * N + x) * 4; o[k] += g * (0.75 + t * 0.35); o[k + 1] += g * 0.88; o[k + 2] += g * (1.15 - t * 0.4); }
+  }
+  const faces = big.map((o) => { const d = new Uint8Array(N * N * 4); for (let k = 0; k < d.length; k += 4) { d[k] = Math.sqrt(cl(o[k])) * 255; d[k + 1] = Math.sqrt(cl(o[k + 1])) * 255; d[k + 2] = Math.sqrt(cl(o[k + 2])) * 255; d[k + 3] = 255; } return d; });
+  return new pc.Texture(device, { name: 'sky', width: N, height: N, cubemap: true, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] as any });
 }
 type T3 = [number, number, number];
 const dot3 = (a: T3, b: T3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -1,10 +1,12 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Opt, Path, oct, tunnel } from './builder';
-import { M, SIGNS } from './materials';
+import { M, SIGNS, addMat } from './materials';
 import type { LevelDef, PickupKind, ThingDef } from './types';
 import type { Chapter } from './chapter';
 import { HaulScript } from './haul-script';
 import { furnish } from './haul-furnish';
+/** The ice on the surface: drifts of clean snow */
+const SNOW = addMat('plaster', 'haul-snow', { tint: [1, 1.12, 1.32], gloss: 0.4, tile: 5, albedo: [0.7, 0.78, 0.86] });
 
 /** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
 const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
@@ -346,7 +348,7 @@ function build(): LevelDef {
     return TOP - 1.2 + k * (5 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.052) + 9 * Math.sin(x * 0.017 + z * 0.011) * Math.cos(z * 0.019) + 3 * Math.sin(x * 0.11 - z * 0.07)) - k * 5 * Math.max(0, 1 - Math.abs(r - 150) / 60) + far * (62 + 26 * Math.sin(a * 7 + 1) + 16 * Math.sin(a * 17) + 9 * Math.sin(a * 31 + 2));
   };
   const rr = [38.5, 46, 54, 64, 76, 90, 106, 125, 148, 175, 205, 240, 280, 330, 390, 460, 560]; const ice = (r: number, q: number) => { const a = (q / 72) * TAU, x = Math.cos(a) * r, z = -Math.sin(a) * r; return v3(x, H(x, z), z); }, up = (p: V3) => v3(H(p.x - 1.5, p.z) - H(p.x + 1.5, p.z), 3, H(p.x, p.z - 1.5) - H(p.x, p.z + 1.5)).norm();
-  for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 72; k++) { const c = [ice(rr[i], k), ice(rr[i + 1], k), ice(rr[i + 1], k + 1), ice(rr[i], k + 1)] as const; b.quad(c[0], c[1], c[2], c[3], { mat: M.plaster, collide: false, uvScale: 0.3, n: c.map(up) as [V3, V3, V3, V3], dens: rr[i] < 100 ? 0.3 : 0.12 }); }
+  for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 72; k++) { const c = [ice(rr[i], k), ice(rr[i + 1], k), ice(rr[i + 1], k + 1), ice(rr[i], k + 1)] as const; b.quad(c[0], c[1], c[2], c[3], { mat: SNOW, collide: false, uvScale: 0.3, n: c.map(up) as [V3, V3, V3, V3], dens: rr[i] < 100 ? 0.3 : 0.12 }); }
   // a lit lane across the ice for ships that take guests home
   for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const x = 50 + i * 13, z = e * 9, y = H(x, z); b.box(v3(x, y + 0.5, z), v3(0.25, 0.9, 0.25), M.dark, { faces: 'xXzZ', collide: false }); b.box(v3(x, y + 1.6, z), v3(0.4, 0.25, 0.4), M.aqua, { collide: false }); }
   b.density = 3.4;
@@ -382,7 +384,7 @@ function build(): LevelDef {
   const deco = furnish({ dir, shaft, landings, top: TOP, bell, phone, levers }); things.push(...deco.things);
   const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
   return {
-    name: 'The Long Haul', b, zones, sun, sky: [0.5, 0.66, 1] as [number, number, number],
+    name: 'The Long Haul', b, zones, sun, haze: 0.2, sky: [0.5, 0.66, 1] as [number, number, number],
     ship: 'drayhorse' as const,
     paths: { pipe, entry, loft, duct, shaft } as Record<string, Path>,
     start: { p: v3(74, -8.6, 126), q: Quat.look(nX) },
