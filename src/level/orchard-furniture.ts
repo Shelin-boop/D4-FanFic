@@ -69,6 +69,9 @@ export function furniture(): PropDef[] {
   put('globe', -47.4, -4, -4.4, 0.5, 1.7); put('longcase', -41, -4, -7.6, -P / 2, 1.7); put('orchid', -53, -4, 9.6, undefined, 1.6); put('typewriter', -60.3, -4 + 0.74 * 1.9, 11, 0.8, 1.2); put('applebasket', -44, -4, 13, undefined, 1.5);
   for (let i = 0; i < 9; i++) { const x = -62.2 + i * 2.5; put(['shelf', 'shelfB', 'shelfC'][i % 3], x, 5.1, -9.95, 0, 1.6); put(['shelfB', 'shelfC', 'shelf'][i % 3], x, 5.1, 17.95, P, 1.6); } for (let i = 0; i < 9; i++) put(['shelfC', 'shelf', 'shelfB'][i % 3], -65.95, 5.1, -6 + i * 2.5, P / 2, 1.6);
   for (const [x, z] of [[-41.6, -8.4], [-41.6, 16.4]]) put('broad', x, 5.1, z, undefined, 2);
+  // leaves are drawn in the light of their room: evening and lamps make them darker than the walls around them
+  const GREEN = new Set(['lettuce', 'cabbage', 'marigolds', 'lavender', 'roses', 'tomatoes', 'sunflowers', 'seedlings', 'vine', 'orangetree']);
+  for (const d of o) if (GREEN.has(d.m)) { const k = d.p.z < -230 ? [1.7, 2.3, 1.7] : d.p.z < -170 ? [2.4, 2.8, 2.6] : d.p.z < -60 ? [2, 1.7, 1.3] : [1.4, 1.5, 1.25]; const f = d.m === 'vine' ? 1.9 : 1; d.tint = [k[0] * f, k[1] * f, k[2] * f]; }
   return o.filter((d) => isProp(d.m) && d.m in KINDS); // own models are missing until the furniture file is built again
 }
 
@@ -82,7 +85,7 @@ export function lamps(): LampDef[] {
   [[4.5, -9, -84], [-4.5, -9, -96], [4.5, -9, -166], [-4.5, -9, -178]].forEach(([x, y, z], i) => o.push({ id: 'court' + i, p: v3(x, y, z), color: W, power: 5, range: 11 }));
   o.push({ id: 'pumpkin', p: v3(38, 4.6, -264), color: [1, 0.86, 0.62], power: 14, range: 20, spot: v3(0, -1, 0), angle: 24, cast: true, beam: 0.35 }, { id: 'beans', p: v3(-53, 11.6, 4), color: [1, 0.82, 0.55], power: 12, range: 18, spot: v3(0, -1, 0), angle: 21, cast: true, beam: 0.4 });
   o.push({ id: 'basin', p: v3(60, 7.6, -14), color: [0.55, 0.85, 1], power: 14, range: 28, spot: v3(0, -1, 0), angle: 26, beam: 0.35 }, { id: 'tankA', p: v3(73.4, -5, -26), color: W, power: 5, range: 11 }, { id: 'tankB', p: v3(73.4, -5, -2), color: W, power: 5, range: 11 });
-  o.push({ id: 'exit', p: v3(38, 0.4, -346), color: [1, 0.4, 0.25], power: 2.4, range: 11 }); return o;
+  o.push({ id: 'stage', p: v3(CREST.eye.x, CREST.eye.y + 1.4, CREST.eye.z + 2.6), color: [1, 0.86, 0.62], power: 24, range: 60, spot: CREST.F.clone(), angle: 20 }, { id: 'gate', p: v3(38, 2.6, -211), color: [1, 0.8, 0.55], power: 12, range: 26, spot: v3(0, -0.52, -0.85), angle: 34 }); o.push({ id: 'exit', p: v3(38, 0.4, -346), color: [1, 0.4, 0.25], power: 2.4, range: 11 }); return o;
 }
 export function emitters(): EmitterDef[] {
   const o: EmitterDef[] = [{ id: 'tree', kind: 'leaves', p: v3(0, 3, -14), size: 6, rate: 1.6 }, { kind: 'dust', p: v3(-4, 2, 8), size: 14 }, { id: 'valveA', kind: 'drip', p: v3(61, 0.2, -9), rate: 26, size: 1.6 }, { id: 'valveA', kind: 'steam', p: v3(61, -15.8, -9), rate: 0.5, size: 2.2 }, { id: 'valveC', kind: 'steam', p: v3(76.4, 5.6, -26), rate: 0.5, size: 1.6 }];

@@ -126,10 +126,11 @@ export class OrchardScript extends ChapterScript {
   private assemble(t: number) {
     const e = (a: number, b: number) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, come = e(0.1, 1.7), apart = e(3.3, 4.8), swing = t > 1.7 ? Math.sin((t - 1.7) * 5.2) * 0.2 * Math.exp(-(t - 1.7) * 0.7) * (1 - apart) : 0;
     for (const k of this.pieces()) {
-      const c = k.data as CrestPiece, bell = c.i > 6, s = GATE.r, side = c.i === 11 ? 0 : c.i === 12 ? 0 : c.u < 0 ? -1 : 1, x = c.u * s, y = c.v * s;
+      const c = k.data as CrestPiece, bell = c.i > 6, s = GATE.r, side = !bell || c.i > 10 ? 0 : c.u < 0 ? -1 : 1, x = c.u * s, y = c.v * s;
       const to = GATE.c.clone(), a = bell ? swing * (c.i === 12 ? 1.5 : 1) : 0, top = 0.55 * s, rx = Math.sin(a) * (top - y) + Math.cos(a) * x, ry = top - Math.cos(a) * (top - y) + Math.sin(a) * x;
-      to.x += rx + side * apart * 9.4; to.y += ry; to.z += bell ? 0.9 : 0.3; if (!side && bell) to.y += apart * (c.i === 11 ? 4.4 : 10.9);
-      const from = crestAt(CREST.eye, c.u, c.v, c.d); k.p.copy(from).lerp(to, come); k.scale = c.s + (s - c.s) * come; k.q.copy(CREST.q).slerp(new Quat(), come); if (a) k.q.mul(Quat.axis(0, 0, 1, a)); k.glow = 1 - 0.6 * e(3, 6);
+      // the halves of the bell turn on hinges beside the door, crown and clapper go up, the wreath stays
+      const phi = apart * 1.8, hx = side * 5.4; to.x += side ? hx + (rx - hx) * Math.cos(phi) : rx; if (side) to.z += Math.abs(rx - hx) * Math.sin(phi); to.y += ry; to.z += bell ? 0.9 : 0.3; if (!side && bell) to.y += apart * (c.i === 11 ? 3.4 : 10.4);
+      const from = crestAt(CREST.eye, c.u, c.v, c.d); k.p.copy(from).lerp(to, come); k.scale = c.s + (s - c.s) * come; k.q.copy(CREST.q).slerp(new Quat(), come); if (a) k.q.mul(Quat.axis(0, 0, 1, a)); if (side && phi) k.q.copy(Quat.axis(0, 1, 0, side * phi).mul(k.q)); k.glow = 1 - 0.6 * e(3, 6);
     }
   }
   private crest(dt: number) {
