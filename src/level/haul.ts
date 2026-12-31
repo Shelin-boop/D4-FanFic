@@ -194,13 +194,13 @@ function build(): LevelDef {
   for (const z of [117, 126, 135]) { b.push(v3(91.9, 0.4, z), Quat.axis(0, 0, 1, Math.PI / 2)); b.lathe(v3(0, 0, 0), [[2.3, 0], [2.3, 0.35], [1.9, 0.5], [1.7, 0.2]], 24, M.brass, { collide: false }); b.lathe(v3(0, 0, 0), [[1.75, 0.12], [0.03, 0.12]], 24, M.aqua, { collide: false, flat: true }); for (const a of [0, 1]) b.box(v3(0, 0.3, 0), a ? v3(1.8, 0.1, 0.1) : v3(0.1, 0.1, 1.8), M.brass, { collide: false }); b.pop(); }
   for (const [y, z] of [[4.6, 107.2], [3.5, 107], [4.6, 144.8]] as const) b.cyl(v3(52, y, z), v3(92, y, z), 0.32, 8, y > 4 ? M.brass : M.dark, { collide: false });
   // workbench, tyres, shelves
-  b.box(v3(88.6, -16.4, 128), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, 128), v3(0.6, 3, 9), M.panel, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, 128), Quat.look(X), 7, 0.25, M.cool, M.dark);
+  b.box(v3(88.6, -16.4, 128), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, 128), v3(0.6, 3, 9), M.wood, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, 128), Quat.look(X), 7, 0.25, M.cool, M.dark);
   for (const [x, z, n] of [[56, 142.5, 5], [59.4, 142.8, 3], [55.5, 113, 4], [84, 143, 4]] as const) for (let i = 0; i < n; i++) b.lathe(v3(x, S.lo.y + 0.1 + i * 0.85, z), [[1.5, 0], [1.6, 0.4], [1.5, 0.8], [0.8, 0.8], [0.7, 0.4]], 18, M.rubber, {});
   b.box(v3(64, -15.8, 107.5), v3(3.4, 2.2, 1.4), M.teal, { faces: 'xXZY' }); b.box(v3(58, -16.6, 107.8), v3(1.8, 1.4, 1.6), M.case, { faces: 'xXZY' });
 
   /* ------------------------------------------------------------ staff room of the porters, and the duct behind it */
   b.zone = Z.rest;
-  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 2, air: 'hall', echo: 'room', mood: 'hotel' };
+  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 4.5, air: 'hall', echo: 'room', mood: 'hotel' };
   const T = { lo: v3(60, -18, 84), hi: v3(84, -8, 101) };
   tunnel(b, new Path([v3(74, -13, 106), v3(74, -13, 101)], nZ, nZ, 2.5), { hw: 3, hh: 3, c: 1, floor: M.parquet, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood });
   box(T.lo, T.hi, { wall: M.wallpaper, floor: M.carpet, ceil: M.plaster }, { Z: [hole(74, -13, T.lo.y, 3, 3, 1)], x: [hole(92, -12.6, T.lo.y, 3, 3, 1)] });
