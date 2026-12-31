@@ -193,7 +193,7 @@ export class World {
   }
 
   /** A sequence plays: the rules stand still, but lamps, water, doors and what the script animates go on. */
-  idle(dt: number) { this.placeDoors(dt); this.surroundings(dt); this.script.idle(dt); }
+  idle(dt: number) { this.placeDoors(dt); this.surroundings(dt); this.script.still(dt); }
 
   private findZone() { const p = (this.drone ?? this.player).p, b = this.bvh; this.zone = b.ray(p.x, p.y, p.z, 0, -1, 0, 25) && !b.hitBack ? this.triZone[b.hitTri] : this.nav.zone[this.nav.nearest(p, b)] ?? this.zone; }
 

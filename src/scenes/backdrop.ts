@@ -18,6 +18,9 @@ const shine = (l: Look, x: number, y: number, z: number, k: number) => {
   if (l.spot) { const n = Math.hypot(l.spot.d[0], l.spot.d[1], l.spot.d[2]), c = (x * l.spot.d[0] + y * l.spot.d[1] + z * l.spot.d[2]) / n; if (c > l.spot.r) v += l.spot.c[k] * Math.min(1, (c - l.spot.r) / 0.04); } return v;
 };
 
+/** Small things seen from close up: no panel lines of ships on them. */
+const SMALL = /^(biscuit|seat|coffee|boards|open-trunk|bell|guest-\d)/;
+
 /** Everything around a sequence that does not play in a room: stars, sun, soft light and reflections. */
 export class Backdrop {
   root = new pc.Entity('backdrop'); private sun = new pc.Entity('scene-sun'); private stars: pc.Entity | null = null;
@@ -63,9 +66,9 @@ export class Backdrop {
   }
   private skins = new Map<string, pc.StandardMaterial>();
   /** Natural surfaces for the outside, instead of the painted metal of ships and machines. */
-  skin(model: string, paintMat: pc.StandardMaterial) {
-    const kind = { ice: 'snow', shaft: 'ice', planet: 'plain' }[model]; if (!kind) return null; let m = this.skins.get(kind); if (m) return m; const t = kind === 'plain' ? null : paint(this.g.device, kind);
-    m = paintMat.clone(); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t?.color ?? null as any; m.normalMap = t?.normal ?? null as any; m.glossMap = t?.orm ?? null as any; m.glossMapChannel = 'g'; m.gloss = t ? 1 : 0.1; m.bumpiness = 0.9; m.update(); this.skins.set(kind, m); return m;
+  skin(model: string, metal: boolean, from: pc.StandardMaterial) {
+    const kind = metal ? (SMALL.test(model) ? 'metal' : null) : SMALL.test(model) ? 'smooth' : { ice: 'snow', shaft: 'ice', planet: 'plain' }[model]; if (!kind) return null; let m = this.skins.get(kind); if (m) return m; const t = kind === 'snow' || kind === 'ice' ? paint(this.g.device, kind) : null;
+    m = from.clone(); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t?.color ?? null as any; m.normalMap = t?.normal ?? null as any; m.glossMap = t?.orm ?? null as any; m.glossMapChannel = 'g'; m.gloss = t ? 1 : kind === 'plain' ? 0.1 : metal ? 0.74 : 0.5; m.bumpiness = 0.9; m.update(); this.skins.set(kind, m); return m;
   }
   frame(cam: V3) { this.stars?.setPosition(cam.x, cam.y, cam.z); }
 }

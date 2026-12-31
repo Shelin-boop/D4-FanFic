@@ -56,7 +56,8 @@ export class Cine {
     const s = this.shot, stage = s.stage ?? this.scene.stage ?? 'level'; this.set(stage); this.zoneT = 0; this.k = this.stretch(s);
     this.steps = [...(s.do ?? [])].sort((a, b) => a[0] - b[0]); this.out.fade(s.fadeIn || this.hold ? 1 : 0);
     const look = stage === 'level' ? null : this.back!.light(stage);
-    const make = (d: Def, name: string) => { const a = this.view.actor(name); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); if (look) { a.fixed(name === 'planet' ? DARK : look.sh, look.env); const m = this.back!.skin(name, this.view.mat.paint); if (m) for (const x of a.mis) if (x.material === this.view.mat.paint) x.material = m; } if (/planet|rings|bubbles/.test(name)) a.cast(false); return a; };
+    const make = (d: Def, name: string) => { const a = this.view.actor(name); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); if (look) { a.fixed(name === 'planet' ? DARK : look.sh, look.env); }
+      const M = this.view.mat, B = (this.view.back ??= new Backdrop(this.view.g)); for (const x of a.mis) if (x.material === M.paint || x.material === M.metal) { const m = B.skin(name, x.material === M.metal, x.material as pc.StandardMaterial); if (m) x.material = m; } if (/planet|rings|bubbles/.test(name)) a.cast(false); return a; };
     for (const d of s.actors ?? []) this.acts.push({ d, a: make(d, d.model), talk: d.talks ? make(d, 'face-talk') : null, open: 0 });
     for (const d of s.lamps ?? []) { const e = new pc.Entity('cine-lamp'); e.addComponent('light', { type: 'omni', color: new pc.Color(...d.color.map((c) => Math.pow(c, 1 / 2.2)) as P3), intensity: d.power, range: d.range, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.view.g.lightLayers }); this.view.g.app.root.addChild(e); this.lamps.push({ d, e }); }
     this.pictures(0);
