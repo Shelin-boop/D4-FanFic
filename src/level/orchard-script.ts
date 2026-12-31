@@ -111,7 +111,7 @@ export class OrchardScript extends ChapterScript {
         break;
       case 2: this.crest(dt); break;
       case 3:
-        w.goal('orchard.goal.last'); if (this.open < 9) { this.open += dt; this.assemble(this.open); }
+        w.goal(!this.shirtOpen && this.shirtT > 9 ? 'orchard.goal.crest' : 'orchard.goal.last'); if (this.open < 9) { this.open += dt; this.assemble(this.open); }
         this.shirt(dt);
         this.once('last', w.zone === Z.nursery && p.z < -240 && !this.angry('bell'), () => { w.saveCheck('nursery'); w.say('orchard.last'); });
         if ((w.zone === Z.sluice || w.zone === Z.duct) && p.z < -318) { this.to(4); this.slip('last'); w.saveCheck('out'); w.say('orchard.out'); }
