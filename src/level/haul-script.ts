@@ -102,7 +102,7 @@ export class HaulScript extends ChapterScript {
   /* -------------------------------------------------- saved game */
   jump(cp: string) {
     const w = this.w, order = ['shed', 'desk', 'vault', 'clamps', 'hook', 'up7', 'up6', 'up5', 'up4', 'up3', 'up2', 'up1', 'sky'], n = order.indexOf(cp); if (n < 0) return;
-    this.fired.add('intro'); this.fired.add('dray'); if (n >= 1) this.enterDesk(true);
+    this.fired.add('intro'); this.fired.add('dray'); if (n >= 1) { for (const k of ['last', 'more', 'hall']) this.fired.add(k); w.door('hall').mode = 'auto'; this.enterDesk(true); }
     if (n >= 2) { this.hire(true); this.to(3); }
     if (n >= 3) { w.mute('biscuit', false); this.fired.add('fink'); this.startClamps(); }
     if (n >= 4) { this.open = [true, true, true, true]; this.ease = [1, 1, 1, 1]; for (let i = 0; i < 4; i++) w.lamp('jaw' + i).on = false; this.startHook(true); }
