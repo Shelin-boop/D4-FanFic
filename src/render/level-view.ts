@@ -99,15 +99,16 @@ export class LevelView {
       const mat = this.material(zone, mi, sign, leaf), inst = new pc.MeshInstance(mesh, mat); inst.setParameter('uPower', 1);
       if (MATS[mi].kind === 'water') { const bb = mesh.aabb, c = bb.center, h = bb.halfExtents; this.pools.push({ mat, y: c.y, lo: v3(c.x - h.x - 1, c.y, c.z - h.z - 1), hi: v3(c.x + h.x + 1, c.y + 40, c.z + h.z + 1), mi: inst }); }
       inst.castShadows = false;
+      const e = new pc.Entity(MATS[mi].name + zone);
+      e.addComponent('render', { meshInstances: [inst], castShadows: false, layers: wet.has(zone) && MATS[mi].kind !== 'water' ? [pc.LAYERID_WORLD, this.gfx.mirrorLayer.id] : [pc.LAYERID_WORLD] });
+      // both after addComponent, which takes light map and mask away again
       if (!MATS[mi].emit && MATS[mi].kind !== 'glass' && MATS[mi].kind !== 'sign') {
         const names = (pc.MeshInstance as any).lightmapParamNames as string[];
         inst.setParameter(names[0], this.light); inst.setParameter(names[1], this.dir);
         const a = inst as any;
         a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM);
       }
-      const e = new pc.Entity(MATS[mi].name + zone);
-      e.addComponent('render', { meshInstances: [inst], castShadows: false, layers: wet.has(zone) && MATS[mi].kind !== 'water' ? [pc.LAYERID_WORLD, this.gfx.mirrorLayer.id] : [pc.LAYERID_WORLD] });
-      inst.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0); // after addComponent, which resets it
+      inst.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0);
       this.root.addChild(e);
       if (MATS[mi].kind === 'leaf') { inst.castShadows = true; leaves.push(inst); }
       (this.zoneMeshes[zone] ??= []).push(inst);
