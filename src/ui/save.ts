@@ -78,7 +78,7 @@ export class Store {
 
 /** Puts a new world of the right chapter into the state of a saved game. The campaign has to be in the world already. */
 export function restore(w: any, g: SavedGame) {
-  if (g.stats) Object.assign(w.stats, plain(g.stats)); w.time = g.time; w.script.jump?.(g.check); w.checkName = g.check; const p = w.player, h = g.hold, n = (v: unknown, d: number, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : d);
+  if (g.stats) Object.assign(w.stats, plain(g.stats)); w.time = g.time; if (w.resume) w.resume(g.check); else { w.script.jump?.(g.check); w.checkName = g.check; } const p = w.player, h = g.hold, n = (v: unknown, d: number, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : d);
   if (h.p?.length === 3 && h.p.every(Number.isFinite)) { p.p.set(h.p[0], h.p[1], h.p[2]); w.check.p.copy(p.p); } if (h.q?.length === 4 && h.q.every(Number.isFinite)) { [p.q.x, p.q.y, p.q.z, p.q.w] = h.q; p.q.norm(); w.check.q.copy(p.q); }
   p.shield = Math.max(40, n(h.shield, 100, 200)); p.energy = n(h.energy, 100, 100); p.ammo = Math.max(200, n(h.ammo, 300, 999)); p.hounds = Math.max(8, n(h.hounds, 16, 60)); if (Number.isFinite(h.kites)) p.kites = h.kites; if (h.gun === 'cutter' || h.gun === 'gauss') p.gun = h.gun; p.lamp = !!h.lamp;
 }

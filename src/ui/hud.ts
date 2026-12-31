@@ -13,7 +13,7 @@ import { SHAPE, css, type TintName } from './tints';
 
 export { $ } from './el';
 /** A line that is being spoken right now. */
-export interface Spoken { id: string; who: string; text: string; place?: string; secs: number }
+export interface Spoken { id: string; who: string; text: string; place?: string; secs: number; /** shown instead of the speaker's name */ name?: string }
 
 /** Everything flat on top of the picture: goal, subtitles with portrait, key list, frame time. */
 export class Hud {
@@ -27,20 +27,23 @@ export class Hud {
   }
 
   reset() { this.end(); $('goal').textContent = ''; this.dmg = { l: 0, r: 0, t: 0, b: 0 }; for (const c of this.caps) c.e.remove(); this.caps = []; $('found').className = ''; this.foundT = 0; $('note').classList.remove('on'); this.noteT = 0; }
-  goal(s: string) { $('goal').textContent = s; $('goalbox').hidden = !s; $('goal').classList.add('new'); this.goalT = 3; }
+  /** Fills in key names: {lamp} becomes the key or button the player has chosen for the lamp. */
+  keyName: (fn: string) => string = (fn) => fn;
+  fill(line: string) { return line.replace(/\{(\w+)\}/g, (_, f) => this.keyName(f)); }
+  goal(s: string) { $('goal').textContent = this.fill(s); $('goalbox').hidden = !s; $('goal').classList.add('new'); this.goalT = 3; }
   note(s: string, secs = 2.2) { if (!s) return; $('note').textContent = s; $('note').classList.add('on'); this.noteT = secs; }
 
   /* ------------------------------------------------ subtitles */
   line(l: Spoken) {
     this.now = l; this.t = 0; this.lastMouth = -1; const v = voiceOf(l.who), e = $('say'), faces = this.s?.faces ?? true; if (this.dash && l.who === 'biscuit') this.dash.talk = l.secs;
-    if (this.s && !this.s.subs) { e.className = ''; return; } $('who').textContent = v.name; $('line').textContent = l.text; e.style.setProperty('--who', v.color); e.className = 'on' + (faces ? '' : ' plain'); this.face.hidden = !faces; if (faces) this.paint(0);
+    if (this.s && !this.s.subs) { e.className = ''; return; } $('who').textContent = l.name ?? v.name; $('line').textContent = l.text; e.style.setProperty('--who', v.color); e.className = 'on' + (faces ? '' : ' plain'); this.face.hidden = !faces; if (faces) this.paint(0);
   }
   end() { this.now = null; $('say').className = this.face.hidden ? 'plain' : ''; }
   private paint(m: number) { drawFace(this.fg, this.now!.who === 'biscuit' && this.coffee ? 'coffee' : this.now!.who, { mouth: m, t: this.clock }); }
   /** Call once per frame, also during sequences and on the bill. */
   speak(dt: number) {
     this.clock += dt; const l = this.now; if (!l) return; this.t += dt; const m = this.mouth(l.id, this.t) ?? guessMouth(l.text, this.t, l.secs); if (l.who === 'biscuit' && this.dash) (this.dash as any).mouth = m;
-    this.faceT -= dt; if (this.face.hidden || this.faceT > 0) return; this.faceT = 1 / 30; this.lastMouth = this.lastMouth < 0 ? m : this.lastMouth + (m - this.lastMouth) * 0.6; this.paint(this.lastMouth); if (this.t > l.secs + 0.6) this.end();
+    this.faceT -= dt; if (this.face.hidden || this.faceT > 0) return; this.faceT = 1 / 30; this.lastMouth = this.lastMouth < 0 ? m : this.lastMouth + (m - this.lastMouth) * 0.6; this.paint(this.lastMouth);
   }
 
   /* ------------------------------------------------ hits, sounds, finds */

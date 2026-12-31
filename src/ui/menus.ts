@@ -35,7 +35,7 @@ export class Menus {
     this.help(); this.look(); this.nav.onMove = () => a.tick(); document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach((b) => { b.textContent = this.fullText(); }));
     addEventListener('keydown', (e) => {
       if (!this.open || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return; const k = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'prev', PageDown: 'next' } as Record<string, MenuKey>)[e.code];
-      if (k) { e.preventDefault(); this.key(k); } else if ((e.code === 'Enter' || e.code === 'Space') && this.nav.at) { e.preventDefault(); if (!e.repeat) this.nav.at.click(); } else if (e.code === 'Backspace') this.escape();
+      if (k) { e.preventDefault(); this.key(k); } else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!this.nav.at) this.focusFirst(); else if (!e.repeat) this.nav.at.click(); } else if (e.code === 'Backspace') this.escape();
     });
   }
 
@@ -80,10 +80,10 @@ export class Menus {
   /** First page: the browser allows sound and full screen only after a click or a key. */
   gate(done: () => void) {
     const p = h('p.press', {}, 'Click or press any key'), e = h('div.gate', {}, h('div.sign', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p', {}, 'Spa and Conference Hotel. Under new management.')), p); let over = false;
-    const go = () => { if (over) return; over = true; clearInterval(t); removeEventListener('keydown', key, true); removeEventListener('pointerdown', go, true); this.a.click(); done(); }, key = (ev: KeyboardEvent) => { if (/^(F\d|Meta|Alt|Control)/.test(ev.key)) return; ev.preventDefault(); ev.stopPropagation(); go(); };
+    const go = () => { if (over) return; over = true; clearInterval(t); removeEventListener('keydown', key, true); removeEventListener('click', go, true); this.a.click(); done(); }, key = (ev: KeyboardEvent) => { if (/^(F\d|Meta|Alt|Control)/.test(ev.key)) return; ev.preventDefault(); ev.stopPropagation(); go(); };
     const pressed = () => (navigator.getGamepads?.() ?? []).some((g) => g?.buttons.some((b) => b.pressed)); let was = pressed();
     const t = window.setInterval(() => { const now = pressed(); if (now && !was) { if ((navigator as any).userActivation?.hasBeenActive ?? true) go(); else p.textContent = 'The browser wants one click or key before it plays sound. After that the gamepad is enough.'; } was = now; }, 50);
-    addEventListener('keydown', key, true); addEventListener('pointerdown', go, true); this.show(e, null, false);
+    addEventListener('keydown', key, true); addEventListener('click', go, true); this.show(e, null, false);
   }
 
   /* ------------------------------------------------ title and pause */
@@ -162,10 +162,12 @@ export class Menus {
     const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? `From the guest file: ${t.line}` : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
     const e = this.page(`Luggage tags, ${got.size} of ${all.length}`, [h('div.wall', {}, ...cells)], { back, cls: '.wide' }); e.querySelector('footer')!.before(text);
   }
-  credits(back: () => void, roll = false) {
-    const out: El[] = []; for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
+  /** `roll`: moves by itself after the ending, with the names of the found guests first. It closes when it has reached the end and nobody is speaking any more. */
+  credits(back: () => void, roll: { names: Tag[]; secs: number; busy(): boolean } | null = null) {
+    const out: El[] = []; if (roll?.names.length) out.push(h('h3.big', {}, roll.names.length === 63 ? 'The guests, all of them' : 'Guests whose luggage you found'), ...roll.names.map((t) => h('p.guest', {}, h('b', {}, t.name), h('span', {}, 'Room ' + t.room)))); for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)').replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
     const e = this.page('Credits', [h('div.credits', {}, ...out)], { back, cls: roll ? '.roll' : '' }), box = e.querySelector('.scroll') as El;
-    if (roll) { let y = 0, last = performance.now(), on = true; const f = (t: number) => { if (!on) return; const d = Math.min(100, t - last); last = t; if (Math.abs(box.scrollTop - y) > 30) y = box.scrollTop; y += d * 0.045; box.scrollTop = y; requestAnimationFrame(f); }; requestAnimationFrame(f); this.leave = () => { on = false; }; }
+    if (!roll) return; const guests = [...box.querySelectorAll<El>('.guest')].pop(), far = guests ? guests.offsetTop : 0, all = box.scrollHeight - box.clientHeight, v1 = far ? Math.max(18, Math.min(60, far / Math.max(8, roll.secs))) : 60; let y = 0, last = performance.now(), on = true, still = 0;
+    const f = (t: number) => { if (!on) return; const d = Math.min(100, t - last) / 1000; last = t; if (Math.abs(box.scrollTop - y) > 30) y = box.scrollTop; y += d * (y < far ? v1 : 60) * (innerHeight / 900); box.scrollTop = y; if (y >= all) { still += d; if (still > 2.5 && !roll.busy()) { on = false; back(); return; } } requestAnimationFrame(f); }; requestAnimationFrame(f); this.leave = () => { on = false; };
   }
 
   /* ------------------------------------------------ map and log */
@@ -197,14 +199,14 @@ export class Menus {
     this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true }); void c;
   }
   /** The end of a chapter: the hotel bill, then the stars. */
-  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean } = {}) {
+  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean; /** false when somebody else has already asked */ stars?: boolean } = {}) {
     const st = w.stats as any, rows = billRows(w), sum = billSum(w), t = Math.max(0, (st.end || w.time) - (st.start || 0)), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0, tb = h('table');
     for (const [a, b, n] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b), h('td', {}, credits(n)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing broken, nobody hurt'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Total'), h('td'), h('td', {}, credits(sum))));
-    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
+    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, o.stars === false ? '.go.main' : '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
     const mark = (n: number) => [...stars.children].forEach((x, i) => x.classList.toggle('on', i < n)); let given = this.store.p.stars[c] ?? 0;
     for (let n = 1; n <= 5; n++) { const b = h('button.st' + (n === (given || 5) ? '.main' : ''), { 'aria-label': n + (n > 1 ? ' stars' : ' star'), onfocus: () => mark(n), onblur: () => mark(given), onclick: () => { this.a.click(); given = n; mark(n); this.store.rate(c, n); said.textContent = o.answer?.(n) ?? ''; this.nav.focus(next); } }, star()); stars.append(b); }
-    const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
-    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, 'Please pay at reception before you leave.'), h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, this.btn('Play this chapter again', this.a.restart), o.next ? this.btn('Back to the title', this.a.title) : null))), null); mark(given);
+    mark(given); const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
+    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, this.btn('Play this chapter again', this.a.restart), o.next ? this.btn('Back to the title', this.a.title) : null))), null);
   }
 
   benchmark(text: string) { this.show(h('div.banner', {}, h('p', {}, text)), null, false); }
