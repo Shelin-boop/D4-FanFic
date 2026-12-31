@@ -9,6 +9,8 @@ const FLOOR_R = AR / Math.cos(Math.PI / 12) + 0.1;
 const HW = 6, HH = 6.2;
 /** the wall with the open guest room on the balcony */
 export const ROOM = 2;
+/** the water of the fountain, a little below the floor */
+export const POOL = Ay0 - 0.35;
 export const GUEST = add(scale(dirOf((ROOM * Math.PI) / 6), AR), v3(0, BAL, 0));
 
 export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: number) => void) {
@@ -58,8 +60,8 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
   for (let k = 0; k < 12; k++) { const d = dirOf(((k + 0.5) * Math.PI) / 6), t = cross(Y, d); b.push(scale(d, 20), Quat.basis(t, Y, d)); b.box(v3(0, Ay0 + 0.006, 0), v3(0.06, 0.008, 4.2), M.brass, { faces: 'Y', collide: false, dens: 1.5 }); b.pop(); }
   // the crest of the house in front of the dock
   { const c = v3(0, Ay0 + 0.015, 20), s = 3.4, i = b.uv0.length; b.quad(v3(c.x - s, c.y, c.z - s), v3(c.x - s, c.y, c.z + s), v3(c.x + s, c.y, c.z + s), v3(c.x + s, c.y, c.z - s), { mat: PRINT, collide: false }); [0.252, 0.752, 0.252, 0.998, 0.002, 0.998, 0.002, 0.752].forEach((q, k) => { b.uv0[i + k] = [0.248, 0.752, 0.248, 0.998, 0.002, 0.998, 0.002, 0.752][k]; void q; }); }
-  b.lathe(o0, [[15, Ay0], [15, Ay0 + 0.35], [15.25, Ay0 + 0.45], [15.25, Ay0 + 0.6], [14.9, Ay0 + 0.75], [14.9, Ay0 + 0.9], [14, Ay0 + 0.9], [14, Ay0 + 0.4]], 72, [M.marbleT, M.brass, M.marbleB, M.brass, M.marbleB, M.marbleB, M.tile]);
-  b.lathe(o0, [[14, Ay0 + 0.45], [2.4, Ay0 + 0.45]], 48, M.water, { flat: true });
+  b.lathe(o0, [[15, Ay0], [15, Ay0 + 0.35], [15.25, Ay0 + 0.45], [15.25, Ay0 + 0.6], [14.9, Ay0 + 0.75], [14.9, Ay0 + 0.9], [14, Ay0 + 0.9], [14, POOL - 0.05]], 72, [M.marbleT, M.brass, M.marbleB, M.brass, M.marbleB, M.marbleB, M.tile]);
+  b.lathe(o0, [[14, POOL], [2.4, POOL]], 48, M.water, { flat: true });
   floorRing(b, o0, BI, 0, BAL, M.carpet, { wall: AR }); floorRing(b, o0, BI, 0, 5, M.coffer, { wall: AR, down: true });
   b.lathe(o0, [[BI, 5], [BI - 0.12, 5], [BI - 0.12, 5.25], [BI, 5.35], [BI, 5.95], [BI - 0.15, 6.05], [BI - 0.15, 6.2], [BI + 0.25, 6.2], [BI + 0.25, 6]], 72, [M.brass, M.brass, M.brass, M.marbleT, M.brass, M.brass, M.marbleB, M.marbleB]);
   const planterBox = (c: V3, h: V3, q: Quat) => {
@@ -84,7 +86,7 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
   for (const [R, y] of [[6, 33.3], [11.5, 31.7]]) b.lathe(o0, [[R + 0.12, y - 0.1], [R - 0.12, y - 0.12], [R - 0.12, y + 0.05]].reverse() as [number, number][], 48, M.brass, { collide: false, dens: 1 });
 
   /* ------------------------------------------------------------ column with hanging gardens and the lift */
-  b.lathe(o0, [[3, Ay0], [3, -8], [2.2, -7], [2.2, 20], [3.4, 23], [0.2, 25]], 32, [M.teal, M.brass, M.panel, M.brass, M.brass]);
+  b.lathe(o0, [[3, POOL - 0.1], [3, -8], [2.2, -7], [2.2, 20], [3.4, 23], [0.2, 25]], 32, [M.teal, M.brass, M.panel, M.brass, M.brass]);
   for (let k = 0; k < 8; k++) { const d = dirOf(((k + 0.5) / 8) * TAU); b.push(scale(d, 2.2), Quat.look(scale(d, -1))); for (const [y0, y1] of [[-4.4, 1.2], [4.2, 10.4], [13, 19.6]]) { b.box(v3(0, (y0 + y1) / 2, -0.03), v3(0.2, (y1 - y0) / 2, 0.07), M.brass, { faces: 'xXyYz', dens: 1.5 }); } b.pop(); }
   for (const [y, R] of [[-6, 7], [3, 5.6], [12, 4.4]] as const) {
     b.lathe(v3(), [[2.2, y - 1.6], [R - 0.6, y - 0.5], [R, y], [R, y + 0.7], [R - 0.35, y + 0.7], [R - 0.35, y + 0.35], [2.2, y + 0.35]], 40, [M.panel, M.brass, M.teal, M.brass, M.teal, M.dark]);
@@ -119,14 +121,14 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
       for (const [y, h] of [[-5.6, 1.4], [-2.2, 1.3], [0.4, 0.8]]) { b.box(v3(s * 3.1, y, -AR - 2.02), v3(1.9, h, 0.05), M.brass, { faces: 'xXyYZ', dens: 2 }); b.box(v3(s * 3.1, y, -AR - 1.98), v3(1.78, h - 0.12, 0.05), M.marbleT, { faces: 'xXyYZ', dens: 2 }); }
     }
   }
-  ground(r); balcony(r); hall(r);
+  ground(r); b.zone = Z.atrium; balcony(r); hall(r);
 }
 
 /* ------------------------------------------------------------------ the eight rooms on the ground floor */
 function ground(r: Room) {
-  const { b, rng } = r;
+  const { b, rng } = r; b.zone = Z.rooms;
   const room = (k: number, f: () => void) => { const { d } = side(k); r.at(add(scale(d, AR), v3(0, Ay0, 0)), scale(d, -1), f); };
-  const box = (floor: number, wall: number, back = wall, D = 6.4, T = 6.8) => { r.alcove({ hw: HW, H: HH, c: 0.9, t: 0.6, W: 6.8, D, T, floor, wall, back, ceil: M.coffer }); for (const x of [-3.4, 0, 3.4]) for (const z of [-2.2, -5]) r.downlight(x, T, z, 0.8, 0.2); b.box(v3(0, T - 0.35, -0.6 - D + 0.12), v3(6.8, 0.14, 0.13), M.brass, { faces: 'yYZ' }); };
+  const box = (floor: number, wall: number, back = wall, D = 6.4, T = 6.8) => { r.alcove({ hw: HW, H: HH, c: 0.9, t: 0.6, W: 6.8, D, T, floor, wall, back, ceil: M.coffer }); for (const x of [-3.4, 0, 3.4]) for (const z of [-2.2, -5]) r.downlight(x, T, z, 0.85, 0.28); b.box(v3(0, T - 0.35, -0.6 - D + 0.12), v3(6.8, 0.14, 0.13), M.brass, { faces: 'yYZ' }); };
 
   /* 1: cloakroom */
   room(1, () => {
@@ -193,11 +195,11 @@ function ground(r: Room) {
 /* ------------------------------------------------------------------ side room: the bar */
 export const BAR = add(scale(dirOf((11 * Math.PI) / 6), AR + 7), v3(0, Ay0 + 3, 0));
 export function bar(r: Room) {
-  const { b, rng } = r, { d } = side(11); b.zone = Z.atrium;
+  const { b, rng } = r, { d } = side(11); b.zone = Z.rooms;
   r.at(add(scale(d, AR), v3(0, Ay0, 0)), scale(d, -1), () => {
     const D = 13, T = 7.2, W = 7.4, z = -0.6 - D; r.alcove({ hw: HW, H: HH, c: 0.9, t: 0.6, W, D, T, floor: M.parquet, wall: M.wallpaper, back: M.marbleB, ceil: M.coffer });
     for (const s of [-1, 1]) { r.put('curtain', s * 5.15, 0, -0.9, 0, { fixed: true, s: 1.35 }); r.at(v3(s * W, 0, (z - 0.6) / 2), v3(-s, 0, 0), () => { r.dado(-D / 2, D / 2, 1.2); b.box(v3(0, T - 0.35, 0.1), v3(D / 2, 0.12, 0.12), M.brass, { faces: 'yYZ' }); for (const x of [-3.6, 0, 3.6]) { b.box(v3(x, 3.4, 0.07), v3(0.12, 0.8, 0.07), M.brass, { faces: 'xXyYZ' }); r.strip(x, 3.4, 0.16, 0.08, 0.7, M.amber); } r.put(s < 0 ? 'poster2' : 'poster4', -1.8, 3.1, 0.02, 0, { fixed: true }); r.put(s < 0 ? 'poster4' : 'poster1', 1.8, 3.1, 0.02, 0, { fixed: true }); }); }
-    for (const x of [-4.2, 0, 4.2]) r.downlight(x, T, -3.4, 0.6, 0.18); for (const x of [-4.6, -1.5, 1.5, 4.6]) r.downlight(x, T, -8.6, 0.6, 0.16);
+    for (const x of [-4.2, 0, 4.2]) r.downlight(x, T, -3.4, 0.8, 0.28); for (const x of [-4.6, -1.5, 1.5, 4.6]) r.downlight(x, T, -8.6, 0.75, 0.26);
     // back of the bar: three lit steps with glasses in rows. Sixty-three are clean
     b.box(v3(0, 0.5, z + 0.45), v3(6.2, 0.5, 0.45), WALNUT, { faces: 'xXZ' }); b.box(v3(0, 1.03, z + 0.5), v3(6.3, 0.04, 0.52), M.marbleB); for (let j = 0; j < 3; j++) { const y = 1.45 + j * 0.62; b.box(v3(0, y, z + 0.32 - j * 0.03), v3(6, 0.04, 0.3), WALNUT); r.strip(0, y - 0.1, z + 0.06, 5.8, 0.045, M.amber); b.box(v3(0, y + 0.02, z + 0.63 - j * 0.03), v3(6, 0.05, 0.015), M.brass, { faces: 'yYZ', dens: 1 }); }
     for (const s of [-1, 1]) { b.box(v3(s * 6.25, 2.4, z + 0.35), v3(0.2, 2.4, 0.4), WALNUT, { faces: 'xXYZ' }); b.box(v3(s * 6.25, 2.4, z + 0.78), v3(0.07, 2.2, 0.03), M.brass, { faces: 'xXyYZ' }); } b.box(v3(0, 4.9, z + 0.4), v3(6.6, 0.22, 0.5), WALNUT); b.box(v3(0, 4.66, z + 0.6), v3(6.4, 0.03, 0.2), M.brass);
@@ -259,7 +261,7 @@ function hall(r: Room) {
 
 /* ------------------------------------------------------------------ guest room, second floor: made up for the night, nobody ever slept here */
 export function guestRoom(r: Room) {
-  const { b } = r; b.zone = Z.atrium; r.at(GUEST, scale(dirOf((ROOM * Math.PI) / 6), -1), () => {
+  const { b } = r; b.zone = Z.rooms; r.at(GUEST, scale(dirOf((ROOM * Math.PI) / 6), -1), () => {
     const W = 5.4, D = 8.6, T = 5.4, t = 0.5, z = -t - D; r.alcove({ hw: 2.7, H: 4.3, c: 0.6, t, W, D, T, floor: M.carpet, wall: M.wallpaper, back: WALNUT, ceil: M.panel, jamb: M.marbleB });
     for (const s of [-1, 1]) { b.box(v3(s * 2.95, 2.2, 0.08), v3(0.24, 2.2, 0.1), M.brass, { faces: 'xXYZ' }); } b.box(v3(0, 4.5, 0.08), v3(3.2, 0.2, 0.1), M.brass, { faces: 'xXyYZ' });
     for (const s of [-1, 1]) r.at(v3(s * W, 0, z / 2 - t / 2), v3(-s, 0, 0), () => { r.dado(-D / 2, D / 2, 1.05); b.box(v3(0, T - 0.35, 0.1), v3(D / 2, 0.14, 0.11), M.brass, { faces: 'yYZ' }); });
