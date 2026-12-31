@@ -6,7 +6,8 @@ import { Kite } from '../sim/kite';
 import type { World } from '../sim/world';
 import { voiceOf } from './chapters';
 import { $, h } from './el';
-import { drawFace } from './faces';
+import { line as lineOf } from '../story';
+import { drawFace, feeling, type Mood } from './faces';
 import type { Tag } from './menus';
 import { guessMouth } from './mouth';
 import type { Settings } from './settings';
@@ -19,7 +20,7 @@ export interface Spoken { id: string; who: string; text: string; place?: string;
 /** Everything flat on top of the picture: goal, subtitles with portrait, key list, frame time. */
 export class Hud {
   private dmg = { l: 0, r: 0, t: 0, b: 0 }; private goalT = 0; private bars: number[] = []; private g: CanvasRenderingContext2D; private noteT = 0; private fpsT = 0; private foundT = 0; private caps: { e: HTMLElement; t: number; text: string }[] = [];
-  private face = h('canvas', { width: 256, height: 256 }) as HTMLCanvasElement; private fg = this.face.getContext('2d')!; private now: Spoken | null = null; private t = 0; private clock = 0; private faceT = 0; private lastMouth = -1;
+  private face = h('canvas', { width: 256, height: 256 }) as HTMLCanvasElement; private fg = this.face.getContext('2d')!; private now: Spoken | null = null; private t = 0; private clock = 0; private faceT = 0; private lastMouth = -1; private feel: Mood = 'ok';
   /** 0 to 1 from the voice data, null when there is none for this line */ mouth: (id: string, t: number) => number | null = () => null;
   /** The computer lives somewhere else in the last chapter. */ coffee = false;
   s: Settings | null = null; private screen = false;
@@ -36,11 +37,11 @@ export class Hud {
 
   /* ------------------------------------------------ subtitles */
   line(l: Spoken) {
-    this.now = l; this.t = 0; this.lastMouth = -1; const v = voiceOf(l.who), e = $('say'), faces = this.s?.faces ?? true; if (this.dash && l.who === 'biscuit') this.dash.talk = l.secs;
+    this.now = l; this.t = 0; this.lastMouth = -1; const v = voiceOf(l.who), e = $('say'), faces = this.s?.faces ?? true; this.feel = l.who === 'biscuit' ? feeling(lineOf(l.id)?.mood) : 'ok'; if (this.dash && l.who === 'biscuit') { this.dash.talk = l.secs; this.dash.said = this.feel; this.dash.saidT = l.secs + 1.5; }
     if (this.s && !this.s.subs) { e.className = ''; return; } $('who').textContent = l.name ?? v.name; $('line').textContent = l.text; e.style.setProperty('--who', v.color); e.className = 'on' + (faces ? '' : ' plain'); this.face.hidden = !faces; if (faces) this.paint(0);
   }
   end() { this.now = null; $('say').className = this.face.hidden ? 'plain' : ''; }
-  private paint(m: number) { drawFace(this.fg, this.now!.who === 'biscuit' && this.coffee ? 'coffee' : this.now!.who, { mouth: m, t: this.clock }); }
+  private paint(m: number) { drawFace(this.fg, this.now!.who === 'biscuit' && this.coffee ? 'coffee' : this.now!.who, { mouth: m, t: this.clock, mood: this.feel }); }
   /** Call once per frame, also during sequences and on the bill. */
   speak(dt: number) {
     this.clock += dt; const l = this.now; if (!l) return; this.t += dt; const m = this.mouth(l.id, this.t) ?? guessMouth(l.text, this.t, l.secs); if (l.who === 'biscuit' && this.dash) (this.dash as any).mouth = m;

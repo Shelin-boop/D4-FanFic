@@ -2,7 +2,10 @@ import { voiceOf } from './chapters';
 
 /** Portraits of everybody who speaks, drawn as vectors in a field of 200 x 200. `mouth` 0 to 1, `t` seconds. */
 type G = CanvasRenderingContext2D;
-export interface Look { mouth: number; t: number; mood?: 'ok' | 'worried' | 'happy' }
+export interface Look { mouth: number; t: number; mood?: Mood }
+export type Mood = 'ok' | 'worried' | 'happy' | 'surprised';
+/** The face that fits to how a line is spoken, from the notes for the voices. */
+export const feeling = (m = ''): Mood => /worr|nervous|tense|scared|fright|panick|alarm|urgent|uneasy|hurt|pain|sorry|guilty|small|losing|rattled|overwhelm|shout|strain|rush|apolog|reproach|hesit|brave|breath|alert|warning|defens|sheepish|shock|not wanting|sober|annoyed|longing|trying|easier for/.test(m) ? 'worried' : /pleased|happy|cheer|glad|delight|excit|thrill|amus|relie|proud|enjoy|kind|gentle|friendly|relaxed|moved|encourag|hope|impress|caring|loyal|approv/.test(m) ? 'happy' : /amaz|awe|surpris|startl|yelp|curious|puzzl|baffl|confus|unsure|daze|looking up/.test(m) ? 'surprised' : 'ok';
 const TAU = Math.PI * 2;
 const path = (g: G, d: string, fill?: string, stroke?: string, w = 3) => { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(p); } };
 const oval = (g: G, x: number, y: number, rx: number, ry: number, c: string, rot = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU); g.fill(); };
@@ -17,9 +20,10 @@ export function wafer(g: G, x: number, y: number, r: number, o: Look) {
   g.fillStyle = '#c98842'; g.beginPath(); for (let i = 0; i <= 90; i++) { const a = (i / 90) * TAU, q = 100 * (1 + 0.05 * Math.cos(a * 18)); if (i) g.lineTo(Math.cos(a) * q, Math.sin(a) * q); else g.moveTo(Math.cos(a) * q, Math.sin(a) * q); } g.fill();
   const c = g.createRadialGradient(-25, -30, 8, 0, 0, 92); c.addColorStop(0, '#f8d08a'); c.addColorStop(1, '#e2a656'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, 86, 0, TAU); g.fill();
   for (let i = 0; i < 16; i++) { const a = i * 2.4 + 0.5, q = 52 + ((i * 7) % 5) * 6; oval(g, Math.cos(a) * q, Math.sin(a) * q * 0.96, 4, 4, 'rgba(140,80,25,.4)'); }
-  const ey = -16; for (const s of [-1, 1]) if (blink) { g.fillStyle = '#2b1505'; g.fillRect(s * 33 - 14, ey - 2, 28, 5); } else { oval(g, s * 33, ey, 11.5, 16.5, '#2b1505'); oval(g, s * 33 + 4, ey - 6, 4.2, 4.2, '#fff'); }
+  const ey = -16; for (const s of [-1, 1]) if (blink) { g.fillStyle = '#2b1505'; g.fillRect(s * 33 - 14, ey - 2, 28, 5); } else { const b = o.mood === 'surprised' ? 1.22 : 1; oval(g, s * 33, ey, 11.5 * b, 16.5 * b, '#2b1505'); oval(g, s * 33 + 4, ey - 6 * b, 4.2 * b, 4.2 * b, '#fff'); if (o.mood === 'happy') { oval(g, s * 33, ey + 23, 22, 14, '#ecb867'); oval(g, s * 52, 14, 13, 8, 'rgba(214,92,50,.32)'); } }
   g.strokeStyle = '#2b1505'; g.lineWidth = 6.5; g.lineCap = 'round'; if (o.mood === 'worried') for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 48, ey - 24); g.lineTo(s * 20, ey - 35); g.stroke(); }
-  g.beginPath(); if (m > 0.08) { oval(g, 0, 36, 19 - m * 3, 3 + m * 17, '#2b1505'); if (m > 0.45) oval(g, 0, 36 + m * 10, 10, m * 5, '#b8583e'); } else if (o.mood === 'worried') { g.arc(0, 62, 26, Math.PI * 1.22, Math.PI * 1.78); g.stroke(); } else { g.arc(0, 16, 32, 0.4, Math.PI - 0.4); g.stroke(); }
+  if (o.mood === 'surprised') for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 34, ey - 18, 20, -2.35, -0.8); g.stroke(); }
+  g.beginPath(); if (m > 0.08) { oval(g, 0, 36, 19 - m * 3, 3 + m * 17, '#2b1505'); if (m > 0.45) oval(g, 0, 36 + m * 10, 10, m * 5, '#b8583e'); } else if (o.mood === 'worried') { g.arc(0, 62, 26, Math.PI * 1.22, Math.PI * 1.78); g.stroke(); } else if (o.mood === 'surprised') { g.ellipse(0, 40, 7, 9, 0, 0, TAU); g.stroke(); } else if (o.mood === 'happy') { g.arc(0, 10, 38, 0.32, Math.PI - 0.32); g.stroke(); } else { g.arc(0, 16, 32, 0.4, Math.PI - 0.4); g.stroke(); }
   g.restore();
 }
 

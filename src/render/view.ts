@@ -362,7 +362,7 @@ export class View {
       this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.life.step(this.kind, w, dt); this.cockpit.light(pos, dt, this.life.parts(this.kind));
     }
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
-    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.mood = p.shield < 30 ? 'worried' : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
+    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.saidT -= dt; this.dash.mood = p.shield < 30 ? 'worried' : this.dash.saidT > 0 ? this.dash.said : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
     this.actors(dt, ahead); this.roomLamps(near);
     // quads

@@ -1,11 +1,11 @@
 import type { World } from '../sim/world';
-import { drawFace, wafer } from '../ui/faces';
+import { drawFace, wafer, type Mood } from '../ui/faces';
 
 /** What the player has to press, in the words of the device in use. Filled in by the menus. */
 export interface DashKeys { gun1: string; gun2: string; fire2: string; kite: string; tow: string; flare: string }
 /** The three instrument screens. One canvas: a texture inside the cockpit, a page element in the outside view. */
 export class Dash {
-  c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; talk = 0; /** 0 to 1 while Biscuit speaks */ mouth = 0; mood: 'ok' | 'worried' | 'happy' = 'ok'; /** false after Biscuit has left the ship */ aboard = true; /** he calls from a coffee machine */ coffee = false;
+  c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; talk = 0; /** 0 to 1 while Biscuit speaks */ mouth = 0; mood: Mood = 'ok'; /** face of the line that is being said, and how long it stays */ said: Mood = 'ok'; saidT = 0; /** false after Biscuit has left the ship */ aboard = true; /** he calls from a coffee machine */ coffee = false;
   keys: DashKeys = { gun1: '1', gun2: '2', fire2: 'Right mouse', kite: 'G', tow: 'T', flare: 'F' };
   constructor() { this.c = document.createElement('canvas'); this.c.width = this.w; this.c.height = this.h; this.g = this.c.getContext('2d')!; }
 
