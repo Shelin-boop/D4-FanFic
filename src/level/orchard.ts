@@ -4,7 +4,7 @@ import type { Chapter } from './chapter';
 import { M, SIGNS } from './materials';
 import { Decor } from './orchard-decor';
 import { HUMS, TAGS, WORKSHOP, emitters, furniture, lamps } from './orchard-furniture';
-import { CLAY, COPPER, DAY, DRAWERS, DUSK, BRIGHT, EVE, EVE2, GRAVEL, GROW, HEDGE, HEDGE2, IRON, LANTERN, LAWN, LAWN2, MINT, PALE, SOIL, SUN, VISTA, WET, WHITE } from './orchard-mats';
+import { CLAY, COPPER, DAY, DRAWERS, DUSK, BRIGHT, EVE, EVE2, GRAVEL, GROW, HEDGE, HEDGE2, IRON, LANTERN, LAWN, LAWN2, LEAF, MINT, PALE, SOIL, SUN, VISTA, WET, WHITE } from './orchard-mats';
 import { CREST, crestPieces } from './orchard-crest';
 import { POND, fruit } from './orchard-fruit';
 import { OrchardScript } from './orchard-script';
@@ -59,7 +59,7 @@ function build(): LevelDef {
   const disc = (c: V3, r: number, y: number, mat: number, up = true, seg = 32, r0 = 0.05, opt: Opt = {}) => b.lathe(v3(c.x, 0, c.z), up ? [[r, y], [r0, y]] : [[r0, y], [r, y]], seg, mat, { ...opt, flat: true });
   /** bunches of leaves on a surface with normal n */
   /** out: the side that has to face the light */
-  const leaf = (p: V3, dir: V3, s: number, out?: V3) => { const sd = cross(dir, rng.dir()).norm().mul(s * 0.5); if (out && cross(sd, dir).dot(out) < 0) sd.mul(-1); const tip = add(p, scale(dir, s)); b.quad(sub(p, sd), add(p, sd), add(tip, sd), sub(tip, sd), { mat: M.leaf, collide: false, occlude: false, dens: 0.8, uvScale: 1 / s }); };
+  const leaf = (p: V3, dir: V3, s: number, out?: V3) => { const sd = cross(dir, rng.dir()).norm().mul(s * 0.5); if (out && cross(sd, dir).dot(out) < 0) sd.mul(-1); const tip = add(p, scale(dir, s)); b.quad(sub(p, sd), add(p, sd), add(tip, sd), sub(tip, sd), { mat: LEAF, collide: false, occlude: false, dens: 0.8, uvScale: 1 / s }); };
   const leaves = (c: V3, r: number, n: number, up = 0.6, s0 = 0.7, s1 = 1.4) => { for (let i = 0; i < n; i++) { const a = rng.range(0, TAU), rr = r * Math.sqrt(rng.next()); leaf(add(c, v3(Math.cos(a) * rr, 0, Math.sin(a) * rr)), v3(Math.cos(a), up + rng.range(0, 0.8), Math.sin(a)).norm(), rng.range(s0, s1)); } };
   /** round bush with leaves standing out of it */
   const bush = (c: V3, r: number, n = 14, seg = 14) => {
@@ -78,7 +78,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ potting shed */
   b.zone = Z.shed;
-  zones[Z.shed] = { name: 'Potting shed', air: 'vent', echo: 'room', dust: 0.018, probe: v3(0, 2, 66), exposure: 1.1, gain: 3.4, mood: 'calm', sees: [Z.shed, Z.terraces] };
+  zones[Z.shed] = { name: 'Potting shed', air: 'vent', echo: 'room', dust: 0.0015, probe: v3(0, 2, 66), exposure: 1.1, gain: 3.4, mood: 'calm', sees: [Z.shed, Z.terraces] };
   room(-9, 9, -4, 8, 54, 78, { floor: M.parquet, wall: M.wood, ceil: M.wood }, { n: [{ at: 0, y: 2, hw: 4, hh: 4, c: 1.4 }] });
   b.frame(v3(0, 2, 54), pZ, 4, 4, 1.4, 0.5, 0.4, M.brass);
   tun('gate', Z.shed, [v3(0, 2, 54), v3(0, 2, 46)], nZ, nZ, { hw: 4, hh: 4, c: 1.4, floor: M.parquet, low: M.wood, side: WHITE, high: WHITE, ceil: WHITE });
@@ -183,7 +183,7 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ irrigation */
   tun('culvert', Z.pumps, [v3(32, CY, -14), v3(52, CY, -14)], X, X, { ...cul, floor: M.water, low: CLAY, side: CLAY, high: CLAY, ceil: CLAY, rib: { mat: WHITE, every: 4, depth: 0.3, width: 0.5 } });
   b.zone = Z.pumps;
-  zones[Z.pumps] = { name: 'Irrigation', air: 'pool', echo: 'garage', dust: 0.022, probe: v3(66, -4, -8), exposure: 1.2, gain: 5.4, mood: 'dark', sees: [Z.pumps, Z.terraces, Z.walk] };
+  zones[Z.pumps] = { name: 'Irrigation', air: 'pool', echo: 'garage', dust: 0.005, probe: v3(66, -4, -8), exposure: 1.2, gain: 5.4, mood: 'dark', sees: [Z.pumps, Z.terraces, Z.walk] };
   room(52, 84, WY - 0.8, 9, -36, 6, { wall: MINT, ceil: M.dark }, { w: [{ at: -14, y: CY, ...cul }], n: [{ at: 68, y: -8, ...G5 }] });
   b.frame(v3(52, CY, -14), X, cul.hw, cul.hh, cul.c, 0.5, 0.5, COPPER); b.frame(v3(68, -8, -36), pZ, 5, 5, 2, 0.6, 0.6, COPPER);
   water(52, 70, -22, -6); for (const [x0, x1, z0, z1] of [[52, 84, -6, 6], [52, 84, -36, -22], [70, 84, -22, -6]]) floor(x0, x1, z0, z1, -15.4, M.tile);
@@ -201,7 +201,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ hedge walk */
   const hedge: TunnelStyle = { ...G5, floor: GRAVEL, low: HEDGE, side: HEDGE, high: HEDGE, ceil: EVE, rib: { mat: IRON, every: 4, depth: 0.22, width: 0.22 } }, C1 = v3(0, 0, -90), C2 = v3(0, 0, -172), CR = 13;
-  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.02, probe: v3(4, -5, -90), exposure: 1.15, gain: 1.7, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps] };
+  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.004, probe: v3(4, -5, -90), exposure: 1.15, gain: 1.7, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps] };
   /** leaves on the sides of a hedge tunnel, and lanterns under its top */
   const grow = (p: Path, every: number, lamp: number) => { b.zone = Z.walk; for (let s = 1; s < p.len - 1; s += every) { const a = p.at(s), r = cross(a.t, Y).norm(); for (const k of [-1, 1]) for (let i = 0; i < 5; i++) { const y = rng.range(-3.4, 4.4), x = Math.abs(y) > 3 ? 5 - (Math.abs(y) - 3) : 5; leaf(add(a.p, scale(r, k * x)).addS(Y, y), scale(r, -k).addS(Y, rng.range(-0.3, 0.7)).addS(a.t, rng.range(-0.6, 0.6)).norm(), rng.range(0.45, 0.9), scale(r, -k).addS(Y, 0.6)); } }
     for (let s = lamp / 2; s < p.len; s += lamp) { const a = p.at(s); b.cyl(add(a.p, v3(0, 5, 0)), add(a.p, v3(0, 4.3, 0)), 0.04, 4, M.brass, { collide: false, dens: 0.5 }); lantern(add(a.p, v3(0, 4, 0))); } };
@@ -268,13 +268,13 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
   for (const x of [30, 34, 42, 46]) { b.cyl(v3(x, 2.5, -324.2), v3(x, 2.5, -351.8), 0.13, 8, M.brass, { collide: false, dens: 1 }); for (let z = -327; z > -351; z -= 4) { b.cyl(v3(x, 2.5, z), v3(x, 2, z), 0.07, 6, M.brass, { collide: false, dens: 1 }); b.lathe(v3(x, 1.86, z), [[0.05, 0], [0.26, 0.06], [0.26, 0.1], [0.05, 0.16]], 10, M.brass, { collide: false, dens: 1 }); } }
   deco.pipe([v3(27, 2.2, -326), v3(27, -8, -326), v3(27, -8, -349), v3(27, 2.2, -349)], 0.5, M.teal); deco.pipe([v3(28.4, 2.2, -326), v3(28.4, -5.6, -326), v3(28.4, -5.6, -349), v3(28.4, 2.2, -349)], 0.35); deco.gauge(v3(26.1, -3, -338), X, 1.1, 0.9);
   tun('duct', Z.duct, [v3(N.x1, 1.4, -247), v3(61, 1.4, -252), v3(66, 0, -272), v3(65, -2, -304), v3(60, -4, -328), v3(50, -4, -338)], X, nX, { ...dq, floor: M.grate, low: M.dark, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.amber, every: 7, on: 1 }, rib: { mat: M.dark, every: 3, depth: 0.2, width: 0.3 } });
-  zones[Z.duct] = { name: 'Air duct', air: 'duct', echo: 'tube', dust: 0.026, probe: paths.duct.at(paths.duct.len * 0.5).p, exposure: 1.6, gain: 12, mood: 'calm', sees: [Z.duct, Z.nursery, Z.sluice] };
+  zones[Z.duct] = { name: 'Air duct', air: 'duct', echo: 'tube', dust: 0.026, probe: paths.duct.at(paths.duct.len * 0.5).p, exposure: 1.6, gain: 19, mood: 'calm', sees: [Z.duct, Z.nursery, Z.sluice] };
 
   /* ------------------------------------------------------------ seed library */
   tun('shelf', Z.library, [v3(-32, 0, 4), v3(-40, 0, 4)], nX, nX, { hw: 3.6, hh: 3.8, c: 1.2, floor: M.parquet, low: M.wood, side: M.wallpaper, high: M.wallpaper, ceil: M.wood });
   door('seeds', 'Seed library', v3(-35, 0, 4), nX, 3.6, 3.8, 'auto');
   b.zone = Z.library;
-  zones[Z.library] = { name: 'Seed library', air: 'hall', echo: 'room', dust: 0.024, probe: v3(-52, 2, 4), exposure: 1.2, gain: 6, mood: 'calm', sees: [Z.library, Z.terraces] };
+  zones[Z.library] = { name: 'Seed library', air: 'hall', echo: 'room', dust: 0.006, probe: v3(-52, 2, 4), exposure: 1.2, gain: 6, mood: 'calm', sees: [Z.library, Z.terraces] };
   room(-66, -40, -4, 13, -10, 18, { floor: M.parquet, wall: M.wood, ceil: M.coffer }, { e: [{ at: 4, y: 0, hw: 3.6, hh: 3.8, c: 1.2 }] });
   b.frame(v3(-40, 0, 4), nX, 3.6, 3.8, 1.2, 0.5, 0.5, M.brass);
   { // cabinets with drawers on three sides, a gallery with a rail above them

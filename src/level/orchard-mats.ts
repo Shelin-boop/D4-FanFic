@@ -20,6 +20,8 @@ export const EVE = addMat('cool', 'evening', { emit: [0.2, 0.27, 0.78] }), EVE2 
 /** the same plants under the orange evening of the dome */
 const shade = (of: number, name: string, tint: C3) => { const { albedo: a, tile, gloss, like } = MATS[of], i = addMat('cloth', name, { tile, gloss, tint, albedo: [a[0] * tint[0], a[1] * tint[1], a[2] * tint[2]] }); MATS[i].like = like; return i; };
 export const HEDGE2 = shade(HEDGE, 'hedge2', [0.72, 1.12, 0.95]), LAWN2 = shade(LAWN, 'lawn2', [0.72, 1.15, 0.95]);
+/** leaves standing out of the hedges: as light as the hedge behind them */
+export const LEAF = addMat('leaf', 'hedgeleaf', { albedo: [0.24, 0.6, 0.13] });
 /** painted canvas with a landscape, and the front of a seed cabinet */
 export const VISTA = own('vista', { tile: 24, albedo: [0.28, 0.38, 0.27], gloss: 0.16 }), DRAWERS = own('drawers', { tile: 3.4, albedo: [0.28, 0.16, 0.08], gloss: 0.45 });
 export const CLOUD = addMat('plaster', 'cloud', { tint: [1.35, 1.35, 1.35], emit: [0.85, 0.84, 0.8] }), WET = addMat('tile', 'wettile', { gloss: 1, tint: [0.75, 0.82, 0.85] }), PUMPKIN = addMat('plaster', 'pumpkin', { tint: [1.15, 0.42, 0.07], gloss: 0.6 }), RED = addMat('plaster', 'redpaint', { tint: [0.85, 0.12, 0.08], gloss: 0.65 });
