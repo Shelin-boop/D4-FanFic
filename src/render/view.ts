@@ -28,6 +28,16 @@ import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
 
+const outlines = new WeakMap<Model, pc.Mesh | null>();
+/** The solid parts of a model in one mesh without colors, for its shadow. */
+function outline(model: Model) {
+  let m = outlines.get(model); if (m !== undefined) return m; const pos: number[] = [], idx: number[] = [], P: number[] = [], I: number[] = [];
+  for (const x of model) { if (x.part === 'glow' || x.part === 'glass') continue; P.length = I.length = 0; x.mesh.getPositions(P); x.mesh.getIndices(I); const n = pos.length / 3; for (const v of P) pos.push(v); for (const i of I) idx.push(i + n); }
+  let far = 0; for (let i = 0; i < pos.length; i += 3) far = Math.max(far, pos[i] ** 2 + pos[i + 1] ** 2 + pos[i + 2] ** 2);
+  m = null; if (idx.length && far > 0.02) { // nobody misses the shadow of a bolt
+    m = new pc.Mesh(model[0].mesh.device); m.setPositions(pos); m.setIndices(idx); m.update(pc.PRIMITIVE_TRIANGLES); (m as any).incRefCount(); } outlines.set(model, m); return m;
+}
+
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
@@ -35,12 +45,12 @@ export class Actor {
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
-    this.solid = this.mis.filter((_, i) => model[i].part !== 'glow' && model[i].part !== 'glass'); for (const m of this.solid) m.castShadows = shadow;
+    const s = shadow ? outline(model) : null; if (s) { const c = new pc.MeshInstance(s, v.dark, this.e); c.castShadows = true; this.solid = [c]; }
     for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
   }
-  private solid: pc.MeshInstance[];
+  /** all solid parts as one mesh, because a shadow does not care about materials */ private solid: pc.MeshInstance[] = [];
   /** Throws shadows or not. The list of casters is kept by hand, because the same mesh is also in the layer of the pool. */
-  cast(on: boolean) { for (const k of this.kids) k.cast(on); on = on && this.shadow; if (on === this.casts) return; this.casts = on; const l = this.v.casters; if (on) l.addShadowCasters(this.solid); else l.removeShadowCasters(this.solid); }
+  cast(on: boolean) { for (const k of this.kids) k.cast(on); on = on && this.shadow && this.solid.length > 0; if (on === this.casts) return; this.casts = on; const l = this.v.casters; if (on) l.addShadowCasters(this.solid); else l.removeShadowCasters(this.solid); }
   private kids: Actor[] = [];
   child(model: Model) { const k = new Actor(this.v, model, this.e); this.kids.push(k); return k; }
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
@@ -67,14 +77,14 @@ export class Actor {
   /** Light that does not come from a room: objects of a sequence outside the level. */
   fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
-  destroy() { this.cast(false); this.e.destroy(); }
+  destroy() { this.cast(false); for (const m of this.solid) m.destroy(); this.e.destroy(); }
 }
 
 export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake: boolean }
 
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
-  mat!: Record<Part, pc.StandardMaterial>; fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
+  mat!: Record<Part, pc.StandardMaterial>; /** for meshes that only throw a shadow */ dark = new pc.StandardMaterial(); fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
   models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
@@ -92,7 +102,7 @@ export class View {
   /** Ships, machines, lights and instruments: everything that stays when the chapter changes. */
   async build(step: (t: number, s: string) => Promise<void>) {
     this.blank = new pc.Texture(this.g.device, { name: 'blank', width: 512, height: 512, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
-    const dev = this.g.device, half = this.lib.half;
+    const dev = this.g.device, half = this.lib.half, shade = [...this.g.lightLayers, this.g.lampLayer.id];
     const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
     const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
@@ -109,11 +119,11 @@ export class View {
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
     // lamps of the rooms: the closest ones get these
     for (let i = 0; i < 16; i++) { const e = new pc.Entity('r' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lampPool.push(e); }
-    for (let i = 0; i < 10; i++) { const e = new pc.Entity('rs' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 1, 1), intensity: 0, range: 10, innerConeAngle: 15, outerConeAngle: 35, castShadows: i < 2, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.spotPool.push(e); }
+    for (let i = 0; i < 10; i++) { const e = new pc.Entity('rs' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 1, 1), intensity: 0, range: 10, innerConeAngle: 15, outerConeAngle: 35, castShadows: i < 2, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: i < 2 ? shade : this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.spotPool.push(e); }
     // two more for flares and explosions that throw shadows, and the search lights of the machines
-    for (let i = 0; i < 2; i++) { const e = new pc.Entity('o' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.omni.push(e); }
+    for (let i = 0; i < 2; i++) { const e = new pc.Entity('o' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade }); e.enabled = false; this.g.app.root.addChild(e); this.omni.push(e); }
     for (let i = 0; i < 5; i++) { const e = new pc.Entity('s' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.9, 0.7), intensity: 5, range: 30, innerConeAngle: 6, outerConeAngle: 15, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.search.push(e); }
-    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 42, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
+    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 42, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
@@ -131,7 +141,7 @@ export class View {
   enter(lv: LevelView, id: ChapterId) {
     this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
     for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
-    for (const n of this.own) { for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
+    for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
   /** Adds a model that belongs to the chapter. It goes away with it. A name that every chapter has already stays as it is. */
@@ -289,6 +299,7 @@ export class View {
 
   /* -------------------------------------------------- one picture */
   frame(dt: number, ahead: number, o: ViewOptions) {
+    this.g.n++;
     if (this.away && this.eye) { this.outsideFrame(dt); return; }
     this.fx.amount = this.g.q.particles;
     const w = this.w, p = w.player, root = this.g.app.root; this.t += dt; this.req.length = 0;
@@ -417,13 +428,18 @@ export class View {
     } o.end();
   }
 
+  private omniAt = [0, 1].map(() => ({ p: v3(1e9, 0, 0), range: 0 }));
   private assignLights(pos: V3) {
     for (const f of this.fx.flashes) this.req.push({ p: f.p, r: f.r, g: f.g, b: f.b, i: f.i * Math.pow(f.life / f.max, 1.5), range: f.range, cast: f.cast });
     const score = (l: LightReq) => (l.i * l.range) / (30 + (l.p.x - pos.x) ** 2 + (l.p.y - pos.y) ** 2 + (l.p.z - pos.z) ** 2); const n = Math.min(this.lights.length, this.g.q.lights);
     if (this.req.length > n) this.req.sort((a, b) => score(b) - score(a));
     // the strongest flares and explosions get the lights that throw shadows
     const put = (e: pc.Entity, r: LightReq | undefined) => { if (!r) { if (e.enabled) e.enabled = false; return; } if (!e.enabled) e.enabled = true; e.setPosition(r.p.x, r.p.y, r.p.z); const l = e.light!; l.color.set(Math.sqrt(r.r), Math.sqrt(r.g), Math.sqrt(r.b)); l.color = l.color; l.intensity = r.i * 0.14; l.range = r.range; };
-    const strong = this.req.filter((r) => r.cast && r.i > 0.5).sort((a, b) => score(b) - score(a)).slice(0, this.g.q.cast); this.omni.forEach((e, i) => put(e, strong[i]));
+    const strong = this.req.filter((r) => r.cast && r.i > 0.5).sort((a, b) => score(b) - score(a)).slice(0, this.g.q.cast); this.omni.forEach((e, i) => {
+      const r = strong[i], at = this.omniAt[i], l = e.light!; put(e, r); if (!r) return;
+      // a flare that sticks to a wall gets a new shadow every second picture, in turns with the sun
+      const calm = at.p.dist(r.p) < 0.02 && Math.abs(at.range - r.range) < 0.01; at.p.copy(r.p); at.range = r.range; if (!calm) l.shadowUpdateMode = pc.SHADOWUPDATE_REALTIME; else l.shadowUpdateMode = (this.g.n + i) & 1 ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
+    });
     const rest = strong.length ? this.req.filter((r) => !strong.includes(r)) : this.req; for (let i = 0; i < this.lights.length; i++) put(this.lights[i], i < n ? rest[i] : undefined);
   }
 }
