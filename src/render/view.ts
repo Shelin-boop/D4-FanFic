@@ -12,6 +12,7 @@ import { CHAPTER_MODELS } from './chapter-models';
 import { Dash } from './dash';
 import { LIT, SUNLIT } from './daylight';
 import { Festive, hat } from './festive';
+import { Chips } from './chips';
 import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
 import { Gfx } from './gfx';
@@ -74,7 +75,7 @@ export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
@@ -153,7 +154,7 @@ export class View {
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
-    this.clear(); this.props.start(w);
+    this.clear(); this.props.start(w); this.chips.start(w);
     const dev = this.g.device, dark: [number, number, number] = [0.2, 0.22, 0.25], yel: [number, number, number] = [0.95, 0.62, 0.08], blk: [number, number, number] = [0.07, 0.07, 0.08];
     const fixed = (m: Model, p: V3, q: Quat) => { const a = new Actor(this, m, root); a.place(p, q); a.light(p, 1); this.statics.push(a); return a; };
     for (const d of w.doors) {
@@ -189,9 +190,8 @@ export class View {
       case 'break': this.splinters(e.what, e.p, e.size, e.v ?? v3()); if (e.i !== undefined) this.props.shatter(e.i, e.v ?? v3()); break;
       case 'impact': {
         const c = IMPACT[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
-        f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p, c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
+        const wall = e.on === 'wall' ? this.chips.hit(e.p, e.n, e.kind, [c[0] / 5, c[1] / 5, c[2] / 5]) : 1; f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big * wall, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p.clone().addS(e.n, 0.8), c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
-        if (e.on === 'wall') { f.mark(e.p, e.n, e.kind === 'gauss' ? 0.55 : e.kind === 'hound' ? 1.7 : 0.3, c[0] / 5, c[1] / 5, c[2] / 5); if (e.kind !== 'thorn') f.smoke(e.p.clone().addS(e.n, 0.2), 1, 0.4 * big, 0.6, 0.2, 0.7); }
         if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
       }
       case 'boom': f.boom(e.p, e.size, e.kind); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
