@@ -43,7 +43,7 @@ export class Sound {
   }
   /** Stops all sound until the next start(). */
   rest() { const c = this.ctx; if (!c) return; this.master.gain.setTargetAtTime(0, c.currentTime, 0.03); setTimeout(() => { if (this.master.gain.value < 0.02) { this.player?.hold(); void c.suspend(); } }, 250); }
-  levels() { if (!this.c) return; if (this.end) this.end.channelCount = this.mono ? 1 : 2; const t = this.c.currentTime; this.master.gain.setTargetAtTime(this.volume, t, 0.05); this.mus.gain.setTargetAtTime(this.music / 0.6, t, 0.05); this.talk.gain.setTargetAtTime(this.speech / 0.62, t, 0.05); }
+  levels() { if (!this.c) return; if (this.end) this.end.channelCount = this.mono ? 1 : 2; const t = this.c.currentTime; this.master.gain.setTargetAtTime(this.volume, t, 0.05); this.mus.gain.setTargetAtTime(this.music / 0.6, t, 0.05); this.talk.gain.setTargetAtTime(this.speech / 0.56, t, 0.05); }
   /** A new game: the music starts over. */
   again() { this.over = this.begun = false; this.fight = this.calm = this.big = 0; this.was = 'calm'; this.film = null; this.player?.rewind(); }
 
@@ -55,7 +55,7 @@ export class Sound {
     half.gain.value = 0.5; soft.curve = cv; comp.connect(half); half.connect(soft); this.end = soft; soft.channelCountMode = 'explicit'; soft.channelCount = this.mono ? 1 : 2; soft.connect(c.destination);
     this.master = gain(this.volume, comp); 
     // noises get tighter the more there are, so that a big fight stays below the voices and every shot is still heard. The browser adds gain after a compressor, `back` takes it away again.
-    const tight = c.createDynamicsCompressor(), back = gain(0.5, this.master); tight.threshold.value = -18; tight.knee.value = 12; tight.ratio.value = 2.6; tight.attack.value = 0.006; tight.release.value = 0.22; tight.connect(back); this.field = gain(this.effects / 0.8, tight); this.wet = c.createGain(); this.sfx = gain(1, this.field); this.sfx.connect(this.wet); this.talk = gain(this.speech / 0.62, this.master); this.mus = gain(this.music / 0.6, this.master); this.duck = gain(1, this.mus);
+    const tight = c.createDynamicsCompressor(), back = gain(0.5, this.master); tight.threshold.value = -18; tight.knee.value = 12; tight.ratio.value = 2.6; tight.attack.value = 0.006; tight.release.value = 0.22; tight.connect(back); this.field = gain(this.effects / 0.8, tight); this.wet = c.createGain(); this.sfx = gain(1, this.field); this.sfx.connect(this.wet); this.talk = gain(this.speech / 0.56, this.master); this.mus = gain(this.music / 0.6, this.master); this.duck = gain(1, this.mus);
   }
   fill(bank: Bank) {
     this.bank = bank; const c = this.c, gain = (v: number, to: AudioNode) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -231,7 +231,7 @@ export class Sound {
     else if (this.begun) { m = this.was; much = 0.45; }
     this.player?.frame(dt, { [m]: SPREAD[m] * much });
     // music and noises step back while somebody speaks
-    const talking = this.voices?.talking; const still = t < this.quietTill; this.duck.gain.setTargetAtTime((still ? 0.06 : talking ? 0.5 : 1) / (1 + this.busy * 0.22), t, still ? 0.1 : talking ? 0.12 : this.quietTill && t < this.quietTill + 6 ? 1.2 : 0.35); this.field.gain.setTargetAtTime((this.effects / 0.8) * (talking ? 0.36 : 1), t, talking ? 0.1 : 0.4);
+    const talking = this.voices?.talking; const still = t < this.quietTill; this.duck.gain.setTargetAtTime((still ? 0.06 : talking ? (m === 'fight' || m === 'boss' || m === 'escape' ? 0.26 : 0.42) : 1) / (1 + this.busy * 0.22), t, still ? 0.1 : talking ? 0.12 : this.quietTill && t < this.quietTill + 6 ? 1.2 : 0.35); this.field.gain.setTargetAtTime((this.effects / 0.8) * (talking ? 0.28 : 1), t, talking ? 0.1 : 0.4);
   }
   /** Noises of the building. They come from outside the room, so no wall is checked. */
   private somewhere(name: string, p: V3, w: World, d: number) {
