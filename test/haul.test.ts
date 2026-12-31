@@ -37,7 +37,7 @@ test('haul: the bell turns the view to the desk, but not against the player', ()
 });
 
 test('haul: light and fog in the shaft belong to the height', () => {
-  const w = newWorld(load('haul'), 1, 3), S = w.script as unknown as { P: { shaft: { len: number; at(s: number): { p: V3 } } } }, find = w as unknown as { findZone(): void }; let last = 99;
-  for (let s = 40; s < S.P.shaft.len; s += 6) { w.player.p.copy(S.P.shaft.at(s).p); if (w.player.p.y < 40) continue; find.findZone(); assert.ok(w.zone >= 5, `room ${w.zone} at ${w.player.p.y.toFixed(0)} m`); last = w.zone; }
-  w.player.p.set(3, 1709, -2); find.findZone(); assert.equal(w.zone, 13); assert.ok(last >= 12);
+  const w = newWorld(load('haul'), 1, 3), S = w.script as unknown as { P: { shaft: { len: number; at(s: number): { p: V3 } } } }; let last = 99;
+  for (let s = 40; s < S.P.shaft.len; s += 6) { w.player.p.copy(S.P.shaft.at(s).p); if (w.player.p.y < 40) continue; w.locate(); assert.ok(w.zone >= 5, `room ${w.zone} at ${w.player.p.y.toFixed(0)} m`); last = w.zone; }
+  w.player.p.set(3, 1709, -2); w.locate(); assert.equal(w.zone, 13); assert.ok(last >= 12);
 });
