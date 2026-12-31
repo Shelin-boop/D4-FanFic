@@ -1,10 +1,10 @@
 import type { Chapter } from './save';
 /** Names for the key board. `place` is what the brass tag says about the floor. */
 export const ABOUT: Record<Chapter, { no: number; title: string; place: string }> = {
-  arrivals: { no: 1, title: 'Arrivals', place: 'Lobby and solarium' },
+  arrivals: { no: 1, title: 'Arrivals', place: 'Lobby and beach' },
   orchard: { no: 2, title: 'The Orchard', place: 'Hanging gardens' },
   laundry: { no: 3, title: 'The Laundry', place: 'Steam, belts and towels' },
-  cold: { no: 4, title: 'Cold Stores', place: 'Kitchen supplies, minus 24 °C' },
+  cold: { no: 4, title: 'Cold Stores', place: 'Kitchen supplies, 40 below' },
   baths: { no: 5, title: 'The Baths', place: 'Pools and palm court' },
   switchboard: { no: 6, title: 'The Switchboard', place: 'Telephone exchange' },
   black: { no: 7, title: 'The Black Level', place: 'Not on the lift buttons' },

@@ -56,7 +56,7 @@ class Game {
   speech = new Speech({ voice: (id, place) => this.snd.voice(id, place), stop: () => this.snd.stopVoice(), fill: (t) => this.hud.fill(t) });
 
   constructor() {
-    this.snd.volume = this.s.volume; this.snd.music = this.s.music; this.snd.speech = this.s.voice;
+    this.volumes();
     this.menus = new Menus(this.s, {
       play: () => void this.story('arrivals', new Campaign(), true), continueSaved: () => void this.resumeSaved(), start: (c) => void this.visit(c),
       resume: () => void this.go(), restart: () => void this.again(), checkpoint: () => { this.world.backToCheck(); this.speech.clear(); void this.go(); }, title: () => void this.title(), bench: () => void this.test(), flight: () => void this.christmas(),
@@ -187,7 +187,7 @@ class Game {
 
   private quality() { const q = this.s.quality; this.gov.enabled = q === 'auto'; this.gov.set(q === 'fast' ? 4 : q === 'full' ? 0 : this.gov.level); }
   private changed(k: string) {
-    if (k === 'volume' || k === 'music' || k === 'voice') { this.snd.volume = this.s.volume; this.snd.music = this.s.music; this.snd.speech = this.s.voice; this.snd.levels(); }
+    if (k === 'volume' || k === 'music' || k === 'voice' || k === 'effects' || k === 'mono') { this.volumes(); this.snd.levels(); }
     if (k === 'target') this.gov.goal(this.s.target); if (k === 'quality') this.quality(); if (k === 'diff' && this.mode === 'pause') { this.world.diff = DIFFS[this.s.diff]; this.world.diffIndex = this.s.diff; }
     if ((k === 'speed' || k === 'boost') && this.world && this.mode === 'pause') this.world.flight = this.flying();
     if (k === 'fullscreen' && !this.s.fullscreen && document.fullscreenElement) void document.exitFullscreen();
@@ -197,6 +197,7 @@ class Game {
   private fullscreen(on: boolean) { this.s.fullscreen = on; saveSettings(this.s); if (on) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* not allowed here */ }); else if (document.fullscreenElement) void document.exitFullscreen(); }
 
   /** The frame rate test and the Christmas flight keep the calculated sounds of the first version. */
+  private volumes() { const a = this.snd, s = this.s; a.volume = s.volume; a.music = s.music; a.speech = s.voice; a.effects = s.effects; a.mono = s.mono; }
   private toy(on: boolean) { if (on) { this.arcade.volume = this.s.volume; this.arcade.music = this.s.music; this.arcade.start(); this.arcade.levels(); this.snd.rest(); } else { this.arcade.rest(); if (this.snd.ctx) this.snd.start(); } }
 
   /** The title always shows the lobby. */
@@ -248,7 +249,7 @@ class Game {
   /** Key list and instruments only name what this ship has. */
   private keyList() {
     const w = this.world, D = this.view.dash, S = SHIPS[w.ship], hide: Fn[] = []; if (!S.gauss) hide.push('gun2', 'cycle'); if (!S.hounds) hide.push('fire2'); if (!w.player.kites) hide.push('kite'); if (!(w as any).tow) hide.push('tow');
-    const d = w.drone, steer = !d ? null : d instanceof Kite ? (d.free ? 'pipe' : 'kite') : 'walk', now = [w.ship, steer, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); D.aboard = !this.hud.coffee && !w.muted.has(BISCUIT); if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.steer = steer; this.menus.help();
+    const d = w.drone, steer = !d ? null : d instanceof Kite ? (d.free ? 'pipe' : 'kite') : 'walk', now = [w.ship, steer, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); const off = w.muted.has(BISCUIT); D.aboard = !this.hud.coffee && !off; D.coffee = this.hud.coffee && !off; if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.steer = steer; this.menus.help();
     const pad = this.ctl.device === 'pad', gun = (f: Fn) => (pad && !this.s.binds[f][2] ? this.key('cycle') : this.key(f)); D.keys = { gun1: gun('gun1'), gun2: gun('gun2'), fire2: this.key('fire2'), kite: this.key('kite'), tow: this.key('tow'), flare: this.key('flare') };
   }
   /** Place in the picture in CSS pixels, null behind the camera or the instruments. */
