@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Quat, sub, v3 } from '../src/core/math';
+import { LevelBuilder } from '../src/level/builder';
+import { ChapterScript, type Chapter } from '../src/level/chapter';
+import { grayBox } from '../src/level/gray';
+import { M } from '../src/level/materials';
+import { Nav } from '../src/level/nav';
+import type { EnemyKind, LevelDef, SpawnDef } from '../src/level/types';
+import { subset } from '../src/level/world-geo';
+import { Campaign } from '../src/sim/campaign';
+import { DIFFS } from '../src/sim/config';
+import { newWorld } from '../src/sim/create';
+import { Bellhop, Lifeguard, Manager } from '../src/sim/foes';
+import { Pilot } from '../src/sim/pilot';
+import { noInput, type World } from '../src/sim/world';
+
+const DT = 1 / 120;
+class Empty extends ChapterScript { left0 = 0; pasts: string[] = []; step() { /* nothing happens by itself */ } target() { return this.w.enemies.find((e) => e.hp > 0)?.p ?? null; } left() { this.left0++; } past(g: string) { this.pasts.push(g); } }
+/** Two halls, 70 x 24 x 50 m and 50 x 24 x 50 m, with a door between them. */
+function hall() {
+  const build = (): LevelDef => {
+    const b = new LevelBuilder(), z = (name: string, x: number) => ({ name, probe: v3(x, 0, 0), exposure: 1, gain: 1 });
+    b.zone = 0; grayBox(b, v3(0, 0, 0), v3(35, 12, 25), M.concrete, { east: true }); b.zone = 1; grayBox(b, v3(61, 0, 0), v3(25, 12, 25), M.concrete, { west: true }); b.pack();
+    return { name: 'Test', b, zones: [z('A', 0), z('B', 61)], sun: v3(0, -1, 0), sky: [0, 0, 0], paths: {}, start: { p: v3(-28, 0, 0), q: Quat.look(v3(1, 0, 0)) }, navSeeds: [v3(0, 0, 0), v3(61, 0, 0)], navPaths: [], doors: [{ id: 'gate', c: v3(35.5, 0, 0), q: Quat.look(v3(1, 0, 0)), hw: 5, hh: 5, mode: 'auto' }] };
+  };
+  const chapter: Chapter = { id: 'arrivals', no: 1, title: 'Test', place: 'Test', build, script: (w) => new Empty(w) }, level = build(), solid = subset(level.b, 1), nav = new Nav(level, solid.bvh, solid.zone);
+  return { chapter, level, solid, nav };
+}
+const data = hall(), world = (diff = 1, c = new Campaign(), seed = 7) => newWorld(data, diff, seed, undefined, c);
+const group = (w: World, l: [EnemyKind, number, number, number][], spec: Partial<SpawnDef> = {}) => l.map(([k, x, y, z]) => w.spawn(k, v3(x, y, z), 'g', !spec.guard, { kind: k, p: v3(x, y, z), ...spec }));
+const run = (w: World, s: number, f?: (w: World) => boolean | void, input = noInput()) => { for (let i = 0; i < s * 120; i++) { w.step(DT, input); w.ev.length = 0; assert.ok(Number.isFinite(w.player.p.x)); for (const e of w.enemies) assert.ok(Number.isFinite(e.p.x) && Number.isFinite(e.q.x), 'broken position of ' + e.kind); if (f?.(w)) return i / 120; } return s; };
+const fight = (w: World, limit = 240) => { const p = new Pilot(w, false, !!process.env.SHOW); let n = 0, slow = 0; while (w.alive() && w.time < limit) { const i = p.steer(DT), t = performance.now(); w.step(DT, i); if (performance.now() - t > 6) slow++; n++; w.ev.length = 0; } return { t: w.time, taken: w.stats.taken, deaths: w.stats.deaths, slow, n }; };
+const FIVE: [EnemyKind, number, number, number][] = [['bellhop', 5, 0, -4], ['bellhop', 5, 2, -2], ['bellhop', 5, 0, 0], ['bellhop', 5, 2, 2], ['bellhop', 5, 0, 4]];
+
+for (const [i, d] of DIFFS.entries()) test(`every machine can be beaten: ${d.name}`, () => {
+  for (const [name, l] of Object.entries({ bellhops: FIVE, lifeguards: [['lifeguard', 25, 6, 10], ['lifeguard', 25, 6, -15]], manager: [['manager', 15, 0, 0]], mixed: [['porter', 10, 0, 5], ['lifeguard', 28, 5, 0], ...FIVE.slice(0, 3)] }) as [string, [EnemyKind, number, number, number][]][]) {
+    const w = world(i); group(w, l); const r = fight(w); if (process.env.SHOW) console.log(d.name.padEnd(11), name.padEnd(11), `${r.t.toFixed(0)} s, damage taken ${r.taken.toFixed(0)}, ships lost ${r.deaths}`);
+    assert.equal(w.alive(), 0, `${name} still there after ${r.t} s`); assert.ok(r.slow / r.n < 0.002, `${r.slow} slow steps`);
+  }
+});
+
+test('bellhops ring before every dive and take turns', () => {
+  const w = world(1); group(w, FIVE); let dings = 0, most = 0, dives = 0; const was = new Map<object, string>(); w.player.max = w.player.shield = 1e6;
+  for (let i = 0; i < 25 * 120; i++) { w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'warn' && e.kind === 'bellhop') dings++; w.ev.length = 0; let n = 0; for (const e of w.enemies as Bellhop[]) { if (e.phaseD === 'dive') n++; if (e.phaseD === 'dive' && was.get(e) !== 'dive') { dives++; assert.equal(was.get(e), 'ding'); } was.set(e, e.phaseD); } most = Math.max(most, n); }
+  assert.ok(dives >= 8, `${dives} dives`); assert.ok(Math.abs(dings - dives) <= 1); assert.equal(most, 1, 'one at a time on Regular');
+});
+
+test('the lifeguard warns, keeps its line still and stays away', () => {
+  const w = world(1), [e] = group(w, [['lifeguard', 20, 5, 0]]) as Lifeguard[]; w.player.max = w.player.shield = 1e6; let warned = -9, locked = -9, shots = 0, far = 0, n = 0;
+  for (let i = 0; i < 40 * 120; i++) { w.step(DT, noInput()); for (const x of w.ev) { if (x.t === 'warn') warned = w.time; if (x.t === 'lockon') locked = w.time; if (x.t === 'fire' && x.kind === 'buoy') { shots++; assert.ok(w.time - warned > 0.8, 'whistle first'); assert.ok(w.time - locked > 0.25, 'line stands still before the shot'); } } w.ev.length = 0; if (i > 1200) { n++; if (e.p.dist(w.player.p) > 26) far++; } }
+  assert.ok(shots >= 4, `${shots} shots`); assert.ok(far / n > 0.8, `far away ${far / n}`);
+});
+
+test('the Night Manager protects itself against the favorite weapon and changes', () => {
+  const c = new Campaign(); c.used = { cutter: 40, gauss: 10 }; const w = world(1, c), [e] = group(w, [['manager', 0, 0, 0]]) as Manager[]; assert.equal(e.ward, 'cutter');
+  const hp = e.hp; e.damage(100, w.player.p, true, 'cutter'); assert.ok(hp - e.hp < 20); const h2 = e.hp; e.damage(100, w.player.p, true, 'gauss'); assert.ok(Math.abs(h2 - e.hp - 100) < 1);
+  e.damage(e.max * 0.2, w.player.p, true, 'gauss'); assert.equal(e.ward, null); run(w, 2); assert.equal(e.ward, 'gauss');
+});
+
+test('the Night Manager leaves instead of dying', () => {
+  const w = world(1), [e] = group(w, [['manager', 0, 0, 0]], { leaves: 0.4, exit: v3(70, 0, 0) }); e.damage(5000, w.player.p, true, 'cutter'); assert.ok(e.hp > 0); assert.equal(e.mode, 'leave');
+  run(w, 14); assert.equal((w.script as Empty).left0, 1); assert.equal(w.alive(), 0); assert.equal(w.stats.kills.manager ?? 0, 0); assert.equal(w.dim[0].to, 1, 'light is on again');
+});
+
+test('guards only defend their door', () => {
+  const w = world(2), g = group(w, [['porter', 28, 0, 6], ['gardener', 28, 0, -6]], { guard: 'gate' }); let shots = 0, seen = 0;
+  run(w, 20, (x) => { for (const s of x.shots) if (!s.mine) shots++; if (g.some((e) => e.sees)) seen++; }); assert.equal(shots, 0, 'far from the door nobody fires'); assert.ok(seen > 600, 'but they see the ship'); assert.ok(g.every((e) => !e.hot));
+  w.player.p.set(18, 0, 0); w.player.max = w.player.shield = 1e6; run(w, 8, (x) => { for (const s of x.shots) if (!s.mine) shots++; }); assert.ok(shots > 0, 'at the door they fire'); assert.ok(g.some((e) => e.hot));
+  w.player.p.set(-30, 0, 0); run(w, 12); assert.ok(g.every((e) => !e.onDuty), 'calm again'); assert.deepEqual((w.script as Empty).pasts, ['g']);
+  g[0].damage(5, w.player.p, true, 'gauss'); run(w, 1); assert.ok(g.every((e) => e.onDuty), 'shooting at one makes both angry');
+});
+
+test('patrols walk their round, stealth hides the ship outside the light', () => {
+  const w = world(1), route = [v3(20, 0, -18), v3(20, 0, 18)], [e] = group(w, [['porter', 20, 0, -18]], { patrol: route }); w.stealth = true; e.forget(); w.player.p.set(-30, 0, -22); let a = 1e9, b = 1e9;
+  run(w, 30, () => { a = Math.min(a, e.p.dist(route[0])); b = Math.min(b, e.p.dist(route[1])); }); assert.ok(a < 6 && b < 6, `${a.toFixed(1)} ${b.toFixed(1)}`); assert.ok(!e.sees);
+});
+
+test('ships differ, and the shield keeps its share', () => {
+  const w = world(1), tern = w.flight.speed; w.player.shield = 50; w.setShip('drayhorse'); assert.equal(w.player.shield, 100); assert.ok(w.flight.speed < tern); w.setShip('darter'); assert.equal(w.player.shield, 25); assert.ok(w.flight.speed > tern); w.select('gauss'); assert.equal(w.player.gun, 'cutter');
+  for (let i = 0; i < 4; i++) { w.flare(); run(w, 0.5); } assert.equal(w.player.flares, 0); run(w, 13); assert.equal(w.player.flares, 1);
+});
+
+test('improvements do what the workshop says', () => {
+  const c = (...u: string[]) => { const x = new Campaign(); x.upgrades = u; return x; }, fire = { ...noInput(), fire: true };
+  { const w = world(1, c('barrel3')); w.step(DT, fire); assert.equal(w.shots.length, 3); } { const w = world(1, c('twin')); w.step(DT, { ...noInput(), fire2: true }); assert.equal(w.shots.length, 2); assert.equal(w.player.hounds, 15); }
+  { const w = world(1, c('skipper')); let n = 0; w.step(DT, fire); for (let i = 0; i < 240; i++) { w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'bounce') n++; w.ev.length = 0; } assert.equal(n, 4, 'two pulses, two bounces each'); }
+  const line = (w: World) => { const l = group(w, [['gardener', -10, 0, 0], ['gardener', -4, 0, 0]]); for (const e of l) e.step = () => { /* stands still */ }; w.player.gun = 'gauss'; w.player.p.set(-28, 0.55, 0); w.player.q.copy(Quat.look(sub(v3(-10, 0, 0), v3(-28, 0, 0)).norm())); w.step(DT, fire); run(w, 0.4); return l; };
+  { const [a, b] = line(world(1)); assert.ok(a.hp < a.max && b.hp === b.max, 'normal slug stops'); } { const [a, b] = line(world(1, c('breaker'))); assert.ok(a.hp < a.max && b.hp < b.max, 'breaker goes through'); } { const [a, b] = line(world(1, c('jumper'))); assert.ok(a.hp < a.max && b.hp < b.max, 'jumper reaches the second one'); }
+  { const w = world(1, c('foamer')), [e] = group(w, [['porter', -10, 0, 0]]); w.arms.blast('hound', v3(-10, 2, 0), true); assert.ok(e.foam > 4); } { const w = world(1, c('firecracker')); w.step(DT, { ...noInput(), fire2: true }); let most = 0; run(w, 4, () => { most = Math.max(most, w.shots.filter((s) => s.kind === 'spark').length); }); assert.equal(most, 8); }
+  { const w = world(1, c('reserve')); w.hurt(500, v3(1, 0, 0)); assert.ok(w.player.alive); assert.equal(w.player.shield, 50); w.player.inv = 0; w.hurt(500, v3(1, 0, 0)); assert.ok(!w.player.alive); } { const w = world(1, c('plating')); w.hurt(10, v3(1, 0, 0)); assert.equal(w.player.shield, 92); }
+  { const w = world(1, c('flash')), [e] = group(w, [['porter', -8, 0, 0]]); w.flare(); run(w, 1); assert.ok(e.blind > 0, 'blinded'); } { const w = world(1, c('tank')); assert.equal(w.flight.boostDrain, 13); }
+});

@@ -23,7 +23,14 @@ test('damaged settings fall back to the default controls', () => {
   assert.equal(readBinds({ fwd: ['KeyX', '', ''] }).fwd[0], 'KeyX');
 });
 
+test('a new function never takes a key the player already uses, and the map gets the old button of the key list', () => {
+  const old: any = defaultBinds(); for (const f of ['map', 'kite', 'tow', 'log']) delete old[f]; old.help[2] = 'P:B8'; old.fwd[1] = 'KeyG';
+  const b = readBinds(old, 2); assert.equal(b.fwd[1], 'KeyG'); assert.equal(b.kite[0], ''); assert.equal(b.map[2], 'P:B8'); assert.equal(b.help[2], '');
+  const all = Object.values(b).flat().filter(Boolean); assert.equal(new Set(all).size, all.length);
+});
+
 test('every default input and the list on the screen have readable names', () => {
   for (const f of FNS) for (const c of defaultBinds()[f]) if (c) assert.match(label(c), /^[A-Za-z0-9][A-Za-z0-9 -]*$/, c);
-  for (const [k, what] of keylist(defaultBinds())) assert.ok(k && what && !k.includes('?'), what);
+  for (const pad of [false, true]) for (const [k, what] of keylist(defaultBinds(), { pad })) assert.ok(k && what && !k.includes('?'), what);
+  const pad = Object.fromEntries(keylist(defaultBinds(), { pad: true }).map(([k, v]) => [v, k])); assert.equal(pad.Look, 'Right stick'); assert.equal(pad.Fly, 'Left stick'); assert.equal(pad.Fire, 'RT'); assert.equal(pad.Pause, 'Start');
 });

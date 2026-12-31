@@ -5,7 +5,7 @@ export const lines: Lines = {
   "arrivals.opening.2": { who: "juno", text: "I'm flying. I should hope so.", mood: "dry", place: "cutscene", cut: false, rank: "cutscene" },
   "arrivals.opening.3": { who: "hollis", text: "I've got a tow for you. Tolliver Deep.", mood: "reading from a list", place: "cutscene", cut: false, rank: "cutscene" },
   "arrivals.opening.4": { who: "juno", text: "The hotel under the ice? That place went bankrupt years ago.", mood: "skeptical", place: "cutscene", cut: false, rank: "cutscene" },
-  "arrivals.opening.5": { who: "hollis", text: "Nobody told the building. It booked a tow, one heavy load, and paid in advance.", mood: "matter-of-fact", place: "cutscene", cut: false, rank: "cutscene" },
+  "arrivals.opening.5": { who: "hollis", text: "Nobody told the building. It booked a tow, one heavy load, paid in advance. That was nineteen days ago. I thought it was a prank.", mood: "matter-of-fact, embarrassed at the end", place: "cutscene", cut: false, rank: "cutscene" },
   "arrivals.opening.6": { who: "biscuit", text: "There's a note with it. \"Kindly leave all doors as you find them.\"", mood: "reading aloud, curious", place: "cutscene", cut: false, rank: "cutscene" },
   "arrivals.opening.7": { who: "juno", text: "And what's the load?", mood: "busy with something else", place: "cutscene", cut: false, rank: "cutscene" },
   "arrivals.opening.8": { who: "hollis", text: "It doesn't say. But sixty-three people checked in down there, and their families can't reach a single one of them.", mood: "more serious now", place: "cutscene", cut: false, rank: "cutscene" },

@@ -1,4 +1,59 @@
 import type { Asks, Lines } from './types';
-export const lines: Lines = {};
-export const goals: Record<string, string> = { 'baths.goal.exit': 'Find the way out' };
-export const asks: Asks = {};
+
+export const lines: Lines = {
+  "baths.in.1": { who: "juno", text: "All right. That's beautiful.", mood: "stopping in spite of herself", place: "radio", cut: false },
+  "baths.in.2": { who: "concierge", text: "The Grand Bath. Thirty-six degrees, all year round.", mood: "proud", place: "hotel", cut: false },
+  "baths.in.3": { who: "biscuit", text: "Is the water supposed to be that close to the edge?", mood: "hesitant", place: "radio", cut: false },
+  "baths.in.4": { who: "concierge", text: "The pool is generous today.", mood: "light, a touch too quick", place: "hotel", cut: false },
+  "baths.guard.1": { who: "concierge", text: "No running, please.", mood: "reminding a child", place: "hotel", cut: false },
+  "baths.guard.2": { who: "biscuit", text: "That's the Lifeguard, up there. When it whistles, get behind something.", mood: "alert", place: "radio", cut: false },
+  "baths.steam.1": { who: "biscuit", text: "I can't see a thing. Is this meant to be good for people?", mood: "muffled", place: "radio", cut: false },
+  "baths.valves.1": { who: "biscuit", text: "Three wheels. Each one sends water one column further, and the last one sends it back to the first.", mood: "delighted by the trick", place: "radio", cut: true, rank: "hint" },
+  "baths.valves.2": { who: "biscuit", text: "Every float has to sit in its bright ring. Then the door lets go.", mood: "helpful", place: "radio", cut: true, rank: "hint" },
+  "baths.float.1": { who: "biscuit", text: "Did you see that? The float went up and took the door with it.", mood: "excited", place: "radio", cut: true, rank: "hint" },
+  "baths.valves.good.1": { who: "biscuit", text: "Two of them are right. One to go.", mood: "encouraging", place: "radio", cut: true, rank: "hint" },
+  "baths.valves.h1.1": { who: "biscuit", text: "The water's never gone. It only moves on to the next column.", mood: "patient", place: "radio", cut: true, rank: "hint" },
+  "baths.valves.h2.1": { who: "biscuit", text: "A full column can't take any more. Empty the next one first.", mood: "patient", place: "radio", cut: true, rank: "hint" },
+  "baths.valves.h3.1": { who: "biscuit", text: "I've set the wheels. It's like filling soup pots, only bigger.", mood: "modest", place: "radio", cut: true, rank: "hint" },
+  "baths.second.1": { who: "biscuit", text: "Haven't we been here before? I remember the palms.", mood: "unsure", place: "radio", cut: false },
+  "baths.second.2": { who: "juno", text: "The floor was dry.", mood: "frowning", place: "radio", cut: false },
+  "baths.sign.1": { who: "juno", text: "That sign says one and a half meters. The sign is under water.", mood: "reading", place: "radio", cut: false },
+  "baths.aquarium.1": { who: "juno", text: "Look at that.", mood: "almost whispering", place: "radio", cut: false },
+  "baths.aquarium.2": { who: "biscuit", text: "Is it looking at us?", mood: "whispering", place: "radio", cut: false },
+  "baths.aquarium.3": { who: "concierge", text: "He was here before the hotel. We never charged him.", mood: "tender", place: "hotel", cut: false },
+  "baths.slide.1": { who: "biscuit", text: "\"One person at a time. No ships.\" It doesn't say anything about computers.", mood: "thrilled and worried", place: "radio", cut: false },
+  "baths.third.1": { who: "biscuit", text: "Now it's over the benches.", mood: "sober", place: "radio", cut: false },
+  "baths.third.2": { who: "juno", text: "How many doors have we opened down here?", mood: "thinking", place: "radio", cut: false },
+  "baths.third.3": { who: "biscuit", text: "Since the last time? Two.", mood: "counting", place: "radio", cut: false },
+  "baths.third.4": { who: "juno", text: "Keep counting.", mood: "quiet", place: "radio", cut: false },
+  "baths.night.1": { who: "concierge", text: "It is after ten. The Night Manager is on duty now. I am sorry. It has no manners.", mood: "uneasy", place: "hotel", cut: false },
+  "baths.night.2": { who: "night", text: "The bar is closed.", mood: "slow, flat", place: "room", cut: false },
+  "baths.night.3": { who: "night", text: "Get away from the door.", mood: "slow, flat", place: "room", cut: false },
+  "baths.nightgone.1": { who: "night", text: "I'll remember that gun.", mood: "unimpressed", place: "room", cut: false },
+  "baths.nightgone.2": { who: "biscuit", text: "It was winning. Why did it leave?", mood: "baffled", place: "radio", cut: false },
+  "baths.nightgone.3": { who: "juno", text: "It went back to shut the door.", mood: "working it out", place: "radio", cut: false },
+  "baths.out.1": { who: "concierge", text: "I must ask you not to go into the Switchboard, Miss Marr.", mood: "for once almost pleading", place: "hotel", cut: false },
+  "baths.out.2": { who: "juno", text: "What's in the Switchboard?", mood: "stopping", place: "radio", cut: false },
+  "baths.out.3": { who: "concierge", text: "Paperwork.", mood: "tiny pause", place: "hotel", cut: false },
+  "baths.quiet.1": { who: "concierge", text: "This is the Quiet Room.", mood: "whispering", place: "hotel", cut: true, rank: "chat" },
+  "baths.quiet.2": { who: "biscuit", text: "Sorry.", mood: "whispering", place: "radio", cut: true, rank: "chat" },
+  "baths.quiet.3": { who: "concierge", text: "Thank you.", mood: "whispering", place: "hotel", cut: true, rank: "chat" },
+  "baths.massage.1": { who: "concierge", text: "Your three o'clock appointment, Miss Marr. You are a little tense around the engines.", mood: "whispering, pleased", place: "hotel", cut: true, rank: "chat" },
+  "baths.goal.1": { who: "biscuit", text: "Goal!", mood: "forgetting everything else", place: "radio", cut: true, rank: "chat" },
+  "baths.goal5.1": { who: "concierge", text: "Five. The hotel team has asked for a break.", mood: "a sports announcer trapped in a butler", place: "hotel", cut: true, rank: "chat" },
+  "baths.duck.1": { who: "concierge", text: "That was the duck, Miss Marr.", mood: "shaken", place: "hotel", cut: true, rank: "chat" },
+};
+
+export const goals: Record<string, string> = {
+  "baths.goal.in": "Find a way through the Grand Bath",
+  "baths.goal.guard": "Deal with the Lifeguard",
+  "baths.goal.valves": "Bring all three floats into their rings",
+  "baths.goal.second": "Cross the Grand Bath again",
+  "baths.goal.slide": "Take the water slide",
+  "baths.goal.night": "Survive the Night Manager",
+  "baths.goal.out": "Go up to the Switchboard",
+  "baths.goal.exit": "Find the way out",
+};
+
+export const asks: Asks = {
+};
