@@ -56,7 +56,7 @@ export function lifeguard() {
   // floats left and right, like the pontoons of a pedal boat
   for (const s of [-1, 1]) {
     k.at(v3(s * 0.78, -1.05, 0.05), rx(-P / 2), () => { k.use('paint', WHITE).lathe([[0.01, -1.12], [0.13, -1.05], [0.24, -0.72], [0.27, -0.2], [0.27, 0.45], [0.2, 0.85], [0.08, 1.05], [0.001, 1.08]], 20); k.use('paint', RED).lathe([[0.273, -0.35], [0.275, -0.34], [0.275, 0.1], [0.273, 0.11]], 20); });
-    k.use('metal', STEEL).cyl(v3(s * 0.78, -1.06, 1.02), v3(s * 0.78, -1.06, 1.3), 0.17, 0.21, 16, false); k.use('metal', GUN).at(v3(s * 0.78, -1.06, 1.2), rx(P / 2), () => k.torus(0.2, 0.03, 18, 6)); k.use('glow', [0.3, 0.8, 1]).ball(v3(s * 0.78, -1.06, 1.18), v3(0.14, 0.14, 0.05), 14, 6);
+    k.use('metal', STEEL).cyl(v3(s * 0.78, -1.06, 1.02), v3(s * 0.78, -1.06, 1.3), 0.17, 0.21, 16, false); k.use('metal', GUN).at(v3(s * 0.78, -1.06, 1.2), rx(P / 2), () => k.torus(0.2, 0.03, 18, 6)); k.use('glow', [1, 0.55, 0.15]).ball(v3(s * 0.78, -1.06, 1.18), v3(0.14, 0.14, 0.05), 14, 6);
     // chair legs from the floats to the seat
     k.use('paint', WHITE); for (const z of [-0.52, 0.55]) k.cyl(v3(s * 0.76, -0.9, z * 1.1), v3(s * 0.45, 0.02, z * 0.72), 0.052, 0.045, 10);
     k.use('paint', WOOD).cyl(v3(s * 0.66, -0.58, -0.52), v3(s * 0.66, -0.58, 0.54), 0.036, 0.036, 8); k.use('metal', STEEL); rivets(k, [v3(s * 0.7, -0.58, -0.5), v3(s * 0.7, -0.58, 0.52)], 0.04);

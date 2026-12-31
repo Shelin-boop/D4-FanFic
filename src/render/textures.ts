@@ -121,7 +121,8 @@ export function fxTexture(device: pc.GraphicsDevice) {
   cell(FX.flare, (x, y, r) => { const a = Math.pow(cl(1 - r), 3) + Math.exp(-Math.abs(y) * 60) * Math.pow(cl(1 - Math.abs(x)), 2) * 0.8 + Math.exp(-Math.abs(x) * 60) * Math.pow(cl(1 - Math.abs(y)), 2) * 0.5; return [a, a]; });
   cell(FX.fire0, fire(0)); cell(FX.fire1, fire(1)); cell(FX.fire2, fire(2)); cell(FX.fire3, fire(3));
   cell(FX.streak, (x, y) => { const a = Math.exp(-y * y * 30) * sm(-1, 0.6, x) * (1 - sm(0.85, 1, x)); return [a, a]; });
-  cell(FX.hex, (x, y, r, u, v) => { const q = Math.abs(fract(u * 7 + (Math.floor(v * 8) % 2) * 0.5) - 0.5), w = Math.abs(fract(v * 8) - 0.5), a = (sm(0.38, 0.5, Math.max(q, w)) * 0.8 + 0.2) * cl(1.05 - r * 1.05); void x; void y; return [a, a]; });
+  // one hexagonal tile: thin bright rim, faint pattern of smaller ones inside
+  cell(FX.hex, (x, y) => { const h = (a: number, b: number) => Math.max(Math.abs(a), Math.abs(a) * 0.5 + Math.abs(b) * 0.866), o = h(x, y) / 0.93, rim = sm(0.78, 0.9, o) * (1 - sm(0.94, 1, o)), k = 5, X = x * k, Y = (y * k) / 1.732; const A = [fract(X) - 0.5, (fract(Y) - 0.5) * 1.732], B = [fract(X + 0.5) - 0.5, (fract(Y + 0.5) - 0.5) * 1.732], c = Math.hypot(A[0], A[1]) < Math.hypot(B[0], B[1]) ? A : B, small = sm(0.4, 0.5, h(c[0], c[1])), a = o > 1 ? 0 : rim + 0.13 + small * 0.2 * sm(0.1, 0.9, o); return [cl(a), cl(a)]; });
   cell(FX.solid, (_x, y) => { const a = 1 - sm(0.62, 0.86, Math.abs(y)); return [a, a]; });
   cell(FX.dot, (_x, _y, r) => { const a = 1 - sm(0.55, 0.75, r); return [a, a]; });
   cell(FX.shard, (x, y) => { const a = Math.abs(x) * 1.2 + Math.abs(y) * 2.2 < 0.95 ? 1 : 0; return [a * (0.6 + 0.4 * (y > 0 ? 1 : 0)), a]; });

@@ -91,3 +91,10 @@ test('improvements do what the workshop says', () => {
   { const w = world(1, c('reserve')); w.hurt(500, v3(1, 0, 0)); assert.ok(w.player.alive); assert.equal(w.player.shield, 50); w.player.inv = 0; w.hurt(500, v3(1, 0, 0)); assert.ok(!w.player.alive); } { const w = world(1, c('plating')); w.hurt(10, v3(1, 0, 0)); assert.equal(w.player.shield, 92); }
   { const w = world(1, c('flash')), [e] = group(w, [['porter', -8, 0, 0]]); w.flare(); run(w, 1); assert.ok(e.blind > 0, 'blinded'); } { const w = world(1, c('tank')); assert.equal(w.flight.boostDrain, 13); }
 });
+
+test('a fired Kite is steered, explodes and gives the ship back', () => {
+  const w = world(1), [e] = group(w, [['lifeguard', 10, 2, 0]]), p = w.player; e.step = () => { /* stands still */ }; p.kites = 2; w.step(DT, { ...noInput(), alt: true }); assert.ok(w.drone); assert.equal(p.kites, 1);
+  const at = p.p.clone(), pilot = new Pilot(w); let n = 0; while (w.drone && n++ < 1500) { const i = pilot.steer(DT); w.step(DT, i); w.ev.length = 0; } assert.ok(!w.drone && !w.arms.kite); assert.ok(e.hp <= 0, 'one Kite is enough for a Lifeguard'); assert.ok(p.p.dist(at) < 2, 'the ship waits');
+  for (let i = 0; i < 90; i++) w.step(DT, noInput()); w.step(DT, { ...noInput(), alt: true }); assert.equal(p.kites, 0); for (let i = 0; i < 60; i++) w.step(DT, noInput()); assert.ok(w.drone); w.step(DT, { ...noInput(), fire: true }); assert.ok(!w.drone, 'fire lets it explode');
+  w.drop('kite', p.p, false); w.step(DT, noInput()); assert.equal(p.kites, 1);
+});

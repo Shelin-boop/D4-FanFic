@@ -94,7 +94,7 @@ type Move = 'keys' | 'circle' | 'dash' | 'dark';
 export class Manager extends Enemy {
   /** the weapon that hardly hurts it at the moment. null for a moment while it changes: then every hit counts more */
   ward: Weapon | null = null; wardT = 0; private next: Weapon | null = null; private hurtBy: Record<Weapon, number> = { cutter: 0, gauss: 0, hound: 0 }; wardHit = 0;
-  move: Move | null = null; moveT = 0; private waves = 0; private keyT = 0; private dashTo = v3(); dashing = 0; private darkT = 14; dark = 0; private order = 0; private leaveT = 0; phaseNo = 0;
+  move: Move | null = null; moveT = 0; /** throws left */ waves = 0; private keyT = 0; private dashTo = v3(); dashing = 0; private darkT = 14; dark = 0; private order = 0; private leaveT = 0; phaseNo = 0;
   constructor(w: World, p: V3, group: string, spec: Partial<SpawnDef>) { super(w, 'manager', p, group, spec); const u = w.campaign.usedMost(); this.ward = u === 'cutter' || u === 'hound' ? u : 'gauss'; this.fireT = 1.2; }
 
   damage(d: number, from: V3, byShot: boolean, kind?: ShotKind) {
