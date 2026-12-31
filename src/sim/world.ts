@@ -72,7 +72,7 @@ export class World {
   things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
   /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
   /** furniture */ props: Props;
-  /** a voice is speaking or waiting, set by the page once per picture; undefined in tests */ talking: boolean | undefined = undefined;
+  /** a voice is speaking or waiting, set by the page once per picture; undefined in tests */ talking: boolean | undefined = undefined; /** who is speaking right now */ speaker: string | null = null;
   /** text on the displays of the chapter, rev goes up with every change */ screens: Record<string, { lines: string[]; rev: number }> = {};
   /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
   /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
