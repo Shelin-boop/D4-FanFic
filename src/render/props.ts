@@ -109,7 +109,7 @@ export class PropSet {
   constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); g.app.root.addChild(this.outer); }
 
   instance(m: Model, lod: number, zone: number, node: pc.Entity, mat: pc.StandardMaterial) {
-    const mi = new pc.MeshInstance(m.lod[lod], mat); mi.castShadows = false; const e = new pc.Entity(); node.addChild(e); e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: this.lv.wet.has(zone) ? [pc.LAYERID_WORLD, this.g.mirrorLayer.id] : [pc.LAYERID_WORLD] });
+    const mi = new pc.MeshInstance(m.lod[lod], mat); mi.castShadows = false; const e = new pc.Entity(); node.addChild(e); e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: this.lv.mirrored.has(zone) ? [pc.LAYERID_WORLD, this.g.mirrorLayer.id] : [pc.LAYERID_WORLD] });
     mi.mask = LIT | (this.lv.level.zones[zone]?.sun ? SUNLIT : 0); mi.cull = false; if (m.glass) mi.drawBucket = 110;
     mi.setParameter('texture_envAtlas', zone === OUT ? this.outEnv! : this.lv.env[zone] ?? this.lv.env[0]); return mi;
   }

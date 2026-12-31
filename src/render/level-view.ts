@@ -8,6 +8,7 @@ import { WetLight } from './water';
 import type { Library } from './surfaces';
 import { signTexture, skyCube } from './textures';
 import type { World } from '../sim/world';
+import { Screens } from './screens';
 import type { WaterDef } from '../level/types';
 import type { Nav } from '../level/nav';
 import { V3, v3 } from '../core/math';
@@ -41,7 +42,8 @@ export class LevelView {
   light!: pc.Texture; dir!: pc.Texture; day!: Daylight; private wet: WetLight;
   /** brightness of the baked light per zone, kept up to date by update() */ dim: Float32Array;
   private junk: { destroy(): void }[] = []; private leaves: pc.MeshInstance[] = [];
-  /** rooms that a water surface mirrors */ wet = new Set<number>();
+  /** walls of flaps, clocks, signs that change */ private screens!: Screens;
+  /** rooms that a water surface mirrors */ mirrored = new Set<number>();
   sh: Float32Array; private count: number;
 
   constructor(private gfx: Gfx, private lib: Library, public level: LevelDef, private bake: Bake, private nav: Nav) {
@@ -54,7 +56,7 @@ export class LevelView {
   async build(step: (t: number, s: string) => Promise<void>) {
     const { device } = this.gfx, b = this.level.b, bake = this.bake;
     const used = [...new Set(b.triMat)].map((i) => MATS[i]); if (this.level.waters?.length) used.push(MATS.find((m) => m.name === 'water')!);
-    await this.lib.need(used.filter((d) => !d.emit && d.kind !== 'glass' && d.kind !== 'sign').map((d) => d.like ?? d.name), (t) => step(t * 0.6, 'Polishing the marble'));
+    await this.lib.need(used.filter((d) => (!d.emit || d.inner) && d.kind !== 'glass' && d.kind !== 'sign').map((d) => d.like ?? d.name), (t) => step(t * 0.6, 'Polishing the marble'));
     await this.wet.load(); await step(0.62, 'Loading the light');
     const lm = { width: bake.w, height: bake.h, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR };
     this.light = new pc.Texture(device, { ...lm, name: 'lightmap', format: pc.PIXELFORMAT_RGBA16F, levels: [unpack(bake.light, bake.w, this.level)] as any });
@@ -79,7 +81,7 @@ export class LevelView {
     const groups = new Map<string, number[]>();
     for (let t = 0; t < b.triMat.length; t++) { const k = b.triZone[t] + ':' + b.triMat[t]; let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(t); }
     const remap = new Int32Array(b.pos.length / 3), leaves = this.leaves;
-    const wet = this.wet;
+    const wet = this.mirrored;
     for (let t = 0; t < b.triMat.length; t++) if (MATS[b.triMat[t]].kind === 'water') wet.add(b.triZone[t]);
     for (const w of this.level.waters ?? []) this.level.zones.forEach((z, i) => { if (Math.abs(z.probe.x - w.box.c.x) < w.box.h.x && Math.abs(z.probe.z - w.box.c.z) < w.box.h.z) wet.add(i); });
     for (const [k, tris] of groups) {
@@ -104,7 +106,7 @@ export class LevelView {
       const e = new pc.Entity(MATS[mi].name + zone);
       e.addComponent('render', { meshInstances: [inst], castShadows: false, layers: wet.has(zone) && MATS[mi].kind !== 'water' ? [pc.LAYERID_WORLD, this.gfx.mirrorLayer.id] : [pc.LAYERID_WORLD] });
       // both after addComponent, which takes light map and mask away again
-      if (!MATS[mi].emit && MATS[mi].kind !== 'glass' && MATS[mi].kind !== 'sign') {
+      if ((!MATS[mi].emit || MATS[mi].inner) && MATS[mi].kind !== 'glass' && MATS[mi].kind !== 'sign') {
         const names = (pc.MeshInstance as any).lightmapParamNames as string[];
         inst.setParameter(names[0], this.light); inst.setParameter(names[1], this.dir);
         const a = inst as any;
@@ -119,7 +121,7 @@ export class LevelView {
     this.gfx.app.root.addChild(this.root);
     this.gfx.casterLayer.addShadowCasters(leaves);
     this.day = new Daylight(this.gfx, this.level); this.day.pools(this.pools);
-    this.gfx.onApply = () => this.day.apply(); this.gfx.apply();
+    this.gfx.onApply = () => this.day.apply(); this.gfx.apply(); this.screens = new Screens(this.gfx, this, this.level.screens);
   }
 
   /** A water surface that can move: one sheet over the whole box, walls cut it off by themselves. */
@@ -137,20 +139,20 @@ export class LevelView {
   private cache = new Map<string, pc.StandardMaterial>();
   private material(zone: number, i: number, sign: pc.Texture, leaf: pc.Texture) {
     const key = zone + ':' + i, had = this.cache.get(key); if (had) return had;
-    const d = MATS[i], m = new pc.StandardMaterial(), t = d.emit ? undefined : this.lib.tex[d.like ?? d.name]; this.junk.push(m);
+    const d = MATS[i], m = new pc.StandardMaterial(), t = d.emit && !d.inner ? undefined : this.lib.tex[d.like ?? d.name]; this.junk.push(m);
     m.name = d.name + zone; m.useMetalness = true; m.diffuse = new pc.Color(1, 1, 1); m.envAtlas = this.env[zone]; m.useSkybox = false; m.useFog = false;
     m.ambient = new pc.Color(1, 1, 1);
     if (t) {
       m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1; if (d.kind !== 'water') { m.aoMap = t.orm; m.aoMapChannel = 'r'; } if (d.tint) m.diffuse = lin(...d.tint);
     } else { m.diffuse = lin(...d.albedo); m.gloss = d.gloss; m.metalness = d.metal; }
-    if (d.emit) {
+    if (d.emit && d.inner && t) { const e = d.emit.map((x, c) => x / d.albedo[c]), k = Math.max(...e); m.emissive = lin(e[0] / k, e[1] / k, e[2] / k); m.emissiveMap = t.color; m.emissiveIntensity = k * 0.42; } else if (d.emit) {
       const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any;
     }
     if (d.kind === 'sign') { m.diffuse = new pc.Color(0.02, 0.02, 0.02); m.emissive = new pc.Color(1, 1, 1); m.emissiveMap = sign; m.emissiveIntensity = 1.7; }
     if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.gloss = 0.35; m.metalness = 0; }
     if (d.kind === 'glass') { m.diffuse = new pc.Color(0, 0, 0); m.normalMap = null as any; m.opacity = 0.1; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.gloss = 0.96; m.metalness = 0; m.cull = pc.CULLFACE_NONE; }
     if (d.kind === 'water') { m.reflectivity = 1; m.bumpiness = 0.35; m.metalness = 0; m.metalnessMap = null as any; }
-    if (!d.emit && d.kind !== 'glass' && d.kind !== 'sign') { dimmable(m, this.gfx.device); this.wet.add(m, zone); }
+    if ((!d.emit || d.inner) && d.kind !== 'glass' && d.kind !== 'sign') { dimmable(m, this.gfx.device); this.wet.add(m, zone); }
     m.update();
     this.cache.set(key, m);
     return m;
@@ -186,7 +188,7 @@ export class LevelView {
       const m = p.mat; m.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); m.update();
       if (p.def && w) { const s = w.waters.find((x) => x.id === p.def!.id); if (s) { p.y = s.y; p.mi!.node.setLocalPosition(0, s.y, 0); } }
     }
-    if (!w) return;
+    if (!w) return; this.screens.update(t, w);
     for (let z = 0; z < this.dim.length; z++) {
       const v = w.dim[z]?.v ?? 1; if (this.lastDim.get(z) === v) continue; this.lastDim.set(z, v); this.dim[z] = v;
       for (const mi of this.zoneMeshes[z] ?? []) { mi.setParameter('uPower', v); const m = mi.material as pc.StandardMaterial; if (m.emissiveIntensity !== 1 || m.emissiveMap) mi.setParameter('material_emissiveIntensity', m.emissiveIntensity * v); if (m.envAtlas) mi.setParameter('material_reflectivity', m.reflectivity * v); }
@@ -197,6 +199,6 @@ export class LevelView {
   /** Removes everything that belongs to this chapter. Surfaces and models stay for the next one. */
   destroy() {
     this.gfx.casterLayer.removeShadowCasters(this.leaves); this.gfx.onApply = () => {}; this.gfx.app.scene.skybox = null as any;
-    this.wet.destroy(); this.day.destroy(); this.root.destroy(); for (const j of this.junk) j.destroy(); this.junk.length = 0;
+    this.screens.destroy(); this.wet.destroy(); this.day.destroy(); this.root.destroy(); for (const j of this.junk) j.destroy(); this.junk.length = 0;
   }
 }
