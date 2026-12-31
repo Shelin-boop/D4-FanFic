@@ -22,6 +22,12 @@ export const lines: Lines = {
   "orchard.out.1": { who: "biscuit", text: "The floor's wet.", mood: "puzzled", place: "radio", cut: false },
   "orchard.out.2": { who: "concierge", text: "The sprinklers.", mood: "quick", place: "hotel", cut: false },
   "orchard.out.3": { who: "biscuit", text: "The sprinklers are on the ceiling.", mood: "looking up", place: "radio", cut: false },
+  "orchard.sun.1": { who: "biscuit", text: "You shot the sun.", mood: "shocked", place: "radio", cut: true, rank: "chat" },
+  "orchard.sun.2": { who: "juno", text: "It was in the way.", mood: "caught", place: "radio", cut: true, rank: "chat" },
+  "orchard.sun.3": { who: "concierge", text: "It comes back, Miss Marr. It always has.", mood: "unshaken", place: "hotel", cut: true, rank: "chat" },
+  "orchard.apple.1": { who: "biscuit", text: "They float. I didn't know apples float.", mood: "delighted", place: "radio", cut: true, rank: "chat" },
+  "orchard.apple.2": { who: "juno", text: "We're here for sixty-three people, Biscuit.", mood: "businesslike", place: "radio", cut: true, rank: "chat" },
+  "orchard.apple.3": { who: "biscuit", text: "I know. But they float.", mood: "still looking", place: "radio", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {

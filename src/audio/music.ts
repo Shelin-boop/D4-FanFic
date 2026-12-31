@@ -1,16 +1,16 @@
 import { pieces } from './bank';
 /**
  * What the music has to fit: flying around, dark rooms, a fight, the hotel's own speakers, the bill after a chapter.
- * The hotel has a waltz of its own. theme: the title, quiet: pieces of it under sequences, boss: the Night Manager, escape: the way out, home: the ending.
+ * The hotel has a waltz of its own. theme: the title, quiet: pieces of it under sequences, boss: the Night Manager, escape: the way out, home: the ending, farewell: for one scene.
  */
-export type Mood = 'calm' | 'dark' | 'fight' | 'hotel' | 'end' | 'theme' | 'quiet' | 'boss' | 'escape' | 'home' | 'none';
+export type Mood = 'calm' | 'dark' | 'fight' | 'hotel' | 'end' | 'theme' | 'quiet' | 'boss' | 'escape' | 'home' | 'farewell' | 'none';
 type Played = Exclude<Mood, 'none'>;
 interface Deck { el: HTMLAudioElement; g: GainNode; list: string[]; at: number; on: boolean; rest: number; left: number }
 /** Seconds to fade in and out, and the silence between two pieces, in which only the rooms can be heard. */
-const FADE: Record<Played, [number, number]> = { theme: [0.4, 2], fight: [0.35, 3.5], quiet: [1.5, 2.5], calm: [3, 1.2], dark: [4, 1.5], hotel: [1.5, 2], boss: [0.3, 3], escape: [0.8, 3], end: [0.8, 2], home: [1.2, 3] };
-const REST: Record<Played, [number, number]> = { theme: [6, 12], fight: [0, 0], quiet: [2, 4], calm: [18, 40], dark: [10, 25], hotel: [4, 9], boss: [0, 0], escape: [0, 0], end: [8, 14], home: [1e9, 1e9] };
+const FADE: Record<Played, [number, number]> = { theme: [0.4, 2], fight: [0.35, 3.5], quiet: [1.5, 2.5], calm: [3, 1.2], dark: [4, 1.5], hotel: [1.5, 2], boss: [0.3, 3], escape: [0.8, 3], end: [0.8, 2], home: [1.2, 3], farewell: [1, 3] };
+const REST: Record<Played, [number, number]> = { theme: [6, 12], fight: [0, 0], quiet: [2, 4], calm: [18, 40], dark: [10, 25], hotel: [4, 9], boss: [0, 0], escape: [0, 0], end: [8, 14], home: [1e9, 1e9], farewell: [1e9, 1e9] };
 /** Goes on where it stopped, however long ago. */
-const PATIENT = new Set<Played>(['boss', 'escape', 'home']);
+const PATIENT = new Set<Played>(['boss', 'escape', 'home', 'farewell']);
 
 /** Plays finished pieces of music, one deck per mood. The files are read piece by piece while they play, not unpacked at the start. */
 export class Music {

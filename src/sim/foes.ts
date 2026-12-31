@@ -89,12 +89,12 @@ export class Lifeguard extends Enemy {
   forget() { super.forget(); this.line = null; }
 }
 
-type Move = 'keys' | 'circle' | 'dash' | 'dark';
+type Move = 'keys' | 'circle' | 'dash' | 'dark' | 'room';
 /** Remembers which weapon the player likes best and protects itself against it. Throws keys, dashes, switches the light off. */
 export class Manager extends Enemy {
   /** the weapon that hardly hurts it at the moment. null for a moment while it changes: then every hit counts more */
   ward: Weapon | null = null; wardT = 0; private next: Weapon | null = null; private hurtBy: Record<Weapon, number> = { cutter: 0, gauss: 0, hound: 0 }; wardHit = 0;
-  move: Move | null = null; moveT = 0; private waves = 0; private keyT = 0; private dashTo = v3(); dashing = 0; private darkT = 14; dark = 0; private order = 0; private leaveT = 0; phaseNo = 0;
+  move: Move | null = null; moveT = 0; /** throws left */ waves = 0; private keyT = 0; private dashTo = v3(); dashing = 0; private darkT = 14; /** seconds until the furniture may fly again */ private roomT = 7; dark = 0; private order = 0; private leaveT = 0; phaseNo = 0;
   constructor(w: World, p: V3, group: string, spec: Partial<SpawnDef>) { super(w, 'manager', p, group, spec); const u = w.campaign.usedMost(); this.ward = u === 'cutter' || u === 'hound' ? u : 'gauss'; this.fireT = 1.2; }
 
   damage(d: number, from: V3, byShot: boolean, kind?: ShotKind) {
@@ -134,8 +134,9 @@ export class Manager extends Enemy {
   protected face() { return this.mode === 'leave' ? this.v.clone() : null; }
 
   protected shoot(dt: number) {
-    const w = this.w, D = w.diff, pl = w.player; this.fireT -= dt * D.rate; this.darkT -= dt; this.open += ((this.move ? 1 : 0) - this.open) * damp(8, dt);
+    const w = this.w, D = w.diff, pl = w.player; this.fireT -= dt * D.rate; this.darkT -= dt; this.roomT -= dt; this.open += ((this.move ? 1 : 0) - this.open) * damp(8, dt);
     if (this.mode !== 'fight') { this.move = null; this.warnT = 0; return; }
+    if (this.move === 'room') { this.warnT = Math.max(0, this.warnT - dt); if (!w.squad.toss.loads(this)) { this.move = null; this.warnT = 0; this.fireT = 0.9; this.roomT = 15; } return; }
     if (this.move) {
       if (this.warnT > 0) { this.warnT -= dt; if (this.warnT > 0) return; if (this.move === 'dash') { this.dashing = 0.9; this.move = null; this.fireT = 0.35; return; } if (this.move === 'dark') { this.light(true); this.move = null; this.fireT = 0.8; return; } this.keyT = 0; }
       this.keyT -= dt; if (this.keyT > 0) return; const sp = SHOTS.key.speed * D.shotSpeed * pace(w.flight), l = pl.p.dist(this.p), aim = (this.sees ? pl.p : this.known).clone().addS(pl.v, (l / sp) * D.lead * (this.sees ? 1 : 0)), r = this.q.right(), u = this.q.up();
@@ -153,6 +154,7 @@ export class Manager extends Enemy {
       const side = cross(sub(pl.p, this.p).norm(), v3(0, 1, 0)).norm().mul(w.rng.next() < 0.5 ? 1 : -1); this.dashTo.copy(pl.p).addS(side, 15).addS(sub(pl.p, this.p).norm(), 6 * D.flank); this.dashTo.y += w.rng.range(-2, 5);
       const d = sub(this.dashTo, this.p), q = d.len(); d.mul(1 / (q || 1)); if (w.bvh.cast(this.p, d, q + 2.5)) this.dashTo.copy(this.p).addS(d, Math.max(0, w.bvh.hitT - 3)); if (this.dashTo.dist(this.p) < 8 || l < 9) m = 'keys';
     }
+    if (this.roomT <= 0 && l > 9) { const t = 1.5 + D.react * 0.7; if (w.squad.toss.many(this, 4 + this.phaseNo, t, 0.42 / Math.sqrt(D.rate))) { this.move = 'room'; this.warnT = t; w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: t, move: 'room' }); return; } this.roomT = 3; }
     this.move = m; this.waves = m === 'keys' ? 2 + (this.phaseNo > 0 ? 1 : 0) + (D.attackers > 3 ? 1 : 0) : 8 + this.phaseNo * 2; this.warnT = (m === 'dash' ? 0.45 : m === 'dark' ? 0.9 : m === 'circle' ? 0.95 : this.def.warn) * (0.8 + D.react * 0.4);
     w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: this.warnT, move: m, to: m === 'dash' ? this.dashTo.clone() : undefined });
   }

@@ -1,11 +1,12 @@
 import { Bvh } from '../core/bvh';
 import { Obb, Quat, Rng, V3, clamp, cross, damp, raySphere, sub, v3 } from '../core/math';
+import { Props } from './props';
 import type { Chapter, ChapterScript } from '../level/chapter';
 import type { EmitterDef, EnemyKind, LampDef, LevelDef, MirrorDef, PickupKind, RGB, ShipKind, SpawnDef, ThingDef, WaterDef } from '../level/types';
 import type { Nav } from '../level/nav';
 import { GOALS } from '../story';
 import { Campaign } from './campaign';
-import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, ShotKind } from './config';
+import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './config';
 import type { Ev, FxKind, Place, Speaker } from './events';
 import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
@@ -70,13 +71,15 @@ export class World {
   /** machines on their round only see what is in their light, 0..1 how much they have noticed */ stealth = false; seen = 0; private reserve = true;
   things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
   /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
+  /** furniture */ props: Props;
+  /** a voice is speaking or waiting, set by the page once per picture; undefined in tests */ talking: boolean | undefined = undefined;
   /** text on the displays of the chapter, rev goes up with every change */ screens: Record<string, { lines: string[]; rev: number }> = {};
   /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
   /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
   goalId = ''; goalText = ''; /** carried by a current right now */ inCurrent = false;
   private thingAt = new Map<string, Thing>();
   zone = 0; crumbs: V3[] = []; crumbT = 0;
-  stats = { kills: {} as Record<string, number>, shots: 0, hits: 0, deaths: 0, taken: 0, crates: 0, gauss: 0, hounds: 0, bumps: 0, chute: 0, start: 0, end: 0, bell: 0 };
+  stats = { kills: {} as Record<string, number>, broken: 0, shots: 0, hits: 0, deaths: 0, taken: 0, crates: 0, gauss: 0, hounds: 0, kites: 0, bumps: 0, chute: 0, start: 0, end: 0, bell: 0 };
   check = { p: v3(), q: new Quat() };
   done = false; private shotId = 1; private tick = 0; private boostSeen = new Set<number>();
   private n = v3(); private a = v3(); private b = v3();
@@ -85,7 +88,7 @@ export class World {
     this.rng = new Rng(seed); this.diff = DIFFS[diffIndex]; this.campaign = campaign;
     const L = level; this.ship = L.ship ?? 'tern'; this.flight = flight;
     this.player.p.copy(L.start.p); this.player.q.copy(L.start.q); this.check.p.copy(L.start.p); this.check.q.copy(L.start.q);
-    const c0 = campaign.carry; if (c0) { this.player.ammo = Math.max(c0.ammo, this.player.ammo); this.player.hounds = Math.max(c0.hounds, this.player.hounds); }
+    const c0 = campaign.carry; if (c0) { this.player.ammo = Math.max(c0.ammo, this.player.ammo); this.player.hounds = Math.max(c0.hounds, this.player.hounds); this.player.kites = c0.kites ?? 0; }
     this.outfit(1);
     this.dim = L.zones.map(() => ({ v: 1, to: 1, rate: 1 }));
     for (const t of L.things ?? []) this.addThing(t);
@@ -101,7 +104,7 @@ export class World {
     for (const c of L.crates ?? []) this.crates.push({ box: new Obb(c.c.clone(), c.h.clone(), c.q), hp: 24, drop: c.drop, dead: false });
     for (const p of L.pickups ?? []) this.drop(p.kind, p.p, false);
     L.puzzle?.mirrors.forEach((m, i) => this.mirrors.push({ ...m, i, n: m.normals[m.start].clone(), turn: m.start, locked: false }));
-    this.squad = new Squad(this); this.script = chapter.script(this);
+    this.props = new Props(this, L.props ?? []); this.squad = new Squad(this); this.script = chapter.script(this);
     this.placeDoors(0); this.moveObstacles(0); this.trace();
   }
 
@@ -120,7 +123,8 @@ export class World {
   /** Three answers from the story file. The game stands still until one is chosen. */
   ask(id: string, done: (i: number) => void) { this.asking = { id, done }; this.ev.push({ t: 'ask', id }); }
   answer(i: number) { const a = this.asking; if (!a) return; this.asking = null; this.campaign.choices[a.id] = i; a.done(i); }
-  scene(id: string) { this.ev.push({ t: 'scene', id }); }
+  /** Plays a sequence. The one with the name `.intro` starts by itself before the chapter. */
+  scene(id: string) { if (!id.endsWith('.intro')) this.ev.push({ t: 'scene', id }); }
   /** Place to come back to after losing the ship. With a name it is also a saved game. */
   saveCheck(name?: string) { this.check.p.copy(this.player.p); this.check.q.copy(this.player.q); this.reserve = true; if (name) { this.checkName = name; const { p, q } = this.check; this.campaign.at = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] }; this.ev.push({ t: 'check', name }); } }
   checkName = '';
@@ -141,7 +145,7 @@ export class World {
   /** The chapter is done. */
   finish() {
     if (this.done) return; this.done = true; this.stats.end = this.time; const c = this.campaign, p = this.player;
-    c.time += this.time; if (SHIPS[this.ship].gauss) c.carry = { ammo: p.ammo, hounds: p.hounds, shield: Math.min(100, (p.shield / p.max) * 100) }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
+    c.time += this.time; if (SHIPS[this.ship].gauss) c.carry = { ammo: p.ammo, hounds: p.hounds, kites: p.kites, shield: Math.min(100, (p.shield / p.max) * 100) }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
   }
   /** Continues a saved game: the script brings the chapter to this checkpoint, the ship stands where it was. */
   resume(name: string) { const a = this.campaign.at, c = this.check; if (a) { c.p.set(...a.p); c.q.copy(new Quat(...a.q)); this.player.p.copy(c.p); this.player.q.copy(c.q); } this.checkName = name; this.findZone(); this.script.jump(name); }
@@ -181,15 +185,18 @@ export class World {
     this.time += dt; this.tick++;
     const p = this.player;
     this.placeDoors(dt); this.moveObstacles(dt); this.surroundings(dt);
-    if (this.drone) { p.inv = Math.max(p.inv, 1); p.v.mul(1 - damp(4, dt)); p.push.mul(1 - damp(4, dt)); this.script.drive(dt, i); }
+    if (this.drone) { p.inv = Math.max(p.inv, 1); p.v.mul(1 - damp(4, dt)); p.push.mul(1 - damp(4, dt)); if (this.arms.kite === this.drone) this.arms.fly(dt, i); else this.script.drive(dt, i); }
     else { if (p.alive) { this.movePlayer(dt, i); if (this.tow) { if (i.tow && !this.towHeld) this.tow.toggle(); this.towHeld = i.tow; this.tow.step(dt); } } else if ((p.deadT -= dt) <= 0) this.respawn(); if (p.alive) this.arms.step(dt, i); }
     this.squad.step(dt);
     for (const e of this.enemies) e.step(dt);
-    this.arms.move(dt); this.movePickups(dt); this.puzzle(dt);
+    this.arms.move(dt); this.props.step(dt); if (this.tick % 6 === 0) for (const e of this.enemies) if (e.hp > 0) this.props.brush(e.p, e.v, e.def.r); this.movePickups(dt); this.puzzle(dt);
     if (this.tick % 12 === 0) { this.findZone(); this.arms.findLock(); this.seen = this.enemies.reduce((m, e) => (e.hp > 0 ? Math.max(m, e.notice) : m), 0); this.enemies = this.enemies.filter((e) => e.hp > 0 || e.goneT > 0); }
     if (this.crumbT > 0) this.crumbT -= dt;
     this.script.tick(dt);
   }
+
+  /** A sequence plays: the rules stand still, but lamps, water, doors and what the script animates go on. */
+  idle(dt: number) { this.placeDoors(dt); this.surroundings(dt); this.script.still(dt); }
 
   private findZone() { const p = (this.drone ?? this.player).p, b = this.bvh; this.zone = b.ray(p.x, p.y, p.z, 0, -1, 0, 25) && !b.hitBack ? this.triZone[b.hitTri] : this.nav.zone[this.nav.nearest(p, b)] ?? this.zone; }
 
@@ -227,6 +234,7 @@ export class World {
     for (const c of this.crates) if (!c.dead && c.box.c.dist(p.p) < 6) { const e = c.box.sphere(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); if (p.boosting && p.v.len() > f.speed * f.boost * 0.7) this.hitCrate(c, 99); this.contact(n, 0.5, false); } }
     for (const m of this.mirrors) { const d = sub(p.p, m.c), l2 = d.len(); if (l2 < 2.7) { p.p.addS(d, (2.7 - l2) / (l2 || 1)); this.contact(d.norm(), 0.5, false); } }
     for (const t of this.things) if (t.solid && t.visible && t.p.dist(p.p) < t.reach + f.radius) { const e = t.touch(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); this.contact(n, 0.5, false); } }
+    this.props.ship(p.p, p.v, f.radius, p.boosting, (m, e) => { p.p.addS(m, e); this.contact(m, 0.5, false); });
     for (const e of this.enemies) if (e.hp > 0) { const d = sub(p.p, e.p), l2 = d.len(), r = e.def.r + f.radius; if (l2 < r) { d.mul(1 / (l2 || 1)); p.p.addS(d, (r - l2) * 0.6); e.p.addS(d, -(r - l2) * 0.4); const rel = -(p.v.dot(d) - e.v.dot(d)); if (rel > 8) { const ram = this.has('ram'); if (!ram) this.hurt(rel * 0.18, sub(e.p, p.p)); e.damage(rel * (ram ? 4.8 : 1.2), this.player.p, false); } e.v.addS(d, -Math.max(0, rel) * 0.6); this.contact(d, 0.4, false); } }
     p.inv = Math.max(0, p.inv - dt); p.recoil *= 1 - damp(14, dt);
     if (this.diff.regen && p.shield < p.max * 0.6) p.shield = Math.min(p.max * 0.6, p.shield + this.diff.regen * dt);
@@ -286,12 +294,12 @@ export class World {
       if (k.taken) continue; k.age += dt;
       if (k.v.len2() > 0.01) { k.p.addS(k.v, dt); k.v.mul(1 - damp(1.6, dt)); this.bvh.pushOut(k.p, 0.8, this.n) && k.v.addS(this.n, -k.v.dot(this.n) * 1.5); }
       if (!p.alive) continue;
-      const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : p.hounds >= GUNS.hound.max;
+      const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : k.kind === 'kite' ? p.kites >= KITE.max : p.hounds >= GUNS.hound.max;
       if (full) continue;
       if (d < 8 || (d < 24 && this.has('magnet') && this.bvh.clear(k.p, p.p))) k.p.addS(sub(p.p, k.p), damp(d < 5 ? 6 : 2, dt));
       if (d < 2.6) {
         k.taken = true; this.ev.push({ t: 'pickup', kind: k.kind, p: k.p.clone() });
-        if (k.kind === 'ammo') p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box);
+        if (k.kind === 'ammo') p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box); else if (k.kind === 'kite') p.kites = Math.min(KITE.max, p.kites + 1);
         else if (k.kind === 'shield') p.shield = Math.min(p.max * 1.5, p.shield + p.max * 0.25); else { p.energy = 100; p.boost = 100; }
       }
     }

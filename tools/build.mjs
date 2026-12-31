@@ -10,7 +10,7 @@ mkdirSync('dist/data', { recursive: true });
 const dir = (d, keep = () => true) => (existsSync(d) ? readdirSync(d).filter(keep).map((f) => [f, `${d}/${f}`]) : []);
 const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'];
 const packs = {
-  base: [...dir('assets/surfaces', (f) => f.endsWith('.avif')), ...dir('assets/props'), ...(existsSync('assets/props.bin.gz') ? [['props.bin.gz', 'assets/props.bin.gz']] : []), ...dir('assets/extra')],
+  base: [...dir('assets/surfaces', (f) => f.endsWith('.avif')), ...dir('assets/props').map(([f, p]) => ['prop-' + f, p]), ...(existsSync('assets/props.bin.gz') ? [['props.bin.gz', 'assets/props.bin.gz']] : []), ...dir('assets/extra')],
   ...Object.fromEntries(CHAPTERS.map((c) => ['level-' + c, [...dir('assets/light', (f) => f === c + '.light.gz'), ...dir('assets/surfaces/' + c), ...dir('assets/level/' + c)]])),
   ...Object.fromEntries(dir('assets/sounds').map(([d, p]) => [d, dir(p)])),
   ...Object.fromEntries(dir('assets/voice').map(([d, p]) => ['voice-' + d, dir(p)])),
@@ -33,7 +33,9 @@ if (dev) {
   writeFileSync('dist/dev.html', '<!doctype html><meta charset=utf-8><style>html,body,canvas{margin:0;width:100%;height:100%;display:block;background:#000}</style><canvas id=c></canvas><script src=dev.js></script>');
 }
 await build({ ...common, entryPoints: ['src/main.ts'], outfile: 'dist/main.js' });
-if (existsSync('src/xr/index.ts')) await build({ ...common, entryPoints: ['src/xr/index.ts'], outfile: 'dist/vr.js' });
+// The headset version is a second program with its own saved game. The normal game never loads any of it and runs without these two files.
+const xr = existsSync('src/xr/index.ts'); if (xr) await build({ ...common, define: { ...common.define, localStorage: 'VR_STORE' }, entryPoints: ['src/xr/index.ts'], outfile: 'dist/vr.js' });
 const css = readFileSync('src/ui/style.css', 'utf8'), html = readFileSync('src/index.html', 'utf8');
 writeFileSync('dist/index.html', html.replace('/*CSS*/', () => css));
+if (xr) writeFileSync('dist/vr.html', html.replace('/*CSS*/', () => css + readFileSync('src/xr/style.css', 'utf8')).replace('main.js', 'vr.js').replace('<title>Tolliver Deep', '<title>Tolliver Deep, headset version')); else for (const f of ['vr.js', 'vr.html']) rmSync('dist/' + f, { force: true });
 console.log(`dist/index.html, code ${(statSync('dist/main.js').size / 1e6).toFixed(1)} MB, data ${(total / 1e6).toFixed(1)} MB in ${Object.values(packs).filter((p) => p.length).length} packs`);

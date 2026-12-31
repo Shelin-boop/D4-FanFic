@@ -17,24 +17,30 @@ Then open `dist/index.html` in Chrome or Edge. The file contains the whole game,
 
 ## Controls
 
-| Key | Action |
-| --- | --- |
-| Mouse | Look |
-| W A S D | Fly |
-| Space / C | Up / down |
-| Q / E | Roll |
-| Shift | Boost |
-| Left mouse | Fire |
-| 1 / 2 / wheel | Cutter / Gauss gun |
-| Right mouse | Hound missile |
-| V | Cockpit or outside view |
-| L | Lamp |
-| F | Flare |
-| B | Show the way |
-| H | Hide the key list |
-| Esc | Pause |
+| Keyboard and mouse | Gamepad | Action |
+| --- | --- | --- |
+| Mouse | Right stick | Look |
+| W A S D | Left stick | Fly |
+| Space / C | A / B | Up / down |
+| Q / E | LB / RB | Roll |
+| Shift | Press the left stick | Boost |
+| Left mouse | RT | Fire |
+| Right mouse | LT | Hound missile |
+| 1 / 2 / wheel | X | Cutter / Gauss gun |
+| G | D-pad right | Kite, the missile you steer |
+| T | Press the right stick | Tow line |
+| V | Y | Cockpit or outside view |
+| L | D-pad up | Lamp |
+| F | D-pad down | Flare |
+| B | D-pad left | Show the way |
+| Tab or M | Back | Map |
+| J | | What was said |
+| H | | Hide the key list |
+| Esc | Start | Pause |
 
-Gamepads and joysticks work too. Every key, mouse button and stick can be changed under "Controls", on the title screen and in the pause menu. The sliders for mouse speed, stick speed, flight speed and boost speed are on the same page.
+Every menu works with keyboard or gamepad alone. The key list shows gamepad buttons as soon as one is used. Every key, button and stick can be changed under Options, Controls, and joysticks work there too. Mouse speed, stick speed, dead zone, vibration, flight speed and boost speed have their own sliders.
+
+Under "Reading and comfort" you find text size, subtitles, colors and shapes for the color puzzles, less flashing and camera shake. Boost and fire can be switched from holding to pressing once under "Game".
 
 "Leave full screen" is in both menus as well.
 
