@@ -160,6 +160,7 @@ export class Sound {
       case 'beam': if (e.ok) v('goal'); break;
       case 'solved': this.sting('sting_solved'); break;
       case 'ring': v('ring'); break;
+      case 'tag': v('tag'); break;
       case 'empty': v('empty'); break;
       case 'select': v('select'); break;
       case 'bell': this.at('bell', e.p, w, 1.3); break;
