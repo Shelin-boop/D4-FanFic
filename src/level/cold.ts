@@ -244,7 +244,7 @@ function build(): LevelDef {
   // crack behind the frozen hatch: the way around the guarded door
   const crack = new Path([v3(25, -10, -84), v3(33, -10.5, -86), v3(42, -14, -95), v3(44, -20, -109), v3(38, -25, -122), v3(28, -27, -132), v3(17, -27, -135)], X, nX, 2);
   tunnel(b, crack, { ...crackHole, floor: C.snow, low: C.ice, side: C.ice, high: C.ice, ceil: C.ice, strip: { mat: C.faint, every: 7, on: 1, phase: 3 } });
-  for (let k = 2; k < 17; k++) { const q = crack.at((k / 18) * crack.len), r = cross(q.t, Y).norm(), s = k % 2 ? 1 : -1; crystal(add(q.p, scale(r, s * 3.5)).addS(Y, -2.6), v3(-r.x * s * 0.35, 1, -r.z * s * 0.35), 0.45, rng.range(1.2, 2.2), k % 3 ? C.ice : C.glow, false); }
+  for (let k = 2; k < 17; k++) { const q = crack.at((k / 18) * crack.len), r = cross(q.t, Y).norm(), s = k % 2 ? 1 : -1; crystal(add(q.p, scale(r, s * 3.5)).addS(Y, -2.6), v3(-r.x * s * 0.35, 1, -r.z * s * 0.35), 0.45, rng.range(1.2, 2.2), k % 3 ? C.ice : INNER[3], false); if (k % 3 === 0) { const c0 = add(q.p, scale(r, s * 1.9)).addS(Y, -1.2); soft(c0, scale(q.t, 0.9), v3(0, 0.9, 0), scale(r, s), [1.6, 9, 17], 2); soft(c0, scale(q.t, 0.9), v3(0, 0.9, 0), scale(r, -s), [0.8, 4.5, 8.5], 2); } }
   things.push({ id: 'icewall', p: v3(24.6, -10, -84), q: Quat.look(nX), shape: { h: v3(3.7, 3.7, 0.6) }, solid: true, model: 'icewall', hp: 60 });
 
   /* ------------------------------------------------------------ bell room with the tone lock */
@@ -268,12 +268,12 @@ function build(): LevelDef {
   for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) things.push({ id: `win${k}${i}`, p: v3(-4.5 + k * 3, -18.9, -150.5), shape: { r: 0.8 }, solid: false, model: 'shape' + i, scale: 0.62, glow: 1, visible: false });
   for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) things.push({ id: `glass${k}${i}`, p: v3(0, -60, 0), shape: { r: 0.01 }, solid: false, model: 'shape' + i, scale: 0.075, glow: 1, visible: false });
   for (let k = 0; k < 3; k++) things.push({ id: 'bolt' + k, p: v3(0, -30.6 + k * 3.6, -151), shape: { h: v3(8.2, 0.5, 0.5) }, solid: true, model: 'bolt', data: { x: k % 2 ? 1 : -1 } });
-  BELLS.forEach((q, i) => { const a = (q.a / 180) * Math.PI, p = around(B, a, 10, q.y); things.push({ id: 'bell' + i, p, q: Quat.look(v3(Math.sin(a), 0, Math.cos(a))), shape: { r: q.r }, solid: true, model: 'bell' + i, glow: 0.25 }); lamp('bell' + i, around(B, a, 7.4, q.y - 0.4), TONE_TINT[i], 1.6, 9); });
+  BELLS.forEach((q, i) => { const a = (q.a / 180) * Math.PI, p = around(B, a, 10, q.y); things.push({ id: 'bell' + i, p, q: Quat.look(v3(Math.sin(a), 0, Math.cos(a))), shape: { r: q.r }, solid: true, model: 'bell' + i, glow: 0.25 }); lamp('bell' + i, around(B, a, 7.4, q.y - 0.4), TONE_TINT[i], 2.8, 10); });
   for (let k = 0; k < 5; k++) { const a = 0.4 + k * 1.3; icicles(Math.sin(a) * 13 - 1.5, Math.sin(a) * 13 + 1.5, -13.4, B.z + Math.cos(a) * 13 - 1.5, B.z + Math.cos(a) * 13 + 1.5, 7, 2.4); }
   lamp('lockA', v3(0, -15.5, -146), [1, 0.75, 0.4], 2.6, 12); lamp('lockB', v3(0, -34, -135), [0.2, 0.6, 1], 1.6, 12);
 
   /* ------------------------------------------------------------ store room */
-  b.zone = Z.store; zones[Z.store] = { name: 'Store room', probe: v3(0, -24, -186), exposure: 1.3, gain: 1, air: 'freezer', echo: 'garage', dust: 0.024 };
+  b.zone = Z.store; zones[Z.store] = { name: 'Store room', probe: v3(0, -24, -186), exposure: 1.35, gain: 2.1, air: 'freezer', echo: 'garage', dust: 0.024 };
   const ST = { x: 30, y0: -38, y1: -9, z0: -214, z1: -160 }, sy = ST.y1 - ST.y0, sz = ST.z1 - ST.z0, campHole = { hw: 4.5, hh: 4.5, c: 1.5 }, ventHole = { hw: 3, hh: 3, c: 0.8 };
   tunnel(b, new Path([v3(0, -27, -152), v3(0, -27, ST.z1)], nZ, nZ, 2), { ...vaultHole, floor: M.grate, low: C.steel, side: C.insul, high: C.insul, ceil: M.dark, rib: { mat: M.brass, every: 2, depth: 0.4, width: 0.5 } });
   b.wall(v3(ST.x, ST.y0, ST.z1), nX, Y, 60, sy, { u: 30, v: 11, ...vaultHole }, { mat: C.insul }); b.wall(v3(-ST.x, ST.y0, ST.z0), X, Y, 60, sy, { u: 30, v: 8, ...campHole }, { mat: C.insul });
@@ -352,10 +352,16 @@ function build(): LevelDef {
   b.frame(v3(0, -30, F.z + FR), nZ, 4.5, 4.5, 1.5, 0.6, 0.5, M.plaster); b.frame(v3(0, -30, F.z - FR), pZ, 4.5, 4.5, 1.5, 0.6, 0.5, C.steel); b.frame(v3(FR, -24, F.z), nX, 3, 3, 0.8, 0.4, 0.4, C.steel);
 
   /* ------------------------------------------------------------ goods slide */
-  b.zone = Z.slide; b.density = 3.4; zones[Z.slide] = { name: 'Goods slide', probe: v3(0, -50, -280), exposure: 1.2, gain: 1.5, air: 'wind', echo: 'tube', dust: 0.02 };
+  b.zone = Z.slide; b.density = 3.4; zones[Z.slide] = { name: 'Goods slide', probe: v3(0, -50, -280), exposure: 1.15, gain: 1.15, air: 'wind', echo: 'tube', dust: 0.02 };
   const slide = new Path([v3(0, -30, F.z - FR), v3(0, -31, -271), v3(9, -35, -286), v3(26, -41, -291), v3(39, -47, -280), v3(38, -53, -262), v3(24, -59, -252), v3(8, -65, -258), v3(0, -71, -274), v3(0, -74, -292), v3(0, -74, -312)], nZ, nZ, 2.3);
   zones[Z.slide].probe = slide.at(slide.len * 0.4).p;
-  tunnel(b, slide, { ...campHole, floor: C.ice, low: INNER[2], side: C.insul, high: C.insul, ceil: M.dark, strip: { mat: C.glow, every: 4, on: 1, phase: 2 }, rib: { mat: C.steel, every: 6, depth: 0.3, width: 0.4 }, pipes: [{ a: -3.4, b: 3.1, r: 0.2, mat: C.copper }] });
+  tunnel(b, slide, { ...campHole, floor: C.ice, low: C.ice, side: C.ice, high: C.steel, ceil: M.dark, strip: { mat: C.faint, every: 9, on: 1, phase: 4 }, rib: { mat: C.steel, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: -3.4, b: 3.1, r: 0.2, mat: C.copper }] });
+  // ice has grown in the chute: crystals with light in them, left and right by turns, so that light and dark rush past. The first are still warm from the bakery
+  for (let q = 9, k = 0; q < slide.len - 34; q += 9.5, k++) {
+    const g = slide.at(q), l = cross(g.t, Y).norm(), sd = k % 2 ? 1 : -1, up = cross(l, g.t).norm(), foot = add(g.p, scale(l, sd * 4.55)).addS(up, -2.4), inn = scale(l, -sd), warm = k === 0;
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 - 2.7, d = scale(up, 0.75 + 0.3 * Math.cos(a * 1.3)).addS(g.t, Math.sin(a) * 0.75).addS(inn, 0.32 + 0.12 * (i % 3)); crystal(add(foot, scale(g.t, a * 0.55)).addS(up, -0.6 + 0.3 * (i % 2)), d, rng.range(0.32, 0.6), rng.range(1.8, 3.9), INNER[[3, 2, 1][i % 3]], false); }
+    soft(add(foot, scale(inn, 1.6)).addS(up, 0.8), scale(g.t, 1.2), scale(up, 1), scale(l, sd), warm ? [16, 7, 2] : [2, 11, 20], 2); soft(add(foot, scale(inn, 0.8)).addS(up, 1.2), scale(g.t, 1.2), scale(up, 1), inn, warm ? [14, 6, 1.6] : [1.6, 9, 17], 2);
+  }
   b.poly(v3(0, -74, -312), X, Y, oct(4.5, 4.5, 1.5), { mat: M.teal }); for (const s of [-1, 1]) b.box(v3(s * 2, -74.2, -311.7), v3(1.85, 3.9, 0.25), M.marbleT, { faces: 'xXyYZ' }); b.box(v3(0, -74.2, -311.3), v3(0.1, 1.4, 0.15), M.brass);
   for (let k = 0; k < 7; k++) emitters.push({ kind: 'drip', p: v3(rng.range(-3, 3), -70, -286 - k * 3.4), rate: 2 });
   lamp('end1', v3(0, -70.6, -300), [0.3, 1, 0.9], 2, 12); lamp('end2', v3(0, -70.6, -288), [0.3, 0.7, 1], 1.4, 10);
@@ -387,7 +393,7 @@ function build(): LevelDef {
     },
     rooms: { rails: { c: v3(0, 0, -20), r: 30 }, works: { c: v3(0, -18, -96), r: 26 }, bells: { c: v3(0, -28, -133), r: 15 }, store: { c: v3(0, -28, -176), r: 12 }, camp: { c: v3(0, -31, -231), r: 12 }, list: { c: v3(-13, -31, -241), r: 9 }, shark: { c: v3(-14, -15, -84), r: 14 }, cream: { c: v3(-36, -1, -12), r: 9 } },
     hums: [{ what: 'fan', p: v3(-18, 8, 4) }, { what: 'fan', p: v3(18, 8, -36) }, { what: 'compressor', p: v3(0, -20, -84) }, { what: 'tubes', p: v3(-36, 3, -12) }, { what: 'oven', p: v3(0, -36, -241) }, { what: 'gramophone', p: around(F, 1.35, 6.4, -36.5) }, { what: 'fan', p: v3(28, -15, -204) }],
-    tags: [v3(4.4, -3.2, 46.9), v3(-19.8, 11.6, -20.5), v3(16.2, -6, -20.6), v3(-45.4, 1, -21.4), v3(-15.5, -3, -68.2), v3(0.1, -36.3, -73.1), v3(43.6, -19, -106), v3(8, -36.4, -123.9), v3(-18, -14, -204), v3(18, -36.5, -190), v3(12.6, -36.3, -248)],
+    tags: [v3(4.4, -3.2, 46.9), v3(-19.8, 11.6, -20.5), v3(16.2, -6, -20.6), v3(-45.4, 1, -21.4), v3(-15.5, -3, -68.2), v3(0.1, -36.3, -73.1), v3(43.6, -19, -106), v3(8, -36.4, -123.9), v3(-18, -14, -204), v3(18, -36.5, -190), v3(12, -35.9, -247.7)],
     workshop: { p: v3(-17.9, -0.7, -62.9), q: Quat.axis(0, 1, 0, 0.72) },
   };
 }
