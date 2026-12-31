@@ -81,3 +81,69 @@ export function darter() {
 export function darterPod() {
   const k = new Kit(); k.uvs = 0.5; k.at(v3(), rx(P / 2), () => { k.use('paint', SLATE).lathe([[0.02, -0.6], [0.12, -0.45], [0.17, -0.1], [0.165, 0.2]], 18); k.use('metal', STEEL).lathe([[0.165, 0.2], [0.14, 0.42], [0.115, 0.42], [0.1, 0.2]], 18); k.use('glow', [0.45, 0.75, 1]).lathe([[0.11, 0.28], [0.001, 0.22]], 14); }); return k;
 }
+
+/* ---------------------------------------------------------------- cockpits, in camera space like the one of the Tern: the screens sit at the same places */
+/** Bent frames of a glass canopy that somebody has repaired with tape, and the flat nose in front of it. */
+export function darterCockpit() {
+  const k = new Kit(); k.uvs = 1.1; const hull: Rgb = [0.16, 0.19, 0.22];
+  k.use('paint', hull).box(v3(0, -0.7, -0.86), v3(1.1, 0.09, 0.24), 0.03, rx(0.25)); k.box(v3(0, -0.52, -1.1), v3(0.86, 0.1, 0.04), 0.03, rx(-0.35)); k.box(v3(0, -0.4, -0.98), v3(0.28, 0.12, 0.03), 0.02, rx(-0.5));
+  for (const s of [-1, 1]) {
+    k.use('paint', hull).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.12, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
+    // two thin frames close to the head, one far in front
+    k.use('metal', GUN); tube(k, [v3(s * 1.02, -0.45, -0.95), v3(s * 0.98, 0.05, -1.0), v3(s * 0.78, 0.42, -1.05), v3(s * 0.42, 0.66, -1.08), v3(0, 0.74, -1.1)], 0.017, 7); tube(k, [v3(s * 0.62, -0.86, -1.7), v3(s * 0.63, -0.42, -1.75), v3(s * 0.6, -0.12, -1.78), v3(s * 0.44, 0.16, -1.82), v3(s * 0.2, 0.3, -1.85), v3(0, 0.34, -1.86)], 0.015, 7);
+    k.use('metal', STEEL); rivets(k, [v3(s * 1.0, -0.2, -0.965), v3(s * 0.99, -0.02, -0.98), v3(s * 0.88, 0.24, -1.01), v3(s * 0.6, 0.55, -1.05)], 0.008);
+    // toggles with a bit of paint left
+    for (let i = 0; i < 5; i++) { k.use('metal', STEEL).cyl(v3(s * (0.36 + i * 0.05), -0.575, -0.87), v3(s * (0.36 + i * 0.05), -0.545, -0.86 + (i % 2) * 0.02), 0.006, 0.008, 7); k.use('glow', i === 1 ? [1, 0.55, 0.1] : [0.12, 0.3, 0.22]).ball(v3(s * (0.36 + i * 0.05), -0.572, -0.9), v3(0.007, 0.007, 0.007), 6, 4); }
+    // the front edge of the wings
+    k.use('paint', ICE); const w = [v3(s * 0.62, -0.78, -1.35), v3(s * 1.45, -0.82, -0.55), v3(s * 1.45, -0.86, -0.3), v3(s * 0.62, -0.84, -0.5)]; if (s > 0) k.quad(w[3], w[2], w[1], w[0]); else k.quad(w[0], w[1], w[2], w[3]); k.use('paint', RUST); const r = [v3(s * 1.15, -0.8, -0.85), v3(s * 1.45, -0.815, -0.555), v3(s * 1.45, -0.83, -0.42), v3(s * 1.15, -0.82, -0.7)]; if (s > 0) k.quad(r[3], r[2], r[1], r[0]); else k.quad(r[0], r[1], r[2], r[3]);
+  }
+  // long spar between the frames, tape around it
+  k.use('metal', GUN).cyl(v3(0, 0.74, -1.1), v3(0, 0.34, -1.86), 0.013, 0.013, 7); k.use('paint', [0.72, 0.7, 0.62]).cyl(v3(0, 0.6, -1.365), v3(0, 0.56, -1.44), 0.021, 0.021, 9); k.at(v3(0.93, 0.15, -1.012), rz(0.5), () => k.box(v3(0, 0, 0), v3(0.026, 0.05, 0.024), 0.01)); k.at(v3(-0.985, -0.03, -0.99), rz(-0.1), () => k.box(v3(0, 0, 0), v3(0.025, 0.035, 0.024), 0.01));
+  // nose
+  k.use('paint', ICE); const n = [[0.42, -0.74, -1.15], [0.3, -0.76, -1.75], [0.12, -0.8, -2.25], [0.01, -0.84, -2.5]]; for (let i = 0; i < 3; i++) { const [a, b, c] = n[i], [d, e, f] = n[i + 1]; k.use('paint', i === 1 ? RUST : ICE); k.quad(v3(-a, b, c), v3(a, b, c), v3(d, e, f), v3(-d, e, f)); for (const s of [-1, 1]) { const q = [v3(s * a, b, c), v3(s * (a + 0.12), b - 0.14, c), v3(s * (d + 0.1), e - 0.12, f), v3(s * d, e, f)]; if (s > 0) k.quad(q[0], q[1], q[2], q[3]); else k.quad(q[3], q[2], q[1], q[0]); } }
+  // a cardboard label on a string
+  k.use('paint', [0.7, 0.6, 0.45]).at(v3(-0.86, 0.13, -0.98), rz(0.14), () => { k.cyl(v3(0, 0.2, -0.03), v3(0, 0.055, 0), 0.0025, 0.0025, 4); k.plate([[-0.045, -0.06], [0.045, -0.06], [0.045, 0.045], [0.025, 0.06], [-0.025, 0.06], [-0.045, 0.045]], 0.003); k.use('paint', [0.25, 0.1, 0.08]).box(v3(0, 0.005, 0.005), v3(0.03, 0.004, 0.002), 0.001).box(v3(-0.006, -0.018, 0.005), v3(0.024, 0.004, 0.002), 0.001); });
+  return k;
+}
+/** A wheelhouse: thick posts, wooden dashboard, brass, a small bell under the roof and the yellow bumper far below. */
+export function drayCockpit() {
+  const k = new Kit(); k.uvs = 0.9; const wood: Rgb = [0.34, 0.17, 0.08];
+  k.use('paint', wood).box(v3(0, -0.72, -0.86), v3(1.45, 0.11, 0.3), 0.04, rx(0.22)); k.use('metal', BRASS).box(v3(0, -0.6, -1.13), v3(1.4, 0.016, 0.016), 0.007);
+  k.use('paint', BOTTLE).box(v3(0, -0.52, -1.14), v3(1.12, 0.09, 0.05), 0.03, rx(-0.3)); k.box(v3(0, -0.4, -0.98), v3(0.29, 0.13, 0.03), 0.02, rx(-0.5)); k.use('metal', BRASS); for (const s of [-1, 1]) for (const y of [-0.5, -0.3]) k.ball(v3(s * 0.275, y, -0.955 + (y + 0.3) * 0.5), v3(0.01, 0.01, 0.006), 8, 4);
+  // roof beam with a rail of rivets, bell and lamp cord
+  k.use('paint', BOTTLE).box(v3(0, 0.74, -1.18), v3(1.4, 0.07, 0.07), 0.03); k.use('paint', CREAM).box(v3(0, 0.665, -1.17), v3(1.3, 0.012, 0.06), 0.005); k.use('metal', BRASS); rivets(k, Array.from({ length: 15 }, (_, i) => v3(-1.12 + i * 0.16, 0.725, -1.107)), 0.01);
+  k.at(v3(0.52, 0.6, -1.12), undefined, () => { k.use('metal', GOLD).lathe([[0.055, -0.065], [0.048, -0.055], [0.034, -0.02], [0.024, 0.01], [0.001, 0.02]], 20); k.cyl(v3(0, 0.015, 0), v3(0, 0.05, 0), 0.006, 0.006, 6); k.use('metal', GUN).ball(v3(0, -0.062, 0), v3(0.012, 0.012, 0.012), 8, 5); k.use('paint', [0.72, 0.62, 0.42]).cyl(v3(0, -0.07, 0), v3(0.004, -0.16, 0), 0.003, 0.003, 5); });
+  for (const s of [-1, 1]) {
+    k.use('paint', BOTTLE).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.13, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
+    // corner posts and one slim bar, straight like in a real wheelhouse
+    k.use('paint', BOTTLE).box(v3(s * 1.16, 0.05, -1.14), v3(0.055, 0.72, 0.055), 0.022, rz(s * 0.05)); k.use('paint', CREAM).box(v3(s * 1.1, 0.05, -1.12), v3(0.008, 0.68, 0.05), 0.003, rz(s * 0.05)); k.use('metal', BRASS); rivets(k, Array.from({ length: 7 }, (_, i) => v3(s * (1.165 - (-0.38 + i * 0.16) * 0.05), -0.38 + i * 0.16, -1.082)), 0.009);
+    // speaking tube, gauge and valve wheels
+    k.use('metal', GOLD).at(v3(s * 0.9, -0.47, -0.96), rx(0.95), () => { k.lathe([[0.052, 0], [0.056, 0.012], [0.048, 0.018]], 20); k.use('paint', [0.92, 0.9, 0.84]).lathe([[0.048, 0.008], [0.001, 0.008]], 20); k.use('paint', [0.6, 0.05, 0.04]).box(v3(0.008, 0.012, -0.014), v3(0.003, 0.002, 0.024), 0.001, ry(-0.5)); });
+    k.use('metal', GUN).cyl(v3(s * 1.02, -0.6, -0.9), v3(s * 1.02, -0.5, -0.92), 0.008, 0.008, 6); k.use('paint', RUST).at(v3(s * 1.02, -0.5, -0.92), undefined, () => { k.torus(0.05, 0.009, 20, 6); for (let i = 0; i < 3; i++) k.at(v3(), ry((i / 3) * P), () => k.box(v3(), v3(0.046, 0.004, 0.005), 0.002)); });
+    for (let i = 0; i < 4; i++) k.use(i % 2 ? 'metal' : 'glow', i % 2 ? BRASS : i ? [0.2, 1, 0.5] : [1, 0.6, 0.1]).box(v3(s * (0.31 + i * 0.012), -0.52 - i * 0.03, -0.93), v3(0.01, 0.01, 0.012), 0.003);
+  }
+  // deck, railing and bumper
+  k.use('paint', CREAM).box(v3(0, -1.12, -1.75), v3(1.15, 0.035, 0.62), 0.02); k.use('paint', BOTTLE).box(v3(0, -1.2, -1.75), v3(1.2, 0.06, 0.66), 0.03); k.use('metal', BRASS); tube(k, [v3(-1.05, -1.08, -1.4), v3(-1.05, -0.86, -1.45), v3(-0.62, -0.86, -2.2), v3(0.62, -0.86, -2.2), v3(1.05, -0.86, -1.45), v3(1.05, -1.08, -1.4)], 0.018, 8); for (const x of [-0.62, 0, 0.62]) k.cyl(v3(x, -0.86, -2.2), v3(x, -1.1, -2.2), 0.014, 0.014, 6);
+  hazard(k, v3(0, -1.08, -2.42), v3(1.0, 0.13, 0.06), 10);
+  return k;
+}
+
+/* ---------------------------------------------------------------- Kite */
+/** The missile you steer: cloth fins like a real kite, a camera in the nose, a tail with bows. Nose along -Z, 1.3 m without the tail. */
+export function kite() {
+  const k = new Kit(); k.uvs = 0.8; const RED: Rgb = [0.78, 0.09, 0.07], YEL: Rgb = [0.95, 0.68, 0.12];
+  k.at(v3(), rx(-P / 2), () => { k.use('paint', CREAM).lathe([[0.07, -0.55], [0.11, -0.45], [0.125, 0.1], [0.12, 0.36]], 18); k.use('paint', RED).lathe([[0.1265, -0.1], [0.1275, -0.09], [0.1275, 0.05], [0.1265, 0.06]], 18); k.use('metal', GUN).lathe([[0.12, 0.36], [0.135, 0.38], [0.135, 0.52], [0.11, 0.56], [0.085, 0.54]], 18); k.use('metal', STEEL).lathe([[0.05, -0.62], [0.085, -0.6], [0.07, -0.55]], 14); });
+  // the camera: lens, small red light
+  k.use('metal', GOLD).at(v3(0, 0, -0.55), rx(P / 2), () => k.torus(0.092, 0.012, 20, 6)); k.use('glow', [0.35, 0.8, 1]).ball(v3(0, 0, -0.515), v3(0.05, 0.05, 0.02), 12, 5); k.use('glass', [0.05, 0.12, 0.17]).ball(v3(0, 0, -0.52), v3(0.085, 0.085, 0.05), 16, 7); k.use('glow', [1, 0.12, 0.05]).ball(v3(0, 0.135, -0.44), v3(0.014, 0.014, 0.014), 7, 5);
+  // cloth on two sticks, front and back side
+  for (let i = 0; i < 4; i++) k.at(v3(0, 0, 0.12), rz((i * P) / 2 + P / 4), () => { const a = v3(0.1, 0, -0.42), b = v3(0.4, 0, 0.0), c = v3(0.1, 0, 0.42), n = v3(0, 1, 0), m = v3(0, -1, 0); k.use('paint', i % 2 ? YEL : RED).tri(a, c, b, n, n, n); k.tri(a, b, c, m, m, m); k.use('paint', [0.45, 0.3, 0.16]).cyl(v3(0.08, 0, 0), v3(0.41, 0, 0), 0.009, 0.007, 6); k.use('metal', GOLD).ball(v3(0.41, 0, 0), v3(0.014, 0.014, 0.014), 7, 4); });
+  // tail with four bows
+  const t = Array.from({ length: 9 }, (_, i) => v3(Math.sin(i * 0.9) * 0.045, Math.cos(i * 1.1) * 0.04 - 0.02, 0.62 + i * 0.11)); k.use('paint', [0.72, 0.62, 0.42]); tube(k, t, 0.006, 5);
+  for (const [j, i] of [2, 4, 6, 8].entries()) k.at(t[i], rz(j * 0.7), () => { k.use('paint', [RED, YEL, BOTTLE, RED][j]); for (const s of [-1, 1]) { const a = v3(0, 0, 0), b = v3(s * 0.085, 0.045, 0.01), c = v3(s * 0.085, -0.045, -0.01), n = v3(0, 0, 1), m = v3(0, 0, -1); k.tri(a, b, c, n, n, n); k.tri(a, c, b, m, m, m); } k.ball(v3(), v3(0.016, 0.016, 0.016), 7, 4); });
+  return k;
+}
+/** One Kite in a wooden crate frame. */
+export function kiteBox() {
+  const k = kite(); k.uvs = 0.6; for (const s of [-1, 1]) for (const u of [-1, 1]) { k.use('paint', [0.5, 0.33, 0.17]).box(v3(s * 0.46, u * 0.46, 0), v3(0.035, 0.035, 0.7), 0.01).box(v3(s * 0.46, 0, u * 0.66), v3(0.035, 0.48, 0.035), 0.01).box(v3(0, s * 0.46, u * 0.66), v3(0.48, 0.035, 0.035), 0.01); k.use('metal', BRASS); for (const z of [-0.66, 0.66]) k.box(v3(s * 0.46, u * 0.46, z), v3(0.045, 0.045, 0.045), 0.012); }
+  k.use('glow', [1, 0.7, 0.25]).box(v3(0, -0.47, 0), v3(0.42, 0.012, 0.03), 0.006).box(v3(0, 0.47, 0), v3(0.42, 0.012, 0.03), 0.006); return k;
+}

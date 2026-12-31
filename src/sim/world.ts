@@ -6,7 +6,7 @@ import type { EmitterDef, EnemyKind, LampDef, LevelDef, MirrorDef, PickupKind, R
 import type { Nav } from '../level/nav';
 import { GOALS } from '../story';
 import { Campaign } from './campaign';
-import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, ShotKind } from './config';
+import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './config';
 import type { Ev, FxKind, Place, Speaker } from './events';
 import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
@@ -78,7 +78,7 @@ export class World {
   goalId = ''; goalText = ''; /** carried by a current right now */ inCurrent = false;
   private thingAt = new Map<string, Thing>();
   zone = 0; crumbs: V3[] = []; crumbT = 0;
-  stats = { kills: {} as Record<string, number>, broken: 0, shots: 0, hits: 0, deaths: 0, taken: 0, crates: 0, gauss: 0, hounds: 0, bumps: 0, chute: 0, start: 0, end: 0, bell: 0 };
+  stats = { kills: {} as Record<string, number>, broken: 0, shots: 0, hits: 0, deaths: 0, taken: 0, crates: 0, gauss: 0, hounds: 0, kites: 0, bumps: 0, chute: 0, start: 0, end: 0, bell: 0 };
   check = { p: v3(), q: new Quat() };
   done = false; private shotId = 1; private tick = 0; private boostSeen = new Set<number>();
   private n = v3(); private a = v3(); private b = v3();
@@ -87,7 +87,7 @@ export class World {
     this.rng = new Rng(seed); this.diff = DIFFS[diffIndex]; this.campaign = campaign;
     const L = level; this.ship = L.ship ?? 'tern'; this.flight = flight;
     this.player.p.copy(L.start.p); this.player.q.copy(L.start.q); this.check.p.copy(L.start.p); this.check.q.copy(L.start.q);
-    const c0 = campaign.carry; if (c0) { this.player.ammo = Math.max(c0.ammo, this.player.ammo); this.player.hounds = Math.max(c0.hounds, this.player.hounds); }
+    const c0 = campaign.carry; if (c0) { this.player.ammo = Math.max(c0.ammo, this.player.ammo); this.player.hounds = Math.max(c0.hounds, this.player.hounds); this.player.kites = c0.kites ?? 0; }
     this.outfit(1);
     this.dim = L.zones.map(() => ({ v: 1, to: 1, rate: 1 }));
     for (const t of L.things ?? []) this.addThing(t);
@@ -144,7 +144,7 @@ export class World {
   /** The chapter is done. */
   finish() {
     if (this.done) return; this.done = true; this.stats.end = this.time; const c = this.campaign, p = this.player;
-    c.time += this.time; if (SHIPS[this.ship].gauss) c.carry = { ammo: p.ammo, hounds: p.hounds, shield: Math.min(100, (p.shield / p.max) * 100) }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
+    c.time += this.time; if (SHIPS[this.ship].gauss) c.carry = { ammo: p.ammo, hounds: p.hounds, kites: p.kites, shield: Math.min(100, (p.shield / p.max) * 100) }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
   }
   /** Continues a saved game: the script brings the chapter to this checkpoint, the ship stands where it was. */
   resume(name: string) { const a = this.campaign.at, c = this.check; if (a) { c.p.set(...a.p); c.q.copy(new Quat(...a.q)); this.player.p.copy(c.p); this.player.q.copy(c.q); } this.checkName = name; this.findZone(); this.script.jump(name); }
@@ -184,7 +184,7 @@ export class World {
     this.time += dt; this.tick++;
     const p = this.player;
     this.placeDoors(dt); this.moveObstacles(dt); this.surroundings(dt);
-    if (this.drone) { p.inv = Math.max(p.inv, 1); p.v.mul(1 - damp(4, dt)); p.push.mul(1 - damp(4, dt)); this.script.drive(dt, i); }
+    if (this.drone) { p.inv = Math.max(p.inv, 1); p.v.mul(1 - damp(4, dt)); p.push.mul(1 - damp(4, dt)); if (this.arms.kite === this.drone) this.arms.fly(dt, i); else this.script.drive(dt, i); }
     else { if (p.alive) { this.movePlayer(dt, i); if (this.tow) { if (i.tow && !this.towHeld) this.tow.toggle(); this.towHeld = i.tow; this.tow.step(dt); } } else if ((p.deadT -= dt) <= 0) this.respawn(); if (p.alive) this.arms.step(dt, i); }
     this.squad.step(dt);
     for (const e of this.enemies) e.step(dt);
@@ -293,12 +293,12 @@ export class World {
       if (k.taken) continue; k.age += dt;
       if (k.v.len2() > 0.01) { k.p.addS(k.v, dt); k.v.mul(1 - damp(1.6, dt)); this.bvh.pushOut(k.p, 0.8, this.n) && k.v.addS(this.n, -k.v.dot(this.n) * 1.5); }
       if (!p.alive) continue;
-      const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : p.hounds >= GUNS.hound.max;
+      const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : k.kind === 'kite' ? p.kites >= KITE.max : p.hounds >= GUNS.hound.max;
       if (full) continue;
       if (d < 8 || (d < 24 && this.has('magnet') && this.bvh.clear(k.p, p.p))) k.p.addS(sub(p.p, k.p), damp(d < 5 ? 6 : 2, dt));
       if (d < 2.6) {
         k.taken = true; this.ev.push({ t: 'pickup', kind: k.kind, p: k.p.clone() });
-        if (k.kind === 'ammo') p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box);
+        if (k.kind === 'ammo') p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box); else if (k.kind === 'kite') p.kites = Math.min(KITE.max, p.kites + 1);
         else if (k.kind === 'shield') p.shield = Math.min(p.max * 1.5, p.shield + p.max * 0.25); else { p.energy = 100; p.boost = 100; }
       }
     }
