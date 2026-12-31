@@ -1,6 +1,7 @@
 import { Quat, V3, add, clamp, damp, scale, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import type { Shot, Thing, World } from '../sim/world';
+import type { Path } from './builder';
 import { ChapterScript } from './chapter';
 import { type Page, WALL, page } from './switchboard-log';
 import { LOG, LOGDOOR, WELL, Z } from './switchboard-rooms';
@@ -10,7 +11,7 @@ import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN,
 /** Stages: way in, power, Night Manager, door log, quiet before the flood, climb, lock. */
 export const ST = { in: 0, power: 1, night: 2, log: 3, quiet: 4, climb: 5, end: 6 } as const;
 type Puzzle = 'battery' | 'long' | 'board';
-/** light in the hall before the power is back */ const DARK = 0.075;
+/** light in the hall before the power is back */ const DARK = 0.4;
 const STEP = (Math.PI * 2) / STEPS, Y = v3(0, 1, 0);
 
 /** Story, goals and own rules of chapter 6. */
@@ -162,12 +163,35 @@ export class SwitchboardScript extends ChapterScript {
       if (this.held === i) { const k = (w.time - this.jetAt - 0.5) / 2.4; b.want = b.open < k; if (k >= 1) { b.want = true; this.held = -1; } }
       this.once(key + 's', p.alive && this.did(key + 'o') && along < -7 && dist < 34, () => { b.want = false; w.use('slam', b.c); this.drop = 2.2; w.saveCheck(['floor', 'stairs', 'main'][i]); });
     }
+    this.churn(dt);
     // water breaks through the walls next to the ship
     for (const j of this.jets) { j.t -= dt; if (((j.t * 14) | 0) !== (((j.t + dt) * 14) | 0)) w.fx('jet' as 'splash', j.p, { d: j.d, size: j.s ?? 1.4 }); } this.jets = this.jets.filter((j) => j.t > 0);
     if (c) { const k = Math.floor(c.closest(p.p).s / 19); this.once('jet' + z + ':' + k, k > 0, () => { const q = c.at(Math.min(c.len - 1, k * 19 + 15)), r = v3(q.t.z, 0, -q.t.x).norm().mul(k % 2 ? 1 : -1), hw = z === Z.floor ? 4.8 : 5.2; this.jets.push({ p: add(q.p, scale(r, hw)), d: add(scale(r, -1), v3(0, 0.25, 0)), t: 2.6 }); w.use('jet', add(q.p, scale(r, hw))); w.shake(0.18); }); }
     // the lift comes down through the staircase
     const cab = this.cabin, t = w.thing('cabin'); if (!cab.on && z === Z.stairs && p.p.y > WELL.y + 158) { cab.on = true; w.use('cable', t.p); w.fx('sparks', add(t.p, v3(0, 3, 0)), { size: 2 }); }
     if (cab.on && !cab.done) { cab.v += 9 * dt; t.p.y -= cab.v * dt; if ((w.time * 20 | 0) % 3 === 0) w.fx('sparks', add(t.p, v3(1.6, 2, 0)), { size: 0.7 }); if (w.touching(t, 0.3)) { w.hurt(10, v3(0, 1, 0), true); p.push.add(v3(-6, 0, 0)); } if (t.p.y < a.y) { cab.done = true; t.visible = false; w.fx('splash', t.p, { size: 4 }); w.use('burst', t.p); w.shake(0.5); } }
+  }
+
+  /** Where the water stands in the room or tunnel of the ship, and the direction out of it. */
+  private surf(): { p: V3; t: V3; c: Path | null; s: number } {
+    const w = this.w, p = w.player.p, y = w.water('flood').y, z = w.zone, P = w.level.paths, c = z === Z.riser ? P.riser : z === Z.floor ? P.floor : z === Z.main ? P.main : null;
+    if (!c) return { p: z === Z.stairs ? v3(WELL.x, y, WELL.z) : v3(p.x * 0.5, y, Math.max(-26, p.z) - 8), t: Y.clone(), c, s: 0 };
+    let s = c.closest(p).s; for (let i = 0; i < 30 && s > 0 && c.at(s).p.y > y; i++) s = Math.max(0, s - 2); const a = c.at(s); return { p: v3(a.p.x, Math.max(y, a.p.y - 5), a.p.z), t: a.t.clone(), c, s };
+  }
+  /** Foam and light on the water, so that it can be seen coming. */
+  private foam = { t: 0, n: 0 };
+  private churn(dt: number) {
+    const w = this.w, l = w.lamp('surf'), y = w.water('flood').y; l.on = w.zone !== Z.log && w.zone !== Z.lock; if (!l.on) return; l.p.y = y + 1.7; if ((this.foam.t -= dt) > 0) return;
+    const f = this.surf(), n = this.foam.n++, wide = f.c ? 3.6 : w.zone === Z.stairs ? 9 : 14, a = n * 2.4, r = wide * Math.sqrt((n * 0.618) % 1), q = add(f.p, v3(Math.cos(a) * r, 0.1, Math.sin(a) * r)); this.foam.t = 0.11; l.p.set(f.p.x, y + 1.7, f.p.z); l.dim = f.c ? 0.32 : 0.9;
+    w.fx('splash', q, { size: 0.8 }); if (n % 3 === 0) w.fx('jet' as 'splash', q, { d: add(scale(f.t, 0.35), v3(0, 0.35, 0)), size: 1.2 });
+  }
+  /** The small screen shows the water on the way up: from a few meters above it, looking down at the surface. */
+  monitor() {
+    const w = this.w, p = w.player.p, y = w.water('flood').y, z = w.zone; if (this.stage !== ST.climb || z === Z.log || z === Z.lock || z === Z.lift) return null;
+    const label = 'WATER, ' + Math.max(0, Math.round(p.y - y)) + ' M', f = this.surf(); let eye: V3, look: V3, up = Y;
+    if (f.c) { eye = f.c.at(Math.min(f.c.len, f.s + 8)).p.clone().addS(Y, 1.2); look = add(f.p, scale(f.t, -1)); up = v3(-f.t.x, 0, -f.t.z).norm().addS(Y, 0.5); }
+    else if (z === Z.stairs) { eye = v3(WELL.x, y + 8, WELL.z + 6); look = v3(WELL.x, y, WELL.z - 3); } else { eye = v3(p.x * 0.6, y + 4.5, Math.max(-22, p.z)); look = v3(0, y, eye.z - 16); }
+    return { p: eye, look, up, fov: 66, label };
   }
 
   /* ---------------------------------------------------------------- the story */
@@ -225,7 +249,7 @@ export class SwitchboardScript extends ChapterScript {
   private breach() {
     const w = this.w, a = w.water('flood'); this.to(ST.climb); this.wall('mad'); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
     for (const id of ['battery', 'long', 'calls']) { w.door(id).mode = 'locked'; w.door(id).want = true; }
-    w.power(Z.hall, 0.12, 0.5); w.power(Z.log, 0.14, 0.4); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
+    w.power(Z.hall, 0.2, 0.5); w.power(Z.log, 0.14, 0.4); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
     for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 40, s: 3 }); for (const [x, y] of [[0, -11], [-5.5, -8], [5, -14], [3, -7.5]]) { this.jets.push({ p: v3(x, y, -77.4), d: v3(-x * 0.03, 0.15, 1), t: 16, s: 2.2 }); w.fx('shatter', v3(x, y, -77), { d: v3(0, 0, 1), size: 4 }); }
     for (const l of w.lamps) { if (/^(alarm|out)/.test(l.id)) l.on = true; if (/^(desk|door|logdesk|chair|calls|shelf)/.test(l.id)) l.on = false; if (/^log\d/.test(l.id)) { l.color = [1, 0.07, 0.03]; l.flicker = 1; } }
     for (const e of w.emitters) if (e.id?.startsWith('spray')) e.on = true;

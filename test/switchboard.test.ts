@@ -65,7 +65,12 @@ test('switchboard: the current that goes nowhere sparks where the cable ends', (
 test('switchboard: the wall shows the doors of this player, and first what stood there before', () => {
   const w = newWorld(load(ID), 1); w.campaign.doors.push({ chapter: 'baths', id: 'x', name: 'Baths, main hall', time: 3725, clock: 0 }, { chapter: 'switchboard', id: 'y', name: 'Telephone exchange, main door', time: 5000, clock: 0 });
   const a = page(w, 'doors'), b = page(w, 'first'); for (const l of [...a, ...b]) assert.ok(l.length <= WALL.cols, l); assert.equal(a.length, WALL.rows);
-  assert.ok(a[1].startsWith('01:02:05  BATHS, MAIN HALL') && a[2].includes('TELEPHONE EXCHANGE, MAIN DOOR')); assert.ok(b[1].startsWith('DAY 1') && b[2].includes('63 GUESTS'));
+  const f = a.slice(1).filter((l) => l.trim()); assert.equal(f.length, 2); assert.ok(f[0].startsWith('01:02:05  BATHS, MAIN HALL') && f[1].includes('TELEPHONE EXCHANGE, MAIN DOOR')); assert.ok(b[1].startsWith('DAY 1') && b[2].includes('63 GUESTS'));
+  // whatever the length of the list: only real doors, in order, the newest 15, and something to read where the sequence looks
+  for (let n = 1; n <= 40; n++) {
+    w.campaign.doors.length = 0; for (let i = 1; i <= n; i++) w.campaign.doors.push({ chapter: 'baths', id: 'd' + i, name: `Door ${i}.`, time: i * 60, clock: 0 });
+    const l = page(w, 'doors'), on = l.map((t, i) => [t, i] as const).filter(([t, i]) => i && t.trim()); assert.equal(l.length, WALL.rows); assert.deepEqual(on.map(([t]) => Number(/DOOR (\d+)\./.exec(t)![1])), Array.from({ length: Math.min(n, 15) }, (_, i) => Math.max(0, n - 15) + i + 1)); assert.ok(on.some(([, i]) => i === 11), `${n} doors, nothing in row 11`);
+  }
 });
 
 test('switchboard: a ship that is lost in front of an opening bulkhead can still finish', () => {
