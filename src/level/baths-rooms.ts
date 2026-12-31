@@ -6,13 +6,13 @@ import { M, type MatName, SIGNS, addMat } from './materials';
 import type { ZoneDef } from './types';
 
 /** Surfaces of this chapter. Pictures: assets/surfaces/baths, calculated by tools/surfaces/baths.py. */
-const ENAMEL = addMat('plaster', 'enamel', { own: true, tile: 3, albedo: [0.78, 0.77, 0.75], gloss: 0.84 }); (M as Record<string, number>).enamel = ENAMEL;
+const ENAMEL = addMat('plaster', 'b-enamel', { own: true, tile: 3, albedo: [0.78, 0.77, 0.75], gloss: 0.84 }); (M as Record<string, number>).enamel = ENAMEL;
 export const BATH = {
-  mosaic: addMat('teal', 'mosaic', { own: true, tile: 4, albedo: [0.07, 0.215, 0.231], gloss: 0.8 }), gold: addMat('brass', 'gold', { own: true, tile: 2, albedo: [0.55, 0.35, 0.134], metal: 0.65, gloss: 0.7 }),
-  zel: addMat('teal', 'zellige', { own: true, tile: 2, albedo: [0.04, 0.208, 0.17], gloss: 0.85 }), stone: addMat('plaster', 'travertine', { own: true, tile: 4, albedo: [0.653, 0.514, 0.353], gloss: 0.73 }),
-sand: addMat('plaster', 'sand', { own: true, tile: 4, albedo: [0.5, 0.39, 0.26], gloss: 0.12 }),
-  white: ENAMEL, coral: addMat('enamel' as MatName, 'coral', { tint: [0.95, 0.16, 0.1] }), lemon: addMat('enamel' as MatName, 'lemon', { tint: [1.05, 0.62, 0.07] }), sea: addMat('enamel' as MatName, 'sea', { tint: [0.05, 0.42, 0.45] }),
-  deep: addMat('enamel' as MatName, 'deep', { tint: [0.012, 0.075, 0.14], gloss: 0.2 }), surf: addMat('enamel' as MatName, 'surface', { tint: [0.3, 0.95, 1.1], gloss: 0.9 }), reef: addMat('concrete', 'reef', { tint: [2.3, 1.5, 1.7], gloss: 0.2 }),
+  mosaic: addMat('teal', 'b-mosaic', { own: true, tile: 4, albedo: [0.07, 0.215, 0.231], gloss: 0.8 }), gold: addMat('brass', 'b-gold', { own: true, tile: 2, albedo: [0.55, 0.35, 0.134], metal: 0.65, gloss: 0.7 }),
+  zel: addMat('teal', 'b-zellige', { own: true, tile: 2, albedo: [0.04, 0.208, 0.17], gloss: 0.85 }), stone: addMat('plaster', 'b-travertine', { own: true, tile: 4, albedo: [0.653, 0.514, 0.353], gloss: 0.73 }),
+sand: addMat('plaster', 'b-sand', { own: true, tile: 4, albedo: [0.5, 0.39, 0.26], gloss: 0.12 }),
+  white: ENAMEL, coral: addMat('enamel' as MatName, 'b-coral', { tint: [0.95, 0.16, 0.1] }), lemon: addMat('enamel' as MatName, 'b-lemon', { tint: [1.05, 0.62, 0.07] }), sea: addMat('enamel' as MatName, 'b-sea', { tint: [0.05, 0.42, 0.45] }),
+  deep: addMat('enamel' as MatName, 'b-deep', { tint: [0.012, 0.075, 0.14], gloss: 0.2 }), surf: addMat('enamel' as MatName, 'b-surface', { tint: [0.3, 0.95, 1.1], gloss: 0.9 }), reef: addMat('concrete', 'b-reef', { tint: [2.3, 1.5, 1.7], gloss: 0.2 }),
 };
 export const ZONE = { change: 0, bath: 1, steam: 2, cistern: 3, overflow: 4, aquarium: 5, tower: 6, slide: 7, quiet: 8, exit: 9, vent: 10 } as const;
 const zn = ZONE;
