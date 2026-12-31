@@ -1,5 +1,5 @@
 import { Quat, Rng, V3, v3 } from '../core/math';
-import { CREST } from './orchard-crest';
+import { CREST, SHIRT } from './orchard-crest';
 import { KINDS, isProp } from './props';
 import type { EmitterDef, LampDef, PropDef } from './types';
 
@@ -56,6 +56,7 @@ export function furniture(): PropDef[] {
   for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU; for (const q of [-0.9, 0, 0.9]) put('vine', 38 + Math.sin(a) * 25.9 + Math.cos(a) * q, -16, -200 + Math.cos(a) * 25.9 - Math.sin(a) * q, a + P, 1.9 + (q ? 0 : 0.8), { fixed: true, tint: [1.5, 1.5, 1.35] }); }
 
   /* ------------------------------------------------ nursery */
+  put('gardenbench', SHIRT.eye.x, -10.9, SHIRT.eye.z + 1.6, P, 1.5); put('gnome', SHIRT.eye.x - 1.9, -10.9, SHIRT.eye.z + 1.2, P, 1.5); put('wateringcan', SHIRT.eye.x + 1.9, -10.9, SHIRT.eye.z + 1.3, 1, 1.5);
   // shelves: one kind of plant per bay of 8 m, every level starts with another one, pots and cans at the posts
   for (const s of [-1, 1]) [-11.6, -6.9, -2.2].forEach((y, l) => {
     const Y = y + 0.32, z0 = s > 0 ? -253.2 : -239.8; for (let bay = 0; z0 - bay * 8 > -294; bay++) {
