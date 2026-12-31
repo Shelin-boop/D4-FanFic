@@ -31,7 +31,7 @@ export interface Mirror extends MirrorDef { i: number; n: V3; turn: number; lock
 /** Switches, valves, floating pieces: everything that is neither wall nor furniture. Move p and q, the picture follows. */
 export class Thing {
   id: string; p: V3; q: Quat; shape: { r: number } | { h: V3 }; solid: boolean; hp: number; max: number; model?: string; scale: number; tint?: RGB; glow: number; visible: boolean; data: any; box: Obb | null;
-  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint; this.glow = d.glow ?? 0; this.visible = d.visible ?? true; this.data = d.data ?? {}; this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
+  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint; this.glow = d.glow ?? 1; this.visible = d.visible ?? true; this.data = d.data ?? {}; this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
   get reach() { return 'r' in this.shape ? this.shape.r : this.shape.h.len(); }
   /** Keeps the box where the thing is, also when a script replaced p or q. */
   sync() { if (this.box) { this.box.c = this.p; this.box.q = this.q; } }
@@ -70,6 +70,7 @@ export class World {
   /** machines on their round only see what is in their light, 0..1 how much they have noticed */ stealth = false; seen = 0; private reserve = true;
   things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
   /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
+  /** text on the displays of the chapter, rev goes up with every change */ screens: Record<string, { lines: string[]; rev: number }> = {};
   /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
   /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
   goalId = ''; goalText = ''; /** carried by a current right now */ inCurrent = false;
@@ -80,8 +81,8 @@ export class World {
   done = false; private shotId = 1; private tick = 0; private boostSeen = new Set<number>();
   private n = v3(); private a = v3(); private b = v3();
 
-  constructor(public chapter: Chapter, public level: LevelDef, public bvh: Bvh, public nav: Nav, public triZone: ArrayLike<number>, diff = 1, seed = 7, flight: Flight = FLIGHT, campaign = new Campaign()) {
-    this.rng = new Rng(seed); this.diff = DIFFS[diff]; this.campaign = campaign;
+  constructor(public chapter: Chapter, public level: LevelDef, public bvh: Bvh, public nav: Nav, public triZone: ArrayLike<number>, public diffIndex = 1, seed = 7, flight: Flight = FLIGHT, campaign = new Campaign()) {
+    this.rng = new Rng(seed); this.diff = DIFFS[diffIndex]; this.campaign = campaign;
     const L = level; this.ship = L.ship ?? 'tern'; this.flight = flight;
     this.player.p.copy(L.start.p); this.player.q.copy(L.start.q); this.check.p.copy(L.start.p); this.check.q.copy(L.start.q);
     const c0 = campaign.carry; if (c0) { this.player.ammo = Math.max(c0.ammo, this.player.ammo); this.player.hounds = Math.max(c0.hounds, this.player.hounds); }
@@ -90,6 +91,7 @@ export class World {
     for (const t of L.things ?? []) this.addThing(t);
     for (const l of L.lamps ?? []) this.lamps.push({ ...l, on: l.on ?? true, k: l.on === false ? 0 : 1, dim: 1 });
     for (const e of L.emitters ?? []) this.emitters.push({ ...e, on: e.on ?? true });
+    for (const s of L.screens ?? []) this.screens[s.id] = { lines: [], rev: 0 };
     for (const a of L.waters ?? []) this.waters.push({ ...a, to: a.y, speed: 0.1, v: 0 });
     (L.doors ?? []).forEach((d, idx) => this.doors.push({ ...d, name: d.name ?? d.id, logged: false, open: 0, want: false, idx, boxes: [new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q), new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q)] }));
     for (const o of L.obstacles ?? []) {
@@ -120,7 +122,7 @@ export class World {
   answer(i: number) { const a = this.asking; if (!a) return; this.asking = null; this.campaign.choices[a.id] = i; a.done(i); }
   scene(id: string) { this.ev.push({ t: 'scene', id }); }
   /** Place to come back to after losing the ship. With a name it is also a saved game. */
-  saveCheck(name?: string) { this.check.p.copy(this.player.p); this.check.q.copy(this.player.q); this.reserve = true; if (name) { this.checkName = name; this.ev.push({ t: 'check', name }); } }
+  saveCheck(name?: string) { this.check.p.copy(this.player.p); this.check.q.copy(this.player.q); this.reserve = true; if (name) { this.checkName = name; const { p, q } = this.check; this.campaign.at = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] }; this.ev.push({ t: 'check', name }); } }
   checkName = '';
   addThing(d: ThingDef) { const t = new Thing(d); this.things.push(t); this.thingAt.set(t.id, t); return t; }
   thing(id: string) { const t = this.thingAt.get(id); if (!t) throw new Error('no thing ' + id); return t; }
@@ -141,6 +143,8 @@ export class World {
     if (this.done) return; this.done = true; this.stats.end = this.time; const c = this.campaign, p = this.player;
     c.time += this.time; if (SHIPS[this.ship].gauss) c.carry = { ammo: p.ammo, hounds: p.hounds, shield: Math.min(100, (p.shield / p.max) * 100) }; for (const n of Object.values(this.stats.kills)) c.kills += n; this.ev.push({ t: 'complete' });
   }
+  /** Continues a saved game: the script brings the chapter to this checkpoint, the ship stands where it was. */
+  resume(name: string) { const a = this.campaign.at, c = this.check; if (a) { c.p.set(...a.p); c.q.copy(new Quat(...a.q)); this.player.p.copy(c.p); this.player.q.copy(c.q); } this.checkName = name; this.findZone(); this.script.jump(name); }
   /** Real time for the door log. The game sets it, tests leave it at 0. */
   clock: () => number = () => 0;
 
