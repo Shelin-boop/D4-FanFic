@@ -218,7 +218,7 @@ function build(): LevelDef {
     { zone: Z.s6, name: 'Shaft, switchboard', a: M.coffer, c: M.dark, rib: M.brass, light: M.amber, every: 3, pipe: M.brass, exposure: 1.3, gain: 3 },
     { zone: Z.s5, name: 'Shaft, baths', a: M.marbleT, c: M.tile, rib: M.brass, light: M.aqua, every: 4, pipe: M.teal, exposure: 1.25, gain: 2.4 },
     { zone: Z.s4, name: 'Shaft, cold stores', a: M.panel, c: M.dark, rib: M.panel, light: M.cool, every: 8, pipe: M.dark, exposure: 1.6, gain: 3.4 },
-    { zone: Z.s3, name: 'Shaft, laundry', a: M.tile, c: M.plaster, rib: M.hazard, light: M.warm, every: 4, pipe: M.brass, exposure: 1.2, gain: 2 },
+    { zone: Z.s3, name: 'Shaft, laundry', a: M.plaster, c: M.tile, rib: M.hazard, light: M.warm, every: 4, pipe: M.brass, exposure: 1.2, gain: 2 },
     { zone: Z.s2, name: 'Shaft, orchard', a: M.teal, c: M.wallpaper, rib: M.wood, light: M.cool, every: 4, pipe: M.wood, exposure: 1.15, gain: 2.2 },
     { zone: Z.s1, name: 'Shaft, arrivals', a: M.panel, c: M.wood, rib: M.brass, light: M.warm, every: 3, pipe: M.brass, exposure: 1.1, gain: 1.6 },
     { zone: Z.s0, name: 'Shaft, daylight', a: M.panel, c: M.marbleT, rib: M.brass, light: M.warm, every: 9, pipe: M.brass, exposure: 1, gain: 1.6 },
@@ -304,7 +304,7 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ departures */
   b.zone = Z.top;
   const E = v3(0, TOP, 0), ER = 38, yE = TOP;
-  zones[Z.top] = { name: 'Departures', probe: v3(20, TOP + 6, 12), exposure: 1, gain: 1, sun: { c: v3(0, TOP - 40, 0), h: v3(44, 80, 44) }, air: 'dock', echo: 'dome', mood: 'home' };
+  zones[Z.top] = { name: 'Departures', probe: v3(20, TOP + 6, 12), exposure: 1, gain: 1, sun: { c: v3(0, TOP - 40, 0), h: v3(44, 80, 44) }, air: 'dock', echo: 'dome', mood: 'home', dust: 0.004 };
   const eye = v3(0, TOP + 8, 0);
   ring(E, R, yE, 17, yE, eye, { mat: M.brass }); ring(E, 17, yE, 30, yE, eye, { mat: M.marbleT }); ring(E, 30, yE, ER, yE, eye, { mat: M.parquet });
   for (let j = 0; j < 16; j++) {
@@ -326,7 +326,7 @@ function build(): LevelDef {
   b.sign(v3(0, yE + 11.4, -ER + 0.9), pZ, 13, 1.7, sg(13)); b.sign(v3(0, yE + 11.4, ER - 0.9), nZ, 13, 1.7, sg(15));
   /* ------------------------------------------------------------ the ice outside */
   b.zone = Z.out; b.density = 0.12;
-  zones[Z.out] = { name: 'Surface', probe: v3(0, TOP + 14, 0), exposure: 1, gain: 1, sun: { c: v3(0, TOP, 0), h: v3(40, 90, 40) }, air: 'wind', echo: 'none' };
+  zones[Z.out] = { name: 'Surface', probe: v3(0, TOP + 14, 0), exposure: 1, gain: 1, sun: { c: v3(0, TOP, 0), h: v3(40, 90, 40) }, air: 'wind', echo: 'none', dust: 0.002 };
   const H = (x: number, z: number) => { const r = Math.hypot(x, z); return TOP - 1.2 + Math.min(1, Math.max(0, (r - 60) / 260)) * (14 * Math.sin(x * 0.011 + 1) * Math.cos(z * 0.013) + 9 * Math.sin(x * 0.031 + z * 0.02) + 22 * Math.max(0, (r - 240) / 260)); };
   const rr = [39, 60, 90, 130, 180, 240, 310, 400, 520]; for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 40; k++) { const P = (r: number, q: number) => { const a = (q / 40) * TAU, x = Math.cos(a) * r, z = -Math.sin(a) * r; return v3(x, H(x, z), z); }; face(P(rr[i], k), P(rr[i], k + 1), P(rr[i + 1], k + 1), P(rr[i + 1], k), v3(0, TOP + 400, 0), { mat: M.plaster, collide: false, dens: 0.12 }); }
   b.density = 3.4;

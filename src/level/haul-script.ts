@@ -174,6 +174,17 @@ export class HaulScript extends ChapterScript {
   }
   towed(id: string) { const w = this.w; if (id !== 'load' || this.stage !== 5) return; this.tow.lock = true; this.escort(); this.to(5); this.fired.add('hooked'); this.run({ wait: 0.6 }, { say: 'haul.hook' }, { say: 'haul.go' }, { go: () => this.startUp() }); w.saveCheck(); }
   loadHit(v: number, p: V3) { const w = this.w; if (this.stage < 6 || this.stage > 7) return; w.shake(Math.min(0.5, v * 0.04)); w.fx('sparks', p, { size: 1.4 }); w.use('vaultbump', p); this.w.campaign.facts.vaultBumps = (w.campaign.facts.vaultBumps ?? 0) + 1; if (v > 4 && this.t - (this.said.bump ?? -99) > 14) { this.said.bump = this.t; w.say('haul.bump'); } }
+  /** The small screen: a bellhop flies next to the vault with a camera, and the Concierge picks the pictures. */
+  monitor() {
+    const w = this.w, l = this.load, st = this.stage; if (st < 5 || st > 7 || !this.tow.hooked || (st === 5 && this.stageT < 1)) return null;
+    const up = l.q.up(), e = cross(up, v3(0, 0, 1)).norm(), g = cross(up, e), a = this.t * 0.16 + 1, at = (r: number, h: number, b = a) => l.p.clone().addS(up, h).addS(e, Math.cos(b) * r).addS(g, Math.sin(b) * r), sea = w.water('sea').y;
+    if (this.boss && this.boss.t > 0.5 && this.did('g5') && !this.did('through')) { const d = w.door('gate5'); return { p: d.c.clone().addS(d.q.up(), 7).addS(d.q.fwd(), 9), look: w.thing('manager').p.clone(), up: d.q.fwd(), fov: 62, label: 'GATE 5, SHAFT CAMERA' }; }
+    if (this.hold > 5) { const f = this.path(this.P.shaft.closest(v3(l.p.x, this.holdY + 3, l.p.z)).s); return { p: f.p.clone().addS(f.t, 13).addS(v3(1, 0, 0), 4), look: f.p.clone(), up: v3(0, 0, 1), fov: 70, label: 'GATE CLOSED' }; }
+    if (st === 6 && this.gap() < 9 && this.gap() > -4) return { p: at(8.5, 7.5), look: v3(l.p.x, Math.max(sea, l.p.y - 6), l.p.z), up, fov: 58, label: 'WATER, ' + Math.max(0, Math.round(this.gap())) + ' M' };
+    if (st === 6 && this.s > this.zoneS(3) - 4 && this.s < this.zoneS(2) - 60) return { p: at(6.5, -10.5), look: l.p.clone().addS(up, -4.4), up, fov: 62, label: 'BELLHOPS, PUSHING' };
+    if (st === 6 && this.torn && this.s < this.zoneS(1) + 90) return { p: at(10, -9), look: l.p.clone().addS(up, -2), up, fov: 60, label: 'ALL STAFF, PUSHING' };
+    return { p: at(9.4, 1.6), look: l.p.clone(), up, fov: 60, label: 'LUGGAGE, HANDLE WITH CARE' };
+  }
   private said: Record<string, number> = {};
   gap() { return this.load.p.y - 5 - this.w.water('sea').y; }
 
