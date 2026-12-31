@@ -74,7 +74,7 @@ export class LevelView {
       cube.destroy();
     }
     const sunny = this.level.zones.some((z) => z.sun);
-    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); } else this.gfx.app.scene.skybox = null as any;
+    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512, this.level.haze); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); } else this.gfx.app.scene.skybox = null as any;
     await step(0.88, 'Folding the towels');
 
     // one mesh per zone and surface
