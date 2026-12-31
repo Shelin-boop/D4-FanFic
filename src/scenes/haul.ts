@@ -15,8 +15,8 @@ const warm: Lamp[] = [{ p: [0, 3, 4.5], color: [1, 0.72, 0.4], power: 10, range:
 
 export const scenes: Scene[] = [
   {
-    id: 'haul.intro', anchor: 'room:shed', shots: [
-      { dur: 6, fov: 50, fadeIn: 2, cam: [{ t: 0, p: [7, 1.4, -7.5], look: [0, 0.4, 0] }, { t: 6, p: [5.6, 1, -8], look: [0, 0.2, 0] }], actors: [at('drayhorse', [0, 0, 0], [0, 0, -10])], lamps: [{ p: [-2, 2, -5], color: [1, 0.75, 0.45], power: 9, range: 12, show: [1.6], flicker: true }], lines: [[2, 'haul.intro.1']], sounds: [[1.6, 'engine.start']] },
+    id: 'haul.intro', anchor: (w) => ({ p: w.player.p.clone(), q: w.player.q.clone() }), shots: [
+      { dur: 7, fov: 50, fadeIn: 2, title: { t: 1, dur: 5, text: '8. The Long Haul', sub: 'Ask at reception.' }, cam: [{ t: 0, p: [7, 1.4, -7.5], look: [0, 0.4, 0] }, { t: 6, p: [5.6, 1, -8], look: [0, 0.2, 0] }], actors: [at('drayhorse', [0, 0, 0], [0, 0, -10])], lamps: [{ p: [-2, 2, -5], color: [1, 0.75, 0.45], power: 9, range: 12, show: [1.6], flicker: true }], lines: [[2.6, 'haul.intro.1']], sounds: [[1.6, 'engine.start']] },
       { dur: 7, fov: 40, cam: [{ t: 0, p: [2.6, 0.6, -4.6], look: [0, 0.35, -1] }, { t: 7, p: [2.2, 0.5, -4.4], look: [0, 0.35, -1] }], actors: [at('drayhorse', [0, 0, 0], [0, 0, -10])], lamps: [{ p: [-1, 1.4, -3.4], color: [1, 0.75, 0.45], power: 4, range: 8 }], lines: [[0.8, 'haul.intro.2']] },
     ],
   },

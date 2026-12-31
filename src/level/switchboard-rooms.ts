@@ -29,7 +29,7 @@ function annulus(b: LevelBuilder, o: V3, u: V3, v: V3, outer: [number, number][]
 }
 const circle = (r: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [r * Math.sin((i / n) * TAU), r * Math.cos((i / n) * TAU)] as [number, number]).reverse();
 
-export interface Rooms { paths: Record<string, Path>; q: { board: Quat }; bulk: { p: V3; t: V3 }[]; lamps: V3[] }
+export interface Rooms { paths: Record<string, Path>; q: { board: Quat }; bulk: { p: V3; t: V3 }[]; /** operators: place of the stool, angle, radius of the row, height of its step */ seats: { p: V3; a: number; r: number; y: number }[] }
 
 export function buildRooms(b: LevelBuilder): Rooms {
   const rng = new Rng(412);
@@ -55,7 +55,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
         b.box(v3(x, y, 0.72 + (k < 0.5 ? 0.06 : 0)), v3(cw * 0.38, rh * 0.34, 0.12), k < 0.42 ? M.case : k < 0.8 ? M.dark : M.brass, { faces: 'xXyYZ', collide: false, dens: 1.2 });
       }
     }
-    for (let i = 0; i < lamps; i++) { const y = 0.8 + (rng.int(rows) + 0.98) * rh, x = rng.range(-w / 2 + 0.5, w / 2 - 0.7); b.quad(v3(x, y - 0.05, 0.9), v3(x + 0.34, y - 0.05, 0.9), v3(x + 0.34, y + 0.05, 0.9), v3(x, y + 0.05, 0.9), { mat: rng.next() < 0.7 ? M.amber : M.aqua, collide: false, dens: 0.5 }); }
+    for (let i = 0; i < lamps; i++) { const y = 0.8 + (rng.int(rows) + 0.98) * rh, x = rng.range(-w / 2 + 0.5, w / 2 - 0.7); b.quad(v3(x, y - 0.05, 0.9), v3(x + 0.34, y - 0.05, 0.9), v3(x + 0.34, y + 0.05, 0.9), v3(x, y + 0.05, 0.9), { mat: rng.next() < 0.7 ? M.amber : M.aqua, collide: false, dens: 0.5, light: false }); }
     b.pop();
   };
   const slot = (c: V3, axis: V3, w: number, h: number, mat: number) => { // lamp in a brass frame, axis = out of the wall
@@ -64,7 +64,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
     b.quad(v3(-w / 2, -h / 2, 0.24), v3(w / 2, -h / 2, 0.24), v3(w / 2, h / 2, 0.24), v3(-w / 2, h / 2, 0.24), { mat });
     b.pop();
   };
-  const paths: Rooms['paths'] = {}, bulk: Rooms['bulk'] = [], lamps: V3[] = [];
+  const paths: Rooms['paths'] = {}, bulk: Rooms['bulk'] = [];
 
   /* ---------------------------------------------------------------- nave */
   b.zone = Z.hall;
@@ -84,8 +84,8 @@ export function buildRooms(b: LevelBuilder): Rooms {
     b.wall(org, u, Y, BAY, h, o ? { u: BAY / 2, v: o.y - y, hw: o.hw, hh: o.hh, c: o.c } : null, { mat: f ? M.wallpaper : M.marbleT });
     const inw = v3(-s, 0, 0), q = Quat.look(v3(s, 0, 0));
     if (o) { b.frame(v3(s * SIDE, o.y, z), inw, o.hw, o.hh, o.c, 0.7, 0.6, M.brass); bays[key] = v3(s * SIDE, o.y, z); }
-    else if (f) { for (const dz of [-4.4, 0, 4.4]) rack(v3(s * SIDE, GAL + 0.5, z + dz), q, 4, 9.6, 12, 7, 3); }
-    else { for (const dz of [-3.4, 3.4]) rack(v3(s * SIDE, FLOOR, z + dz), q, 6.4, 11.4, 13, 10, 4); }
+    else if (f) { for (const dz of [-4.4, 0, 4.4]) rack(v3(s * SIDE, GAL + 0.5, z + dz), q, 4, 9.6, 11, 6, 3); }
+    else { for (const dz of [-3.4, 3.4]) rack(v3(s * SIDE, FLOOR, z + dz), q, 6.4, 11.4, 12, 9, 4); }
     // light under the gallery and under the aisle roof
     const cx = s * 21;
     b.push(v3(cx, f ? ROOF - 0.05 : GAL - 0.55, z)); b.box(v3(0, 0, 0), v3(0.75, 0.12, 2.9), M.brass, { faces: 'xXzZy' }); b.quad(v3(-0.5, -0.14, -2.6), v3(0.5, -0.14, -2.6), v3(0.5, -0.14, 2.6), v3(-0.5, -0.14, 2.6), { mat: M.warm }); b.pop();
@@ -156,7 +156,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
   }
   for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const x = s * rng.range(4, 13), a = v3(x, 22.2, -HZ + rng.range(0.6, 1.8)), z = z0 + rng.range(4, 26); cable(a, v3(s * rng.range(2, 8), 33 - Math.abs(x) * 0.25, z), rng.range(1, 5), rng.range(0.07, 0.16), rng.next() < 0.75 ? M.rubber : M.cloth, 9, 5); }
   // operators' desks: three rows like the stalls of a choir
-  const seats: { p: V3; a: number }[] = [];
+  const seats: Rooms['seats'] = [];
   for (const [r, y, half] of [[14, 0, 0.72], [20, 0.9, 0.62], [26, 1.8, 0.5]] as const) {
     const c = v3(0, FLOOR, -HZ - 1.5);
     for (const s of [-1, 1]) { // an aisle stays free in the middle
@@ -166,7 +166,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
       for (const a of [a0, a1]) { const d = v3(Math.sin(a), 0, Math.cos(a)); b.box(add(c, add(scale(d, r), v3(0, y + 1.4, 0))), v3(0.14, 1.45, 0.95), M.brass, { q: Quat.look(d) }); if (y) b.box(add(c, add(scale(d, r + 0.65), v3(0, y / 2, 0))), v3(0.1, y / 2, 2.3), M.wood, { q: Quat.look(d) }); }
       const n = Math.round((r * (a1 - a0)) / 2.1);
       for (let i = 0; i < n; i++) {
-        const a = a0 + ((i + 0.5) / n) * (a1 - a0), d = v3(Math.sin(a), 0, Math.cos(a)); seats.push({ p: add(c, add(scale(d, r + 1.6), v3(0, y, 0))), a });
+        const a = a0 + ((i + 0.5) / n) * (a1 - a0), d = v3(Math.sin(a), 0, Math.cos(a)); seats.push({ p: add(c, add(scale(d, r + 1.6), v3(0, y, 0))), a, r, y });
         b.push(add(c, add(scale(d, r - 0.33), v3(0, y + 1.95, 0))), Quat.look(scale(d, -1)).mul(Quat.axis(1, 0, 0, -0.22)));
         for (let k = 0; k < 8; k++) b.box(v3(-0.7 + (k % 4) * 0.46, k < 4 ? 0.3 : -0.25, 0.08), v3(0.13, 0.13, 0.08), k === 3 ? M.brass : M.dark, { faces: 'xXyYZ', collide: false, dens: 0.8 });
         b.quad(v3(-0.75, 0.58, 0.1), v3(0.75, 0.58, 0.1), v3(0.75, 0.66, 0.1), v3(-0.75, 0.66, 0.1), { mat: M.amber, collide: false }); b.pop();
@@ -329,7 +329,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
   // bulkheads on the way: between riser and corridor, before the stairwell, in the water main
   const onPath = (p: Path, s: number) => { const a = p.at(s); bulk.push({ p: a.p, t: a.t }); };
   onPath(paths.floor, 5); onPath(paths.wellIn, paths.wellIn.len - 6); onPath(paths.main, paths.main.len * 0.52);
-  return { paths, q: { board: new Quat() }, bulk, lamps };
+  return { paths, q: { board: new Quat() }, bulk, seats };
 }
 /** Regular octagon outline with inner radius r, matching the eight walls of a round room. */
 function octN(r: number): [number, number][] { const R = r / Math.cos(Math.PI / 8); return Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) / 8) * TAU; return [R * Math.cos(a), R * Math.sin(a)] as [number, number]; }); }

@@ -1,4 +1,5 @@
 import { Quat, v3 } from '../core/math';
+import { intro } from './intro';
 import type { Actor, Lamp, P3, Scene } from './types';
 
 /** Everything here is relative to the wall of the door log: its middle is the origin, +Z points into the room. */
@@ -8,6 +9,10 @@ const glow: Lamp[] = [{ p: [-3, 0, 3], color: [1, 0.66, 0.3], power: 6, range: 1
 
 const BLUE: P3 = [0.12, 0.42, 0.55];
 export const scenes: Scene[] = [
+  intro('switchboard', 6, 'The Switchboard', 'Your call is important to us.', [
+    [[0, -15, -34], [0, 8, 49], [0, -3, -14], [0, 15, 49]],
+    [[9, 27, 36], [0, 8, -47], [0, 6, 8], [0, 5, -47]],
+  ]),
   {
     id: 'switchboard.log', anchor: () => ({ p: v3(0, -10.7, -77.9), q: new Quat() }), music: 'log',
     shots: [
@@ -15,7 +20,7 @@ export const scenes: Scene[] = [
       // along one row: time, door, water
       { dur: 12, fov: 34, cam: [{ t: 0, p: [-5.4, -1, 5], look: [-5.6, -1.2, 0] }, { t: 7, p: [4.6, -1, 4.6], look: [4.8, -1.2, 0] }, { t: 12, p: [5, -2.6, 4.4], look: [5.2, -2.8, 0] }], lamps: glow, lines: [[0.6, 'switchboard.log.3'], [6, 'switchboard.log.4']], sounds: [[7, 'flaps.one'], [8.6, 'flaps.one'], [10.2, 'flaps.one']] },
       // up to the first row
-      { dur: 11, fov: 36, cam: [{ t: 0, p: [-3, -0.6, 7], look: [-2.6, 0.2, 0] }, { t: 4, p: [-3.6, 2.6, 5.6], look: [-3, 3.7, 0] }, { t: 11, p: [0.8, 3, 5.2], look: [0.8, 3.8, 0] }], lamps: glow, lines: [[0.8, 'switchboard.log.5'], [3.6, 'switchboard.log.6']] },
+      { dur: 11, fov: 36, cam: [{ t: 0, p: [-3, -0.6, 7], look: [-2.6, 0.2, 0] }, { t: 4, p: [-3.6, 2.6, 5.6], look: [-3, 3.7, 0] }, { t: 11, p: [0.8, 3, 5.2], look: [0.8, 3.8, 0] }], lamps: glow, lines: [[0.4, 'switchboard.log.5'], [4.2, 'switchboard.log.6']], do: [[1.8, (w) => (w.script as unknown as { wall?(page: string): void }).wall?.('first')]], sounds: [[1.8, 'flaps.run'], [3.3, 'flaps.stop']] },
       // the window of the cockpit, amber light on it
       { dur: 11, fov: 30, cam: [{ t: 0, p: [1.9, 0.3, 5.6], look: [0, -0.45, 9.6] }, { t: 11, p: [1.3, 0.1, 6.1], look: [0, -0.4, 9.6] }], actors: [ship], lamps: [{ p: [-1.5, 0.8, 6.6], color: [1, 0.66, 0.3], power: 2.2, range: 7 }], lines: [[1.6, 'switchboard.log.7'], [6, 'switchboard.log.8']] },
       // small in front of the whole wall

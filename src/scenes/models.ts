@@ -158,6 +158,14 @@ const face = (mood: 'calm' | 'happy' | 'brave', open = false) => () => {
   if (open) { k.ball(v3(0, -0.055, z), v3(0.034, 0.024, 0.008), 14, 8); return k; }
   const w = mood === 'happy' ? 0.075 : 0.045, c = mood === 'happy' ? -0.04 : mood === 'brave' ? 0.0 : -0.008; for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 - 1, b = ((i + 1) / 8) * 2 - 1, y = (t: number) => -0.055 + c * (1 - t * t); k.cyl(v3(a * w, y(a), z), v3(b * w, y(b), z), 0.007, 0.007, 6); } return k;
 };
+/** The shelf between the instruments where Biscuit's box sits: straps, a shelf with a rail, dials left and right. */
+function seat() {
+  const k = new Kit(); k.uvs = 0.7; k.use('paint', [0.1, 0.13, 0.12]).box(v3(0, 0, -0.34), v3(1.5, 0.75, 0.05), 0.04).box(v3(0, -0.36, -0.02), v3(1.5, 0.05, 0.3), 0.03); k.use('metal', BRASS).cyl(v3(-1.5, -0.27, 0.27), v3(1.5, -0.27, 0.27), 0.012, 0.012, 8);
+  for (const x of [-1.2, -0.6, 0.6, 1.2]) k.cyl(v3(x, -0.32, 0.27), v3(x, -0.27, 0.27), 0.01, 0.01, 6); k.use('paint', [0.34, 0.16, 0.07]); for (const x of [-0.19, 0.19]) k.box(v3(x, 0.02, 0.162), v3(0.018, 0.25, 0.006), 0.003);
+  for (const [x, y, r, t] of [[-0.62, 0.12, 0.15, 0.7], [-1.0, 0.05, 0.12, -0.5], [0.62, 0.14, 0.15, -0.9], [1.0, 0.02, 0.12, 0.3], [-0.64, 0.46, 0.09, 1.4], [0.66, 0.48, 0.09, -0.2]]) k.at(v3(x, y, -0.29), rx(Math.PI / 2), () => { k.use('metal', BRASS).torus(r, 0.014, 32, 8); k.use('paint', [0.4, 0.37, 0.28]).lathe([[r, 0.004], [0.001, 0.005]], 28); k.use('paint', [0.03, 0.03, 0.03]); for (let i = 0; i < 11; i++) k.at(v3(0, 0.007, 0), ry(-2.3 + i * 0.46), () => k.box(v3(0, 0, -r * 0.84), v3(i % 5 ? 0.0015 : 0.003, 0.001, r * (i % 5 ? 0.05 : 0.08)), 0.0003)); k.at(v3(0, 0.012, 0), ry(t), () => { k.use('paint', [0.6, 0.1, 0.04]).box(v3(0, 0, -r * 0.4), v3(0.005, 0.002, r * 0.42), 0.001); }); });
+  for (let i = 0; i < 5; i++) { k.use('glow', i === 1 ? [0.9, 0.35, 0.08] : [0.08, 0.32, 0.28]).ball(v3(-0.36 - i * 0.07, -0.16, -0.285), v3(0.013, 0.013, 0.013), 8, 5); }
+  k.use('glow', [0.55, 0.4, 0.16]); for (let i = 0; i < 4; i++) k.box(v3(0.42 + i * 0.09, -0.16, -0.287), v3(0.028, 0.016, 0.004), 0.002); return k;
+}
 /** Coffee machine in the wine cellar. Display towards +Z, 1.1 m wide; Biscuit's face fits at (0, 0.62, 0.21) */
 function coffee() {
   const k = new Kit(); k.uvs = 0.8;
@@ -186,7 +194,7 @@ function boards() { const k = new Kit(); k.uvs = 0.5; for (let i = -9; i <= 9; i
 
 export const models: Record<string, () => Kit> = {
   suit, biscuit, 'face-talk': face('calm', true), 'face-calm': face('calm'), 'face-happy': face('happy'), 'face-brave': face('brave'), coffee, sea, bubbles, 'open-trunk': openTrunk, boards,
-  ice, planet, rings, shaft, collar, portal, 'sign-off': signOff, bell, barge,
+  ice, planet, rings, shaft, collar, portal, seat, 'sign-off': signOff, bell, barge,
   ...Object.fromEntries([...SIGN].flatMap((c, i) => (c === ' ' ? [] : [['sign-' + i, letter(i)]]))),
   ...Object.fromEntries(LOOKS.map((l, i) => ['guest-' + i, () => person(l)])),
 };

@@ -72,6 +72,7 @@ export class World {
   things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
   /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
   /** furniture */ props: Props;
+  /** a voice is speaking or waiting, set by the page once per picture; undefined in tests */ talking: boolean | undefined = undefined;
   /** text on the displays of the chapter, rev goes up with every change */ screens: Record<string, { lines: string[]; rev: number }> = {};
   /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
   /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
@@ -122,7 +123,8 @@ export class World {
   /** Three answers from the story file. The game stands still until one is chosen. */
   ask(id: string, done: (i: number) => void) { this.asking = { id, done }; this.ev.push({ t: 'ask', id }); }
   answer(i: number) { const a = this.asking; if (!a) return; this.asking = null; this.campaign.choices[a.id] = i; a.done(i); }
-  scene(id: string) { this.ev.push({ t: 'scene', id }); }
+  /** Plays a sequence. The one with the name `.intro` starts by itself before the chapter. */
+  scene(id: string) { if (!id.endsWith('.intro')) this.ev.push({ t: 'scene', id }); }
   /** Place to come back to after losing the ship. With a name it is also a saved game. */
   saveCheck(name?: string) { this.check.p.copy(this.player.p); this.check.q.copy(this.player.q); this.reserve = true; if (name) { this.checkName = name; const { p, q } = this.check; this.campaign.at = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] }; this.ev.push({ t: 'check', name }); } }
   checkName = '';
@@ -192,6 +194,9 @@ export class World {
     if (this.crumbT > 0) this.crumbT -= dt;
     this.script.tick(dt);
   }
+
+  /** A sequence plays: the rules stand still, but lamps, water, doors and what the script animates go on. */
+  idle(dt: number) { this.placeDoors(dt); this.surroundings(dt); this.script.still(dt); }
 
   private findZone() { const p = (this.drone ?? this.player).p, b = this.bvh; this.zone = b.ray(p.x, p.y, p.z, 0, -1, 0, 25) && !b.hitBack ? this.triZone[b.hitTri] : this.nav.zone[this.nav.nearest(p, b)] ?? this.zone; }
 

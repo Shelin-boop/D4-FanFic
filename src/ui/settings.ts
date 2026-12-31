@@ -19,7 +19,7 @@ export interface Settings {
   calm: boolean; colors: 'normal' | 'contrast'; shapes: boolean;
 }
 export const DEFAULTS: Omit<Settings, 'binds'> = {
-  diff: 1, third: false, help: true, fps: true, fullscreen: true, sens: 1, sensY: 1, invert: false, invertX: false, mouseRoll: false, padSens: 1, dead: 0.13, invertPad: false, rumble: 0.7, aim: 'pad', boostToggle: false, fireToggle: false,
+  diff: 1, third: false, help: true, fps: false, fullscreen: true, sens: 1, sensY: 1, invert: false, invertX: false, mouseRoll: false, padSens: 1, dead: 0.13, invertPad: false, rumble: 0.7, aim: 'pad', boostToggle: false, fireToggle: false,
   speed: 20, boost: 40, fov: 95, level: false, sway: true, shake: true, target: 0, quality: 'auto', api: 'auto', volume: 0.8, music: 0.6, voice: 1,
   text: 1, subs: true, subSize: 1, subBack: 0.75, faces: true, captions: false, calm: false, colors: 'normal', shapes: false,
 };
