@@ -24,7 +24,7 @@ interface Tone { s: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; pan
 export class Sound {
   ctx: AudioContext | null = null; volume = 0.8; music = 0.6; speech = 0.8; effects = 0.8; /** the same in both ears */ mono = false; private end: AudioNode | null = null;
   /** Music of the sequence that is running, '' for the music of the room, null when no sequence is running. */
-  film: Mood | '' | null = null;
+  film: Mood | '' | null = null; private quietTill = 0;
   /** Spoken lines. Null until the first click. */
   voices: Voices | null = null;
   private c!: BaseAudioContext; private bank = new Bank(); private master!: GainNode; private field!: GainNode; private sfx!: GainNode; private talk!: GainNode; private wet!: GainNode; private mus!: GainNode; private duck!: GainNode; private echoes: Record<string, GainNode> = {}; private player: Music | null = null;
@@ -153,7 +153,7 @@ export class Sound {
       case 'door': this.at('door', e.p, w); break;
       case 'mirror': this.at('mirror', e.p, w, 1.2); break;
       case 'beam': if (e.ok) v('goal'); break;
-      case 'solved': v('solved'); break;
+      case 'solved': this.sting('sting_solved'); break;
       case 'ring': v('ring'); break;
       case 'empty': v('empty'); break;
       case 'select': v('select'); break;
@@ -161,9 +161,11 @@ export class Sound {
       case 'dead': v('dead'); this.busy += 3; break;
       case 'respawn': v('respawn'); break;
       case 'goal': v('goal'); break;
-      case 'complete': v('complete'); this.over = true; break;
+      case 'complete': this.sting('sting_complete'); this.over = true; break;
     }
   }
+  /** A few bars of the waltz after a solved task. The music makes room for them. */
+  private sting(name: string) { const s = this.play(name, 1, 1, this.mus); if (s) this.quietTill = this.c.currentTime + s.buffer!.duration * 0.72; }
   /** Something breaks, is bumped into or answers. `x` is the size, or the speed of the bump in m/s. */
   private thing(t: string, what: string, p: V3, w: World, x: number) {
     what = what.replace(/\./g, '-'); const big = t === 'break', n = this.has(`${t}_${what}`) ? `${t}_${what}` : `knock_${what}`; FAR[n] ??= big ? 16 : 10;
@@ -204,7 +206,7 @@ export class Sound {
     if (!!tow?.hooked !== this.hooked) { this.hooked = !!tow?.hooked; if (on) this.play(this.hooked ? 'hook_on' : 'hook_off'); }
     if (boost && !this.boosting && this.once('boost', 0.6)) this.play('boost'); this.boosting = boost;
     // the room around the ship
-    const film = !playing && !!w && this.film !== null, live = playing ? 1 : film ? 0.6 : 0, air: Record<string, number> = {}; if (echo.ir !== this.echo) { this.echo = echo.ir; const ir = this.echoes[echo.ir] ? echo.ir : 'ir_hall'; for (const n in this.echoes) this.echoes[n].gain.setTargetAtTime(n === ir && echo.wet ? echo.wet : 0, t, 0.3); }
+    const film = !playing && !!w && this.film !== null, outside = film && this.cues.some((q) => /^(wind\.space|water|hum\.cockpit)/.test(q.name)), live = playing ? 1 : film && !outside ? 0.6 : 0, air: Record<string, number> = {}; if (echo.ir !== this.echo) { this.echo = echo.ir; const ir = this.echoes[echo.ir] ? echo.ir : 'ir_hall'; for (const n in this.echoes) this.echoes[n].gain.setTargetAtTime(n === ir && echo.wet ? echo.wet : 0, t, 0.3); }
     for (const n in place.air) { const k = this.has('air_' + n) ? n : NEAREST[n]; if (!k) continue; air[k] = Math.max(air[k] ?? 0, place.air[n]); }
     for (const n in this.loops) if (n.startsWith('air_') && !((n.slice(4)) in air)) this.loop(n, 0, 0.5); for (const n in air) this.loop('air_' + n, live * air[n], 0.5);
     if (w && playing && place.odd.length && (this.odd -= dt) < 0) { this.odd = 6 + Math.random() * 13; const a = Math.random() * 6.28, d = 14 + Math.random() * 30, q = w.player.p.clone(); q.x += Math.cos(a) * d; q.y += Math.random() * 14 - 4; q.z += Math.sin(a) * d; this.somewhere(place.odd[Math.floor(Math.random() * place.odd.length)], q, w, d); }
@@ -215,7 +217,7 @@ export class Sound {
       if (e.sees && (!s.sees ? t > s.next - 6 : t > s.next)) { if (this.once('call', 0.7)) { this.at(e.kind, e.p, w, s.sees ? 0.7 : 1); s.next = t + 8 + Math.random() * 8; s.sees = true; } } else if (!e.sees) s.sees = false;
       if (e.p.dist(w.player.p) < 30 && Math.random() < dt * 0.2) this.at('servo', e.p, w);
     }
-    if (w) this.hum(w, dt, playing || film);
+    if (w) this.hum(w, dt, playing || (film && !outside));
     // music: a fight brings in the band at once, and it stays for a while after the last machine has lost sight. Everything steps back a little while the guns are busy.
     this.fight = foes ? this.fight + dt : 0; this.calm = foes ? 0 : this.calm + dt; this.busy = Math.min(4, this.busy * Math.exp(-dt / 0.6));
     const boss = !!w && w.enemies.some((e) => e.kind === 'manager' && e.hp > 0 && e.sees), over: Mood = this.chapter === 'haul' ? 'home' : 'end'; this.big = boss ? 6 : this.big - dt; let m: Mood = 'theme', much = 1;
@@ -224,7 +226,7 @@ export class Sound {
     else if (this.begun) { m = this.was; much = 0.45; }
     this.player?.frame(dt, { [m]: SPREAD[m] * much });
     // music and noises step back while somebody speaks
-    const talking = this.voices?.talking; this.duck.gain.setTargetAtTime((talking ? 0.5 : 1) / (1 + this.busy * 0.22), t, talking ? 0.12 : 0.35); this.field.gain.setTargetAtTime((this.effects / 0.8) * (talking ? 0.68 : 1), t, talking ? 0.1 : 0.4);
+    const talking = this.voices?.talking; const still = t < this.quietTill; this.duck.gain.setTargetAtTime((still ? 0.06 : talking ? 0.5 : 1) / (1 + this.busy * 0.22), t, still ? 0.1 : talking ? 0.12 : this.quietTill && t < this.quietTill + 6 ? 1.2 : 0.35); this.field.gain.setTargetAtTime((this.effects / 0.8) * (talking ? 0.68 : 1), t, talking ? 0.1 : 0.4);
   }
   /** Noises of the building. They come from outside the room, so no wall is checked. */
   private somewhere(name: string, p: V3, w: World, d: number) {

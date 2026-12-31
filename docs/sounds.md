@@ -18,7 +18,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 
 | Recording | Author | Used for |
 | --- | --- | --- |
-| [airport terminal baggage carousel.flac by cognito perceptu](https://freesound.org/s/32687/) | cognito perceptu | room: belt |
+| [airport terminal baggage carousel.flac](https://freesound.org/s/32687/) | cognito perceptu | room: belt |
 | [cave018.aiff](https://freesound.org/s/60540/) | kreutzkamp | room: station |
 | [Crate Break 1.wav](https://freesound.org/s/66777/) | kevinkace | leather breaks, steady noise: oven, crate breaks, warn_dark |
 | [backpack.wav](https://freesound.org/s/95560/) | j1987 | fabric breaks, leather breaks, leather is bumped, tub is used |
