@@ -69,12 +69,17 @@ models.lifter = () => {
 /** Water with foam on it, seen through the glass doors. Fills the lower part of a drum that lies along x. */
 models.suds = () => {
   const k = kit(), r = new Rng(31), R = 9.3, L = 6.6, y0 = -1.6, a0 = Math.acos(y0 / R), n = 22, at = (i: number, x: number) => { const a = a0 + ((TAU - 2 * a0) * i) / n; return v3(x, Math.cos(a) * R, Math.sin(a) * R); };
-  k.use('glow', [0.05, 0.17, 0.18]);
+  k.use('glow', [0.018, 0.07, 0.075]);
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const c = v3(s * L, y0, 0), A = at(i, s * L), B = at(i + 1, s * L), N = v3(s, 0, 0); if (s > 0) k.quad(c, B, A, c, [N, N, N, N]); else k.quad(c, A, B, c, [N, N, N, N]); }
   const w = Math.sin(a0) * R; k.box(v3(0, y0 - 0.1, 0), v3(L, 0.1, w - 0.1), 0.02);
-  for (const s of [-1, 1]) for (let i = 0; i < 17; i++) { const z = -w + 0.7 + (i / 16) * (2 * w - 1.4), q = r.range(0.5, 1.15); k.use('cloth', i % 3 ? WHITE : [0.86, 0.95, 0.97]).ball(v3(s * (L - 0.35), y0 + r.range(-0.1, 0.35), z), v3(0.4, q * 0.8, q), 10, 7); }
-  for (let i = 0; i < 26; i++) { const q = r.range(0.5, 1.3); k.use('cloth', WHITE).ball(v3(r.range(-L + 1, L - 1), y0 + 0.05, r.range(-w + 1, w - 1)), v3(q, q * 0.6, q), 9, 6); }
-  k.use('enamel', [0.62, 0.86, 0.88]); for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const z = r.range(-0.85, 0.85) * R, y = r.range(-R * 0.9, y0 - 0.6), q = r.range(0.06, 0.2); if (Math.hypot(z, y) < R - 0.5) k.ball(v3(s * (L + 0.02), y, z), v3(0.03, q, q), 8, 5); } return k;
+  // foam: domes of many sizes that run into each other, one closed surface
+  const D = Array.from({ length: 150 }, () => { const q = r.range(0.45, 1.25); return [r.range(-L, L), r.range(-w, w), q, r.range(0.05, 0.4)]; }), NX = 36, NZ = 50;
+  const H = (x: number, z: number) => { let h = 0.04; for (const [a, b, q, up] of D) { const e = q * q - (x - a) ** 2 - (z - b) ** 2; if (e > 0) h = Math.max(h, up + Math.sqrt(e) * 0.75); } return h * Math.min(1, (w - Math.abs(z)) / 0.5 + 0.1); };
+  const P = Array.from({ length: NX + 1 }, (_, a) => Array.from({ length: NZ + 1 }, (_, b) => { const x = -L + (a / NX) * 2 * L, z = (-1 + (b / NZ) * 2) * w * 0.99; return v3(x, y0 + H(x, z), z); }));
+  const M = P.map((l, a) => l.map((_, b) => cross(sub(P[a][Math.min(NZ, b + 1)], P[a][Math.max(0, b - 1)]), sub(P[Math.min(NX, a + 1)][b], P[Math.max(0, a - 1)][b])).norm()));
+  k.use('cloth', WHITE); for (let a = 0; a < NX; a++) for (let b = 0; b < NZ; b++) k.quad(P[a][b], P[a][b + 1], P[a + 1][b + 1], P[a + 1][b], [M[a][b], M[a][b + 1], M[a + 1][b + 1], M[a + 1][b]]);
+  for (const s of [-1, 1]) for (let b = 0; b < NZ; b++) { const l = P[s < 0 ? 0 : NX], A = l[b], B = l[b + 1], dn = (p: V3) => v3(p.x, y0 - 0.25 - 0.18 * Math.sin(p.z * 2.3) ** 2, p.z), N = v3(s, 0.2, 0).norm(); if (s < 0) k.quad(dn(A), dn(B), B, A, [N, N, N, N]); else k.quad(dn(B), dn(A), A, B, [N, N, N, N]); }
+  k.use('glow', [0.08, 0.16, 0.17]); for (const s of [-1, 1]) for (let i = 0; i < 40; i++) { const z = r.range(-0.85, 0.85) * R, y = r.range(-R * 0.9, y0 - 0.6), q = r.range(0.06, 0.2); if (Math.hypot(z, y) < R - 0.5) k.ball(v3(s * (L + 0.02), y, z), v3(0.03, q, q), 8, 5); } return k;
 };
 
 /** Steam gauge without its needle: red, yellow, green. */
