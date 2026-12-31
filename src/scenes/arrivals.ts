@@ -3,13 +3,13 @@ import type { Actor, Key, Lamp, P3, Scene } from './types';
 
 const PLANET: Actor[] = [{ model: 'planet', scale: 7000, turn: [18, 0, 24], way: [{ t: 0, p: [-9000, 2600, -26000], look: [0, 0, 0] }] }, { model: 'rings', scale: 7000, turn: [18, 0, 24], way: [{ t: 0, p: [-9000, 2600, -26000], look: [0, 0, 0] }] }];
 const still = (model: string, p: P3 = [0, 0, 0], turn: P3 = [0, 0, 0]): Actor => ({ model, turn, way: [{ t: 0, p, look: p }] });
-const OUTSIDE: Actor[] = [...PLANET, still('ice'), still('collar'), still('shaft'), still('portal', [0, -232, 0], [-90, 0, 0])];
+export const OUTSIDE: Actor[] = [...PLANET, still('ice'), still('collar'), still('shaft'), still('portal', [0, -232, 0], [-90, 0, 0])];
 const SIGN_P: P3 = [0, -206, -10];
 /** camera that flies beside something moving from a to b: offsets at the start and at the end */
 const beside = (a: P3, b: P3, dur: number, o0: P3, o1: P3, look: P3 = [0, 0, 0], fov?: number): Key[] => Array.from({ length: 7 }, (_, i) => { const t = i / 6, e = t * t * (3 - 2 * t), at = (k: number) => a[k] + (b[k] - a[k]) * t; return { t: t * dur, p: [0, 1, 2].map((k) => at(k) + o0[k] + (o1[k] - o0[k]) * e) as P3, look: [0, 1, 2].map((k) => at(k) + look[k]) as P3, fov }; });
 const fly = (a: P3, b: P3, dur: number): Key[] => { const d = [0, 1, 2].map((k) => b[k] - a[k]); return Array.from({ length: 5 }, (_, i) => { const t = i / 4, p = [0, 1, 2].map((k) => a[k] + d[k] * t) as P3; return { t: t * dur, p: [p[0], p[1] + Math.sin(t * 7) * 0.12, p[2]] as P3, look: [p[0] + d[0], p[1] + d[1], p[2] + d[2]] as P3, roll: Math.sin(t * 5) * 0.03 }; }); };
 const shaftLamps = (from: number, to: number, power = 9): Lamp[] => { const out: Lamp[] = []; for (let y = from; y >= to; y -= 20) for (const a of [0.6, 2.7, 4.8]) out.push({ p: [Math.sin(a) * 13, y + 1.5, Math.cos(a) * 13], color: [0.45, 0.8, 1], power, range: 22 }); return out; };
-const collarLamps: Lamp[] = [0.4, 2, 3.5, 5].map((a) => ({ p: [Math.sin(a) * 15.5, 3, Math.cos(a) * 15.5], color: [1, 0.55, 0.25], power: 7, range: 18 }));
+export const collarLamps: Lamp[] = [0.4, 2, 3.5, 5].map((a) => ({ p: [Math.sin(a) * 15.5, 3, Math.cos(a) * 15.5], color: [1, 0.55, 0.25], power: 7, range: 18 }));
 
 const A1: P3 = [150, 52, 520], B1: P3 = [96, 44, 372], A2: P3 = [90, 42, 350], B2: P3 = [54, 34, 235];
 export const scenes: Scene[] = [{
