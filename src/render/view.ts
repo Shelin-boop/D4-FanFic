@@ -28,6 +28,8 @@ import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
 
+/** Strongest light that a lamp may throw on the ship. */
+const SHY = 6;
 const outlines = new WeakMap<Model, pc.Mesh | null>();
 /** The solid parts of a model in one mesh without colors, for its shadow. */
 function outline(model: Model) {
@@ -290,10 +292,16 @@ export class View {
     for (const { l } of near) {
       let e: pc.Entity | undefined; if (l.spot) { if (l.cast && c < 2 && this.g.q.cast > 0) e = this.spotPool[c++]; else if (s < maxS) e = this.spotPool[s++]; } else if (o < maxO) e = this.lampPool[o++]; if (!e) continue;
       const fl = l.flicker && !this.fx.calm ? 1 - l.flicker * Math.max(0, Math.sin(this.t * 31 + l.p.x) * Math.sin(this.t * 7.3 + l.p.z) * 1.4 - 0.2) : 1, L = e.light!;
-      if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl; if (L.range !== l.range) L.range = l.range;
+      if (!e.enabled) e.enabled = true; e.setPosition(l.p.x, l.p.y, l.p.z); L.color.set(Math.pow(l.color[0], 1 / 2.2), Math.pow(l.color[1], 1 / 2.2), Math.pow(l.color[2], 1 / 2.2)); L.color = L.color; L.intensity = l.power * l.k * l.dim * fl * this.shy(l, pos); if (L.range !== l.range) L.range = l.range;
       if (l.spot) { this.aimQ.setFromDirections(this.downV, this.aimV.set(l.spot.x, l.spot.y, l.spot.z).normalize()); e.setRotation(this.aimQ); const A = l.angle ?? 35; if (L.outerConeAngle !== A) { L.outerConeAngle = A; L.innerConeAngle = A * 0.55; } }
     }
     for (let i = o; i < this.lampPool.length; i++) if (this.lampPool[i].enabled) this.lampPool[i].enabled = false; for (let i = 0; i < this.spotPool.length; i++) if ((i < 2 ? i >= c : i >= s) && this.spotPool[i].enabled) this.spotPool[i].enabled = false;
+  }
+  /** A lamp right next to the ship is turned down, as an eye would do it. Otherwise the cockpit burns out white. */
+  private shy(l: World['lamps'][0], pos: V3) {
+    const d2 = (l.p.x - pos.x) ** 2 + (l.p.y - pos.y) ** 2 + (l.p.z - pos.z) ** 2; if (d2 > 900) return 1;
+    if (l.spot) { const d = Math.sqrt(d2) || 1, c = ((pos.x - l.p.x) * l.spot.x + (pos.y - l.p.y) * l.spot.y + (pos.z - l.p.z) * l.spot.z) / d / (Math.hypot(l.spot.x, l.spot.y, l.spot.z) || 1); if (c < Math.cos((((l.angle ?? 35) + 8) * Math.PI) / 180) && d2 > 1) return 1; }
+    const e = (l.power * l.k * l.dim * 16) / (d2 + 1) * this.exp, x = Math.max(l.color[0], l.color[1], l.color[2]) * e; return x > SHY ? SHY / x : 1;
   }
   private aimQ = new pc.Quat(); private downV = new pc.Vec3(0, -1, 0); private aimV = new pc.Vec3();
 
