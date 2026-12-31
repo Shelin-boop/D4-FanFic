@@ -44,7 +44,7 @@ class Game {
   s = loadSettings(); g = new Gfx($<HTMLCanvasElement>('c')); gov = new Governor(this.g); snd = new Sound(); arcade = new Arcade(); view!: View; hud!: Hud; world!: World; mode: Mode = 'load'; menus: Menus; ctl: Controls; input = noInput(); bench: Bench | null = null; flight: Flight | null = null; store = new Store(); assist = new Assist();
   /** the loaded chapter */ id: ChapterId | null = null; data!: Loaded; lv: LevelView | null = null; lib!: Library; campaign = new Campaign();
   cine: Cine | null = null; private after: (() => void) | null = null; private hint = 0; private map: Explorer | null = null; private question: { n: number; pick(i: number): void } | null = null;
-  private acc = 0; private endT = 0; private cycleT = 0; private t0 = 0; private cpu = 0; private ms = 16.7; private starting = false;
+  private press = { alt: false, tow: false }; private acc = 0; private endT = 0; private cycleT = 0; private t0 = 0; private cpu = 0; private ms = 16.7; private starting = false;
   speech = new Speech({ voice: (id, place) => this.snd.voice(id, place), stop: () => this.snd.stopVoice(), fill: (t) => this.hud.fill(t) });
 
   constructor() {
@@ -219,6 +219,7 @@ class Game {
       case 'gun1': w.select('cutter'); break; case 'gun2': w.select('gauss'); break;
       case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); w.select(p.gun === 'cutter' ? 'gauss' : 'cutter'); } break;
       case 'view': s.third = !s.third; saveSettings(s); break; case 'lamp': p.lamp = !p.lamp; this.snd.play('select', 0.6, 0.8); break; case 'flare': w.flare(); break;
+      case 'kite': this.press.alt = true; break; case 'tow': this.press.tow = true; break;
       case 'map': this.pause('map'); break; case 'log': this.pause('log'); break;
       case 'crumbs': w.showWay(); this.hud.note('Follow the crumbs'); this.snd.play('goal', 0.7, 1.25); break; case 'help': s.help = !s.help; saveSettings(s); break; case 'fps': s.fps = !s.fps; saveSettings(s); break;
     }
@@ -240,7 +241,7 @@ class Game {
       const f = this.flight; if (!f) this.view.title(dt, 52); else { f.frame(dt); this.run(dt, () => f.input()); this.view.frame(dt, this.acc, s); }
     } else if (m === 'play') {
       // mouse first: the picture of this very frame already shows the new direction
-      const l = this.ctl.poll(this.input); if (this.question) { this.input = noInput(); l.yaw = l.pitch = l.roll = 0; } this.assist.apply(w, this.input, l, dt, s, this.ctl.device); this.map?.look(w.player.p, dt); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
+      const l = this.ctl.poll(this.input); this.input.alt = this.press.alt; this.input.tow = this.press.tow; this.press.alt = this.press.tow = false; if (this.question) { Object.assign(this.input, noInput()); l.yaw = l.pitch = l.roll = 0; } this.assist.apply(w, this.input, l, dt, s, this.ctl.device); this.map?.look(w.player.p, dt); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
       this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help); if (w.done && (this.endT += dt) > 2.4) this.finish();
     } else this.view.frame(m === 'pause' ? 0 : dt, 0, s);
     const i = this.input; (m === 'bench' || m === 'flight' ? this.arcade : this.snd).frame(dt, w, m === 'play' || (m === 'flight' && !!this.flight), Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));

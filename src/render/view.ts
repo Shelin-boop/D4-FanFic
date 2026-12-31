@@ -166,7 +166,7 @@ export class View {
         else if (e.kind === 'hound') { f.flash(e.p, 1, 0.6, 0.3, 8, 14, 0.15); f.smoke(e.p, 5, 0.6, 2, 0.3, 0.8); } else if (!e.mine) { const c = e.kind === 'thorn' ? [1.6, 4, 0.6] : [5, 1.8, 0.4]; f.add({ cell: FX.flare, p: e.p, life: 0.1, s0: 1.3, s1: 0.5, r: c[0], g: c[1], b: c[2] }); }
         break;
       case 'impact': {
-        const c = { cutter: [0.7, 4, 3.4], gauss: [2, 3.6, 5.5], hound: [5, 2.5, 1], flare: [5, 3, 1.5], bolt: [5, 1.9, 0.5], thorn: [1.8, 4, 0.7], parcel: [5, 2, 0.6] }[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
+        const c = ({ cutter: [0.7, 4, 3.4], gauss: [2, 3.6, 5.5], hound: [5, 2.5, 1], flare: [5, 3, 1.5], bolt: [5, 1.9, 0.5], thorn: [1.8, 4, 0.7], parcel: [5, 2, 0.6] } as Record<string, number[]>)[e.kind] ?? [4, 2.4, 1.2], big = e.kind === 'gauss' ? 1.6 : 1;
         f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p, c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
         if (e.on === 'wall') { f.mark(e.p, e.n, e.kind === 'gauss' ? 0.55 : e.kind === 'hound' ? 1.7 : 0.3, c[0] / 5, c[1] / 5, c[2] / 5); if (e.kind !== 'thorn') f.smoke(e.p.clone().addS(e.n, 0.2), 1, 0.4 * big, 0.6, 0.2, 0.7); }
@@ -337,7 +337,7 @@ export class View {
     for (const e of w.enemies) {
       let f = this.foes.get(e);
       if (e.hp <= 0) { if (f) { f.a.destroy(); f.cases.forEach((c) => c.destroy()); this.foes.delete(e); } continue; }
-      if (!f) { const a = new Actor(this, M[e.kind], root); f = { a, cases: e.cases.map(() => new Actor(this, M.trunk, root)), extra: [], rot: 0 }; if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75); if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.extra.push(a.child(M.shears)); if (this.festive && e.kind !== 'gardener') { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.extra.push(h); } this.foes.set(e, f); }
+      if (!f) { const a = new Actor(this, this.model(e.kind), root); f = { a, cases: e.cases.map(() => new Actor(this, M.trunk, root)), extra: [], rot: 0 }; if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75); if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.extra.push(a.child(M.shears)); if (this.festive && e.kind !== 'gardener') { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.extra.push(h); } this.foes.set(e, f); }
       const ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v);
       f.a.place(ep, e.q.clone().mul(Quat.axis(0, 0, 1, clamp(-lv.x * 0.022, -0.5, 0.5))).mul(Quat.axis(1, 0, 0, clamp(lv.z * 0.014, -0.3, 0.3)))); f.a.light(ep, dt, [...f.cases, ...f.extra]);
       e.cases.forEach((c, i) => { f!.cases[i].show(c.hp > 0); if (c.hp > 0) { f!.cases[i].place(c.box.c.clone().addS(e.v, ahead), c.box.q); f!.cases[i].e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.35, c.box.h.z / 0.4); } });
