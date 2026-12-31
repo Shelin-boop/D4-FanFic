@@ -263,6 +263,6 @@ class Game {
   }
 }
 
-const game = new Game(); void LADDER;
+export const game = new Game(); void LADDER;
 if (DEV) hooks(game);
 game.boot().catch((e) => { console.error(e); game.menus.fail(String(e?.message ?? e)); });
