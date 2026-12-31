@@ -35,9 +35,9 @@ export class ArrivalsScript extends ChapterScript {
     const ring = (c: V3, a: number, b: number, h: number, k: number) => v3(c.x + Math.cos(k) * a, c.y + Math.sin(k * 2 + 1) * h, c.z + Math.sin(k) * b);
     const put = (id: string, p: V3, n: V3, turn: Quat) => { const f = w.thing(id); f.p.copy(p); f.q = Quat.look(sub(n, p).norm()).mul(turn); };
     const m = v3(25, -0.5, 66), k = 2.6 + t * 0.085, bank = Math.sin(t * 0.9) * 0.12; put('manta', ring(m, 7, 15, 1.6, k), ring(m, 7, 15, 1.6, k + 0.02), Quat.axis(0, 0, 1, 0.3 + bank).mul(MANTA));
-    const s = v3(19.5, -1.4, 62), o = v3(); for (let i = 0; i < 14; i++) {
-      const j = -t * 0.16 + (i % 7) * 0.045 + Math.sin(i * 2.3 + t * 0.7) * 0.01, wag = Math.sin(t * 7 + i * 1.7) * 0.12; o.set(Math.sin(i * 4.1) * 0.8, Math.cos(i * 2.7) * 0.8, 0);
-      put('school' + i, ring(s, 4, 8.5, 1.1, j).add(o), ring(s, 4, 8.5, 1.1, j - 0.02).add(o), Quat.axis(0, 1, 0, wag).mul(FISH));
+    const s = v3(19.5, -1.2, 58), o = v3(); for (let i = 0; i < 14; i++) {
+      const j = 4.54 - t * 0.16 + (i % 7) * 0.045 + Math.sin(i * 2.3 + t * 0.7) * 0.01, wag = Math.sin(t * 7 + i * 1.7) * 0.12; o.set(Math.sin(i * 4.1) * 0.8, Math.cos(i * 2.7) * 0.8, 0);
+      put('school' + i, ring(s, 4, 10.5, 1.1, j).add(o), ring(s, 4, 10.5, 1.1, j - 0.02).add(o), Quat.axis(0, 1, 0, wag).mul(FISH));
     }
   }
   /** Small talk about things beside the way, only while nobody shoots. */

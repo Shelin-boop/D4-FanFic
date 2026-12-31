@@ -41,8 +41,9 @@ Made from public domain scans (CC0). The list with all sources is in docs/surfac
 - Federo by Cyreal
 - Barlow Semi Condensed by the [Barlow Project Authors](https://github.com/jpt/barlow)
 - Courier Prime by the [Courier Prime Project Authors](https://github.com/quoteunquoteapps/CourierPrime)
+- Limelight and Josefin Sans, on signs and posters
 
-All three are licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
+All of them are licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 
 ## Engine
 
