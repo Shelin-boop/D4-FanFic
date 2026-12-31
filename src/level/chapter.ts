@@ -10,6 +10,10 @@ export interface Chapter {
   script(w: World): ChapterScript;
 }
 
+/** shoot: at this point. go: fly there, straight. wait: stay, or only look at `shoot`. boost: hurry. hook: press the key of the tow line. gun: with this weapon.
+ * calm: fly on and don't start fights. */
+export interface Aid { shoot?: V3; go?: V3; wait?: boolean; boost?: boolean; hook?: boolean; gun?: 'cutter' | 'gauss'; calm?: boolean }
+
 /** Story flow and own rules of one chapter. step() runs 120 times per second. */
 export abstract class ChapterScript {
   stage = 0;
@@ -33,10 +37,19 @@ export abstract class ChapterScript {
   abstract target(): V3 | null;
   /** The world is new, bring it to this checkpoint: stage, doors, puzzles, water. The position is restored by the saved game. */
   jump(checkpoint: string): void { void checkpoint; }
-  /** What the computer pilot has to do for a puzzle: shoot at a point, fly to a point, or wait. */
-  aid(): { shoot?: V3; go?: V3; wait?: boolean; /** press the tow key, use the boost */ hook?: boolean; boost?: boolean } | null { return null; }
+  /** What the computer pilot has to do for a puzzle. */
+  aid(): Aid | null { return null; }
   killed(e: Enemy): void { void e; }
   retreats(e: Enemy): void { void e; }
+  /** A machine with `leaves` gives up (first call) and is gone (second call). */
+  leaves(e: Enemy): void { void e; }
+  left(e: Enemy): void { void e; }
+  /** The Night Manager has lost a third of its strength (1), two thirds (2). */
+  phase(e: Enemy, n: number): void { void e; void n; }
+  /** The Night Manager protects itself against another weapon from now on. */
+  shifted(e: Enemy, weapon: 'cutter' | 'gauss' | 'hound'): void { void e; void weapon; }
+  /** Guards have calmed down because the ship left their door: a fight avoided. Once per group. */
+  past(group: string): void { void group; }
   hit(t: Thing, s: Shot): void { void t; void s; }
   broke(p: { id?: string; m: string; p: V3 }): void { void p; }
   /** The tow line was hooked to the load or to a fixed point, and the load bumped into something at p. */

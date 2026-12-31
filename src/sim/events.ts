@@ -12,7 +12,22 @@ export type Ev =
   | { t: 'hurt'; p: V3; d: V3; dmg: number }
   | { t: 'bump'; p: V3; n: V3; v: number }
   | { t: 'pickup'; kind: string; p: V3 }
-  | { t: 'warn'; p: V3; kind: string }
+  /** an attack is coming in `time` seconds. move: which one (Night Manager), to: end of a dash */
+  | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark'; to?: V3 }
+  /** the aim line of the Lifeguard stands still now */
+  | { t: 'lockon'; p: V3 }
+  /** a guard wakes up because the ship is close to its door, or calms down again */
+  | { t: 'duty'; p: V3; on: boolean; kind: string }
+  /** the Night Manager protects itself against this weapon, null while it changes */
+  | { t: 'ward'; p: V3; kind: 'cutter' | 'gauss' | 'hound' | null }
+  | { t: 'lights'; on: boolean; p: V3 }
+  | { t: 'vanish'; p: V3 }
+  /** lightning of the Jumper coil */
+  | { t: 'arc'; a: V3; b: V3 }
+  | { t: 'bounce'; p: V3; n: V3 }
+  /** the reserve cell has saved the ship */
+  | { t: 'reserve' }
+  | { t: 'ship'; kind: 'tern' | 'darter' | 'drayhorse' }
   | { t: 'dodge'; p: V3 }
   | { t: 'door'; p: V3; open: boolean }
   | { t: 'mirror'; i: number; p: V3 }

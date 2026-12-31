@@ -33,7 +33,7 @@ export interface EmitterDef { id?: string; kind: 'steam' | 'drip' | 'sparks' | '
 export interface WaterDef { id: string; y: number; box: { c: V3; h: V3 } }
 /** Carries the ship along a path, like the luggage chute. zone: only there. */
 export interface CurrentDef { path: string; r: number; speed: number; zone?: number }
-export interface SpawnDef { kind: EnemyKind; p: V3; /** door it defends */ guard?: string; patrol?: V3[]; /** goes away at this part of its health */ leaves?: number }
+export interface SpawnDef { kind: EnemyKind; p: V3; /** door it defends */ guard?: string; patrol?: V3[]; /** goes away at this part of its health, to `exit` or to its door */ leaves?: number; exit?: V3; /** stays above this height, for rooms with water */ floor?: number }
 
 export interface LevelDef {
   name: string;
