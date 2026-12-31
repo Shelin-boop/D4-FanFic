@@ -1,7 +1,10 @@
 import * as pc from 'playcanvas';
 import { Quat, V3, cross, scale, sub, v3 } from '../core/math';
+import { shade } from './shade';
 
-export type Part = 'paint' | 'metal' | 'glow' | 'glass';
+/** paint: hull with panel lines. enamel: smooth paint. cloth: felt and canvas. hide: leather and wood. */
+export type Part = 'paint' | 'enamel' | 'cloth' | 'hide' | 'metal' | 'glow' | 'glass';
+/** how fine the pattern is compared to paint */ const FINE: Partial<Record<Part, number>> = { cloth: 2.6, hide: 1.6 };
 type Buf = { pos: number[]; nrm: number[]; uv: number[]; col: number[]; idx: number[] };
 export type Rgb = [number, number, number];
 const buf = (): Buf => ({ pos: [], nrm: [], uv: [], col: [], idx: [] });
@@ -26,10 +29,10 @@ export class Kit {
   tri(a: V3, b: V3, c: V3, na?: V3, nb?: V3, nc?: V3) {
     const B = this.b, P = [this.pt(a), this.pt(b), this.pt(c)], fn = cross(sub(P[1], P[0]), sub(P[2], P[0])).norm();
     const ns = [na, nb, nc].map((n) => (n ? this.q.rot(v3(n.x / this.s.x, n.y / this.s.y, n.z / this.s.z)).norm() : fn));
-    const ax = Math.abs(fn.x), ay = Math.abs(fn.y), az = Math.abs(fn.z);
+    const ax = Math.abs(fn.x), ay = Math.abs(fn.y), az = Math.abs(fn.z), fine = FINE[this.part] ?? 1;
     for (let i = 0; i < 3; i++) {
       const p = P[i]; B.idx.push(B.pos.length / 3); B.pos.push(p.x, p.y, p.z); B.nrm.push(ns[i].x, ns[i].y, ns[i].z);
-      const [u, v] = ax > ay && ax > az ? [p.z, p.y] : ay > az ? [p.x, p.z] : [p.x, p.y]; B.uv.push(u * this.uvs, v * this.uvs);
+      const [u, v] = ax > ay && ax > az ? [p.z, p.y] : ay > az ? [p.x, p.z] : [p.x, p.y]; B.uv.push(u * this.uvs * fine, v * this.uvs * fine);
       B.col.push(this.c[0] * 255, this.c[1] * 255, this.c[2] * 255, 255);
     }
   }
@@ -93,7 +96,10 @@ export class Kit {
     return this;
   }
 
-  meshes(device: pc.GraphicsDevice) {
+  private shaded = false;
+  /** dark: 0..1, how much corners and gaps are darkened */
+  meshes(device: pc.GraphicsDevice, dark = 0.72) {
+    if (dark && !this.shaded) { this.shaded = true; shade(Object.entries(this.bufs).map(([p, b]) => ({ b: b as Buf, solid: p !== 'glow' && p !== 'glass' })), dark); }
     const out: { part: Part; mesh: pc.Mesh }[] = [];
     for (const [part, b] of Object.entries(this.bufs) as [Part, Buf][]) {
       const m = new pc.Mesh(device); m.setPositions(b.pos); m.setNormals(b.nrm); m.setUvs(0, b.uv); m.setColors32(b.col); m.setIndices(b.idx);

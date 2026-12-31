@@ -13,5 +13,6 @@ export const ABOUT: Record<Chapter, { no: number; title: string; place: string }
 /** Colors of the speakers in subtitles, log and portraits. */
 export const VOICES: Record<string, { name: string; color: string }> = {
   biscuit: { name: 'Biscuit', color: '#f0bd6d' }, concierge: { name: 'Concierge', color: '#ffa477' }, juno: { name: 'Juno', color: '#7ff3e2' },
+  hollis: { name: 'Hollis', color: '#c5d9a4' }, night: { name: 'Night Manager', color: '#ffb04a' }, fink: { name: 'Walburga Fink', color: '#f2c9d4' },
 };
-export const voiceOf = (who: string) => VOICES[who] ?? { name: who ? who[0].toUpperCase() + who.slice(1) : 'Radio', color: '#cfd8ff' };
+export const voiceOf = (who: string) => VOICES[who] ?? { name: /^guest/.test(who) ? 'Guest' : who ? who[0].toUpperCase() + who.slice(1) : 'Radio', color: '#cfd8ff' };
