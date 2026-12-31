@@ -3,7 +3,9 @@ import { Quat, V3, clamp, damp, sub, v3 } from '../core/math';
 import { DIFFS } from '../sim/config';
 import { noInput, type Input, type World } from '../sim/world';
 import { Actor, View } from '../render/view';
+import type { PropSet } from '../render/props';
 import { FX } from '../render/textures';
+import { Pilot } from '../sim/pilot';
 import { Helper, lean } from './helper';
 import { menus } from './headset-menu';
 import { SCREENS, bridge, line, pointer } from './models';
@@ -13,6 +15,8 @@ import { Hand, Tracking, yawOf } from './pose';
 import { TOUR, readVr, tourFlight, writeVr } from './tour';
 
 /** Height of the eyes above the middle of the ship, and of somebody who stands on the bridge. */
+/** Passages against the clock: Biscuit flies them, at this speed (m/s). The player can take over at any time. */
+const RUSH: Record<string, number> = { 'haul.goal.up': 14, 'laundry.goal.run': 13, 'switchboard.goal.climb': 12 };
 const EYE = 0.22, STAND = 1.64, DEG = Math.PI / 180, MAXPUSH = 15;
 const turnY = (a: number) => Quat.axis(0, 1, 0, a);
 /** What the texts of the game call the buttons. */
@@ -102,10 +106,10 @@ export class Vr {
       me.screening(false); me.at.set(16.3, 3.3, 20.6); me.heading = Math.atan2(16.3 - 11.5, 20.6 - 15.5) + 0.36; me.seat(); const free = me.facing(this); try { title.call(this, dt, fov); } finally { free(); }
     };
     // furniture is only drawn where somebody looks: both eyes together, or the camera of the sequence
-    P.furnish = function (this: any, dt: number) {
-      if (!me.active) { furnish.call(this, dt); return; } let c: any = me.cinema.camera, px = 540 / Math.tan((me.g.g.cam.camera.fov * DEG) / 2);
+    P.furnish = function (this: any, dt: number, zone: number = this.w.zone) {
+      if (!me.active) { furnish.call(this, dt, zone); return; } let c: any = me.cinema.camera, px = 540 / Math.tan((me.g.g.cam.camera.fov * DEG) / 2);
       if (me.theatre) me.film1(this.camP, this.camQ, me.g.g.cam.camera.fov); else { const e = me.eyeP.clone().addS(me.eyeQ.fwd(), -0.12), q = me.eyeQ; me.wideV.setTRS(new pc.Vec3(e.x, e.y, e.z), new pc.Quat(q.x, q.y, q.z, q.w), pc.Vec3.ONE).invert(); me.wideP.setPerspective(116, 1.12, 0.05, 700); me.wide.camera.viewProjectionMatrix.mul2(me.wideP, me.wideV); c = me.wide; px = 860; }
-      this.props.frame(dt, this.camP, c, px);
+      (this.props as PropSet).frame(dt, zone, this.camP, c, px);
     };
     P.reticle = function (this: any, dt: number, F: V3, R: V3, U: V3) { if (me.active) me.mark(this, dt); else reticle.call(this, dt, F, R, U); };
   }
@@ -165,6 +169,10 @@ export class Vr {
   /* ------------------------------------------------ where everything is */
   private fresh(w: World) {
     w.flight = tourFlight(this.o); w.diff = DIFFS[TOUR]; for (const c of w.level.currents ?? []) c.speed = Math.min(c.speed, MAXPUSH); this.heading = yawOf(w.player.q); this.mine = null; this.auto = false; this.blink = 1; this.at.copy(w.player.p);
+    // a mirror turns once and then rests, so that a held trigger does not spin it past the right place
+    const turn = w.turnMirror.bind(w), last = new Map<number, number>(); w.turnMirror = (m) => { const t = this.now; if (t - (last.get(m.i) ?? -9) < 0.8) return; last.set(m.i, t); turn(m); };
+    const hit = w.hitThing.bind(w), rest = new Map<string, number>(); w.hitThing = (k, x) => { if (x.mine && k.hp === Infinity && !k.data.float && x.kind !== 'flare') { if (this.now - (rest.get(k.id) ?? -9) < 0.8) return; rest.set(k.id, this.now); } hit(k, x); };
+    this.pilot = new Pilot(w); this.rushed = '';
   }
   private face(a: number) { this.heading = a; this.blink = 1; }
   /** Takes the place where the player stands right now as the middle of the bridge. */
@@ -211,7 +219,9 @@ export class Vr {
     if (!this.latch && L.hit(1)) { if (w.tow) g.press.tow = true; else if (p.kites > 0) g.press.alt = true; } if (!w.tow && !p.kites && !this.latch && L.grip > 0.5) i.fire2 = true;
     if (R.hit(4)) g.action('cycle'); if (R.hit(5)) g.action('crumbs'); if (R.hit(3)) g.action('flare'); if (L.hit(4)) g.action('lamp'); if (L.hit(3)) { this.auto = !this.auto; g.hud.note(this.auto ? 'Biscuit flies. You shoot.' : 'You fly.'); }
 
+    if (w.goalId !== this.rushed) { const was = RUSH[this.rushed], now = RUSH[w.goalId]; this.rushed = w.goalId; if (was !== now) { w.flight = tourFlight({ ...o, speed: Math.max(o.speed, now ?? 0) }); if (now && !this.auto) { this.auto = true; g.hud.note('Biscuit flies. You shoot.'); } else if (was && !now && this.auto) { this.auto = false; g.hud.note('You fly.'); } } }
     if (w.drone) { // steered from afar, seen on the screen
+      if (this.auto && Math.hypot(L.x, L.y, R.x, R.y) > 0.5) { this.auto = false; g.hud.note('You fly.'); } this.mine = p.q.clone(); if (this.auto) { Object.assign(i, noInput()); (this.pilot as any).drive(dt, i); return still; }
       i.fwd = -L.y; i.side = L.x; i.yaw = R.x * 0.55; i.pitch = R.y * 0.45; i.lift = 0; this.mine = p.q.clone(); w.camOff.set(0, 0.32, 0); return still;
     }
     // turning
@@ -222,12 +232,14 @@ export class Vr {
     let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const way = carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > 38 * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
     // aiming
     const a = lean(w, this.from, raw); this.on = a.on; this.aim.lerp(a.d, damp(34, dt)).norm(); const f = Math.abs(this.aim.y) > 0.995 ? Quat.look(this.aim, this.eyeQ.fwd()) : Quat.look(this.aim); p.q.copy(f).norm(); this.mine = p.q.clone(); w.camOff.copy(p.q.unrot(sub(this.from, p.p)));
-    const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
+    const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost || (this.auto && this.helper.boost); if (this.auto && this.helper.hook) g.press.tow = true; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
+    // on a line that is tied to the building the slow ship pulls as hard as the fast one
+    const line: any = w.tow; w.flight.accel = line?.hooked && line.held !== 'load' ? 16 : 5;
     // the edge of the view closes with speed and turning
     const v = p.v.len() + p.push.len(), want = p.alive ? o.tunnel * clamp((v - 1.5) / 8, 0, 1) * 0.92 + (spin ? o.tunnel * 0.4 : 0) : 0; this.edge += (Math.min(0.97, want) - this.edge) * damp(want > this.edge ? 5 : 2.5, dt);
     return still;
   }
-  private autoTurn = 0;
+  private autoTurn = 0; private pilot!: Pilot; private rushed = '';
 
   /** Hands in menus, questions and sequences. */
   private point() {
