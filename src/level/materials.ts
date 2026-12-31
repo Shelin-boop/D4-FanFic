@@ -10,7 +10,7 @@ export interface Mat {
   metal: number;
   gloss: number;
   kind?: 'opaque' | 'glass' | 'leaf' | 'sign' | 'water';
-  /** uses the pictures of another surface, multiplied by tint */ like?: string; tint?: [number, number, number];
+  /** uses the pictures of another surface, multiplied by tint */ like?: string; /** own pictures: assets/surfaces/<chapter>/<name>.c.avif, .n.avif, .o.avif */ own?: boolean; tint?: [number, number, number];
 }
 export const MATS: Mat[] = [
   { name: 'panel', tile: 4, albedo: [0.64, 0.55, 0.45], metal: 0, gloss: 0.62 },
@@ -76,5 +76,5 @@ export const SIGN_ROWS = 40;
 export function addMat(like: MatName, name: string, o: Partial<Mat> & { tint?: [number, number, number] } = {}) {
   const had = MATS.findIndex((m) => m.name === name); if (had >= 0) return had;
   const d = MATS[M[like]], t = o.tint ?? [1, 1, 1];
-  MATS.push({ ...d, albedo: [d.albedo[0] * t[0], d.albedo[1] * t[1], d.albedo[2] * t[2]], ...o, name, like: d.like ?? d.name }); return MATS.length - 1;
+  MATS.push({ ...d, albedo: [d.albedo[0] * t[0], d.albedo[1] * t[1], d.albedo[2] * t[2]], ...o, name, like: o.own ? undefined : d.like ?? d.name }); return MATS.length - 1;
 }

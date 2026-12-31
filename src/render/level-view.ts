@@ -1,13 +1,15 @@
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
-import { MATS } from '../level/materials';
+import { MATS, SIGN_ROWS } from '../level/materials';
 import { Bake, PROBE_CUBE, fromHalf, toHalf } from '../level/bakefile';
 import { Daylight, LIT, SUNLIT } from './daylight';
 import { Gfx, lin } from './gfx';
-import { loadSurfaces } from './surfaces';
-import { TexSet, leafTexture, paint, signTexture, skyCube } from './textures';
+import type { Library } from './surfaces';
+import { signTexture, skyCube } from './textures';
+import type { World } from '../sim/world';
+import type { WaterDef } from '../level/types';
 import type { Nav } from '../level/nav';
-import type { V3 } from '../core/math';
+import { V3, v3 } from '../core/math';
 
 /** Shared exponent texels to half floats: WebGPU cannot use the packed format as a render attachment, which the engine asks for. */
 function unpack(src: Uint32Array, w: number, L: LevelDef) {
@@ -20,32 +22,42 @@ function unpack(src: Uint32Array, w: number, L: LevelDef) {
 
 const SHADERDEF_LM = 64, SHADERDEF_DIRLM = 128;
 
+/** The baked light of a room can be dimmed: the shader part for the lightmap gets one more factor. */
+const dimmable = (m: pc.StandardMaterial, device: pc.GraphicsDevice) => {
+  for (const [lang, from, to, decl] of [[pc.SHADERLANGUAGE_WGSL, 'dLightmap = vec3f(1.0);', 'dLightmap = vec3f(uniform.uPower);', 'uniform uPower: f32;\n'], [pc.SHADERLANGUAGE_GLSL, 'dLightmap = vec3(1.0);', 'dLightmap = vec3(uPower);', 'uniform float uPower;\n']] as const) {
+    const src = (pc.ShaderChunks.get(device, lang) as unknown as Map<string, string>).get('lightmapPS'); if (!src?.includes(from)) { console.warn('lightmap shader has changed'); continue; }
+    m.getShaderChunks(lang).set('lightmapPS', decl + src.replace(from, to));
+  }
+  m.shaderChunksVersion = '2.25';
+};
+export interface Pool { mat: pc.StandardMaterial; y: number; lo: V3; hi: V3; mi?: pc.MeshInstance; def?: WaterDef }
+
 export class LevelView {
   root = new pc.Entity('level');
-  tex: Record<string, TexSet> = {};
   env: pc.Texture[] = [];
-  mats: pc.StandardMaterial[] = [];
-  water!: pc.StandardMaterial;
+  /** surfaces of still or moving water */ pools: Pool[] = [];
   zoneMeshes: pc.MeshInstance[][] = [];
   light!: pc.Texture; dir!: pc.Texture; day!: Daylight;
+  /** brightness of the baked light per zone, kept up to date by update() */ dim: Float32Array;
+  private junk: { destroy(): void }[] = []; private leaves: pc.MeshInstance[] = [];
   sh: Float32Array; private count: number;
 
-  constructor(private gfx: Gfx, public level: LevelDef, private bake: Bake, private nav: Nav) {
+  constructor(private gfx: Gfx, private lib: Library, public level: LevelDef, private bake: Bake, private nav: Nav) {
     const p = bake.probes; this.sh = new Float32Array(p.length);
     for (let i = 0; i < p.length; i++) this.sh[i] = fromHalf(p[i]) * level.zones[nav.zone[Math.floor(i / 27)]].gain;
-    this.count = p.length / 27;
+    this.count = p.length / 27; this.dim = new Float32Array(level.zones.length).fill(1);
   }
 
   /** Builds everything; yields between steps so that the loading screen can move. */
-  async build(half: boolean, step: (t: number, s: string) => Promise<void>) {
+  async build(step: (t: number, s: string) => Promise<void>) {
     const { device } = this.gfx, b = this.level.b, bake = this.bake;
-    this.tex = await loadSurfaces(device, half, (t) => step(t * 0.5, 'Polishing the marble'));
-    for (const n of ['water', 'hull']) { await step(0.55, 'Polishing the marble'); this.tex[n] = paint(device, n, half); }
+    const used = [...new Set(b.triMat)].map((i) => MATS[i]); if (this.level.waters?.length) used.push(MATS.find((m) => m.name === 'water')!);
+    await this.lib.need(used.filter((d) => !d.emit && d.kind !== 'glass' && d.kind !== 'sign').map((d) => d.like ?? d.name), (t) => step(t * 0.6, 'Polishing the marble'));
     await step(0.62, 'Loading the light');
     const lm = { width: bake.w, height: bake.h, mipmaps: false, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR };
     this.light = new pc.Texture(device, { ...lm, name: 'lightmap', format: pc.PIXELFORMAT_RGBA16F, levels: [unpack(bake.light, bake.w, this.level)] as any });
     this.dir = new pc.Texture(device, { ...lm, name: 'lightdir', format: pc.PIXELFORMAT_RGBA8, levels: [bake.dir] });
-    const sign = signTexture(device), leaf = leafTexture(device);
+    const sign = signTexture(device, this.level.signs ?? [], SIGN_ROWS), leaf = this.lib.leaf; this.junk.push(this.light, this.dir, sign);
     await step(0.66, 'Loading the reflections');
     // reflections: one prefiltered atlas per zone from the baked cubes
     const S = PROBE_CUBE, fs = S * S;
@@ -54,17 +66,20 @@ export class LevelView {
       const faces: Uint16Array[] = [], gain = this.level.zones[z].gain, hv = (h: number) => (gain === 1 ? h : toHalf(fromHalf(h) * gain));
       for (let f = 0; f < 6; f++) { const o = (z * 6 + f) * fs * 3, d = new Uint16Array(fs * 4); for (let i = 0; i < fs; i++) { d[i * 4] = hv(bake.cubes[o + i * 3]); d[i * 4 + 1] = hv(bake.cubes[o + i * 3 + 1]); d[i * 4 + 2] = hv(bake.cubes[o + i * 3 + 2]); d[i * 4 + 3] = 0x3c00; } faces.push(d); }
       const cube = new pc.Texture(device, { name: 'cube' + z, width: S, height: S, cubemap: true, format: pc.PIXELFORMAT_RGBA16F, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [faces] as any });
-      this.env.push(pc.EnvLighting.generateAtlas(cube, { size: 512, numReflectionSamples: 256, numAmbientSamples: 256 }));
+      const atlas = pc.EnvLighting.generateAtlas(cube, { size: 512, numReflectionSamples: 256, numAmbientSamples: 256 }); this.env.push(atlas); this.junk.push(atlas);
       cube.destroy();
     }
-    const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], half ? 256 : 512);
-    this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1;
+    const sunny = this.level.zones.some((z) => z.sun);
+    if (sunny) { const sky = skyCube(device, [this.level.sun.x, this.level.sun.y, this.level.sun.z], this.lib.half ? 256 : 512); this.gfx.app.scene.skybox = sky; this.gfx.app.scene.skyboxIntensity = 1; this.junk.push(sky); } else this.gfx.app.scene.skybox = null as any;
     await step(0.88, 'Folding the towels');
 
     // one mesh per zone and surface
     const groups = new Map<string, number[]>();
     for (let t = 0; t < b.triMat.length; t++) { const k = b.triZone[t] + ':' + b.triMat[t]; let l = groups.get(k); if (!l) groups.set(k, (l = [])); l.push(t); }
-    const remap = new Int32Array(b.pos.length / 3), leaves: pc.MeshInstance[] = [];
+    const remap = new Int32Array(b.pos.length / 3), leaves = this.leaves;
+    const wet = new Set<number>(); // rooms that a water surface mirrors
+    for (let t = 0; t < b.triMat.length; t++) if (MATS[b.triMat[t]].kind === 'water') wet.add(b.triZone[t]);
+    for (const w of this.level.waters ?? []) this.level.zones.forEach((z, i) => { if (Math.abs(z.probe.x - w.box.c.x) < w.box.h.x && Math.abs(z.probe.z - w.box.c.z) < w.box.h.z) wet.add(i); });
     for (const [k, tris] of groups) {
       const [zone, mi] = k.split(':').map(Number);
       remap.fill(-1);
@@ -81,7 +96,8 @@ export class LevelView {
       }
       const mesh = new pc.Mesh(device);
       mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); mesh.update(pc.PRIMITIVE_TRIANGLES);
-      const inst = new pc.MeshInstance(mesh, this.material(zone, mi, sign, leaf));
+      const mat = this.material(zone, mi, sign, leaf), inst = new pc.MeshInstance(mesh, mat); inst.setParameter('uPower', 1);
+      if (MATS[mi].kind === 'water') { const bb = mesh.aabb, c = bb.center, h = bb.halfExtents; this.pools.push({ mat, y: c.y, lo: v3(c.x - h.x - 1, c.y, c.z - h.z - 1), hi: v3(c.x + h.x + 1, c.y + 40, c.z + h.z + 1), mi: inst }); }
       inst.castShadows = false;
       if (!MATS[mi].emit && MATS[mi].kind !== 'glass' && MATS[mi].kind !== 'sign') {
         const names = (pc.MeshInstance as any).lightmapParamNames as string[];
@@ -90,26 +106,39 @@ export class LevelView {
         a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM);
       }
       const e = new pc.Entity(MATS[mi].name + zone);
-      e.addComponent('render', { meshInstances: [inst], castShadows: false, layers: zone === 1 && MATS[mi].kind !== 'water' ? [pc.LAYERID_WORLD, this.gfx.mirrorLayer.id] : [pc.LAYERID_WORLD] });
+      e.addComponent('render', { meshInstances: [inst], castShadows: false, layers: wet.has(zone) && MATS[mi].kind !== 'water' ? [pc.LAYERID_WORLD, this.gfx.mirrorLayer.id] : [pc.LAYERID_WORLD] });
       inst.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0); // after addComponent, which resets it
       this.root.addChild(e);
       if (MATS[mi].kind === 'leaf') { inst.castShadows = true; leaves.push(inst); }
       (this.zoneMeshes[zone] ??= []).push(inst);
     }
+    for (const w of this.level.waters ?? []) this.surface(w);
     this.gfx.app.root.addChild(this.root);
     this.gfx.casterLayer.addShadowCasters(leaves);
-    this.day = new Daylight(this.gfx, this.level); if (this.water) this.day.pool(this.water, this.level.water);
+    this.day = new Daylight(this.gfx, this.level); this.day.pools(this.pools);
     this.gfx.onApply = () => this.day.apply(); this.gfx.apply();
+  }
+
+  /** A water surface that can move: one sheet over the whole box, walls cut it off by themselves. */
+  private surface(w: WaterDef) {
+    const { c, h } = w.box, dev = this.gfx.device, m = new pc.Mesh(dev), nx = Math.max(1, Math.ceil(h.x / 20)), nz = Math.max(1, Math.ceil(h.z / 20)), pos: number[] = [], nrm: number[] = [], tan: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = c.x - h.x + (2 * h.x * i) / nx, z = c.z - h.z + (2 * h.z * j) / nz; pos.push(x, 0, z); nrm.push(0, 1, 0); tan.push(1, 0, 0, 1); uv.push(x / 6, -z / 6); if (i < nx && j < nz) { const k = j * (nx + 1) + i; idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); } }
+    m.setPositions(pos); m.setNormals(nrm); m.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); m.setUvs(0, uv); m.setIndices(idx); m.update(pc.PRIMITIVE_TRIANGLES);
+    let zone = 0, bd = 1e9; this.level.zones.forEach((z, i) => { const d = Math.hypot(z.probe.x - c.x, z.probe.z - c.z) + Math.abs(z.probe.y - w.y) * 0.3; if (d < bd) { bd = d; zone = i; } });
+    const t = this.lib.tex.water, mat = new pc.StandardMaterial(); mat.name = 'water:' + w.id; mat.useMetalness = true; mat.metalness = 0; mat.gloss = 0.97; mat.diffuse = lin(0.012, 0.075, 0.085); mat.normalMap = t.normal; mat.bumpiness = 0.35; mat.envAtlas = this.env[zone]; mat.useSkybox = false; mat.useFog = false; mat.opacity = 0.62; mat.blendType = pc.BLEND_NORMAL; mat.depthWrite = false; mat.cull = pc.CULLFACE_NONE; mat.twoSidedLighting = true; (mat as any).ambientSH = new Float32Array(27); this.junk.push(mat);
+    const mi = new pc.MeshInstance(m, mat); mi.castShadows = false; mi.drawBucket = 100; const e = new pc.Entity('water:' + w.id); e.addComponent('render', { meshInstances: [mi], castShadows: false }); e.setLocalPosition(0, w.y, 0); mi.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0); this.root.addChild(e);
+    const near = this.nav.nearest(v3(c.x, w.y + 3, c.z)); if (near >= 0 && near < this.count) mi.setParameter('ambientSH[0]', this.sh.slice(near * 27, near * 27 + 27));
+    this.pools.push({ mat, y: w.y, lo: v3(c.x - h.x, 0, c.z - h.z), hi: v3(c.x + h.x, 1e6, c.z + h.z), mi, def: w });
   }
 
   private cache = new Map<string, pc.StandardMaterial>();
   private material(zone: number, i: number, sign: pc.Texture, leaf: pc.Texture) {
     const key = zone + ':' + i, had = this.cache.get(key); if (had) return had;
-    const d = MATS[i], m = new pc.StandardMaterial(), t = this.tex[d.name];
+    const d = MATS[i], m = new pc.StandardMaterial(), t = d.emit ? undefined : this.lib.tex[d.like ?? d.name]; this.junk.push(m);
     m.name = d.name + zone; m.useMetalness = true; m.diffuse = new pc.Color(1, 1, 1); m.envAtlas = this.env[zone]; m.useSkybox = false; m.useFog = false;
     m.ambient = new pc.Color(1, 1, 1);
     if (t) {
-      m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1; if (d.name !== 'water') { m.aoMap = t.orm; m.aoMapChannel = 'r'; }
+      m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1; if (d.kind !== 'water') { m.aoMap = t.orm; m.aoMapChannel = 'r'; } if (d.tint) m.diffuse = lin(...d.tint);
     } else { m.diffuse = lin(...d.albedo); m.gloss = d.gloss; m.metalness = d.metal; }
     if (d.emit) {
       const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any;
@@ -117,7 +146,8 @@ export class LevelView {
     if (d.kind === 'sign') { m.diffuse = new pc.Color(0.02, 0.02, 0.02); m.emissive = new pc.Color(1, 1, 1); m.emissiveMap = sign; m.emissiveIntensity = 1.7; }
     if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.gloss = 0.35; m.metalness = 0; }
     if (d.kind === 'glass') { m.diffuse = new pc.Color(0, 0, 0); m.normalMap = null as any; m.opacity = 0.1; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.gloss = 0.96; m.metalness = 0; m.cull = pc.CULLFACE_NONE; }
-    if (d.kind === 'water') { this.water = m; m.reflectivity = 1; m.bumpiness = 0.35; m.metalness = 0; m.metalnessMap = null as any; }
+    if (d.kind === 'water') { m.reflectivity = 1; m.bumpiness = 0.35; m.metalness = 0; m.metalnessMap = null as any; }
+    if (!d.emit && d.kind !== 'glass' && d.kind !== 'sign') dimmable(m, this.gfx.device);
     m.update();
     this.cache.set(key, m);
     return m;
@@ -132,11 +162,29 @@ export class LevelView {
     this.near = best;
     if (best >= this.count) return this.nav.zone[best];
     const o = best * 27;
-    for (let k = 0; k < 27; k++) out[k] += (this.sh[o + k] - out[k]) * blend;
+    const dim = this.dim[this.nav.zone[best]] ?? 1;
+    for (let k = 0; k < 27; k++) out[k] += (this.sh[o + k] * dim - out[k]) * blend;
     return this.nav.zone[best];
   }
 
-  update(t: number) {
-    if (this.water) { this.water.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); this.water.update(); }
+  private lastDim = new Map<number, number>(); private lastZone = -2;
+  /** Water, dimmed rooms, and which rooms can be seen from here. */
+  update(t: number, w?: World) {
+    for (const p of this.pools) {
+      const m = p.mat; m.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); m.update();
+      if (p.def && w) { const s = w.waters.find((x) => x.id === p.def!.id); if (s) { p.y = s.y; p.mi!.node.setLocalPosition(0, s.y, 0); } }
+    }
+    if (!w) return;
+    for (let z = 0; z < this.dim.length; z++) {
+      const v = w.dim[z]?.v ?? 1; if (this.lastDim.get(z) === v) continue; this.lastDim.set(z, v); this.dim[z] = v;
+      for (const mi of this.zoneMeshes[z] ?? []) { mi.setParameter('uPower', v); const m = mi.material as pc.StandardMaterial; if (m.emissiveIntensity !== 1 || m.emissiveMap) mi.setParameter('material_emissiveIntensity', m.emissiveIntensity * v); if (m.envAtlas) mi.setParameter('material_reflectivity', m.reflectivity * v); }
+    }
+    if (w.zone !== this.lastZone) { this.lastZone = w.zone; const sees = this.level.zones[w.zone]?.sees; for (let z = 0; z < this.zoneMeshes.length; z++) { const on = !sees || z === w.zone || sees.includes(z); for (const mi of this.zoneMeshes[z] ?? []) mi.visible = on; } }
+  }
+
+  /** Removes everything that belongs to this chapter. Surfaces and models stay for the next one. */
+  destroy() {
+    this.gfx.casterLayer.removeShadowCasters(this.leaves); this.gfx.onApply = () => {}; this.gfx.app.scene.skybox = null as any;
+    this.day.destroy(); this.root.destroy(); for (const j of this.junk) j.destroy(); this.junk.length = 0;
   }
 }

@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CHAPTERS, Store, clock, pack, unpack } from '../src/ui/save';
+
+const shelf = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+const world = (o: any = {}) => ({ time: 200, diffIndex: 1, player: { shield: 71.6, energy: 40, ammo: 320, hounds: 9, gun: 'gauss', lamp: true }, campaign: { tags: ['a1'], upgrades: ['skipper'], doors: [] }, stats: { start: 10, end: 0, shots: 10, hits: 4 }, ...o });
+
+test('a saved game comes back exactly as it was', () => {
+  const s = shelf(), a = new Store(s); a.watch(() => 'abc'); a.enter('laundry', { upgrades: [] }); a.check(world(), 'laundry', 'boiler');
+  const b = new Store(s); assert.equal(b.game!.chapter, 'laundry'); assert.equal(b.game!.check, 'boiler'); assert.deepEqual(b.game!.hold, { shield: 72, energy: 40, ammo: 320, hounds: 9, gun: 'gauss', lamp: true }); assert.deepEqual(b.game!.campaign.upgrades, ['skipper']); assert.equal(b.game!.seen, 'abc'); assert.ok(b.isOpen('laundry')); assert.deepEqual(b.p.tags, ['a1']);
+});
+
+test('finishing a chapter opens the next one, the last one ends the story', () => {
+  const a = new Store(shelf()); assert.equal(a.isOpen('orchard'), false); a.done(world(), 'arrivals', 900); assert.ok(a.isOpen('orchard')); assert.equal(a.p.best.arrivals!.time, 190); assert.equal(a.p.ended, false); a.done(world(), 'haul'); assert.ok(a.p.ended);
+});
+
+test('best results: a higher difficulty counts more than a shorter time', () => {
+  const a = new Store(shelf()); a.done(world(), 'cold'); assert.equal(a.done(world({ time: 300 }), 'cold'), false); assert.ok(a.done(world({ time: 900, diffIndex: 2 }), 'cold')); assert.equal(a.done(world({ time: 100 }), 'cold'), false); assert.equal(a.p.best.cold!.diff, 2);
+});
+
+test('playing an old chapter again leaves the story where it was', () => {
+  const a = new Store(shelf()); a.check(world(), 'baths', 'valves'); a.visit = true; a.enter('arrivals', {}); a.check(world({ campaign: { tags: ['a7'] } }), 'arrivals', 'atrium'); assert.equal(a.game!.chapter, 'baths'); assert.ok(a.p.tags.includes('a7'));
+});
+
+test('damaged saves never stop the game', () => {
+  for (const t of ['', 'x', '{}', '[]', 'null', '{"v":1}', '{"v":1,"game":{"chapter":"moon","check":"a"},"open":["moon",3],"best":{"cold":{"time":"x"}},"said":[1,null],"tags":[1,"b"]}', '{"v":2}']) { const s = shelf(); s.setItem('tolliver-deep-save', t); const a = new Store(s); assert.equal(a.game, null); assert.deepEqual(a.p.open, ['arrivals']); a.check(world(), 'arrivals', 'x'); assert.equal(new Store(s).game!.check, 'x'); }
+  const no = new Store({ getItem: () => { throw 1; }, setItem: () => { throw 1; } }); no.check(world(), 'arrivals', 'x'); assert.equal(no.kept, false); assert.equal(no.game!.check, 'x');
+  assert.equal(new Store(null).kept, true); const none = new Store(null); none.openAll(); assert.equal(none.kept, false); assert.equal(none.p.open.length, CHAPTERS.length);
+});
+
+test('a save can travel as a file', () => { const a = new Store(shelf()), b = new Store(shelf()); a.check(world(), 'black', 'door'); a.rate('arrivals', 4); assert.ok(b.take(a.text())); assert.equal(b.game!.check, 'door'); assert.equal(b.p.stars.arrivals, 4); assert.equal(b.take('nonsense'), false); assert.equal(b.game!.check, 'door'); });
+
+test('the explored map survives packing', () => { const n = 1237, b = Uint8Array.from({ length: n }, (_, i) => (i * 7919) % 3 === 0 ? 1 : 0); assert.deepEqual(unpack(pack(b), n), b); assert.deepEqual(unpack(pack(b), n + 40), new Uint8Array(n + 40)); assert.deepEqual(unpack('%%%', 9), new Uint8Array(9)); });
+test('times are readable', () => { assert.equal(clock(61.9), '1:01'); assert.equal(clock(600), '10:00'); });
