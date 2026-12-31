@@ -1,0 +1,30 @@
+{
+  "name": "tolliver-deep",
+  "version": "0.1.0",
+  "description": "First playable level of an original six-degrees-of-freedom shooter for the browser",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --dev",
+    "check": "tsc -p .",
+    "test": "node tools/test.mjs",
+    "bake": "esbuild tools/bake.ts --bundle --platform=node --outfile=.cache/bake.cjs --log-level=error && node .cache/bake.cjs --rays 160"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shelin-boop/d4-fanfic.git"
+  },
+  "license": "GPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/shelin-boop/d4-fanfic/issues"
+  },
+  "homepage": "https://github.com/shelin-boop/d4-fanfic#readme",
+  "dependencies": {
+    "playcanvas": "^2.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}
