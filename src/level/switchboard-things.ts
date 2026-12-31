@@ -3,7 +3,7 @@ import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, FIXED, RING, RINGS, STEPS, dru
 import type { RGB, ThingDef } from './types';
 
 // Everything in chapter 6 that moves, lights up or can be shot at.
-export const GOLD: RGB = [1, 0.62, 0.18], AQUA: RGB = [0.2, 0.85, 1], IDLE: RGB = [0.85, 0.8, 0.7];
+export const GOLD: RGB = [1, 0.4, 0.05], AQUA: RGB = [0.06, 0.62, 1], IDLE: RGB = [0.85, 0.8, 0.7];
 /** nothing can touch a thing with this shape */
 const AIR = { r: NaN };
 /** local y runs along the barrel, that is along +x */
