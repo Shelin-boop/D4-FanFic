@@ -97,7 +97,7 @@ fn getEmission() {
 uniform uPower: f32;
 fn addAmbient(worldNormal: vec3f) {
   let n = vec4f(1.0, cubeMapRotate(worldNormal));
-  let c = max(vec3f(dot(vShR, n), dot(vShG, n), dot(vShB, n)), vec3f(0.0)) * uniform.uPower;
+  let c = max(vec3f(dot(vShR, n), dot(vShG, n), dot(vShB, n)), 0.3 * vec3f(vShR.x, vShG.x, vShB.x)) * uniform.uPower;
   dDiffuseLight += modifyAmbient(processEnvironment(c), worldNormal);
 }`,
 });
@@ -189,7 +189,7 @@ void getEmission() {
 uniform float uPower;
 void addAmbient(vec3 worldNormal) {
   vec4 n = vec4(1.0, cubeMapRotate(worldNormal));
-  vec3 c = max(vec3(dot(vShR, n), dot(vShG, n), dot(vShB, n)), vec3(0.0)) * uPower;
+  vec3 c = max(vec3(dot(vShR, n), dot(vShG, n), dot(vShB, n)), 0.3 * vec3(vShR.x, vShG.x, vShB.x)) * uPower;
   dDiffuseLight += modifyAmbient(processEnvironment(c), worldNormal);
 }`,
 });

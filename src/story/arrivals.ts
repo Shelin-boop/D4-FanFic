@@ -34,7 +34,7 @@ export const lines: Lines = {
   "arrivals.bumps.1": { who: "biscuit", text: "Ow. I hope they're more careful with the suitcases.", mood: "rattled", place: "radio", cut: true, rank: "chat" },
   "arrivals.fast.1": { who: "biscuit", text: "I don't think any suitcase has ever been faster.", mood: "thrilled", place: "radio", cut: true, rank: "chat" },
   "arrivals.slow.1": { who: "biscuit", text: "We're down. Not bad for the first time.", mood: "kind", place: "radio", cut: true, rank: "chat" },
-  "arrivals.solarium.1": { who: "concierge", text: "This is the solarium. I am afraid all the loungers have been reserved.", mood: "apologetic", place: "hotel", cut: false },
+  "arrivals.solarium.1": { who: "concierge", text: "This is our beach. I am afraid all the loungers have been reserved.", mood: "apologetic", place: "hotel", cut: false },
   "arrivals.solarium.2": { who: "juno", text: "There's nobody here. Who's reserving loungers?", mood: "looking around", place: "radio", cut: false },
   "arrivals.solarium.3": { who: "concierge", text: "It is a matter of principle.", mood: "as if it were obvious", place: "hotel", cut: false },
   "arrivals.mirrors.1": { who: "biscuit", text: "We have to get that beam to the lens over the door. Only three of the mirrors turn: gold, aqua, and coral.", mood: "working it out", place: "radio", cut: true, rank: "hint" },
@@ -68,13 +68,17 @@ export const lines: Lines = {
   "arrivals.bar.1": { who: "juno", text: "Sixty-three clean glasses and one dirty one.", mood: "counting", place: "radio", cut: true, rank: "chat" },
   "arrivals.bar.2": { who: "biscuit", text: "Whose is that?", mood: "curious", place: "radio", cut: true, rank: "chat" },
   "arrivals.bar.3": { who: "juno", text: "Somebody on the night shift.", mood: "guessing", place: "radio", cut: true, rank: "chat" },
+  "arrivals.window.1": { who: "biscuit", text: "Look at that. The whole hotel hangs from the ice.", mood: "amazed", place: "radio", cut: true, rank: "chat" },
+  "arrivals.window.2": { who: "juno", text: "I hope somebody checked the screws.", mood: "dry", place: "radio", cut: true, rank: "chat" },
+  "arrivals.room.1": { who: "biscuit", text: "The bed's made. The slippers are out and everything.", mood: "looking around", place: "radio", cut: true, rank: "chat" },
+  "arrivals.room.2": { who: "juno", text: "Then where does everybody sleep?", mood: "thoughtful", place: "radio", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {
   "arrivals.goal.dock": "Fly into the atrium",
   "arrivals.goal.atrium": "Deal with the hotel staff",
   "arrivals.goal.chute": "Take the Luggage Express",
-  "arrivals.goal.clear": "Clear the solarium, then guide the light to the lens above the north door",
+  "arrivals.goal.clear": "Clear the beach, then guide the light to the lens above the north door",
   "arrivals.goal.mirrors": "Guide the light to the lens above the north door",
   "arrivals.goal.duct": "Follow the dark duct to the baggage hall ({lamp} lamp, {flare} flare)",
   "arrivals.goal.hall": "Survive the baggage hall",

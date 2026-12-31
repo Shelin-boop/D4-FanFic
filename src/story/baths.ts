@@ -5,7 +5,7 @@ export const lines: Lines = {
   "baths.in.2": { who: "concierge", text: "The Grand Bath. Thirty-six degrees, all year round.", mood: "proud", place: "hotel", cut: false },
   "baths.in.3": { who: "biscuit", text: "Is the water supposed to be that close to the edge?", mood: "hesitant", place: "radio", cut: false },
   "baths.in.4": { who: "concierge", text: "The pool is generous today.", mood: "light, a touch too quick", place: "hotel", cut: false },
-  "baths.guard.1": { who: "concierge", text: "No running, please.", mood: "reminding a child", place: "hotel", cut: false },
+  "baths.guard.1": { who: "concierge", text: "At the pool we walk, please.", mood: "reminding a child", place: "hotel", cut: false },
   "baths.guard.2": { who: "biscuit", text: "That's the Lifeguard, up there. When it whistles, get behind something.", mood: "alert", place: "radio", cut: false },
   "baths.steam.1": { who: "biscuit", text: "I can't see a thing. Is this meant to be good for people?", mood: "muffled", place: "radio", cut: false },
   "baths.valves.1": { who: "biscuit", text: "Three wheels. Each one sends water one column further, and the last one sends it back to the first.", mood: "delighted by the trick", place: "radio", cut: true, rank: "hint" },

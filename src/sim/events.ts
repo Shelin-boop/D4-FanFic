@@ -13,7 +13,9 @@ export type Ev =
   | { t: 'bump'; p: V3; n: V3; v: number }
   | { t: 'pickup'; kind: string; p: V3 }
   /** an attack is coming in `time` seconds. move: which one (Night Manager), to: end of a dash */
-  | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark'; to?: V3 }
+  | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark' | 'throw' | 'room'; to?: V3 }
+  /** a machine lifts a piece of furniture, and throws it. what: material as in knock and break, size: radius in m */
+  | { t: 'lift' | 'toss'; p: V3; what: string; size: number }
   /** the aim line of the Lifeguard stands still now */
   | { t: 'lockon'; p: V3 }
   /** a guard wakes up because the ship is close to its door, or calms down again */

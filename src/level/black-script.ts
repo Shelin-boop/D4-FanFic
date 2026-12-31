@@ -1,12 +1,175 @@
-import type { V3 } from '../core/math';
+import { Quat, V3, clamp, damp, sub, v3 } from '../core/math';
+import type { Input, Shot, Thing, World } from '../sim/world';
+import { Night, WatchDef } from './black-watch';
 import { ChapterScript } from './chapter';
+
+const Y = v3(0, 1, 0), P = { lo: v3(-34, -24, -106), hi: v3(30, 4, -46) }, well = (lo: number, hi: number) => ({ lo: v3(-12, lo, -228), hi: v3(44, hi, -172) });
+const ring = (y: number, r: number, dir: number, a0 = y) => Array.from({ length: 10 }, (_, i) => { const a = a0 + (dir * i * Math.PI) / 5; return v3(16 + Math.sin(a) * r, y, -200 + Math.cos(a) * r); });
+/** The way along the wall, through the holes in the ribs: dark, but it is patrolled against the direction one comes from. */
+const outer = (y: number, start: number) => Array.from({ length: 20 }, (_, i) => { const a = ((start - 9 - i * 18) * Math.PI) / 180, R = i % 2 ? 23.8 : 24.4; return v3(16 + Math.sin(a) * R, y, -200 + Math.cos(a) * R); });
+export const WATCH: WatchDef[] = [
+  { id: 'watch0', area: P, route: [v3(-4, -13, -56), v3(-4, -13, -94), v3(-26, -13, -98), v3(-27, -13, -72), v3(-27, -4, -54), v3(-4, -3.5, -60)] },
+  { id: 'watch1', area: P, post: { p: v3(11.5, -15, -99), look: v3(-0.45, -0.1, 1).norm() } },
+  { id: 'watch2', area: P, post: { p: v3(20.5, -15, -99), look: v3(0.3, -0.12, 1).norm() } },
+  { id: 'watch3', area: well(-55, -41), route: outer(-48, 180) },
+  { id: 'watch4', area: well(-92, -69), route: outer(-79, 216) },
+  { id: 'watch5', area: well(-41, -27), route: ring(-32, 11, -1) },
+  { id: 'watch6', area: well(-69, -55), route: ring(-64, 12, 1) },
+];
+const LAMPS = ['old0', 'old1', 'old2'];
 
 /** Story, goals and own rules of chapter 7. */
 export class BlackScript extends ChapterScript {
-  target(): V3 | null { return this.w.level.exit!.c; }
-  step(_dt: number) {
-    const w = this.w, exit = w.level.exit!;
-    w.goal('black.goal.exit');
-    if (w.player.p.dist(exit.c) < exit.r) w.finish();
+  night: Night;
+  /** Juno on foot */ private roll = 1.25; private rise = 0; private idle = 0; private feet = 0; private climb = -1; private from = { p: v3(), q: new Quat() };
+  private hintT = 0; private quiet = 0; private lines = 0; private fell = false; private sheetT = -1; private s = 0;
+  constructor(w: World) {
+    super(w); this.night = new Night(w, WATCH); this.night.lamps = LAMPS.map((id) => ({ id }));
+    this.night.beacons = [{ lamp: 'beam0', lens: 'lens0', turn: 0.42 + w.diff.flank * 0.12, a: 0.6 }, { lamp: 'beam1', lens: 'lens1', turn: -(0.5 + w.diff.flank * 0.14), a: 2.4 }];
+    this.night.onSeen = () => { if (this.stage > 0) this.once('seen', true, () => w.say('black.seen')); };
+    this.night.onLured = () => { this.once('lured', true, () => w.say('black.flare')); };
+    this.night.onDone = (m) => { if (m.def.post) this.once('lamps', w.zone === 2, () => w.say('black.lamps')); };
+    w.power(0, 0.02, 0); w.lamp('beaconH').on = false; w.lamp('old2').on = true;
+    const L = w.level; w.drone = { p: v3(-9, -10.15, 10.4), q: Quat.look(v3(0.35, 0.25, -1).norm()).mul(Quat.axis(0, 0, 1, this.roll)), fov: 78, label: '' }; void L;
   }
+  /** For the instruments: how visible the ship is, and the flares. */
+  get meter() { return this.stage < 1 || this.stage > 5 ? null : { v: this.night.meter, alarm: this.night.chased, flares: this.w.player.flares }; }
+
+  target(): V3 | null {
+    const R = this.w.level.rooms!, w = this.w, p = w.player.p;
+    switch (this.stage) {
+      case 0: return w.level.start.p;
+      case 1: return v3(-24, -4.5, -48);
+      case 2: return w.door('pumps').mode === 'locked' ? v3(16, -14, -84) : R.lab.c;
+      case 3: return R.lab.c.dist(p) > 12 && !this.did('model') ? R.lab.c : v3(16, -16, -178);
+      case 4: return R.lock.c;
+      case 5: return R.lock.c;
+      default: return w.level.exit!.c;
+    }
+  }
+  /** The computer pilot solves the lamps the way a player would: two switches, then the gate. */
+  aid() {
+    const w = this.w; if (w.drone) return { wait: true };
+    if (this.stage === 2 && w.door('pumps').mode === 'locked' && w.zone === 2) { const g = this.night.men.slice(1, 3).filter((m) => m.home && m.mode !== 'glim').length; if (!g) return null; const next = ['old1', 'old0', 'old2'].find((id) => !w.lamp(id).on); return next ? { go: w.thing('sw' + next.slice(3)).p.clone().addS(w.thing('sw' + next.slice(3)).q.fwd(), -0.4) } : null; }
+    if (this.stage === 5 && this.did('door') && !this.did('scene')) return { wait: true };
+    return null;
+  }
+  jump(cp: string) {
+    const w = this.w, n = ['ship', 'pumps', 'lab', 'well', 'lock', 'alone'].indexOf(cp); if (n < 0) return;
+    this.land(); this.to(n + 1 > 5 ? 6 : n + 1); if (n >= 1) this.fired.add('gallery'); if (n >= 2) { this.openGate(); for (const id of LAMPS) w.lamp(id).on = false; } if (n >= 3) { w.door('shaft').mode = 'auto'; this.fired.add('model'); this.fired.add('lab'); } if (n === 5) { this.fired.add('door').add('scene'); this.after(); }
+  }
+
+  /* -------------------------------------------------- on foot */
+  drive(dt: number, i: Input) {
+    const w = this.w, d = w.drone!, ship = w.player; if (!d) return;
+    if (this.climb >= 0) {
+      // climbing in: the eyes move into the cockpit, then the ship takes over
+      this.climb += dt / 1.5; const k = clamp(this.climb, 0, 1), e = k * k * (3 - 2 * k); d.p.copy(this.from.p).lerp(ship.p, e); d.p.y += Math.sin(e * Math.PI) * 0.9; d.q.copy(this.from.q).slerp(ship.q, e); d.fov = 78 + 17 * e; if (this.climb >= 1) this.land(); return;
+    }
+    // lying first, then up: 0 on the floor, 1 on both feet
+    const up = this.t > 9.5 || (this.t > 5 && (Math.abs(i.fwd) + Math.abs(i.side) > 0.3 || i.lift > 0.3)); if (up || this.rise > 0) this.rise = Math.min(1, this.rise + dt / 2.4);
+    const e = this.rise * this.rise * (3 - 2 * this.rise); this.roll = 1.25 * (1 - e);
+    const f = d.q.fwd(); f.y = clamp(f.y, -0.9, 0.9); f.norm(); d.q.copy(Quat.look(f)).mul(Quat.axis(0, 0, 1, this.roll));
+    const flat = v3(f.x, 0, f.z).norm(), right = v3(-flat.z, 0, flat.x), goal = sub(ship.p, d.p); goal.y = 0; const far = goal.len(), want = v3(); goal.norm();
+    const moves = Math.hypot(i.fwd, i.side); if (moves > 0.15) this.idle = 0; else this.idle += dt;
+    if (this.rise > 0.7) {
+      if (moves > 0.15) want.copy(flat).mul(i.fwd).addS(right, i.side).mul((i.boost ? 5.2 : 3.4) / Math.max(1, moves));
+      // nobody gets stuck here: after a while Juno finds the way alone
+      else if (this.idle > 13) { want.copy(goal).mul(2.8); const l = goal.clone(); l.y = 0.05; f.lerp(l, damp(1.6, dt)).norm(); d.q.copy(Quat.look(f)); }
+    }
+    const v = (d.v ??= v3()); v.lerp(want, damp(9, dt)); d.p.addS(v, dt); const n = v3();
+    if (w.bvh.pushOut(d.p, 0.45, n)) { const vn = v.dot(n); if (vn < 0) v.addS(n, -vn); }
+    const floor = w.bvh.ray(d.p.x, d.p.y + 0.3, d.p.z, 0, -1, 0, 8) ? d.p.y + 0.3 - w.bvh.hitT : -10; this.feet += v.len() * dt;
+    const eye = floor + 0.45 + 1.25 * e + Math.sin(this.feet * 4) * 0.035 * Math.min(1, v.len() / 3); d.p.y += (eye - d.p.y) * damp(this.rise < 1 ? 30 : 12, dt);
+    if (v.len() > 0.8 && Math.floor(this.feet / 0.78) !== Math.floor((this.feet - v.len() * dt) / 0.78)) w.use('step', v3(d.p.x, floor, d.p.z));
+    if (this.rise >= 1 && far < 4.6) { if (this.sheetT < 0) { this.sheetT = 0; w.say('black.darter'); w.use('cloth', ship.p); } if (this.sheetT > 1.9) { this.climb = 0; this.from.p.copy(d.p); this.from.q.copy(d.q); w.use('hatch', ship.p); } }
+  }
+  /** In the ship, whatever happened before. */
+  private land() {
+    const w = this.w; w.drone = null; w.power(0, 1, 1.5); w.lamp('beaconH').on = true; w.thing('darter').visible = false; w.thing('sheet').visible = false; if (this.stage === 0) { this.to(1); w.saveCheck('ship'); w.use('darter.start', w.player.p); }
+    w.player.lamp = false;
+  }
+
+  /* -------------------------------------------------- lamps, gate, model */
+  hit(t: Thing, s: Shot) {
+    if (!s.mine) return; const w = this.w;
+    if (t.id.startsWith('sw') || t.id.startsWith('old')) this.toggle(t.id.slice(-1));
+    if (t.id.startsWith('floor')) this.floor(+t.id.slice(5), true);
+    if (t.id.startsWith('watch')) w.use('watch.clang', s.p);
+    if (t.id === 'grate' && t.hp <= 0) { t.solid = false; t.visible = false; w.fx('dust', t.p, { size: 1.4 }); }
+  }
+  private pressT = 0;
+  private toggle(k: string) { const w = this.w, l = w.lamp('old' + k); if (this.pressT > 0 || l.on) return; this.pressT = 0.8; l.on = true; w.use('switch', w.thing('sw' + k).p); }
+  private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
+  private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('switch', t.p); t.data.lit = on; }
+  /** After the sequence: the gate is up, and it is quiet. */
+  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = true; w.goal('black.goal.alone'); this.to(6); }
+
+  step(dt: number) {
+    const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
+    if (this.stage > 0) this.night.step(dt); if (!pl.alive) this.night.calm();
+    switch (this.stage) {
+      case 0:
+        w.goal('black.goal.wake'); this.once('wake', this.t > 1.6, () => { w.power(0, 0.75, 7); w.say('black.wake'); }); this.once('red', this.t > 3, () => { w.lamp('beaconH').on = true; });
+        break;
+      case 1:
+        w.goal('black.goal.hide'); this.once('gallery', w.zone === 1, () => w.say('black.patrol')); if (w.zone !== 1 && !this.did('gallery')) w.lamp('old2').on = true;
+        if (w.zone === 2) { this.to(2); w.saveCheck('pumps'); }
+        break;
+      case 2: {
+        const guards = this.night.men.slice(1, 3), gate = w.door('pumps'), seesGate = p.dist(gate.c) < 62 && w.bvh.clear(p, v3(16, -14, -104));
+        this.once('gate', seesGate || this.stageT > 25, () => w.goal('black.goal.lamps')); if (this.did('gate')) this.hintT += dt;
+        if (gate.open < 0.2) { const free = guards.every((g) => !g.home || g.mode === 'blind'); if (free) this.openGate(); else gate.mode = 'locked'; } else gate.want = true;
+        this.once('h1', this.hintT > 90, () => w.say('black.lamps.h1')); this.once('h2', this.hintT > 180, () => w.say('black.lamps.h2')); this.once('h3', this.hintT > 300, () => w.say('black.lamps.h3'));
+        if (this.hintT > 300) for (const id of LAMPS) w.lamp(id).on = true;
+        if (w.zone === 4) this.once('mess', this.near('mess'), () => { w.say('black.mess'); w.saveCheck(); });
+        if (w.zone === 5) { this.openGate(); gate.want = true; this.to(3); w.saveCheck('lab'); w.goal('black.goal.lab'); }
+        break;
+      }
+      case 3:
+        if (w.zone === 4) this.once('mess', this.near('mess'), () => w.say('black.mess'));
+        this.once('lab', this.near('lab', 0.95), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5, () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
+        if (w.zone === 6) { this.to(4); w.goal('black.goal.well'); w.saveCheck('well'); w.say('black.well'); }
+        break;
+      case 4:
+        this.once('deep', p.y < -54 && !this.night.chased, () => w.saveCheck());
+        if (w.zone === 7) { this.to(5); w.goal('black.goal.door'); w.saveCheck('lock'); const a = w.water('shaft'); a.speed = 0.5; a.to = -79; }
+        break;
+      case 5:
+        this.once('door', this.near('lock'), () => { w.say('black.door'); this.lines = this.stageT; });
+        if (this.did('door') && this.once('scene', this.stageT - this.lines > 12.5, () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
+        if (this.did('scene') && this.stageT > this.quiet) this.after();
+        break;
+      default: this.alone(dt);
+    }
+    void pl;
+  }
+
+  /** Behind the door. Nobody comments, nobody helps. */
+  private alone(dt: number) {
+    const w = this.w, p = w.player.p, way = w.level.paths.way, f = w.flight, g = w.thing('gate');
+    this.once('slow', p.z < -268, () => { w.flight = { ...f, speed: f.speed * 0.62, strafe: f.strafe * 0.62, boost: 1.15 }; });
+    if (!this.fell && p.z < -276.5) { this.fell = true; g.data.open = 0; g.data.fall = 0; this.s = this.stageT; w.saveCheck('alone'); }
+    if (this.fell) this.once('fork', this.near('fork') && this.stageT - this.s > 3.4, () => w.say('black.alone1'));
+    const c = way.closest(p); if (w.zone === 8 && c.d < 5) { this.once('carpet', c.s > way.len * 0.3, () => { w.say('black.alone2'); w.saveCheck(); }); this.once('light', c.s > way.len * 0.8, () => w.say('black.out')); }
+    if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish(); void dt;
+  }
+
+  private things(dt: number) {
+    const w = this.w, t = w.time;
+    if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
+    for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }
+    for (let i = 0; i < 5; i++) { const f = w.thing('floor' + i), to = f.data.lit ? (i === 4 ? 0.65 + 0.35 * Math.sin(t * 4) : 1) : 0.06; f.glow += (to - f.glow) * damp(5, dt); if (this.stage > 0 && w.touching(f, 0.2)) this.floor(i, true); }
+    for (const x of w.things) if (x.id.startsWith('core')) x.q.copy(Quat.axis(0, 1, 0, t * 0.12 + x.p.x));
+    this.gate(dt);
+  }
+  /** The vault gate and its lever. */
+  private gate(dt: number) {
+    const w = this.w;
+    const g = w.thing('gate'), closed = w.level.things!.find((x) => x.id === 'gate')!.p.y;
+    if (g.data.open) { g.data.y = Math.min(10.6, (g.data.y ?? 0) + dt * 2.4); if (g.data.y < 10.5) w.shake(0.06); } else if (g.data.y > 0) { g.data.fall = (g.data.fall ?? 0) + 26 * dt; g.data.y -= g.data.fall * dt; if (g.data.y <= 0) { g.data.y = 0; w.shake(0.8); w.use('gate.slam', g.p); w.fx('dust', v3(g.p.x, closed - 5, g.p.z), { size: 3 }); w.lamp('biscuit').on = false; } }
+    g.p.y = closed + (g.data.y ?? 0); const lv = w.thing('lever'); lv.data.a = (lv.data.a ?? 0) + ((g.data.open ? 1 : 0) - (lv.data.a ?? 0)) * damp(5, dt); lv.q.copy(Quat.look(v3(-1, 0, 0))).mul(Quat.axis(1, 0, 0, -0.9 * lv.data.a)); void Y;
+  }
+  /** During a sequence only the gate moves. */
+  still(dt: number) { this.gate(dt); }
 }

@@ -3,7 +3,7 @@ import type { Asks, Lines } from './types';
 export const lines: Lines = {
   "switchboard.in.1": { who: "juno", text: "So this is where all the calls went.", mood: "low, impressed", place: "radio", cut: false },
   "switchboard.in.2": { who: "biscuit", text: "Four hundred and twelve lines. Every one of them is on hold.", mood: "reading a counter", place: "radio", cut: false },
-  "switchboard.in.3": { who: "concierge", text: "All our operators are busy. There are no operators.", mood: "apologetic", place: "hotel", cut: false },
+  "switchboard.in.3": { who: "concierge", text: "All our operators are busy. We do not have operators.", mood: "apologetic", place: "hotel", cut: false },
   "switchboard.power.1": { who: "biscuit", text: "The board has no power. Only the glowing cables carry any, so forget about the dark ones.", mood: "working it out", place: "radio", cut: true, rank: "hint" },
   "switchboard.power.2": { who: "biscuit", text: "Shoot a ring or a disc and it turns one step. Line up the light until it gets through.", mood: "helpful", place: "radio", cut: true, rank: "hint" },
   "switchboard.power.one.1": { who: "biscuit", text: "The Battery Room's feeding the board again.", mood: "pleased", place: "radio", cut: true, rank: "hint" },
@@ -59,6 +59,9 @@ export const lines: Lines = {
   "switchboard.tern.3": { who: "juno", text: "It's a ship.", mood: "gentle", place: "cutscene", cut: false, rank: "cutscene" },
   "switchboard.tern.4": { who: "hollis", text: "Tern, this is Hollis. Say something.", mood: "broken radio", place: "cutscene", cut: false, rank: "cutscene" },
   "switchboard.tern.5": { who: "hollis", text: "Juno?", mood: "broken radio, quieter", place: "cutscene", cut: false, rank: "cutscene" },
+  "switchboard.halo.1": { who: "biscuit", text: "Look up! Those chandeliers hang on chains. Shoot a chain while it's underneath.", mood: "urgent, has an idea", place: "radio", cut: true, rank: "hint" },
+  "switchboard.crash.1": { who: "concierge", text: "That chandelier had four hundred bulbs. We changed every one of them by hand.", mood: "a small sigh", place: "hotel", cut: true, rank: "chat", set: "switchboard.crash" },
+  "switchboard.crash.2": { who: "concierge", text: "Half a ton of brass, Miss Marr. I shall put it on your bill.", mood: "dry", place: "hotel", cut: true, rank: "chat", set: "switchboard.crash" },
 };
 
 export const goals: Record<string, string> = {
