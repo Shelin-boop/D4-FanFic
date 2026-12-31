@@ -7,15 +7,16 @@ import type { Scene, Stage } from './types';
 
 const HALF1 = 0x3c00;
 const half = (x: number) => { if (x < 6e-5) return 0; const e = Math.floor(Math.log2(x)), m = Math.round((x / 2 ** e - 1) * 1024); return m === 1024 ? (e + 16) << 10 : ((e + 15) << 10) | m; };
-type Look = { up: number[]; down: number[]; side: number[]; spot?: { d: number[]; c: number[]; r: number } };
+type Look = { up: number[]; down: number[]; side: number[]; spots: { d: number[]; c: number[]; r: number }[] };
 /** Light from all around for objects that are not in a room of the level: outside on the ice, and in the dark. */
 const LOOKS: Record<Exclude<Stage, 'level'>, Look> = {
-  space: { up: [0.004, 0.006, 0.012], side: [0.03, 0.05, 0.085], down: [0.12, 0.19, 0.29], spot: { d: [-0.32, 0.12, -0.94], c: [0.5, 0.42, 0.34], r: 0.86 } },
-  void: { up: [0.05, 0.045, 0.04], side: [0.022, 0.026, 0.034], down: [0.008, 0.009, 0.012], spot: { d: [0.5, 0.75, 0.4], c: [1.1, 0.85, 0.55], r: 0.93 } },
+  space: { up: [0.004, 0.006, 0.012], side: [0.03, 0.05, 0.085], down: [0.12, 0.19, 0.29], spots: [{ d: [-0.32, 0.12, -0.94], c: [0.5, 0.42, 0.34], r: 0.86 }] },
+  void: { up: [0.05, 0.045, 0.04], side: [0.022, 0.026, 0.034], down: [0.008, 0.009, 0.012], spots: [{ d: [0.5, 0.75, 0.4], c: [2.1, 1.6, 1], r: 0.9 }, { d: [-0.85, 0.3, 0.25], c: [0.3, 0.42, 0.6], r: 0.92 }] },
+  deep: { up: [0.03, 0.15, 0.18], side: [0.008, 0.035, 0.046], down: [0.002, 0.007, 0.01], spots: [] },
 };
 const shine = (l: Look, x: number, y: number, z: number, k: number) => {
   const a = Math.abs(y), e = y > 0 ? l.up : l.down; let v = l.side[k] + (e[k] - l.side[k]) * Math.min(1, a * 1.8);
-  if (l.spot) { const n = Math.hypot(l.spot.d[0], l.spot.d[1], l.spot.d[2]), c = (x * l.spot.d[0] + y * l.spot.d[1] + z * l.spot.d[2]) / n; if (c > l.spot.r) v += l.spot.c[k] * Math.min(1, (c - l.spot.r) / 0.04); } return v;
+  for (const s of l.spots) { const n = Math.hypot(s.d[0], s.d[1], s.d[2]), c = (x * s.d[0] + y * s.d[1] + z * s.d[2]) / n; if (c > s.r) v += s.c[k] * Math.min(1, (c - s.r) / 0.04); } return v;
 };
 
 /** Small things seen from close up: no panel lines of ships on them. */
@@ -67,7 +68,7 @@ export class Backdrop {
   private skins = new Map<string, pc.StandardMaterial>();
   /** Natural surfaces for the outside, instead of the painted metal of ships and machines. */
   skin(model: string, metal: boolean, from: pc.StandardMaterial) {
-    const kind = metal ? (SMALL.test(model) ? 'metal' : null) : SMALL.test(model) ? 'smooth' : { ice: 'snow', shaft: 'ice', planet: 'plain' }[model]; if (!kind) return null; let m = this.skins.get(kind); if (m) return m; const t = kind === 'snow' || kind === 'ice' ? paint(this.g.device, kind) : null;
+    const kind = metal ? (SMALL.test(model) ? 'metal' : null) : SMALL.test(model) ? 'smooth' : { ice: 'snow', shaft: 'ice', planet: 'plain', seabed: 'snow' }[model]; if (!kind) return null; let m = this.skins.get(kind); if (m) return m; const t = kind === 'snow' || kind === 'ice' ? paint(this.g.device, kind) : null;
     m = from.clone(); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t?.color ?? null as any; m.normalMap = t?.normal ?? null as any; m.glossMap = t?.orm ?? null as any; m.glossMapChannel = 'g'; m.gloss = t ? 1 : kind === 'plain' ? 0.1 : metal ? 0.74 : 0.5; m.bumpiness = 0.9; m.update(); this.skins.set(kind, m); return m;
   }
   frame(cam: V3) { this.stars?.setPosition(cam.x, cam.y, cam.z); }

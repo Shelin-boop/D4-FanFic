@@ -15,7 +15,7 @@ export const scenes: Scene[] = [{
   // the way the station saw it: gate, slipway, and somebody lying at the edge of the water
   id: 'black.intro', music: 'black', shots: [
     { dur: 7, fov: 58, fadeIn: 2, title: { t: 1.4, dur: 5, text: '7. The Black Level', sub: 'Not on the lift buttons.' }, cam: [{ t: 0, p: [3, 6.5, -19], look: [0, -3.5, 26] }, { t: 7, p: [-1, 1, 1], look: [-6, -9.5, 16] }],
-      do: [[0, (w) => { w.power(0, 0.35, 0); w.lamp('beaconH').on = false; }], [1.2, (w) => { w.lamp('beaconH').on = true; }]], sounds: [[0, 'water.deep'], [1.2, 'lever'], [4.4, 'water.drip']] },
+      do: [[0, (w) => { w.power(0, 0.9, 0); w.lamp('beaconH').on = false; }], [1.2, (w) => { w.lamp('beaconH').on = true; }]], sounds: [[0, 'water.deep'], [1.2, 'lever'], [4.4, 'water.drip']] },
     { dur: 7.5, fov: 48, fadeOut: 1.4, cam: [{ t: 0, p: [6, -10.3, 23], look: [-9, -9, 12] }, { t: 7.5, p: [-3.6, -9.5, 17.6], look: [-9, -9.7, 10.6] }], actors: [{ model: 'suit', turn: [-90, 0, 0], way: [{ t: 0, p: JUNO, look: [0, 0, 0] }] }], lamps: [{ p: [-9.3, -9.3, 9.2], color: [1, 0.92, 0.75], power: 1.2, range: 5, flicker: true }],
       do: [[7.4, (w) => { w.power(0, 0.02, 0); w.lamp('beaconH').on = false; }]], sounds: [[1, 'water.hit'], [4, 'water.drip'], [6, 'water.drip']] },
   ],

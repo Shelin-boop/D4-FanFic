@@ -200,7 +200,8 @@ h1{margin:0;font:400 6.6rem/1 var(--d);color:var(--gold);white-space:nowrap}
 #cine em{position:absolute;right:1.6rem;bottom:.7rem;font-style:normal;font-size:.9rem;opacity:0;transition:opacity .3s}
 #cine.hint em{opacity:.8}
 body.cine #goalbox,body.cine #note,body.cine #prompt,body.cine #help,body.cine #dash,body.cine #dead{display:none}
-#card{position:absolute;left:8vw;bottom:22vh;opacity:0;transition:opacity .9s;text-shadow:0 0 1.2rem #000}
+#card{position:absolute;left:8vw;bottom:22vh;opacity:0;transition:opacity .9s;text-shadow:0 .06rem .35rem #000,0 0 1.2rem #000}
+#card::before{content:'';position:absolute;z-index:-1;inset:-5rem -9rem -4rem;background:radial-gradient(closest-side,#000b,#0006 55%,#0000)}
 #card.on{opacity:1}
 #card b{display:block;font-size:3.4rem;font-weight:400;font-family:Federo,serif;color:#f3dfb4}
 #card span{display:block;font-size:1.3rem;margin-top:.3rem}
