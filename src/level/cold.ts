@@ -14,9 +14,9 @@ const SN = Object.fromEntries(['door', 'cream', 'blankets', 'soup', 'medicine', 
 
 /* ------------------------------------------------------------ surfaces */
 const C = {
-  ice: addMat('marbleT', 'ice', { tint: [2.6, 2.3, 2.6], tile: 7, gloss: 0.9 }),
-  snow: addMat('plaster', 'snow', { tint: [0.95, 1.12, 1.4], tile: 4, gloss: 0.3 }),
-  brick: addMat('wood', 'brick', { tint: [1.3, 1.5, 1.6], tile: 3 }),
+  ice: addMat('marbleT', 'ice', { own: true, albedo: [0.085, 0.21, 0.27], tile: 7, gloss: 0.88 }),
+  snow: addMat('plaster', 'snow', { own: true, albedo: [0.65, 0.73, 0.8], tile: 4, gloss: 0.33 }),
+  brick: addMat('plaster', 'brick', { own: true, albedo: [0.16, 0.1, 0.066], tile: 3.2, gloss: 0.16 }),
   insul: addMat('panel', 'insul', { tint: [0.72, 0.95, 1.2], tile: 5 }),
   frost: addMat('concrete', 'frostfloor', { tint: [1.9, 2.4, 3], tile: 5 }),
   steel: addMat('brass', 'steel', { tint: [0.62, 1.02, 2.9] }),
@@ -151,7 +151,7 @@ function build(): LevelDef {
   props.push({ m: 'clock', p: v3(0, 6, 26.6), yaw: Math.PI, fixed: true, s: 2 });
   // goods on hooks. The script lets them swing when something flies past
   let hn = 0; const hang = (x: number, z: number, model: string, r: number, hp: number, y = 10.8) => things.push({ id: 'hang' + hn++, p: v3(x, y - ROPE, z), shape: { r }, solid: false, model, hp, data: { hang: true, top: v3(x, y, z) } });
-  for (const [i, x] of [-15, -5, 5, 15].entries()) for (let k = 0; k < 7; k++) { const z = 17 - k * 9.6 - (i % 2) * 4.2; if (z < -46 || (i === 0 && Math.abs(z + 12) < 6)) continue; const t = (i * 3 + k * 5) % 7; hang(x, z, t < 3 ? 'side' : t < 5 ? 'ham' : t === 5 ? 'sunfish' : 'tuna', t < 3 ? 1.5 : t < 5 ? 1.2 : 1.5, 70); }
+  for (const [i, x] of [-15, -5, 5, 15].entries()) for (let k = 0; k < 7; k++) { const z = 17 - k * 9.6 - (i % 2) * 4.2; if (z < -46 || (i === 0 && Math.abs(z + 12) < 6)) continue; const t = (i * 3 + k * 5) % 7; hang(x, z, t < 3 ? 'side' : t < 5 ? 'ham' : t === 5 ? 'links' : 'tuna', t < 3 ? 1.5 : t < 5 ? 1.2 : 1.5, 70); }
 
   /* ------------------------------------------------------------ ice cream, side room */
   b.zone = Z.cream; zones[Z.cream] = { name: 'Ice cream', probe: v3(-35, -1, -12), exposure: 1, gain: 1, air: 'freezer', echo: 'room', dust: 0.01 };
@@ -262,7 +262,7 @@ function build(): LevelDef {
   tunnel(b, vent, { ...ventHole, floor: C.steel, low: C.steel, side: M.dark, high: C.steel, ceil: C.steel, strip: { mat: M.red, every: 9, on: 1, phase: 3 }, rib: { mat: C.steel, every: 4, depth: 0.25, width: 0.3 } });
 
   /* ------------------------------------------------------------ bakery, the camp */
-  b.zone = Z.camp; b.density = 4.4; zones[Z.camp] = { name: 'Bakery', probe: v3(6, -30, -236), exposure: 1, gain: 1.15, air: 'none', echo: 'room', dust: 0.012 };
+  b.zone = Z.camp; b.density = 4.4; zones[Z.camp] = { name: 'Bakery', probe: v3(6, -30, -236), exposure: 1, gain: 1.15, air: 'none', echo: 'room', mood: 'none', dust: 0.012 };
   tunnel(b, new Path([v3(0, -30, ST.z0), v3(0, -30, -221)], nZ, nZ, 1.8), { ...campHole, floor: M.concrete, low: C.brick, side: C.brick, high: C.brick, ceil: C.brick });
   const F = v3(0, 0, -241), FR = 20, fs = 2 * FR * Math.tan(Math.PI / 12), fc = FR / Math.cos(Math.PI / 12);
   for (let k = 0; k < 12; k++) {

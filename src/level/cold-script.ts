@@ -15,7 +15,7 @@ interface Eye { l: Lamp; t: Thing; on: number; seen: boolean }
 export class ColdScript extends ChapterScript {
   /* goods on hooks */ private hangs: Hang[] = [];
   /* lights */ private rowT = -1; private dark = false; private eyes: Eye[] = []; private eyeT = 0;
-  /* tone lock */ private seqs: number[][]; round = 0; private at = 0; private show = -1; private showT = 0; private rest = 0; private wins: Thing[][] = []; private glass: Thing[][] = []; private bells: { t: Thing; q: Quat; hit: number; swing: number; dir: V3 }[] = []; private bolts: { t: Thing; x0: number; k: number }[] = []; private quietT = 0; private puzzleT = 0; private slow = 1; private help = false;
+  /* tone lock */ private seqs: number[][]; round = 0; private at = 0; private show = -1; private showT = 0; private rest = 0; private wins: Thing[][] = []; private glass: Thing[][] = []; private bells: { t: Thing; p0: V3; q: Quat; hit: number; swing: number; dir: V3 }[] = []; private bolts: { t: Thing; x0: number; k: number }[] = []; private quietT = 0; private puzzleT = 0; private slow = 1; private help = false;
   private breathT = 3; private fan: Thing;
 
   constructor(w: World) {
@@ -25,7 +25,7 @@ export class ColdScript extends ChapterScript {
     // every game plays another order, never the same tone twice in a row, and all four in the last round
     const mix = () => { const a = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = w.rng.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }; this.seqs = ROUNDS.map((n) => mix().slice(0, n));
     for (let k = 0; k < 4; k++) { this.wins.push([0, 1, 2, 3].map((i) => w.thing(`win${k}${i}`))); this.glass.push([0, 1, 2, 3].map((i) => w.thing(`glass${k}${i}`))); }
-    for (let i = 0; i < 4; i++) { const t = w.thing('bell' + i); this.bells.push({ t, q: t.q.clone(), hit: 0, swing: 0, dir: v3(1, 0, 0) }); for (const x of [t, ...this.wins.map((r) => r[i]), ...this.glass.map((r) => r[i])]) { x.tint = TONE_TINT[i]; x.data.tint = TINT_NAME[i]; } }
+    for (let i = 0; i < 4; i++) { const t = w.thing('bell' + i); this.bells.push({ t, p0: t.p.clone(), q: t.q.clone(), hit: 0, swing: 0, dir: v3(1, 0, 0) }); for (const x of [t, ...this.wins.map((r) => r[i]), ...this.glass.map((r) => r[i])]) { x.tint = TONE_TINT[i]; x.data.tint = TINT_NAME[i]; } }
     for (let i = 0; i < 3; i++) { const t = w.thing('bolt' + i); this.bolts.push({ t, x0: t.p.x, k: 0 }); }
     this.fan = w.thing('bigfan');
   }
@@ -97,7 +97,7 @@ export class ColdScript extends ChapterScript {
   /* ------------------------------------------------------------ tone lock */
   private clearWins() { for (const r of this.wins) for (const t of r) t.visible = false; }
   private play() { this.show = 0; this.showT = 0.5; this.at = 0; this.quietT = 0; this.clearWins(); }
-  private ring(i: number, d?: V3) { const b = this.bells[i]; b.hit = 1; b.swing = 1; if (d) b.dir.set(d.x, 0, d.z).norm(); this.w.use('tone' + i, b.t.p); }
+  private ring(i: number, d?: V3) { const b = this.bells[i]; b.hit = 1; b.swing = Math.min(1.4, b.swing + 0.8); if (d) b.dir.set(d.x, 0, d.z).norm(); this.w.use('tone' + i, b.t.p); }
   private press(i: number) {
     const w = this.w; if (this.round > 2 || this.stage !== 3 || this.rest > 0) return; const s = this.seqs[this.round];
     if (this.show >= 0) { this.show = -1; this.at = 0; this.clearWins(); } this.quietT = 0;
@@ -113,7 +113,7 @@ export class ColdScript extends ChapterScript {
   }
   private lockStep(dt: number) {
     const w = this.w;
-    for (const b of this.bells) { if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 1.4); if (b.swing > 0.01) { b.swing *= 1 - 0.7 * dt; b.t.q.copy(Q(b.dir.z, 0, -b.dir.x, Math.sin(this.t * 5) * 0.16 * b.swing)).mul(b.q); } b.t.glow = 0.3 + b.hit * 1.4; }
+    for (const b of this.bells) { if (b.hit > 0) b.hit = Math.max(0, b.hit - dt * 1.4); if (b.swing > 0.01) { b.swing *= 1 - 0.7 * dt; const l = -11.5 - b.p0.y, a = Q(b.dir.z, 0, -b.dir.x, -Math.sin(this.t * 2.2) * 0.07 * b.swing); a.rot(v3(0, -l, 0), b.t.p); b.t.p.x += b.p0.x; b.t.p.y += b.p0.y + l; b.t.p.z += b.p0.z; b.t.q.copy(a).mul(b.q); } b.t.glow = 0.3 + b.hit * 1.4; }
     this.bolts.forEach((b, i) => { const to = i < this.round ? 1 : 0; if (b.k !== to) { b.k = clamp(b.k + dt / 1.5, 0, to); const e = b.k * b.k * (3 - 2 * b.k); b.t.p.x = b.x0 + b.t.data.x * 16 * e; if (b.k === 1) b.t.visible = false; } else if (to && b.t.visible) { b.t.p.x = b.x0 + b.t.data.x * 16; b.t.visible = false; } });
     if (this.stage !== 3 || this.round > 2) { if (this.stage > 3 && this.rest > 0 && (this.rest -= dt) <= 0) this.clearWins(); return; }
     const calm = w.alive('bells') === 0 && w.zone === 4; if (!calm) return;
