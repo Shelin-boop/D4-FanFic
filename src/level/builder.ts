@@ -1,5 +1,5 @@
 import { Quat, V3, add, cross, mix3, scale, sub, v3 } from '../core/math';
-import { M, MATS, SIGNS } from './materials';
+import { M, MATS, SIGN_ROWS } from './materials';
 
 /** One lightmap rectangle: texels are mapped to the surface through its triangles. */
 export interface Chart { w: number; h: number; x: number; y: number; vtx: number; n: number; tris: number[]; zone: number }
@@ -61,7 +61,7 @@ export class LevelBuilder {
     const base = this.pos.length / 3;
     const [ou, ov] = o.uvOff ?? [0, 0];
     let uv = [ou, ov, ou + lu / tile, ov, ou + lu / tile, ov + lv / tile, ou, ov + lv / tile];
-    if (o.sign !== undefined) { const r = SIGNS.length, a = 1 - (o.sign + 1) / r, b = 1 - o.sign / r; uv = [0, a, 1, a, 1, b, 0, b]; }
+    if (o.sign !== undefined) { const r = SIGN_ROWS, a = 1 - (o.sign + 1) / r, b = 1 - o.sign / r; uv = [0, a, 1, a, 1, b, 0, b]; }
     const P = [p0, p1, p2, p3], L = [0.5, 0.5, cw - 0.5, 0.5, cw - 0.5, ch - 0.5, 0.5, ch - 0.5];
     for (let i = 0; i < 4; i++) {
       const tt = t.clone().addS(n[i], -t.dot(n[i])).norm();
@@ -202,7 +202,9 @@ export class LevelBuilder {
     let h = 2166136261;
     const f = (n: number) => { h = Math.imul(h ^ Math.round(n * 512), 16777619); };
     for (const p of this.pos) f(p);
-    for (const p of this.triMat) f(p);
+    // by name, because numbers of own surfaces depend on the order in which chapters are loaded
+    const names = MATS.map((m) => { let k = 7; for (let i = 0; i < m.name.length; i++) k = (k * 31 + m.name.charCodeAt(i)) % 65521; return k; });
+    for (const p of this.triMat) f(names[p]);
     f(this.atlasW); f(this.atlasH);
     return h >>> 0;
   }

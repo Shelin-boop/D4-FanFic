@@ -1,12 +1,10 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
-import { ENEMIES, EnemyDef, EnemyKind, GUARD, SHOTS, ShotKind, pace } from './config';
+import type { EnemyKind, SpawnDef } from '../level/types';
+import { ENEMIES, EnemyDef, GUARD, SHOTS, ShotKind, pace } from './config';
 import type { Door, World } from './world';
 
 export type Mode = 'idle' | 'fight' | 'search' | 'retreat' | 'leave';
 export type Role = 'none' | 'press' | 'flank' | 'hold';
-/** What a chapter can say about a machine: guard: door it defends, it stays calm until the ship comes close to that door or shoots. patrol: its round.
- * leaves: part of its strength at which it goes away instead of dying, toward exit or its door. floor: stays above this height. */
-export interface Spec { kind: EnemyKind; p: V3; guard?: string; patrol?: V3[]; leaves?: number; exit?: V3; floor?: number }
 export interface Case { box: Obb; hp: number; max: number; off: V3; a: number }
 
 /**
@@ -25,7 +23,7 @@ export class Enemy {
   /** seconds: covered in foam, blinded by a flare */
   foam = 0; blind = 0; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0;
 
-  constructor(protected w: World, public kind: EnemyKind, p: V3, public group: string, public spec: Partial<Spec> = {}) {
+  constructor(protected w: World, public kind: EnemyKind, p: V3, public group: string, public spec: Partial<SpawnDef> = {}) {
     this.def = ENEMIES[kind]; this.p = p.clone(); this.home = p.clone(); this.max = this.hp = this.def.hp * w.diff.hp;
     this.thinkT = w.rng.range(0, 0.4); this.phase = w.rng.range(0, 6); this.clearR = Math.max(1.8, Math.min(2.4, this.def.r + 0.5));
     this.fireT = w.rng.range(0.6, 1.6);
@@ -42,7 +40,7 @@ export class Enemy {
     const g = this.post; if (!g) return; const w = this.w, d = w.player.p.dist(g.c), was = this.onDuty;
     if (w.player.alive && (d < GUARD.near || w.time < this.angryT || (was && d < GUARD.far))) this.dutyT = w.time + GUARD.rest;
     this.onDuty = w.time < this.dutyT; if (this.onDuty === was) return;
-    if (this.onDuty) { this.restT = 0; this.w.ev.push({ t: 'duty', p: this.p.clone(), on: true, kind: this.kind }); } else { this.token = false; this.burst = 0; this.warnT = 0; if (this.mode !== 'retreat') { this.mode = 'idle'; this.go(this.nearNode(this.home, 0, 8)); } this.w.ev.push({ t: 'duty', p: this.p.clone(), on: false, kind: this.kind }); }
+    if (this.onDuty) { this.restT = 0; this.w.ev.push({ t: 'duty', p: this.p.clone(), on: true, kind: this.kind }); } else { this.token = false; this.burst = 0; this.warnT = 0; if (this.mode !== 'retreat') { this.mode = 'idle'; this.go(this.nearNode(this.home, 0, 8)); } w.ev.push({ t: 'duty', p: this.p.clone(), on: false, kind: this.kind }); if (w.player.alive && !w.enemies.some((e) => e !== this && e.hp > 0 && e.group === this.group && e.post && e.onDuty)) w.script.past(this.group); }
   }
   /** Shooting at one of them makes the whole group angry for a while. */
   anger() { for (const e of this.w.enemies) if (e.post && e.hp > 0 && (e === this || (e.group === this.group && e.p.dist(this.p) < 70))) e.angryT = this.w.time + GUARD.anger; }
@@ -82,10 +80,11 @@ export class Enemy {
   }
   /** Flares attract machines that have not found the ship yet. */
   private lured() {
-    const w = this.w; if (this.mode === 'fight' || this.mode === 'retreat' || this.mode === 'leave' || this.post) return;
+    const w = this.w;
+    if (this.mode === 'fight' || this.mode === 'retreat' || this.mode === 'leave' || this.post) return;
     for (const s of w.shots) if (s.kind === 'flare' && s.mine && s.id !== this.flareId && s.life < 15.5 && s.p.dist(this.p) < 48 && w.bvh.clear(this.p, s.p)) { this.flareId = s.id; this.known.copy(s.p); this.knownV.set(0, 0, 0); this.seenT = w.time; this.heardT = w.time; this.mode = 'search'; this.hasGoal = false; this.go(this.nearNode(s.p, 0, 9)); return; }
   }
-  private flareId = 0;
+  private flareId = 0; private flashId = 0;
 
   protected think() {
     const w = this.w, D = w.diff, t = w.time; this.duty(); this.look(); this.lured();
@@ -156,6 +155,7 @@ export class Enemy {
   step(dt: number) {
     if (this.hp <= 0) { this.goneT -= dt * 4; return; }
     const w = this.w, D = w.diff, d = this.def; this.hitT -= dt; this.phase += dt; this.foam -= dt; this.blind -= dt;
+    if (w.has('flash')) for (const s of w.shots) if (s.kind === 'flare' && s.mine && s.id > this.flashId && s.p.dist(this.p) < 14 + this.def.r && w.bvh.clear(this.p, s.p)) { this.flashId = s.id; this.blind = 4; this.notice = 0; this.sees = false; this.token = false; this.warnT = 0; this.burst = 0; }
     this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = D.think * w.rng.range(0.85, 1.2) * (this.p.dist(w.player.p) > 90 ? 3 : 1); this.think(); }
     // movement
     const want = this.a.set(0, 0, 0); let speed = d.speed * (this.mode === 'idle' ? 0.35 : this.mode === 'retreat' ? 1.15 : 1) * (0.85 + D.flank * 0.25) * pace(w.flight);

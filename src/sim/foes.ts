@@ -1,6 +1,7 @@
-import { Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
-import { EnemyKind, SHOTS, ShotKind, Weapon, pace, weaponOf } from './config';
-import { Enemy, Spec } from './enemy';
+import { V3, clamp, cross, damp, sub, v3 } from '../core/math';
+import type { EnemyKind, SpawnDef } from '../level/types';
+import { SHOTS, ShotKind, Weapon, pace, weaponOf } from './config';
+import { Enemy } from './enemy';
 import type { World } from './world';
 
 /* Machines of the later chapters. They share sight, hearing, paths and collisions with Enemy and only bring their own way of moving and attacking. */
@@ -19,7 +20,7 @@ export class Bellhop extends Enemy {
     if (this.free) this.hasGoal = false; else if (!this.hasGoal) this.go(this.nearNode(this.place, 0, 7));
     // the next one leaves the ring when its turn comes
     const max = w.diff.attackers < 3 ? 1 : w.diff.attackers < 5 ? 2 : 3;
-    if (this.phaseD === 'ring' && this.sees && r.next <= 0 && r.diving < max && this.p.dist(this.known) < 30 && this.token) { this.token = false; this.start(); }
+    if (this.phaseD === 'ring' && this.sees && r.next <= 0 && r.diving < max && this.p.dist(this.known) < 30) { r.diving++; this.start(); }
   }
   protected position() { /* the ring decides */ }
   private start() { const w = this.w; this.phaseD = 'ding'; this.diving = true; this.dt2 = this.def.warn * (0.7 + w.diff.react); this.warnT = this.dt2; w.squad.ring.next = (0.55 + w.diff.react * 1.5) / w.diff.rate; w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: this.dt2 }); }
@@ -94,32 +95,36 @@ export class Manager extends Enemy {
   /** the weapon that hardly hurts it at the moment. null for a moment while it changes: then every hit counts more */
   ward: Weapon | null = null; wardT = 0; private next: Weapon | null = null; private hurtBy: Record<Weapon, number> = { cutter: 0, gauss: 0, hound: 0 }; wardHit = 0;
   move: Move | null = null; moveT = 0; private waves = 0; private keyT = 0; private dashTo = v3(); dashing = 0; private darkT = 14; dark = 0; private order = 0; private leaveT = 0; phaseNo = 0;
-  constructor(w: World, p: V3, group: string, spec: Partial<Spec>) { super(w, 'manager', p, group, spec); this.ward = w.usedMost(); this.fireT = 1.2; }
+  constructor(w: World, p: V3, group: string, spec: Partial<SpawnDef>) { super(w, 'manager', p, group, spec); const u = w.campaign.usedMost(); this.ward = u === 'cutter' || u === 'hound' ? u : 'gauss'; this.fireT = 1.2; }
 
   damage(d: number, from: V3, byShot: boolean, kind?: ShotKind) {
     if (this.hp <= 0 || this.mode === 'leave') return; const k = weaponOf(kind);
-    if (k && k === this.ward) { d *= 0.15; this.wardHit = 0.25; } else if (!this.ward) d *= 1.6;
+    if (k && k === this.ward) { d *= 0.15; this.wardHit = 0.25; } else if (!this.ward) d *= 1.3;
     const keep = this.spec.leaves ? this.max * this.spec.leaves : -1; if (keep > 0 && this.hp - d <= keep) { this.hp = keep; this.leave(); return; }
     super.damage(d, from, byShot, kind);
-    if (k && this.hp > 0) { this.hurtBy[k] += d; if (k !== this.ward && this.ward && this.hurtBy[k] > this.max * 0.13 && !this.next) { this.next = k; this.ward = null; this.wardT = 1.3; this.hurtBy = { cutter: 0, gauss: 0, hound: 0 }; this.w.ev.push({ t: 'ward', p: this.p.clone(), kind: null }); } }
-    const ph = this.hp < this.max * 0.33 ? 2 : this.hp < this.max * 0.66 ? 1 : 0; if (ph > this.phaseNo && this.hp > 0) { this.phaseNo = ph; this.w.script.phase?.(this, ph); }
+    if (k && this.hp > 0) { this.hurtBy[k] += d; if (k !== this.ward && this.ward && this.hurtBy[k] > this.max * 0.17 && !this.next) { this.next = k; this.ward = null; this.wardT = 1.1; this.hurtBy = { cutter: 0, gauss: 0, hound: 0 }; this.w.ev.push({ t: 'ward', p: this.p.clone(), kind: null }); } }
+    const ph = this.hp < this.max * 0.33 ? 2 : this.hp < this.max * 0.66 ? 1 : 0; if (ph > this.phaseNo && this.hp > 0) { this.phaseNo = ph; this.w.script.phase(this, ph); }
   }
   /** Goes away through its door. Comes back in a later chapter. */
   private leave() {
-    const w = this.w, to = this.spec.exit ?? this.post?.c; this.mode = 'leave'; this.token = false; this.move = null; this.warnT = 0; this.light(false); this.leaveT = 9; w.ev.push({ t: 'ward', p: this.p.clone(), kind: null }); w.script.leaves?.(this);
+    const w = this.w, to = this.spec.exit ?? this.post?.c; this.mode = 'leave'; this.token = false; this.move = null; this.warnT = 0; this.light(false); this.leaveT = 9; w.ev.push({ t: 'ward', p: this.p.clone(), kind: null }); w.script.leaves(this);
     if (to) { w.squad.budget = 1; this.go(w.nav.nearest(to)); } else this.pickCover();
   }
-  private light(off: boolean) { const w = this.w; if (off === this.dark > 0) return; this.dark = off ? 5 : 0; w.dim(off); w.ev.push({ t: 'lights', on: !off, p: this.p.clone() }); }
+  private lit: [number, number] | null = null;
+  private light(off: boolean) {
+    const w = this.w; if (off === !!this.lit) return; if (off) { this.lit = [w.zone, w.dim[w.zone].to]; this.dark = 5; w.power(w.zone, 0.12 * this.lit[1], 0.35); } else { w.power(this.lit![0], this.lit![1], 0.8); this.lit = null; this.dark = 0; }
+    w.ev.push({ t: 'lights', on: !off, p: this.p.clone() });
+  }
   protected die() { this.light(false); super.die(); }
   forget() { super.forget(); this.light(false); this.move = null; this.dashing = 0; }
 
   protected think() { if (this.mode === 'leave') return; super.think(); }
   protected dodge() { /* it doesn't dodge, it dashes */ }
   protected steer(dt: number, want: V3, speed: number) {
-    const w = this.w; this.wardHit -= dt; if (this.wardT > 0 && (this.wardT -= dt) <= 0 && this.next) { this.ward = this.next; this.next = null; w.ev.push({ t: 'ward', p: this.p.clone(), kind: this.ward }); }
-    if (this.dark > 0 && (this.dark -= dt) <= 0) { this.dark = 0.01; this.light(false); }
+    const w = this.w; this.wardHit -= dt; if (this.wardT > 0 && (this.wardT -= dt) <= 0 && this.next) { this.ward = this.next; this.next = null; w.ev.push({ t: 'ward', p: this.p.clone(), kind: this.ward }); w.script.shifted(this, this.ward); }
+    if (this.dark > 0 && (this.dark -= dt) <= 0) this.light(false);
     if (this.mode === 'leave') {
-      this.leaveT -= dt; const t = this.hasGoal ? this.goal : null; if (this.leaveT <= 0 || !t || this.p.dist(t) < 3) { this.gone = true; this.hp = 0; this.goneT = 0.3; w.ev.push({ t: 'vanish', p: this.p.clone() }); w.script.left?.(this); return true; }
+      this.leaveT -= dt; const t = this.hasGoal ? this.goal : null; if (this.leaveT <= 0 || !t || this.p.dist(t) < 3) { this.gone = true; this.hp = 0; this.goneT = 0.3; w.ev.push({ t: 'vanish', p: this.p.clone() }); w.script.left(this); return true; }
       return false;
     }
     if (this.dashing > 0) { this.dashing -= dt; want.copy(this.dashTo).sub(this.p); const l = want.len(); if (l < 2) this.dashing = 0; want.mul(Math.min(52, l * 9) / (l || 1)); this.v.lerp(want, damp(12, dt)); return true; }
@@ -153,7 +158,6 @@ export class Manager extends Enemy {
   }
 }
 
-export function makeEnemy(w: World, kind: EnemyKind, p: V3, group: string, spec: Partial<Spec> = {}): Enemy {
+export function makeEnemy(w: World, kind: EnemyKind, p: V3, group: string, spec: Partial<SpawnDef> = {}): Enemy {
   return kind === 'bellhop' ? new Bellhop(w, kind, p, group, spec) : kind === 'lifeguard' ? new Lifeguard(w, kind, p, group, spec) : kind === 'manager' ? new Manager(w, p, group, spec) : new Enemy(w, kind, p, group, spec);
 }
-void Quat;

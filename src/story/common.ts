@@ -1,0 +1,58 @@
+import type { Asks, Lines } from './types';
+
+export const lines: Lines = {
+  "common.low.1": { who: "biscuit", text: "The shield's getting low. Look for a lifebuoy with a cross on it.", mood: "worried, quick", place: "radio", cut: true, rank: "chat", set: "common.low" },
+  "common.low.2": { who: "biscuit", text: "We can't take much more of this. Can we hide for a minute?", mood: "small voice", place: "radio", cut: true, rank: "chat", set: "common.low" },
+  "common.low.3": { who: "biscuit", text: "Shield's nearly gone. I'd like to stay in one piece, please.", mood: "trying to stay polite", place: "radio", cut: true, rank: "chat", set: "common.low" },
+  "common.low.4": { who: "biscuit", text: "That hurt. Find a corner and let them lose us.", mood: "pained", place: "radio", cut: true, rank: "chat", set: "common.low" },
+  "common.low.5": { who: "biscuit", text: "I've got a lot of red lamps here, Juno.", mood: "reporting, nervous", place: "radio", cut: true, rank: "chat", set: "common.low" },
+  "common.again.first.1": { who: "concierge", text: "We have taken the liberty of repairing your ship. It is on the bill.", mood: "soothing", place: "hotel", cut: false },
+  "common.again.first.2": { who: "biscuit", text: "It shot us down, and then it fixed the ship. I don't understand this hotel.", mood: "confused", place: "radio", cut: false },
+  "common.again.first.3": { who: "juno", text: "Neither do I.", mood: "tired", place: "radio", cut: false },
+  "common.again.1": { who: "concierge", text: "Your ship is as good as new. Please be more careful with it.", mood: "brisk, kind", place: "hotel", cut: false, set: "common.again" },
+  "common.again.2": { who: "concierge", text: "Housekeeping found you in the corridor. You are quite all right.", mood: "gentle", place: "hotel", cut: false, set: "common.again" },
+  "common.again.3": { who: "concierge", text: "I have had the dents taken out. Shall we say no more about it?", mood: "discreet", place: "hotel", cut: false, set: "common.again" },
+  "common.again.4": { who: "concierge", text: "There you are. We were worried.", mood: "relieved, almost forgets the manners", place: "hotel", cut: false, set: "common.again" },
+  "common.again.5": { who: "concierge", text: "The workshop is starting to know you by name.", mood: "dry", place: "hotel", cut: false, set: "common.again" },
+  "common.again.6": { who: "concierge", text: "Once more, then. We have plenty of paint.", mood: "encouraging", place: "hotel", cut: false, set: "common.again" },
+  "common.more.1": { who: "biscuit", text: "More of them. Behind us, I think.", mood: "quick warning", place: "radio", cut: true, rank: "chat", set: "common.more" },
+  "common.more.2": { who: "biscuit", text: "New ones coming in.", mood: "alert", place: "radio", cut: true, rank: "chat", set: "common.more" },
+  "common.more.3": { who: "biscuit", text: "Something opened up there. Here they come.", mood: "looking up", place: "radio", cut: true, rank: "chat", set: "common.more" },
+  "common.more.4": { who: "biscuit", text: "There's movement by the door.", mood: "low, tense", place: "radio", cut: true, rank: "chat", set: "common.more" },
+  "common.more.5": { who: "biscuit", text: "They've called for help.", mood: "annoyed", place: "radio", cut: true, rank: "chat", set: "common.more" },
+  "common.clear.1": { who: "biscuit", text: "That was the last one.", mood: "relieved", place: "radio", cut: true, rank: "chat", set: "common.clear" },
+  "common.clear.2": { who: "biscuit", text: "Quiet again. I like quiet.", mood: "happy sigh", place: "radio", cut: true, rank: "chat", set: "common.clear" },
+  "common.clear.3": { who: "biscuit", text: "Nobody left who's shooting at us.", mood: "checking", place: "radio", cut: true, rank: "chat", set: "common.clear" },
+  "common.clear.4": { who: "biscuit", text: "All gone. Are you okay?", mood: "caring", place: "radio", cut: true, rank: "chat", set: "common.clear" },
+  "common.clear.5": { who: "biscuit", text: "I think we can breathe. You can, I mean.", mood: "correcting itself", place: "radio", cut: true, rank: "chat", set: "common.clear" },
+  "common.tag.1": { who: "biscuit", text: "Another name tag. I'll put it with the others.", mood: "tidy", place: "radio", cut: true, rank: "chat", set: "common.tag" },
+  "common.tag.2": { who: "biscuit", text: "Got one. That's somebody's suitcase.", mood: "pleased", place: "radio", cut: true, rank: "chat", set: "common.tag" },
+  "common.tag.3": { who: "biscuit", text: "A tag. I'm keeping a list.", mood: "businesslike", place: "radio", cut: true, rank: "chat", set: "common.tag" },
+  "common.tag.4": { who: "biscuit", text: "One more name.", mood: "quiet", place: "radio", cut: true, rank: "chat", set: "common.tag" },
+  "common.tag.5": { who: "biscuit", text: "This one still has a sticker from the last hotel. Two stars.", mood: "amused", place: "radio", cut: true, rank: "chat", set: "common.tag" },
+  "common.tag.6": { who: "biscuit", text: "Found one. They'll be glad to have that back.", mood: "cheerful", place: "radio", cut: true, rank: "chat", set: "common.tag" },
+  "common.workshop.1": { who: "biscuit", text: "A workshop. There's only power for one job, so pick one.", mood: "interested", place: "radio", cut: true, rank: "hint", set: "common.workshop" },
+  "common.workshop.2": { who: "biscuit", text: "We can have one thing built in here. Your choice.", mood: "friendly", place: "radio", cut: true, rank: "hint", set: "common.workshop" },
+  "common.workshop.3": { who: "biscuit", text: "Somebody left the tools out. One improvement, then the power's gone.", mood: "glad", place: "radio", cut: true, rank: "hint", set: "common.workshop" },
+  "common.door.1": { who: "concierge", text: "Please close the door behind you.", mood: "polite request", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.door.2": { who: "concierge", text: "I would have preferred that one shut.", mood: "wistful", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.door.3": { who: "concierge", text: "There is a draft when the doors are left open.", mood: "making conversation", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.door.4": { who: "concierge", text: "Might I interest you in a different door?", mood: "tempting, like a salesman", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.door.5": { who: "concierge", text: "Guests usually find that corridor rather dull.", mood: "a little faster than usual", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.door.6": { who: "concierge", text: "Every one of them, Miss Marr? Really?", mood: "quiet, sincere", place: "hotel", cut: true, rank: "chat", set: "common.door" },
+  "common.retreat.1": { who: "biscuit", text: "That one's running off to repair itself. If we let it go, it'll be back.", mood: "explaining", place: "radio", cut: true, rank: "chat", set: "common.retreat" },
+  "common.retreat.2": { who: "biscuit", text: "It's leaving. I think it's going for help.", mood: "watching", place: "radio", cut: true, rank: "chat", set: "common.retreat" },
+  "common.retreat.3": { who: "biscuit", text: "One's limping away. Do we let it?", mood: "unsure", place: "radio", cut: true, rank: "chat", set: "common.retreat" },
+  "common.past.1": { who: "biscuit", text: "They let us go. Good for everybody.", mood: "pleased", place: "radio", cut: true, rank: "chat", set: "common.past" },
+  "common.past.2": { who: "biscuit", text: "Nobody fired a shot. I could get used to that.", mood: "relaxed", place: "radio", cut: true, rank: "chat", set: "common.past" },
+  "common.past.3": { who: "biscuit", text: "We're past them, and they're already sweeping up again.", mood: "amazed", place: "radio", cut: true, rank: "chat", set: "common.past" },
+  "common.past.4": { who: "biscuit", text: "That was polite of them.", mood: "approving", place: "radio", cut: true, rank: "chat", set: "common.past" },
+  "common.easier.1": { who: "biscuit", text: "If it gets too much, you can change the difficulty in the pause menu.", mood: "kind, no pity", place: "radio", cut: true, rank: "hint" },
+  "common.gauss.1": { who: "biscuit", text: "I like this gun. We never had anything like it in catering.", mood: "delighted", place: "radio", cut: true, rank: "chat" },
+};
+
+export const goals: Record<string, string> = {
+};
+
+export const asks: Asks = {
+};

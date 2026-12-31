@@ -1,3 +1,5 @@
+import type { EnemyKind } from '../level/types';
+
 // All feel and balance numbers live here. Another profile (for example a slow headset mode)
 // only needs another Flight and another Difficulty object.
 
@@ -59,7 +61,6 @@ export const GUNS: Record<GunDef['id'], GunDef> = {
 };
 
 export interface EnemyDef { name: string; r: number; hp: number; speed: number; accel: number; turn: number; near: number; far: number; fire: number; burst: number; gap: number; warn: number; shot: ShotKind; case: number; price: number; /** how often it leaves to repair itself */ flees: number }
-export type EnemyKind = 'porter' | 'gardener' | 'head' | 'bellhop' | 'lifeguard' | 'manager';
 /** Machines with a door to defend: near/far: distance ship to door in m where they start and stop, rest: s until they calm down, anger: s after being shot at. */
 export const GUARD = { near: 26, far: 38, rest: 3, anger: 12 };
 export type Weapon = 'cutter' | 'gauss' | 'hound';
@@ -70,5 +71,5 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   head: { name: 'Head Porter', r: 2.7, hp: 1150, speed: 12, accel: 2.4, turn: 1.9, near: 16, far: 38, fire: 1.7, burst: 6, gap: 0.12, warn: 0.6, shot: 'bolt', case: 220, price: 4900, flees: 1 },
   bellhop: { name: 'Bellhop', r: 0.75, hp: 26, speed: 26, accel: 6, turn: 8, near: 6, far: 16, fire: 1, burst: 3, gap: 0.1, warn: 0.45, shot: 'tip', case: 0, price: 45, flees: 0 },
   lifeguard: { name: 'Lifeguard', r: 1.6, hp: 130, speed: 17, accel: 2.6, turn: 2.6, near: 34, far: 80, fire: 3.4, burst: 1, gap: 0.1, warn: 1.25, shot: 'buoy', case: 0, price: 520, flees: 1 },
-  manager: { name: 'Night Manager', r: 2, hp: 1900, speed: 15, accel: 3, turn: 3.4, near: 15, far: 34, fire: 1.5, burst: 7, gap: 0.14, warn: 0.7, shot: 'key', case: 0, price: 12000, flees: 0 },
+  manager: { name: 'Night Manager', r: 2, hp: 4600, speed: 15, accel: 3, turn: 3.4, near: 15, far: 34, fire: 1.5, burst: 7, gap: 0.14, warn: 0.7, shot: 'key', case: 0, price: 12000, flees: 0 },
 };
