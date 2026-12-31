@@ -111,7 +111,7 @@ export class BathsScript extends ChapterScript {
         break;
       case S.third:
         w.goal('baths.goal.out'); this.once('third', this.stageT > 1.2, () => { w.saveCheck('third'); w.say('baths.third'); });
-        if (this.stageT > 15) this.night();
+        if (this.stageT > (w.talking ? 30 : 15)) this.night();
         break;
       case S.night: {
         w.goal('baths.goal.night'); this.bossT += dt; const b = (this.boss ??= w.enemies.find((e) => e.kind === 'manager') ?? null);

@@ -306,7 +306,7 @@ export class LaundryScript extends ChapterScript {
         }
         break;
       case 5: {
-        const near = p.p.dist(BASKET) < 13.5; this.once('robes', near || this.stageT > 14, () => { w.scene('laundry.robes'); this.stageT = 0; });
+        const near = p.p.dist(BASKET) < 13.5; this.once('robes', (near && !w.talking) || this.stageT > 14, () => { w.scene('laundry.robes'); this.stageT = 0; });
         this.once('start', this.did('robes') && (this.stageT > 8 || (this.stageT > 3 && p.p.z < BASKET.z - 7)), () => { w.say('laundry.start'); w.goal('laundry.goal.run'); w.use('machinery-start', w.door('line').c); w.shake(0.35); this.stageT = 0; });
         if (this.did('start')) this.once('open', this.stageT > 5, () => { w.door('line').want = true; w.shake(0.5); });
         if (this.did('open') && z === Z.rinse && p.p.z < RUN.pts[0].z - 14) { this.to(6); this.foam = -70; this.way = onWay(p.p, 0); w.saveCheck('run'); w.goal('laundry.goal.run'); }
