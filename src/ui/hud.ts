@@ -22,7 +22,7 @@ export class Hud {
   private face = h('canvas', { width: 256, height: 256 }) as HTMLCanvasElement; private fg = this.face.getContext('2d')!; private now: Spoken | null = null; private t = 0; private clock = 0; private faceT = 0; private lastMouth = -1;
   /** 0 to 1 from the voice data, null when there is none for this line */ mouth: (id: string, t: number) => number | null = () => null;
   /** The computer lives somewhere else in the last chapter. */ coffee = false;
-  s: Settings | null = null;
+  s: Settings | null = null; private screen = false;
   constructor(private dash: Dash) {
     $('dash').append(dash.c); this.g = $<HTMLCanvasElement>('graph').getContext('2d')!; $('say').replaceChildren(this.face, h('div', {}, h('b', { id: 'who' }), h('span', { id: 'line' }))); this.fg.scale(1.28, 1.28);
   }
@@ -79,12 +79,12 @@ export class Hud {
   }
   /** the Kite in flight and the fuel it started with */ private kite: Kite | null = null; private fuel = 1;
 
-  frame(dt: number, w: World, third: boolean, help: boolean) {
+  frame(dt: number, w: World, third: boolean, help: boolean, screen = false) {
     this.prompt(w);
     if (this.goalT > 0 && (this.goalT -= dt) <= 0) $('goal').classList.remove('new'); if (this.noteT > 0 && (this.noteT -= dt) <= 0) $('note').classList.remove('on'); if (this.foundT > 0 && (this.foundT -= dt) <= 0) $('found').className = '';
     this.speak(dt); for (const c of this.caps) c.t -= dt; while (this.caps.length && this.caps[0].t <= 0) this.caps.shift()!.e.remove();
     for (const k of ['l', 'r', 't', 'b'] as const) { this.dmg[k] = Math.max(0, this.dmg[k] - dt * 1.7); const e = $('d' + k), v = this.dmg[k].toFixed(2); if (e.style.opacity !== v) e.style.opacity = v; }
-    $('dash').hidden = !third || !w.player.alive; $('help').hidden = !help; $('dead').hidden = w.player.alive;
+    $('dash').hidden = !third || !w.player.alive; $('help').hidden = !help; if (screen !== this.screen) $('hud').classList.toggle('screen', (this.screen = screen)); $('dead').hidden = w.player.alive;
   }
 
   /** Small frame time graph. Green is inside the target, amber is above it, red is below 60 per second. */

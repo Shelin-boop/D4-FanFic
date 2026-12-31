@@ -38,6 +38,15 @@ export class Speech {
   /** Nothing more to say: new game, chapter change, skipped sequence. */
   clear() { this.q.length = 0; this.cut(); this.gap = 0; }
 
+  /** The chapter is over: what is still to be said has to fit into `max` seconds. Hints and the oldest waiting lines go first, the line being spoken ends and the last word is always said. */
+  wrap(max: number, secs: (id: string) => number | null = () => null) {
+    const long = (ids: string[]) => ids.reduce((a, id) => a + (secs(id) || reading(line(id)!.text)) + 0.35, 0), c = this.cur, q = this.q = this.q.filter((x) => x.rank >= 2); if (!q.length) return;
+    let sum = q.reduce((a, x) => a + long(x.ids), 0) + (c ? long(c.item.ids.slice(c.k)) : 0);
+    if (c && sum > max && c.k + 1 < c.item.ids.length && c.item.rank < 2) { sum -= long(c.item.ids.slice(c.k + 1)); c.item = { ...c.item, ids: c.item.ids.slice(0, c.k + 1) }; }
+    for (const x of [...q].sort((a, b) => a.n - b.n).slice(0, -1)) { if (sum <= max) return; q.splice(q.indexOf(x), 1); sum -= long(x.ids); }
+    if (c && sum > max) c.item = { ...c.item, ids: c.item.ids.slice(0, c.k + 1) };
+  }
+
   frame(dt: number) {
     this.now += dt; const c = this.cur;
     if (c) { c.left -= dt; if (c.left > 0) return; this.cur = null; for (const f of this.onEnd) f(); if (c.k + 1 < c.item.ids.length) { this.gap = 0.28; this.q.unshift({ ...c.item, ids: c.item.ids.slice(c.k + 1), rank: c.item.rank + 0.5, at: this.now }); } else this.gap = 0.55; return; }

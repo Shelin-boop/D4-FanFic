@@ -97,6 +97,7 @@ export class View {
 
   /** layers of a normal object, and the layer that throws shadows */
   private monitor!: Monitor; seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
+  /** the small screen is on and covers the right side of the window */ get screen() { return !!this.monitor?.on; }
   constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   /** furniture: models of all chapters, and what stands in this one */ furniture!: PropLibrary; props!: PropSet;
