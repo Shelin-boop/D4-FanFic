@@ -2,9 +2,17 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { TAU, X, Y, Z, arcade, barrel, column, groin, hoop, nX, nZ, rib, skin, sphere, wall } from './baths-parts';
-import { M, SIGNS } from './materials';
+import { M, type MatName, SIGNS, addMat } from './materials';
 import type { ZoneDef } from './types';
 
+/** Surfaces of this chapter. Pictures: assets/surfaces/baths, calculated by tools/surfaces/baths.py. */
+const ENAMEL = addMat('plaster', 'enamel', { own: true, tile: 3, albedo: [0.78, 0.77, 0.75], gloss: 0.84 }); (M as Record<string, number>).enamel = ENAMEL;
+export const BATH = {
+  mosaic: addMat('teal', 'mosaic', { own: true, tile: 4, albedo: [0.07, 0.215, 0.231], gloss: 0.8 }), gold: addMat('brass', 'gold', { own: true, tile: 2, albedo: [0.55, 0.35, 0.134], metal: 0.65, gloss: 0.7 }),
+  zel: addMat('teal', 'zellige', { own: true, tile: 2, albedo: [0.04, 0.208, 0.17], gloss: 0.85 }), stone: addMat('plaster', 'travertine', { own: true, tile: 4, albedo: [0.653, 0.514, 0.353], gloss: 0.73 }),
+sand: addMat('plaster', 'sand', { own: true, tile: 4, albedo: [0.5, 0.39, 0.26], gloss: 0.12 }),
+  white: ENAMEL, coral: addMat('enamel' as MatName, 'coral', { tint: [0.95, 0.16, 0.1] }), lemon: addMat('enamel' as MatName, 'lemon', { tint: [1.05, 0.62, 0.07] }), sea: addMat('enamel' as MatName, 'sea', { tint: [0.05, 0.42, 0.45] }),
+};
 export const ZONE = { change: 0, bath: 1, steam: 2, cistern: 3, overflow: 4, aquarium: 5, tower: 6, slide: 7, quiet: 8, exit: 9, vent: 10 } as const;
 const zn = ZONE;
 /** Height of the water in the great hall on each visit, floor = 0. The last one lifts the float of the upper gate. */
@@ -23,9 +31,8 @@ export const WELL_E = v3(23.4, 0, -6), WELL_N = v3(-13.6, 0, -45.2), WELL = 1.75
 
 export function rooms() {
   const b = new LevelBuilder(), rng = new Rng(505);
-  const S = M as Record<string, number>;
   // surfaces of this chapter, with stand-ins as long as the shared table does not have them
-  const mosaic = S.mosaic ?? M.teal, gold = S.gold ?? M.brass, zel = S.zellige ?? M.panel, stone = S.travertine ?? M.plaster, sand = S.sand ?? M.plaster, coral = S.coral ?? M.hazard, lemon = S.lemon ?? M.panel, white = S.enamel ?? M.panel;
+  const { mosaic, gold, zel, stone, sand, coral, lemon, white } = BATH;
   const zones: ZoneDef[] = [];
   const sgn = (i: number) => SIGNS.length + i;
 
@@ -171,7 +178,7 @@ export function rooms() {
   sl.push(v3(62, 16.2, 60), v3(46, 15.1, 47), v3(W, 14.6, 42), v3(16.5, 14.1, 41.4), v3(8, 12, 35), v3(4.4, 8.6, 25.5));
   const slide = new Path(sl, Z, v3(-0.22, -0.42, -0.88).norm(), 2.2);
   const iw = slide.pts.findIndex((p, i) => i > 100 && p.x < W + 0.4), iN = slide.pts.length - 1;
-  const stripes = [coral, white, S.lemon ?? M.amber, white, M.teal, white];
+  const stripes = [coral, white, lemon, white, BATH.sea, white];
   skin(b, slide, iw, iN, 3.4, 3.4, 1.62, (_k, i) => stripes[Math.floor(i / 2) % 6], true);
   for (let i = iw + 3; i < iN; i += 4) hoop(b, slide, i, 3.4, 3.4, 1.62, 0, 0.22, 0.3, gold, { collide: false });
   hoop(b, slide, iN, 3.1, 3.1, 1.5, 0, 0.55, 0.5, coral);

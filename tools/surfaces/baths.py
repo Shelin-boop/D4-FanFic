@@ -8,7 +8,9 @@ sys.dont_write_bytecode = True
 names = sys.argv[1:]; sys.argv = sys.argv[:1]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
+import make
 from make import N, cl, grid, relief, save, sm
+make.OUT = os.path.join(make.OUT, 'baths')
 rng = np.random.default_rng(1927)
 U, V = grid()
 fx = np.fft.fftfreq(N, 1 / N).astype(np.float32); FY, FX = np.meshgrid(fx, fx, indexing='ij')
@@ -17,10 +19,10 @@ class Blank:
     def __init__(s):
         s.c = np.zeros((N, N, 3), np.float32); s.n = np.zeros((N, N, 2), np.float32); s.g = np.full((N, N), .5, np.float32); s.m = np.zeros((N, N), np.float32); s.ao = np.ones((N, N), np.float32)
 
-def noise(lo, hi, slope=1., ax=1., ay=1.):
+def noise(lo, hi, slope=1., ax=1., ay=1., clip=True):
     """repeating noise with waves between lo and hi per picture, 0 to 1; ax and ay stretch it"""
     f = np.hypot(FX * ax, FY * ay); a = np.where((f >= lo) & (f <= hi), 1 / np.maximum(f, .5) ** slope, 0)
-    x = np.fft.ifft2(np.fft.fft2(rng.normal(size=(N, N))) * a).real; p = np.percentile(x, [1, 99]); return cl((x - p[0]) / (p[1] - p[0])).astype(np.float32)
+    x = np.fft.ifft2(np.fft.fft2(rng.normal(size=(N, N))) * a).real; p = np.percentile(x, [1, 99]); x = (x - p[0]) / (p[1] - p[0]); return (cl(x) if clip else x).astype(np.float32)
 
 def pieces(n, jitter=.05, turn=.05, gap=.09, vary=.05):
     """n by n small stones: row and column of each pixel, distance to the edge in stones, place inside the stone"""
@@ -77,5 +79,27 @@ def travertine():
     d = np.minimum(np.abs((u + .5) % 1 - .5) * 4 / cols, np.abs((v + .5) % 1 - .5) * 4 / rows); e = sm(.0025, .006, d); s.c = col * (.32 + .68 * e)[..., None]; s.g = (.70 + .10 * band - .5 * hole) * (.4 + .6 * e)
     relief(s, e * 1.1 - hole * .9, 3); relief(s, soft, 2); s.ao = (.55 + .45 * sm(.002, .02, d)) * (1 - .5 * hole); return s
 
-ALL = {'mosaic': mosaic, 'gold': gold, 'zellige': zellige, 'travertine': travertine}
-for name in names or ALL: save(name, ALL[name](), False)
+def enamel():
+    """white gel coat of slides and railings: smooth, a little uneven, with fine scratches"""
+    s = Blank(); a = noise(3, 40, 1.4); f = noise(100, 900, .5); sc = np.zeros((N, N), np.float32)
+    for _ in range(260):
+        x, y, t, l = *rng.random(2) * N, rng.normal() * .5, rng.integers(40, 420); k = np.arange(l); xx, yy = (x + k * np.cos(t)).astype(int) % N, (y + k * np.sin(t) + np.sin(k / 90) * 6).astype(int) % N; sc[yy, xx] = np.maximum(sc[yy, xx], rng.random() * np.sin(k / l * np.pi))
+    s.c = np.repeat((.80 * (.93 + .07 * a) * (.985 + .03 * f) * (1 - .22 * sc))[..., None], 3, 2) * np.array([1, .99, .965]); s.g = .86 - .06 * a - .3 * sc; relief(s, a, 6); relief(s, noise(20, 120, 1.2), 1.6); return s
+
+def sand():
+    """ground of the sea: ripples, grains, small shells"""
+    s = Blank(); bend = noise(1, 7, 1.6) - .5; r = .5 + .5 * np.sin((V * 13 + bend * 2.4 + .35 * np.sin(U * 6.2832 * 2 + 5 * bend)) * 6.2832); r = r ** 1.5; g = noise(300, 1023, .1); m = noise(2, 30, 1.2); shell = sm(.90, .94, noise(90, 260, .4))
+    s.c = np.array([.60, .47, .31]) * (.72 + .30 * r + .22 * (g - .5) + .22 * (m - .5))[..., None]; s.c = s.c * (1 - .7 * shell[..., None]) + np.array([.80, .70, .60]) * .7 * shell[..., None]; s.g[:] = .12; relief(s, r, 22); relief(s, g * .5 + shell * .6, 2); s.ao = .6 + .4 * r; return s
+
+ALL = {'enamel': enamel, 'sand': sand, 'mosaic': mosaic, 'gold': gold, 'zellige': zellige, 'travertine': travertine}
+for name in names or ALL:
+    if name in ALL: save(name, ALL[name](), False)
+if not names or 'caustic' in names:
+    # light on the ground of a pool: four million rays go through a wavy surface and are counted where they land
+    h = noise(4, 13, 1.2, clip=False); dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * N / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * N / 2; k, S = .0014, 512
+    c = np.zeros((S, S))
+    for jx, jy in rng.random((4, 2)):
+        X, Y = ((U + jx / N - dx * k) * S), ((V + jy / N - dy * k) * S); ix, iy = np.floor(X).astype(int), np.floor(Y).astype(int); fx_, fy_ = X - ix, Y - iy
+        for a, b, w in ((0, 0, (1 - fx_) * (1 - fy_)), (1, 0, fx_ * (1 - fy_)), (0, 1, (1 - fx_) * fy_), (1, 1, fx_ * fy_)): np.add.at(c, ((iy + b) % S, (ix + a) % S), w)
+    c = c / c.mean(); print('caustic', np.percentile(c, [1, 50, 90, 99, 100]).round(2)); from PIL import Image
+    Image.fromarray((np.sqrt(cl(c / 5)) * 255).astype(np.uint8)).convert('RGB').save(os.path.join(make.OUT, '..', 'caustic.avif'), quality=70, speed=5)

@@ -21,8 +21,8 @@ function build(): LevelDef {
       { id: 'gate', name: 'Upper gate, Grand Bath', c: v3(0, 15, -61.4), q: new Quat(), hw: 4, hh: 4, mode: 'locked' },
     ],
     waters: [
-      { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, 25), h: v3(37, 12, 92) } },
-      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) } },
+      { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, 25), h: v3(37, 12, 92) }, light: { zones: [1], color: [0.55, 1, 0.92], power: 1.1, size: 6, reach: 10, above: 0.55 } },
+      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 5, reach: 7, above: 0.7 } },
     ],
     currents: [{ path: 'slide', r: 6, speed: 24, zone: 7 }, { path: 'flow', r: 6, speed: 9, zone: 4 }],
     boosts: [0.05, 0.2, 0.34, 0.48, 0.62, 0.76].map((t) => { const a = P.slide.at(t * P.slide.len); return { c: a.p, d: a.t, r: 4 }; }),

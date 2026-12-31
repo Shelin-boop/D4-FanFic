@@ -63,7 +63,7 @@ export class BathsScript extends ChapterScript {
     const w = this.w, p = w.player.p, z = w.zone, hall = w.water('hall');
     switch (this.stage) {
       case S.enter:
-        w.goal('baths.goal.in');
+        this.once('intro', true, () => w.scene('baths.intro')); w.goal('baths.goal.in');
         if (z === ZONE.bath) { this.to(S.first); w.saveCheck('hall'); w.say('baths.in'); w.spawnGroup('first'); }
         break;
       case S.first:
