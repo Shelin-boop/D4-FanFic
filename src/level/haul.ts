@@ -1,7 +1,9 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Opt, Path, oct, tunnel } from './builder';
 import { M, SIGNS } from './materials';
-import type { LevelDef, PickupKind } from './types';
+import type { LevelDef, PickupKind, ThingDef } from './types';
+import type { Chapter } from './chapter';
+import { HaulScript } from './haul-script';
 
 /** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
 const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
@@ -21,15 +23,22 @@ export const VAULT = { p: v3(0, 0, 0), r: 3.5, half: 1.5 };
 export const SEA = 1512;
 export const TOP = 1700;
 
+/** machines that help, and how many of each */
+export const CREW = [['porter', 6], ['hop', 8], ['gardener', 4], ['guard', 1]] as const;
+/** Turns a model that points along +Y towards d. */
+export const aim = (d: V3) => { const y = d.clone().norm(), x = (Math.abs(y.y) > 0.9 ? cross(y, v3(0, 0, 1)) : cross(y, v3(0, 1, 0))).norm(); return Quat.basis(x, y, cross(x, y)); };
+
 /** Places the script needs. */
 export interface HaulPlaces {
   shaft: Path; bell: V3; phone: V3; dock: V3; dray: V3; pad: V3; padR: number; door0: V3;
-  levers: { id: string; p: V3; q: Quat; arm: number; sym: string }[]; arms: { a: number; d: V3 }[];
+  levers: { id: string; p: V3; d: V3; arm: number }[]; arms: { a: number; d: V3 }[];
   landings: { n: number; c: V3; d: V3; y: number; s: number }[];
-  ice: { p: V3; r: number }[]; gates: { id: string; s: number; y: number }[]; ledge: V3;
+  gates: { id: string; s: number; y: number }[]; ledge: V3;
 }
 
-export function buildHaul() {
+const cache: { p: HaulPlaces | null } = { p: null };
+export const places = () => cache.p!;
+function build(): LevelDef {
   const b = new LevelBuilder(), rng = new Rng(1700);
   const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
   const zones: LevelDef['zones'] = [], props: NonNullable<LevelDef['props']> = [], lamps: NonNullable<LevelDef['lamps']> = [], emitters: NonNullable<LevelDef['emitters']> = [], tags: V3[] = [], hums: { what: string; p: V3 }[] = [];
@@ -146,6 +155,11 @@ export function buildHaul() {
   const W13 = 11; b.push(v3(0, -5.6, 0), lookAt(W13)); b.box(v3(0, 0, -18.5), v3(1.6, 0.16, 11), M.grate, {}); for (const s of [-1, 1]) { b.box(v3(s * 1.6, 1.1, -18.5), v3(0.05, 0.05, 11), M.brass, { collide: false }); for (let i = 0; i < 8; i++) b.box(v3(s * 1.6, 0.6, -8 - i * 3), v3(0.04, 0.5, 0.04), M.brass, { collide: false, faces: 'xXzZ' }); } b.pop();
   const phone = add(scale(dir(W13), 8.6), v3(0, -4.2, 0));
   b.sign(at(C, CR - 0.7, 12, -0.8), v3(0, 0, -1), 9, 1, sg(0), M.wood); b.sign(at(C, CR - 0.7, 4, 6), v3(0, 0, 1), 13, 1.1, sg(1), M.dark);
+  // brackets for the four levers
+  b.push(v3(0, 21, 0), lookAt(14)); b.box(v3(0, 0, -25.8), v3(0.4, 0.4, 4.4), M.dark, { collide: false }); b.box(v3(0, 1.6, -26), v3(0.2, 0.2, 4.6), M.brass, { q: Quat.axis(1, 0, 0, 0.35), collide: false }); b.pop();
+  b.push(v3(0, -5, 0), lookAt(1)); b.box(v3(0, 0, -28.4), v3(1.2, 1.2, 1.3), M.dark, { faces: 'xXyYZ', collide: false }); b.pop();
+  b.push(v3(0, 8, 0), lookAt(5)); b.box(v3(0, 0.2, -23.2), v3(1.3, 0.3, 1.6), M.dark, { collide: false }); b.pop();
+  b.push(v3(0, -20.6, 0), lookAt(9)); b.box(v3(0, 0, -18), v3(1.2, 1, 1), M.dark, { faces: 'xXyYZ', collide: false }); b.pop();
   // chandeliers
   for (const j of [1, 5, 9, 13]) { const p = at(C, 17, j, 17); b.lathe(p, [[2.2, 0], [2.4, 0.2], [2.2, 0.45], [1.9, 0.45]], 24, [M.brass, M.brass, M.brass], { collide: false }); b.lathe(p, [[1.9, 0.02], [2.2, 0]], 24, M.warm, { collide: false, flat: true }); b.cyl(add(p, v3(0, 0.4, 0)), add(p, v3(0, 14, 0)), 0.07, 4, M.brass, { collide: false, dens: 0.4 }); }
 
@@ -320,12 +334,30 @@ export function buildHaul() {
   b.lights.push({ kind: 'sun', d: sun, col: [7.6, 6.9, 5.8], spread: 0.02 });
   b.pack();
 
-  /* ------------------------------------------------------------ levers, one for each arm */
-  const lever = (id: string, j: number, r: number, y: number, arm: number, sym: string) => ({ id, p: at(C, r, j, y), q: lookAt(j), arm, sym });
-  const levers = [lever('lever0', 1, 27.6, -4, 0, 'bell'), lever('lever1', 5, 27.6, 12.5, 1, 'leaf'), lever('lever2', 9, 17.6, -20.5, 2, 'drop'), lever('lever3', 14, 22, 20, 3, 'cup')];
+  /* ------------------------------------------------------------ levers, one for each arm: where they are and which way to pull */
+  const lever = (id: string, p: V3, d: V3, arm: number) => ({ id, p, d: d.clone().norm(), arm });
+  const levers = [lever('lever0', at(C, 26.6, 1, -5), scale(dir(1), -1).add(v3(0, 0.15, 0)), 3), lever('lever1', at(C, 22.4, 5, 9.4), Y, 1), lever('lever2', at(C, 16.6, 9, -20.4), cross(dir(9), Y).add(v3(0, 0.25, 0)), 2), lever('lever3', at(C, 21.5, 14, 20), v3(0, -1, 0), 0)];
+  const th = (id: string, model: string, p: V3, q = new Quat(), o: Partial<ThingDef> = {}): ThingDef => ({ id, model, p, q, shape: { r: 1 }, solid: false, ...o });
+  const things: ThingDef[] = [
+    th('vault', 'vault', VAULT.p, new Quat(), { shape: { h: v3(3.4, 4.9, 3.4) }, solid: true }), th('bell', 'deskbell', bell, new Quat(), { shape: { r: 1.35 }, solid: true }), th('phone', 'phone', phone, Quat.look(scale(dir(W13), -1)), { shape: { r: 0.6 }, solid: true }),
+    ...arms.map(({ a, d }, i) => th('jaw' + i, 'jaw', scale(d, 7).add(v3(0, 1.5, 0)), Quat.look(scale(d, -1)), { shape: { r: 1.2 }, solid: true })),
+    ...levers.flatMap((l) => { const q = aim(l.d); return [th(l.id, 'lever', l.p, q, { shape: { r: 0.7 }, solid: true }), th(l.id + 'm', 'mount', l.p, q), th(l.id + 'a', 'arrow', l.p.clone().addS(l.d, 4.2), q, { visible: false })]; }),
+    th('hoop', 'hoop', add(pad, v3(0, 0.7, 0)), new Quat(), { visible: false }),
+    ...Array.from({ length: 17 }, (_, i) => th('link' + i, 'link', v3(0, -60, 0), new Quat(), { visible: false })),
+    ...CREW.flatMap(([kind, n]) => Array.from({ length: n }, (_, i) => [th(kind + i, kind, v3(0, -60, 0), new Quat(), { visible: false, shape: { r: kind === 'guard' ? 1.7 : 1.3 } }), th(kind + i + 'k', kind + 'Ok', v3(0, -60, 0), new Quat(), { visible: false }), ...(kind === 'porter' ? [th('trunk' + i, 'trunk', v3(0, -60, 0), new Quat(), { visible: false, shape: { h: v3(1.25, 1.35, 0.4) } })] : [])]).flat()),
+    th('manager', 'manager', v3(0, -60, 0), new Quat(), { visible: false }), th('gloveL', 'gloveL', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }), th('gloveR', 'gloveR', v3(0, -60, 0), new Quat(), { visible: false, scale: 1.8 }),
+    ...Array.from({ length: 5 }, (_, i) => th('block' + i, 'block' + (i % 3), v3(0, -60, 0), new Quat(), { visible: false, shape: { r: 1.5 }, scale: 1.2 })), ...Array.from({ length: 3 }, (_, i) => th('mark' + i, 'mark', v3(0, -60, 0), new Quat(), { visible: false })),
+    ...Array.from({ length: 5 }, (_, i) => th('jet' + i, 'jet', v3(0, -60, 0), new Quat(), { visible: false, scale: 14 })),
+  ];
+  // two plugs of ice and three hedges grow across the shaft: five lumps on the wall, one in the middle
+  const plug = (y: number, kind: 'ice' | 'bush', n: number, turn: number, r: number, hp: number | undefined, middle: boolean) => {
+    const i = ringAt(y), f = fr[i]; for (let k = 0; k < (middle ? 6 : 5); k++) { const a = turn + (k / 5) * TAU, c = f.p.clone(); if (k < 5) c.addS(f.e1, Math.cos(a) * 7.6).addS(f.e2, Math.sin(a) * 7.6); c.addS(f.t, k < 5 ? (k % 2) * 2.4 : 1); const rr = r * (0.9 + rng.next() * 0.25); things.push(th(`${kind}${n}_${k}`, kind + (k % 2), c, Quat.axis(0.3, 0.9, 0.3, rng.range(0, 6)).norm(), { shape: { r: rr * 0.82 }, solid: true, hp, scale: rr, data: { plug: n } })); }
+  };
+  plug(752, 'ice', 0, 0.3, 5.4, 70, false); plug(816, 'ice', 1, 1, 5.6, 70, true);
+  plug(1150, 'bush', 0, 0.2, 5.6, undefined, true); plug(1192, 'bush', 1, 0.8, 5.6, undefined, true); plug(1244, 'bush', 2, 1.5, 5.6, undefined, true);
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', up?: V3) => ({ id, name, c, q: Quat.look(axis, up), hw, hh, mode });
-  const gates = [{ id: 'gate6', y: 236 }, { id: 'gate5', y: 446 }, { id: 'gate4', y: 676 }, { id: 'gate1', y: 1380 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
-  const places: HaulPlaces = { shaft, bell, phone, dock: v3(74, -8.6, 126), dray, pad, padR, door0: v3(0, -8, 50.6), levers, arms, landings, ice: [], gates, ledge: v3(0, yT, 0) };
+  const gates = [{ id: 'gate0', y: 41 }, { id: 'gate5', y: 640 }, { id: 'gate4', y: 868 }, { id: 'gate3', y: 1094 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
+  cache.p = { shaft, bell, phone, dock: v3(74, -8.6, 126), dray, pad, padR, door0: v3(0, -8, 50.6), levers, arms, landings, gates, ledge: v3(0, yT, 0) };
   const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
   return {
     name: 'The Long Haul', b, zones, sun, sky: [1.05, 1.3, 1.75] as [number, number, number],
@@ -341,7 +373,7 @@ export function buildHaul() {
       ...gates.map((g) => { const f = shaft.at(g.s); return door(g.id, 'Pressure gate', f.p, f.t, 12.2, 12.2, 'locked', pZ); }),
     ],
     boosts: [], obstacles: [], signs: HAUL_SIGNS, props, lamps, emitters, tags, hums,
-    waters: [{ id: 'sea', y: -24, box: { c: v3(0, 800, 0), h: v3(90, 860, 90) } }],
+    things, waters: [{ id: 'sea', y: -24, box: { c: v3(0, 800, 0), h: v3(90, 860, 90) } }],
     workshop: { p: v3(87.6, -13.6, 128), q: Quat.look(X) },
     crates: [G('ammo', v3(58, -16.9, 136)), G('shield', v3(60.5, -16.9, 138), 1.05, 0.5), G('energy', v3(80, -16.9, 109), 1.05, 0.2)],
     pickups: [{ kind: 'shield' as const, p: v3(30, -9, 126) }, { kind: 'ammo' as const, p: v3(34, -9, 128) }, { kind: 'shield' as const, p: v3(40, -5, 84) }, { kind: 'shield' as const, p: v3(-20, -10, -14) }, { kind: 'energy' as const, p: v3(20, 12, -14) }],
@@ -350,6 +382,6 @@ export function buildHaul() {
       angry: [{ kind: 'porter', p: v3(9, -6, 60) }, { kind: 'porter', p: v3(-9, -6, 60) }, { kind: 'gardener', p: v3(12, 0, 62) }, { kind: 'gardener', p: v3(-12, 0, 62) }],
     } as LevelDef['groups'],
     rooms: { lock: { c: v3(0, -5, 72), r: 22 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(72, -6, 126), r: 24 }, rest: { c: v3(72, -13, 92), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
-    places,
   };
 }
+export const chapter: Chapter = { id: 'haul', no: 8, title: 'The Long Haul', place: 'Wine cellar and shaft', build, script: (w) => new HaulScript(w) };

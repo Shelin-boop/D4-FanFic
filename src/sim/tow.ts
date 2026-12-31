@@ -52,10 +52,10 @@ export class Tow {
 
   hook(id = this.near ?? 'load') {
     const q = this.point(id); if (!q || this.hooked) return false;
-    this.hooked = true; this.held = id; this.ends(); this.len = Math.max(this.length, this.a.dist(this.b)); this.strain = 0;
+    this.hooked = true; this.held = id; this.ends(); this.len = id === 'load' ? Math.max(this.length, this.a.dist(this.b)) : clamp(this.a.dist(this.b), 5, NEAR); this.strain = 0;
     if (id === 'load') this.load.fixed = false;
     for (let i = 0; i < LINKS; i++) { this.rope[i].copy(this.a).lerp(this.b, i / (LINKS - 1)); this.old[i].copy(this.rope[i]); }
-    (this.w.script as any).towed?.(id); return true;
+    this.w.script.towed(id); return true;
   }
   release() { if (!this.hooked || this.lock) return false; this.hooked = false; this.held = ''; this.strain = 0; return true; }
   toggle() { return this.hooked ? this.release() : this.near ? this.hook(this.near) : false; }
@@ -73,14 +73,15 @@ export class Tow {
   private move(dt: number) {
     const w = this.w, l = this.load, n = this.n, up = l.q.up(), ends = l.half ? [1, -1] : [0];
     this.wet = clamp((this.water - (l.p.y - l.half - l.r)) / (2 * (l.half + l.r)), 0, 1);
-    l.v.y -= G * (1 - this.wet * 0.45) * dt; l.v.mul(1 - damp(((w as any).has?.('rope') ? 0.75 : 0.32) + this.wet * 1.1, dt)); l.p.addS(l.v, dt);
+    l.v.y -= G * (1 - this.wet * 0.45) * dt; l.v.mul(1 - damp((w.campaign.upgrades.includes('rope') ? 0.75 : 0.32) + this.wet * 1.1, dt)); l.p.addS(l.v, dt);
     // two balls stand for the long body
     for (const s of ends) {
       const c = l.p.clone().addS(up, s * l.half);
       if (w.bvh.pushOut(c, l.r, n)) {
         l.p.copy(c).addS(up, -s * l.half); const vn = l.v.dot(n);
-        if (vn < 0) { l.v.addS(n, -vn * 1.3); l.v.mul(1 - damp(1.2, dt)); if (vn < -2.2 && this.bumpT <= 0) { this.bumpT = 0.7; this.bumps++; (w.script as any).loadHit?.(-vn, c.addS(n, -l.r)); } }
+        if (vn < 0) { l.v.addS(n, -vn * 1.3); l.v.mul(1 - damp(1.2, dt)); if (vn < -2.2 && this.bumpT <= 0) { this.bumpT = 0.7; this.bumps++; w.script.loadHit(-vn, c.addS(n, -l.r)); } }
       }
+      for (const t of w.things) if (t.solid && t.visible && t.id !== this.def.thing && t.p.dist(c) < t.reach + l.r) { const e = t.touch(c, l.r, n); if (e > 0) { l.p.addS(n, e); const vn = l.v.dot(n); if (vn < 0) l.v.addS(n, -vn); } }
       for (const d of w.doors) if (d.open < 0.97 && d.c.dist(c) < 14 + l.r) for (const b of d.boxes) { const e = b.sphere(c, l.r, n); if (e > 0) { l.p.addS(n, e); const vn = l.v.dot(n); if (vn < 0) l.v.addS(n, -vn); } }
     }
     // hangs below the hook when the line is slack, points along the line when it is tight
@@ -90,7 +91,7 @@ export class Tow {
 
   private pull(dt: number) {
     const w = this.w, pl = w.player, l = this.load, heavy = this.held === 'load'; this.ends();
-    if (this.len > this.length) this.len = Math.max(this.length, this.len - 5 * dt);
+    if (heavy && this.len > this.length) this.len = Math.max(this.length, this.len - 5 * dt);
     const d = sub(this.b, this.a), dist = d.len(), n = d.mul(1 / (dist || 1)), over = dist - this.len;
     // a load costs speed, on top of the ship's own values
     if (heavy) { const k = w.flight.accel * (1 / this.drag - 1); pl.v.mul(1 - damp(k, dt)); if (over > -0.6) pl.v.y -= 1.1 * dt; }

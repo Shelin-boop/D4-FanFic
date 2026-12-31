@@ -24,6 +24,7 @@ export class Pilot {
       if (aid.shoot && w.bvh.clear(p.p, aid.shoot)) { want = sub(aid.shoot, p.p); if (want.len() < 14) go.set(0, 0, 0); const f = p.q.fwd(); if (!aid.wait && f.dot(want.clone().norm()) > 0.998 && p.cool < -0.35) i.fire = true; }
       else if (aid.go && w.bvh.clear(p.p, aid.go)) { go = sub(aid.go, p.p); want = go.clone(); }
       else if (aid.wait && !aid.shoot) go.set(0, 0, 0);
+      if (aid.hook) i.tow = (w.time * 4 | 0) % 2 === 0; if (aid.boost) i.boost = true;
     }
     if (foe) {
       const l = foe.p.dist(p.p), s = p.gun === 'gauss' ? 440 : 150; want = sub(foe.p, p.p).addS(foe.v, l / s);
