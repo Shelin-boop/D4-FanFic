@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { TINT } from '../ui/tints';
+import { Monitor } from './monitor';
 import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { ChapterId, ShipKind } from '../level/types';
 import type { Ev } from '../sim/events';
@@ -80,7 +81,7 @@ export class View {
   hitMark = 0; flashHurt = 0; /** Christmas decorations, only for the extra on the title screen */ festive: Festive | null = null;
 
   /** layers of a normal object, and the layer that throws shadows */
-  seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
+  private monitor!: Monitor; seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
   constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
   /** furniture: models of all chapters, and what stands in this one */ furniture!: PropLibrary; props!: PropSet;
@@ -94,13 +95,13 @@ export class View {
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
     this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass };
     this.furniture = new PropLibrary(dev); await this.furniture.load(half, (t) => step(t * 0.85, 'Carrying in the furniture'));
-    await step(0.9, 'Loading ships and machines'); const t0 = performance.now();
+    await step(0.9, 'Loading ships and machines');
     const M = this.models, put = (n: string, k: Kit) => { M[n] = k.meshes(dev); for (const m of M[n]) (m.mesh as any).incRefCount(); }; // shared by many objects: must survive when the last one of them is removed
     buildShips(put); this.foe.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
-    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry()); console.log('models', Math.round(performance.now() - t0), 'ms', Object.entries(M).map(([n, l]) => n + ' ' + Math.round(l.reduce((s, m) => s + m.mesh.primitive[0].count / 3000, 0)) + 'k').join(', '));
-    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true);
+    for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
+    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true); this.monitor = new Monitor(this.g);
     // light pool: shots, flashes and explosions share these
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
     // lamps of the rooms: the closest ones get these
@@ -331,7 +332,7 @@ export class View {
     this.furnish(dt);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
     const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {
