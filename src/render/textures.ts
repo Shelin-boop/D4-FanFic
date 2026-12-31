@@ -70,17 +70,17 @@ function fromCanvas(device: pc.GraphicsDevice, name: string, c: HTMLCanvasElemen
   return new pc.Texture(device, { name, width: w, height: h, format: srgb ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: 8, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE, levels: [out] });
 }
 
-export function signTexture(device: pc.GraphicsDevice) {
-  const W = 1024, R = 96, { c, g } = canvas(W, 2048);
-  const h = 2048 / SIGNS.length;
-  g.fillStyle = '#04110f'; g.fillRect(0, 0, W, 2048); void R;
-  SIGNS.forEach((s, i) => {
-    const y = i * h, warn = /STAFF|DIVING|REFUNDS|BELT/.test(s);
+export function signTexture(device: pc.GraphicsDevice, own: string[], rows: number) {
+  const W = 1024, H = 4096, { c, g } = canvas(W, H);
+  const h = H / rows;
+  g.fillStyle = '#04110f'; g.fillRect(0, 0, W, H);
+  [...SIGNS, ...own].slice(0, rows).forEach((s, i) => {
+    const y = i * h, warn = /STAFF|DIVING|REFUNDS|BELT|DANGER|CAUTION|NO ENTRY|CLOSED/.test(s);
     g.save(); g.beginPath(); g.rect(0, y, W, h); g.clip();
     g.fillStyle = warn ? '#120802' : '#03100f'; g.fillRect(0, y, W, h);
-    g.strokeStyle = warn ? '#8a4a10' : '#14716a'; g.lineWidth = 3; g.strokeRect(10, y + 10, W - 20, h - 20);
+    g.strokeStyle = warn ? '#8a4a10' : '#14716a'; g.lineWidth = 3; g.strokeRect(8, y + 7, W - 16, h - 14);
     g.fillStyle = warn ? '#ffb45a' : '#aef7ea'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let f = 84; do { g.font = `600 ${f}px "Futura","Century Gothic","Avenir Next","Trebuchet MS",sans-serif`; f -= 2; } while (g.measureText(s).width > W - 110);
+    let f = 70; do { g.font = `600 ${f}px "Futura","Century Gothic","Avenir Next","Trebuchet MS",sans-serif`; f -= 2; } while (g.measureText(s).width > W - 110);
     g.shadowColor = g.fillStyle; g.shadowBlur = 14; g.fillText(s, W / 2, y + h / 2 + 4);
     g.restore();
   });
