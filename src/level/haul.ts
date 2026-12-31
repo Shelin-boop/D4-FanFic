@@ -1,0 +1,351 @@
+import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
+import { LevelBuilder, Opt, Path, oct, tunnel } from './builder';
+import { M, SIGNS } from './materials';
+
+/** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
+const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
+export const Z = { pipe: 0, lock: 1, cellar: 2, shed: 3, rest: 4, s7: 5, s6: 6, s5: 7, s4: 8, s3: 9, s2: 10, s1: 11, s0: 12, top: 13, out: 14 } as const;
+/** Signs that only this chapter uses. */
+export const HAUL_SIGNS = [
+  'WINE CELLAR', 'PRESSURE VAULT  40 BAR', 'STAFF ENTRANCE', 'HOTEL TUG  ASK AT RECEPTION', 'STAFF ROOM', 'MACHINE OF THE MONTH',
+  '7  RESEARCH STATION', '6  SWITCHBOARD', '5  THE BATHS', '4  COLD STORES', '3  LAUNDRY', '2  THE ORCHARD', '1  ARRIVALS', 'DEPARTURES', 'CHECKOUT', 'THANK YOU FOR STAYING',
+];
+const sg = (i: number) => SIGNS.length + i;
+
+/** Shaft radius (to the middle of a side) and the heights where the parts begin. */
+export const R = 12;
+export const CUT = [34, 240, 450, 660, 860, 1080, 1290, 1500, 1700];
+export const VAULT = { p: v3(0, 0, 0), r: 3.5, half: 1.5 };
+/** The ocean can only climb this far: nine tenths of the way through the ice. */
+export const SEA = 1512;
+export const TOP = 1700;
+
+/** Places the script needs. */
+export interface HaulPlaces {
+  shaft: Path; bell: V3; phone: V3; dock: V3; dray: V3; pad: V3; padR: number; door0: V3;
+  levers: { id: string; p: V3; q: Quat; arm: number; sym: string }[]; arms: { a: number; d: V3 }[];
+  landings: { n: number; c: V3; d: V3; y: number; s: number }[];
+  ice: { p: V3; r: number }[]; gates: { id: string; s: number; y: number }[]; ledge: V3;
+}
+
+export function buildHaul() {
+  const b = new LevelBuilder(), rng = new Rng(1700);
+  const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
+  const zones: any[] = [], props: any[] = [], lamps: any[] = [], emitters: any[] = [], tags: V3[] = [], hums: any[] = [];
+
+  /* ------------------------------------------------------------ helpers */
+  /** corner k of a 16-sided ring; side j lies between corners j - 1 and j, its direction is j * 22.5 degrees from +x towards -z */
+  const vx = (c: V3, r: number, y: number, k: number) => { const a = (k + 0.5) * D16; return v3(c.x + r * IN * Math.cos(a), y, c.z - r * IN * Math.sin(a)); };
+  const dir = (j: number) => v3(Math.cos(j * D16), 0, -Math.sin(j * D16));
+  /** quad that faces the point `to` */
+  const face = (p0: V3, p1: V3, p2: V3, p3: V3, to: V3, o: Opt) => { const n = cross(sub(p2, p0), sub(p3, p1)); if (n.dot(sub(to, scale(add(p0, p2), 0.5))) < 0) b.quad(p1, p0, p3, p2, o); else b.quad(p0, p1, p2, p3, o); };
+  /** flat ring between two 16-sided outlines */
+  const ring = (c: V3, r0: number, y0: number, r1: number, y1: number, to: V3, o: Opt) => { for (let k = 0; k < 16; k++) face(vx(c, r0, y0, k), vx(c, r0, y0, k + 1), vx(c, r1, y1, k + 1), vx(c, r1, y1, k), to, o); };
+  const disc = (c: V3, r: number, y: number, up: boolean, mat: number) => b.poly(v3(c.x, y, c.z), X, up ? nZ : pZ, Array.from({ length: 16 }, (_, k) => { const a = (k + 0.5) * D16 * 1; return [r * IN * Math.cos(a), r * IN * Math.sin(a)] as [number, number]; }), { mat });
+  /** wall j of a 16-sided room with an optional hole */
+  const side = (c: V3, r: number, j: number, y0: number, h: number, mat: number, hole: { y: number; hw: number; hh: number; c: number } | null = null, o: Opt = {}) => {
+    const p = vx(c, r, y0, j), q = vx(c, r, y0, j - 1), w = p.dist(q); b.wall(p, sub(q, p).norm(), Y, w, h, hole ? { u: w / 2, v: hole.y - y0, hw: hole.hw, hh: hole.hh, c: hole.c } : null, { ...o, mat });
+  };
+  const at = (c: V3, r: number, j: number, y: number) => add(v3(c.x, y, c.z), scale(dir(j), r));
+  const lookAt = (j: number) => Quat.look(dir(j)); // local -z points outward
+  const leaves = (c: V3, r: number, n: number, up = 0.6, s0 = 0.7, s1 = 1.5) => {
+    for (let i = 0; i < n; i++) {
+      const a = rng.range(0, TAU), rr = r * Math.sqrt(rng.next()), s = rng.range(s0, s1), p = add(c, v3(Math.cos(a) * rr, 0, Math.sin(a) * rr));
+      const d = v3(Math.cos(a), up + rng.range(0, 0.8), Math.sin(a)).norm(), sd = cross(d, rng.dir()).norm().mul(s * 0.5), tip = add(p, scale(d, s * 1.6));
+      b.quad(sub(p, sd), add(p, sd), add(tip, sd), sub(tip, sd), { mat: M.leaf, collide: false, occlude: false, dens: 0.8 });
+    }
+  };
+  /** lamp plate: a frame with a glowing face, local -z points into the wall */
+  const plate = (c: V3, q: Quat, hx: number, hy: number, mat: number, frame: number = M.brass) => { b.push(c, q); b.box(v3(0, 0, 0.08), v3(hx + 0.14, hy + 0.14, 0.1), frame, { faces: 'xXyYZ', collide: false }); b.quad(v3(-hx, -hy, 0.2), v3(hx, -hy, 0.2), v3(hx, hy, 0.2), v3(-hx, hy, 0.2), { mat, collide: false }); b.pop(); };
+  /** room with flat walls. holes: per side 'x' | 'X' | 'z' | 'Z' */
+  type Hole = { u: number; v: number; hw: number; hh: number; c: number };
+  const box = (lo: V3, hi: V3, mats: { wall: number; floor: number; ceil: number }, holes: Partial<Record<'x' | 'X' | 'z' | 'Z', Hole[]>>) => {
+    const w = hi.x - lo.x, h = hi.y - lo.y, d = hi.z - lo.z;
+    const wall = (o: V3, u: V3, len: number, hs: Hole[] = []) => { // several holes: cut the wall into upright pieces
+      const s = hs.slice().sort((a, e) => a.u - e.u); let x = 0; s.forEach((k, i) => { const end = i === s.length - 1 ? len : (k.u + s[i + 1].u) / 2; b.wall(add(o, scale(u, x)), u, Y, end - x, h, { ...k, u: k.u - x }, { mat: mats.wall }); x = end; }); if (!s.length) b.wall(o, u, Y, len, h, null, { mat: mats.wall });
+    };
+    wall(v3(hi.x, lo.y, hi.z), nX, w, holes.Z?.map((k) => ({ ...k, u: hi.x - k.u }))); wall(v3(lo.x, lo.y, lo.z), X, w, holes.z?.map((k) => ({ ...k, u: k.u - lo.x })));
+    wall(v3(lo.x, lo.y, hi.z), nZ, d, holes.x?.map((k) => ({ ...k, u: hi.z - k.u }))); wall(v3(hi.x, lo.y, lo.z), pZ, d, holes.X?.map((k) => ({ ...k, u: k.u - lo.z })));
+    b.wall(v3(lo.x, lo.y, hi.z), X, nZ, w, d, null, { mat: mats.floor }); b.wall(v3(lo.x, hi.y, lo.z), X, pZ, w, d, null, { mat: mats.ceil });
+  };
+  const hole = (u: number, y: number, y0: number, hw: number, hh: number, c: number): Hole => ({ u, v: y - y0, hw, hh, c });
+
+  /* ------------------------------------------------------------ pipe from the old station */
+  b.zone = Z.pipe;
+  zones[Z.pipe] = { name: 'Old main', probe: v3(6, -10, 92), exposure: 1.6, gain: 4, air: 'duct', echo: 'tube', mood: 'dark' };
+  const pipe = new Path([v3(34, -16, 122), v3(28, -15, 108), v3(12, -11, 95), v3(0, -8, 84), v3(0, -8, 72)], v3(-0.2, 0, -1).norm(), nZ, 2.2);
+  const P0 = { hw: 4, hh: 4, c: 1.4 };
+  tunnel(b, pipe, { ...P0, floor: M.grate, low: M.concrete, side: M.concrete, high: M.dark, ceil: M.dark, strip: { mat: M.red, every: 7, on: 1, phase: 2 }, rib: { mat: M.dark, every: 4, depth: 0.4, width: 0.5 }, pipes: [{ a: 3.3, b: 2, r: 0.28, mat: M.dark }, { a: -3.4, b: 1.2, r: 0.2, mat: M.brass }] });
+  b.poly(pipe.pts[0], cross(pipe.tan[0], Y).norm().mul(-1), Y, oct(4, 4, 1.4), { mat: M.dark });
+
+  /* ------------------------------------------------------------ pressure lock */
+  b.zone = Z.lock;
+  zones[Z.lock] = { name: 'Pressure lock', probe: v3(0, -6, 62), exposure: 1.3, gain: 2.2, air: 'station', echo: 'garage', mood: 'dark' };
+  const K = { lo: v3(-11, -16, 52), hi: v3(11, 5, 72) };
+  box(K.lo, K.hi, { wall: M.concrete, floor: M.grate, ceil: M.dark }, { Z: [hole(0, -8, -16, 4, 4, 1.4)], z: [hole(0, -8, -16, 4.5, 4.5, 1.6)], x: [hole(62, -1, -16, 3.6, 3.6, 1.4)] });
+  b.frame(v3(0, -8, K.lo.z), pZ, 4.5, 4.5, 1.6, 0.9, 0.8, M.dark); b.frame(v3(0, -8, K.hi.z), nZ, 4, 4, 1.4, 0.5, 0.4, M.hazard); b.frame(v3(K.lo.x, -1, 62), X, 3.6, 3.6, 1.4, 0.5, 0.5, M.brass);
+  b.sign(v3(0, -0.6, K.lo.z + 0.25), pZ, 11, 1.2, sg(1), M.dark); b.sign(v3(0.4, 1.2, K.lo.z + 0.35), pZ, 9, 1.3, sg(0), M.wood);
+
+  /* ------------------------------------------------------------ cellar */
+  b.zone = Z.cellar;
+  const C = v3(), CR = 30, PR = 19, yT = -16, yP = -28, yC = 24;
+  zones[Z.cellar] = { name: 'Wine cellar', probe: v3(12, -4, 12), exposure: 1.15, gain: 1.6, air: 'vault', echo: 'dome', mood: 'quiet' };
+  const PH: Record<number, { y: number; hw: number; hh: number; c: number; mat: number }> = { 12: { y: -8, hw: 4.5, hh: 4.5, c: 1.6, mat: M.brass }, 0: { y: -8, hw: 3.6, hh: 3.6, c: 1.2, mat: M.brass }, 2: { y: -6, hw: 5.2, hh: 5, c: 1.6, mat: M.hazard }, 10: { y: 13.5, hw: 3.6, hh: 3.6, c: 1.4, mat: M.wood } };
+  const mid = v3(0, 0, 0);
+  for (let j = 0; j < 16; j++) {
+    const P = PH[j], low = P && P.y < 0 ? P : null, high = P && P.y > 0 ? P : null, d = dir(j), q = lookAt(j);
+    side(C, CR, j, yT, 24, M.marbleB, low); side(C, CR, j, 8, 16, M.wood, high);
+    if (P) b.frame(at(C, CR, j, P.y), scale(d, -1), P.hw, P.hh, P.c, 0.7, 0.6, P.mat);
+    // pillar in the corner
+    const a = (j + 0.5) * D16, cd = v3(Math.cos(a), 0, -Math.sin(a));
+    b.push(scale(cd, CR * IN - 0.5), Quat.look(cd)); b.box(v3(0, 4, 0), v3(0.9, 20, 0.9), M.marbleB, { faces: 'xXZ' }); b.box(v3(0, yT + 0.8, 0.1), v3(1.15, 0.8, 1), M.brass, { faces: 'xXZY' }); b.box(v3(0, 6.6, 0.1), v3(1.15, 0.4, 1), M.brass, { faces: 'xXZy' }); b.pop();
+    if (!low) { // barrel head as big as a house
+      b.push(at(C, CR, j, -6.5), q.clone().mul(Quat.axis(1, 0, 0, Math.PI / 2)));
+      b.lathe(v3(), [[5, 0], [5.1, 1.2], [4.9, 1.5], [4.4, 1.5], [4.4, 0.9], [0.03, 1]], 28, [M.wood, M.brass, M.brass, M.wood, M.wood], {});
+      b.lathe(v3(), [[0.5, 0.95], [0.5, 1.5], [0.3, 1.7], [0.03, 1.7]], 12, M.brass, { collide: false }); b.pop();
+      b.push(at(C, CR, j, -6.5), q); b.box(v3(0, -5.8, 1), v3(3.6, 0.5, 1), M.dark, { faces: 'xXZY' }); b.pop();
+      plate(at(C, CR - 0.1, j, 0.6), q, 2.2, 0.22, M.warm);
+    }
+    if (!high) { // rack for bottles above the gallery
+      b.push(at(C, CR, j, 16), q); b.box(v3(0, 0, 0.2), v3(4.9, 5.4, 0.25), M.case, { faces: 'xXyYZ' });
+      for (let i = -2; i <= 2; i++) { b.box(v3(i * 2.1, 0, 0.9), v3(0.09, 5.2, 0.5), M.wood, { faces: 'xXZ', collide: false }); b.box(v3(0, i * 2.3, 0.9), v3(4.9, 0.09, 0.5), M.wood, { faces: 'yYZ', collide: false }); }
+      b.pop(); plate(at(C, CR - 0.9, j, 22.3), q, 3.4, 0.25, j % 2 ? M.amber : M.warm);
+    }
+  }
+  ring(C, CR, yT, PR, yT, v3(0, 0, 0), { mat: M.checker }); ring(C, PR, yT, PR, yP, mid, { mat: M.concrete }); disc(C, PR, yP, true, M.concrete);
+  ring(C, CR, yC, 21, 31, mid, { mat: M.coffer }); ring(C, 21, 31, R, CUT[0], mid, { mat: M.coffer });
+  // edge of the pit, gallery with rail
+  for (let k = 0; k < 16; k++) {
+    const p = vx(C, PR, yT + 0.35, k), q = vx(C, PR, yT + 0.35, k + 1), m = scale(add(p, q), 0.5), l = p.dist(q), Q = Quat.look(sub(m, v3(0, m.y, 0)).norm());
+    b.box(m, v3(l / 2 + 0.1, 0.35, 0.45), M.brass, { q: Q });
+    const g = scale(add(vx(C, 24.2, 8, k), vx(C, 24.2, 8, k + 1)), 0.5), gl = vx(C, 24.2, 8, k).dist(vx(C, 24.2, 8, k + 1)), G = Quat.look(sub(g, v3(0, g.y, 0)).norm());
+    b.box(add(g, v3(0, 1.15, 0)), v3(gl / 2, 0.07, 0.07), M.brass, { q: G, collide: false }); for (let i = -4; i <= 4; i++) b.box(add(g, G.rot(v3((i * gl) / 9, 0.55, 0))), v3(0.04, 0.55, 0.04), M.brass, { q: G, collide: false, faces: 'xXzZ' });
+    b.push(add(g, v3(0, -1.02, 0)), G); b.quad(v3(-1.6, 0, -2.6), v3(1.6, 0, -2.6), v3(1.6, 0, -2.2), v3(-1.6, 0, -2.2), { mat: M.warm, collide: false }); b.pop();
+  }
+  ring(C, CR, 8, 24, 8, v3(0, 100, 0), { mat: M.parquet }); ring(C, CR, 7, 24, 7, v3(0, -100, 0), { mat: M.wood }); ring(C, 24, 7, 24, 8.1, mid, { mat: M.brass });
+  // the four arms that hold the vault
+  const arms = [2, 6, 10, 14].map((a) => ({ a, d: dir(a) }));
+  for (const { a } of arms) {
+    b.push(v3(0, 1.5, 0), lookAt(a));
+    b.box(v3(0, 0, -20.3), v3(1.1, 1.1, 9.6), M.dark, {}); b.box(v3(0, 1.3, -20.5), v3(0.5, 0.25, 9), M.hazard, { faces: 'xXYz' }); b.box(v3(0, 0, -11.4), v3(1.7, 1.7, 0.9), M.brass, {});
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) b.box(v3(s * 1.2, 0, -14 - i * 4), v3(0.14, 0.7, 0.5), M.brass, { collide: false });
+    b.box(v3(0, 0, -28.8), v3(2.4, 2.4, 1.1), M.dark, { faces: 'xXyYZ' });
+    b.pop();
+  }
+  // catwalk to the intercom
+  const W13 = 13; b.push(v3(0, -5.6, 0), lookAt(W13)); b.box(v3(0, 0, -18.5), v3(1.6, 0.16, 11), M.grate, {}); for (const s of [-1, 1]) { b.box(v3(s * 1.6, 1.1, -18.5), v3(0.05, 0.05, 11), M.brass, { collide: false }); for (let i = 0; i < 8; i++) b.box(v3(s * 1.6, 0.6, -8 - i * 3), v3(0.04, 0.5, 0.04), M.brass, { collide: false, faces: 'xXzZ' }); } b.pop();
+  const phone = add(scale(dir(W13), 8.6), v3(0, -4.2, 0));
+  // reception, lower level: same desk, same bell
+  const deskAt = add(scale(dir(15), 24.2), v3(0, yT, 0));
+  b.push(deskAt, Quat.look(dir(15)));
+  b.box(v3(0, 1.1, 0), v3(4.2, 1.1, 1.1), M.wood, { faces: 'xXYzZ' }); b.box(v3(0, 2.3, 0), v3(4.5, 0.12, 1.4), M.brass); b.sign(v3(0, 1.2, 1.15), pZ, 6, 0.8, 9);
+  b.pop();
+  const bell = add(deskAt, v3(0, 2.42, 0));
+  b.sign(at(C, CR - 0.7, 0, -2.9), nX, 6.4, 0.8, sg(2)); b.sign(at(C, CR - 0.7, 2, 0.4), scale(dir(2), -1), 9, 0.9, sg(3), M.hazard);
+  // chandeliers
+  for (const j of [1, 5, 9, 13]) { const p = at(C, 17, j, 17); b.lathe(p, [[2.2, 0], [2.4, 0.2], [2.2, 0.45], [1.9, 0.45]], 24, [M.brass, M.brass, M.brass], { collide: false }); b.lathe(p, [[1.9, 0.02], [2.2, 0]], 24, M.warm, { collide: false, flat: true }); b.cyl(add(p, v3(0, 0.4, 0)), add(p, v3(0, 14, 0)), 0.07, 4, M.brass, { collide: false, dens: 0.4 }); }
+
+  /* ------------------------------------------------------------ ways into the cellar */
+  b.zone = Z.lock;
+  const entry = new Path([v3(0, -8, 52), v3(0, -8, 41), v3(0, -8, CR)], nZ, nZ, 2.2);
+  tunnel(b, entry, { hw: 4.5, hh: 4.5, c: 1.6, floor: M.carpet, low: M.wood, side: M.concrete, high: M.concrete, ceil: M.concrete, strip: { mat: M.warm, every: 4, on: 1, phase: 1 }, rib: { mat: M.wood, every: 3, depth: 0.45, width: 0.6 } });
+  const loft = new Path([v3(K.lo.x, -1, 62), v3(-24, 0, 60), v3(-35, 5, 48), v3(-32, 11, 33), at(C, CR, 10, 13.5)], nX, scale(dir(10), -1), 2.2);
+  tunnel(b, loft, { hw: 3.6, hh: 3.6, c: 1.4, floor: M.wood, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood, strip: { mat: M.amber, every: 6, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.25, width: 0.4 } });
+
+  /* ------------------------------------------------------------ tug shed */
+  b.zone = Z.shed;
+  zones[Z.shed] = { name: 'Tug shed', probe: v3(70, -6, -12), exposure: 1.15, gain: 1.8, air: 'hall', echo: 'garage', mood: 'quiet' };
+  const S = { lo: v3(52, -18, -34), hi: v3(92, 8, 4) };
+  const staff = new Path([v3(CR, -8, 0), v3(38, -8, 0), v3(45, -8, -3), v3(S.lo.x, -8, -4)], X, X, 2.2), gate = new Path([at(C, CR, 2, -6), v3(31, -6, -27), v3(42, -7, -24.5), v3(S.lo.x, -7, -24)], dir(2), X, 2.2);
+  tunnel(b, staff, { hw: 3.6, hh: 3.6, c: 1.2, floor: M.tile, low: M.wood, side: M.plaster, high: M.plaster, ceil: M.plaster, strip: { mat: M.cool, every: 4, on: 1 }, rib: { mat: M.wood, every: 4, depth: 0.25, width: 0.35 } });
+  tunnel(b, gate, { hw: 5.2, hh: 5, c: 1.6, floor: M.grate, low: M.hazard, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.amber, every: 4, on: 2 }, rib: { mat: M.brass, every: 4, depth: 0.3, width: 0.5 } });
+  box(S.lo, S.hi, { wall: M.concrete, floor: M.grate, ceil: M.dark }, { x: [hole(-4, -8, S.lo.y, 3.6, 3.6, 1.2), hole(-24, -7, S.lo.y, 5.2, 5, 1.6)], Z: [hole(74, -13, S.lo.y, 3, 3, 1)] });
+  b.frame(v3(S.lo.x, -8, -4), X, 3.6, 3.6, 1.2, 0.5, 0.4, M.wood); b.frame(v3(S.lo.x, -7, -24), X, 5.2, 5, 1.6, 0.8, 0.6, M.hazard); b.frame(v3(74, -13, S.hi.z), nZ, 3, 3, 1, 0.4, 0.4, M.brass);
+  const dray = v3(74, -9.5, -15);
+  b.lathe(v3(dray.x, S.lo.y, dray.z), [[6.5, 0], [6.5, 0.6], [6, 0.8], [0.03, 0.8]], 32, [M.hazard, M.brass, M.grate]); b.lathe(v3(dray.x, S.lo.y, dray.z), [[1.4, 0.8], [1.1, 1.6], [0.8, 5], [1.6, 5.8], [0.03, 5.9]], 20, [M.dark, M.brass, M.dark, M.dark]);
+  for (const s of [-1, 1]) { b.box(v3(72, 6.6, -15 + s * 9), v3(20, 0.7, 0.6), M.hazard, { faces: 'yzZ' }); for (let i = 0; i < 4; i++) { const c = v3(57 + i * 10, 3.4, -15 + s * 9); b.lathe(c, [[1.5, 0], [0.4, 0.8], [0.12, 1], [0.05, 3]], 16, [M.brass, M.brass, M.dark], { collide: false }); b.quad(add(c, v3(-0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, -0.8)), add(c, v3(0.8, 0.12, 0.8)), add(c, v3(-0.8, 0.12, 0.8)), { mat: M.warm, collide: false }); } }
+  b.sign(v3(74, 0.5, S.lo.z + 0.2), pZ, 13, 1.3, sg(3), M.hazard); b.sign(v3(74, -8.6, S.hi.z - 0.25), nZ, 5, 0.7, sg(4));
+  // workbench, tyres, shelves
+  b.box(v3(88.6, -16.4, -12), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, -12), v3(0.6, 3, 9), M.panel, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, -12), Quat.look(X), 7, 0.25, M.cool, M.dark);
+  for (const [x, z, n] of [[56, -31, 5], [59.4, -31.2, 3], [57.5, -14, 4], [84, 1, 4]] as const) for (let i = 0; i < n; i++) b.lathe(v3(x, S.lo.y + 0.1 + i * 0.85, z), [[1.5, 0], [1.6, 0.4], [1.5, 0.8], [0.8, 0.8], [0.7, 0.4]], 18, M.rubber, {});
+  b.box(v3(66, -15.8, 2.4), v3(3.4, 2.2, 1.4), M.teal, { faces: 'xXzY' }); b.box(v3(60, -16.6, 2.2), v3(1.8, 1.4, 1.6), M.case, { faces: 'xXzY' });
+
+  /* ------------------------------------------------------------ staff room of the porters */
+  b.zone = Z.rest;
+  zones[Z.rest] = { name: 'Staff room', probe: v3(76, -11, 16), exposure: 1.05, gain: 1.4, air: 'hall', echo: 'room', mood: 'quiet' };
+  const T = { lo: v3(64, -18, 9), hi: v3(86, -8, 24) };
+  tunnel(b, new Path([v3(74, -13, 4), v3(74, -13, 9)], pZ, pZ, 2.5), { hw: 3, hh: 3, c: 1, floor: M.parquet, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood });
+  box(T.lo, T.hi, { wall: M.wallpaper, floor: M.carpet, ceil: M.plaster }, { z: [hole(74, -13, T.lo.y, 3, 3, 1)] });
+  b.box(v3(75, -17, 23.6), v3(11, 1, 0.4), M.wood, { faces: 'yYz' }); b.box(v3(64.4, -17, 16.5), v3(0.4, 1, 7.5), M.wood, { faces: 'XY' }); b.box(v3(85.6, -17, 16.5), v3(0.4, 1, 7.5), M.wood, { faces: 'xY' });
+  b.sign(v3(75, -9.3, 23.7), nZ, 8, 0.8, sg(5));
+  for (const x of [69, 80]) { b.lathe(v3(x, -10.6, 16), [[1.3, 0], [0.4, 0.7], [0.1, 0.9], [0.05, 2.6]], 18, [M.teal, M.brass, M.dark], { collide: false }); b.quad(v3(x - 0.7, -10.5, 15.3), v3(x + 0.7, -10.5, 15.3), v3(x + 0.7, -10.5, 16.7), v3(x - 0.7, -10.5, 16.7), { mat: M.warm, collide: false }); }
+
+  /* ------------------------------------------------------------ the shaft */
+  const shaft = new Path([
+    v3(0, 34, 0), v3(0, 62, 0), v3(0, 95, 0), v3(5, 130, 0), v3(22, 170, -6), v3(30, 205, -10), v3(30, 240, -10),
+    v3(30, 270, -10), v3(30, 302, -10), v3(24, 337, 2), v3(8, 370, 20), v3(4, 405, 26), v3(4, 450, 26),
+    v3(4, 490, 26), v3(4, 532, 26), v3(-10, 565, 20), v3(-34, 592, 6), v3(-44, 625, 0), v3(-44, 660, 0),
+    v3(-44, 700, 0), v3(-40, 735, -6), v3(-30, 770, -20), v3(-26, 808, -26), v3(-26, 850, -26), v3(-26, 880, -26),
+    v3(-26, 905, -26), v3(-20, 940, -18), v3(2, 975, 0), v3(20, 1010, 12), v3(24, 1045, 14), v3(24, 1085, 14),
+    v3(24, 1120, 14), v3(24, 1160, 14), v3(10, 1195, 20), v3(-12, 1225, 18), v3(-20, 1258, 12), v3(-20, 1300, 12),
+    v3(-20, 1330, 12), v3(-20, 1370, 12), v3(-14, 1410, 8), v3(-4, 1446, 2), v3(0, 1480, 0), v3(0, 1510, 0), v3(0, 1600, 0), v3(0, TOP, 0),
+  ], Y, Y, 4);
+  const SN = shaft.pts.length, fr = shaft.pts.map((p, i) => { const t = shaft.tan[i], e1 = cross(t, pZ).norm(), e2 = cross(t, e1); return { p, t, e1, e2 }; });
+  /** corner k of ring i, r = radius to the middle of a side */
+  const sv = (i: number, k: number, r = R) => { const a = (k + 0.5) * D16, f = fr[i]; return f.p.clone().addS(f.e1, Math.cos(a) * r * IN).addS(f.e2, Math.sin(a) * r * IN); };
+  const sd = (i: number, j: number) => { const a = j * D16, f = fr[i]; return scale(f.e1, Math.cos(a)).addS(f.e2, Math.sin(a)); };
+  const ringAt = (y: number) => { let k = 0; for (let i = 0; i < SN; i++) if (Math.abs(fr[i].p.y - y) < Math.abs(fr[k].p.y - y)) k = i; return k; };
+  const part = (y: number) => { let k = 0; while (k < 7 && y >= CUT[k + 1]) k++; return k; };
+  const W = [ // look of the parts, from the bottom to the top: two wall materials, rib, light, pipe
+    { zone: Z.s7, name: 'Shaft, research station', a: M.concrete, c: M.dark, rib: M.dark, light: M.red, every: 6, pipe: M.dark, exposure: 1.5, gain: 4 },
+    { zone: Z.s6, name: 'Shaft, switchboard', a: M.coffer, c: M.dark, rib: M.brass, light: M.amber, every: 3, pipe: M.brass, exposure: 1.3, gain: 3 },
+    { zone: Z.s5, name: 'Shaft, baths', a: M.marbleT, c: M.tile, rib: M.brass, light: M.aqua, every: 4, pipe: M.teal, exposure: 1.25, gain: 2.4 },
+    { zone: Z.s4, name: 'Shaft, cold stores', a: M.panel, c: M.dark, rib: M.panel, light: M.cool, every: 8, pipe: M.dark, exposure: 1.6, gain: 3.4 },
+    { zone: Z.s3, name: 'Shaft, laundry', a: M.tile, c: M.plaster, rib: M.hazard, light: M.warm, every: 4, pipe: M.brass, exposure: 1.2, gain: 2 },
+    { zone: Z.s2, name: 'Shaft, orchard', a: M.teal, c: M.wallpaper, rib: M.wood, light: M.cool, every: 4, pipe: M.wood, exposure: 1.15, gain: 2.2 },
+    { zone: Z.s1, name: 'Shaft, arrivals', a: M.panel, c: M.wood, rib: M.brass, light: M.warm, every: 3, pipe: M.brass, exposure: 1.1, gain: 1.6 },
+    { zone: Z.s0, name: 'Shaft, daylight', a: M.panel, c: M.marbleT, rib: M.brass, light: M.warm, every: 9, pipe: M.brass, exposure: 1, gain: 1.6 },
+  ];
+  W.forEach((w, k) => { const m = shaft.pts[ringAt((CUT[k] + CUT[k + 1]) / 2)]; zones[w.zone] = { name: w.name, probe: m.clone(), exposure: w.exposure, gain: w.gain, air: 'shaft', echo: 'tube', mood: 'chase' }; });
+  // landings: four sides open into a room, three rings high
+  const LAND = [{ n: 7, y: 66, j: 4 }, { n: 6, y: 282, j: 10 }, { n: 5, y: 504, j: 2 }, { n: 4, y: 852, j: 14 }, { n: 3, y: 1070, j: 6 }, { n: 2, y: 1136, j: 12 }, { n: 1, y: 1346, j: 2 }].map((l) => ({ ...l, i: ringAt(l.y) - 1 }));
+  const open = (i: number, j: number) => LAND.some((l) => i >= l.i && i < l.i + 3 && [l.j - 1, l.j, l.j + 1, l.j + 2].some((q) => ((q % 16) + 16) % 16 === j));
+  for (let i = 0; i < SN - 1; i++) {
+    const y = (fr[i].p.y + fr[i + 1].p.y) / 2, k = part(y), w = W[k]; b.zone = w.zone; b.density = 1.7;
+    for (let j = 0; j < 16; j++) {
+      if (open(i, j)) continue;
+      // p0 is the left lower corner seen from inside
+      const mat = j % 4 === 0 ? w.c : w.a, tl = 4;
+      b.quad(sv(i, j), sv(i, j - 1), sv(i + 1, j - 1), sv(i + 1, j), { mat, uvOff: [(j * 4.8) / tl, shaft.s[i] / tl] });
+    }
+  }
+  /** box on the wall of ring i, side j; local x along the wall, y up, z into the room */
+  const onWall = (i: number, j: number, up: number, f: () => void, r = R) => { const F = fr[i], d = sd(i, j), z = scale(d, -1), x = cross(F.t, z); b.push(F.p.clone().addS(d, r).addS(F.t, up), Quat.basis(x, F.t, z)); f(); b.pop(); };
+  for (let i = 1; i < SN - 1; i++) {
+    const y = fr[i].p.y, k = part(y), w = W[k]; b.zone = w.zone; b.density = 1.7;
+    // ribs
+    if (i % 3 === 0 && !LAND.some((l) => i > l.i && i < l.i + 3)) {
+      const h = 0.35, dp = 0.55, off = (n: number, j: number, r: number) => sv(i, j, r).addS(fr[i].t, n * h);
+      for (let j = 0; j < 16; j++) {
+        const o = { mat: w.rib, dens: 1.2 };
+        b.quad(off(-1, j, R - dp), off(-1, j - 1, R - dp), off(1, j - 1, R - dp), off(1, j, R - dp), o);
+        b.quad(off(-1, j, R), off(-1, j - 1, R), off(-1, j - 1, R - dp), off(-1, j, R - dp), o); b.quad(off(1, j, R - dp), off(1, j - 1, R - dp), off(1, j - 1, R), off(1, j, R), o);
+      }
+    }
+    // lights
+    if (i % w.every === 1) for (const j of [1 + (i % 2) * 2, 9 + (i % 2) * 2]) if (!open(i, j) && !open(i - 1, j)) onWall(i, j, 1.6, () => { b.box(v3(0, 0, 0.1), v3(0.42, 1.5, 0.12), w.rib, { faces: 'xXyYZ', collide: false }); b.quad(v3(-0.28, -1.35, 0.24), v3(0.28, -1.35, 0.24), v3(0.28, 1.35, 0.24), v3(-0.28, 1.35, 0.24), { mat: w.light, collide: false }); });
+    // guide rails of the old lift, pipes
+    const nx = i + 1; for (const j of [3, 7, 11, 15]) if (!open(i, j) && !open(i, j + 1)) {
+      const P = (q: number, x: number, z: number) => { const d = sd(q, j + 0.5), F = fr[q], xx = cross(F.t, scale(d, -1)); return F.p.clone().addS(d, R * IN - 0.05 - z).addS(xx, x); }, o = { mat: M.dark, dens: 0.8, collide: false };
+      b.quad(P(i, -0.22, 0.5), P(i, 0.22, 0.5), P(nx, 0.22, 0.5), P(nx, -0.22, 0.5), o); b.quad(P(i, 0.22, 0.5), P(i, 0.22, -0.3), P(nx, 0.22, -0.3), P(nx, 0.22, 0.5), o); b.quad(P(i, -0.22, -0.3), P(i, -0.22, 0.5), P(nx, -0.22, 0.5), P(nx, -0.22, -0.3), o);
+    }
+    for (const [j, r, z] of [[5, 0.34, 0.5], [5.35, 0.2, 0.4], [13, 0.26, 0.45]] as const) if (!open(i, Math.round(j))) for (let c = 0; c < 6; c++) {
+      const a0 = (c / 6) * TAU, a1 = ((c + 1) / 6) * TAU, ax = (q: number) => { const d = sd(q, j), F = fr[q]; return { o: F.p.clone().addS(d, (R - z) / Math.cos(((j % 1) || 0) * D16)), x: cross(F.t, scale(d, -1)), d }; };
+      const P = (q: number, a: number) => { const u = ax(q); return u.o.clone().addS(u.x, Math.cos(a) * r).addS(u.d, Math.sin(a) * r); }, N = (q: number, a: number) => { const u = ax(q); return scale(u.x, Math.cos(a)).addS(u.d, Math.sin(a)); };
+      b.quad(P(i, a1), P(i, a0), P(nx, a0), P(nx, a1), { mat: w.pipe, collide: false, dens: 0.7, n: [N(i, a1), N(i, a0), N(nx, a0), N(nx, a1)] });
+    }
+  }
+  // the rooms at the landings
+  const landings: HaulPlaces['landings'] = [];
+  LAND.forEach((l, li) => {
+    const { i, j } = l, w = W[li], i1 = i + 3, d = sd(i, j + 0.5), c0 = fr[i].p, DEP = 11; b.zone = w.zone; b.density = 2.4;
+    const back = (p: V3) => p.clone().addS(d, R + DEP - sub(p, c0).dot(d)), inn = c0.clone().addS(d, R + 4).addS(fr[i].t, 5);
+    for (let k = j - 2; k < j + 2; k++) {
+      const a = sv(i, k), e = sv(i, k + 1), A = sv(i1, k), E = sv(i1, k + 1);
+      face(a, e, back(e), back(a), inn, { mat: li === 0 ? M.grate : li === 5 ? M.wood : M.checker }); face(A, E, back(E), back(A), inn, { mat: w.c }); 
+      for (let m = 0; m < 3; m++) face(back(sv(i + m, k)), back(sv(i + m, k + 1)), back(sv(i + m + 1, k + 1)), back(sv(i + m + 1, k)), inn, { mat: w.a });
+    }
+    for (let m = 0; m < 3; m++) for (const k of [j - 2, j + 2]) face(sv(i + m, k), back(sv(i + m, k)), back(sv(i + m + 1, k)), sv(i + m + 1, k), inn, { mat: w.c });
+    // sill and lintel
+    for (let k = j - 2; k < j + 2; k++) for (const [q, s] of [[i, 1], [i1, -1]] as const) { const p = sv(q, k), e = sv(q, k + 1), m = scale(add(p, e), 0.5), dd = sub(m, fr[q].p); dd.addS(fr[q].t, -dd.dot(fr[q].t)).norm(); b.box(m.clone().addS(fr[q].t, s * 0.05), v3(p.dist(e) / 2 + 0.1, 0.3, 0.4), w.rib, { q: Quat.look(dd, fr[q].t), collide: false }); }
+    const mid2 = fr[i].p.clone().addS(d, R + DEP - 0.35).addS(fr[i].t, 9.6); b.sign(mid2, scale(d, -1), 11, 1.3, sg(6 + li));
+    const q = Quat.look(d); for (const x of [-5.4, 0, 5.4]) plate(fr[i].p.clone().addS(d, R + DEP - 0.05).add(q.rot(v3(x, 5.6, 0))), q, 0.5, 2, w.light, w.rib);
+    b.box(fr[i].p.clone().addS(d, R + DEP - 0.3).add(v3(0, 3.6, 0)), v3(2.4, 3.4, 0.25), M.dark, { q });
+    landings.push({ n: l.n, c: fr[i].p.clone().addS(d, R + 4.5).add(v3(0, 0, 0)), d, y: fr[i].p.y, s: shaft.s[i] });
+  });
+  b.density = 3.4;
+
+  /* ------------------------------------------------------------ obstacles that never move: the old lift and what it tore down */
+  const cabin = (y: number, j: number, out: number, tilt: number) => { // passenger lift, stuck for years
+    const i = ringAt(y), f = fr[i], d = sd(i, j); b.zone = W[part(y)].zone; b.density = 2;
+    b.push(f.p.clone().addS(d, out), Quat.look(d).mul(Quat.axis(1, 0, 0.3, tilt)));
+    b.box(v3(0, 0, 0), v3(3.4, 4, 3.4), M.wood, { top: M.dark }); for (const s of [-1, 1]) { b.box(v3(0, s * 3.9, 0), v3(3.65, 0.35, 3.65), M.brass, {}); for (const e of [-1, 1]) b.box(v3(s * 3.45, 0, e * 3.45), v3(0.22, 4, 0.22), M.brass, { collide: false }); }
+    b.quad(v3(-1.8, -3, 3.45), v3(1.8, -3, 3.45), v3(1.8, 2.6, 3.45), v3(-1.8, 2.6, 3.45), { mat: M.warm, collide: false }); b.box(v3(0, -0.2, 3.5), v3(0.12, 3, 0.08), M.brass, { collide: false });
+    b.cyl(v3(0, 4.2, 0), v3(0, 5.2, 0), 0.7, 10, M.dark, { collide: false }); b.pop(); b.density = 3.4;
+  };
+  const girder = (y: number, a: number, off: number, mat: number = M.dark) => { // beam across the shaft, off = distance from the middle
+    const i = ringAt(y), f = fr[i], u = scale(f.e1, Math.cos(a)).addS(f.e2, Math.sin(a)), n = cross(f.t, u); b.zone = W[part(y)].zone; b.density = 1.6;
+    const L = Math.sqrt(Math.max(1, R * R - off * off)) + 0.6, c = f.p.clone().addS(n, off), q = Quat.basis(u, f.t, cross(u, f.t));
+    b.box(c, v3(L, 0.8, 0.12), mat, { q, faces: 'yYzZ' }); for (const s of [-1, 1]) b.box(c.clone().addS(f.t, s * 0.8), v3(L, 0.13, 0.62), mat, { q, faces: 'yYzZ' }); b.density = 3.4;
+  };
+  cabin(150, 9, 7.6, 0.16); cabin(352, 2, 7.8, -0.2); girder(118, 0.5, 5.6, M.hazard); girder(196, 2.2, -5.4, M.hazard);
+  girder(320, 1.2, 5.6, M.brass); girder(392, 0.2, -5.6, M.brass); girder(424, 1.7, 5.8, M.brass);
+  girder(548, 2.7, 6, M.teal); girder(610, 0.9, -5.8, M.teal);
+  cabin(934, 12, 8, 0.12); girder(996, 0.3, 5.8, M.hazard); girder(1030, 1.9, -5.8, M.hazard);
+  girder(1210, 2.4, 5.8, M.wood); girder(1398, 1, 6, M.brass); girder(1440, 2.6, -6, M.brass);
+
+  /* ------------------------------------------------------------ departures */
+  b.zone = Z.top;
+  const E = v3(0, TOP, 0), ER = 38, yE = TOP;
+  zones[Z.top] = { name: 'Departures', probe: v3(20, TOP + 6, 12), exposure: 1, gain: 1, sun: { c: v3(0, TOP - 40, 0), h: v3(44, 80, 44) }, air: 'dock', echo: 'dome', mood: 'home' };
+  const eye = v3(0, TOP + 8, 0);
+  ring(E, R, yE, 17, yE, eye, { mat: M.brass }); ring(E, 17, yE, 30, yE, eye, { mat: M.marbleT }); ring(E, 30, yE, ER, yE, eye, { mat: M.parquet });
+  for (let j = 0; j < 16; j++) {
+    const q = lookAt(j), d = dir(j);
+    side(E, ER, j, yE, 5, M.wood); side(E, ER, j, yE + 5, 9, M.glass, null, { occlude: false }); side(E, ER, j, yE + 14, 2, M.brass);
+    const a = (j + 0.5) * D16, cd = v3(Math.cos(a), 0, -Math.sin(a)); b.push(add(v3(0, yE, 0), scale(cd, ER * IN - 0.4)), Quat.look(cd)); b.box(v3(0, 8, 0), v3(0.5, 8, 0.5), M.brass, { faces: 'xXZ' }); b.pop();
+    b.push(at(E, ER, j, yE), q); b.box(v3(0, 5, 0.3), v3(7.2, 0.25, 0.5), M.brass, { faces: 'yYZ' }); b.box(v3(0, 0.25, 0.2), v3(7.2, 0.25, 0.25), M.brass, { faces: 'YZ' }); b.pop();
+    void d;
+  }
+  const dome: [number, number][] = [[ER, yE + 16], [33, yE + 23], [24, yE + 29], [12, yE + 32.5], [0.4, yE + 33.5]];
+  for (let i = 0; i < dome.length - 1; i++) { ring(E, dome[i][0], dome[i][1], dome[i + 1][0], dome[i + 1][1], eye, { mat: M.glass, occlude: false }); for (let k = 0; k < 16; k++) b.cyl(vx(E, dome[i][0] - 0.1, dome[i][1], k), vx(E, dome[i + 1][0] - 0.1, dome[i + 1][1], k), 0.24, 5, M.brass, { collide: false, dens: 0.8 }); }
+  for (const [r, y] of dome.slice(1, 4)) for (let k = 0; k < 16; k++) b.cyl(vx(E, r - 0.1, y, k), vx(E, r - 0.1, y, k + 1), 0.16, 5, M.brass, { collide: false, dens: 0.8 });
+  disc(E, 0.4, yE + 33.5, false, M.brass);
+  // landing ring for the vault
+  const pad = v3(25, yE, 0), padR = 5.4;
+  b.lathe(pad, [[padR + 0.6, 0], [padR + 0.6, 0.35], [padR, 0.5], [padR - 0.4, 0.3], [0.03, 0.3]], 32, [M.hazard, M.brass, M.rubber, M.rubber]); b.lathe(pad, [[padR - 0.1, 0.46], [padR - 0.35, 0.34]], 32, M.warm, { collide: false, flat: true });
+  // checkout desk with the third bell
+  const out = add(E, v3(-24, 0, 14)); b.push(out, Quat.look(v3(-0.86, 0, 0.5))); b.box(v3(0, 1.1, 0), v3(4.2, 1.1, 1.1), M.wood, { faces: 'xXYzZ' }); b.box(v3(0, 2.3, 0), v3(4.5, 0.12, 1.4), M.brass); b.sign(v3(0, 1.2, 1.15), pZ, 6, 0.8, sg(14)); b.pop();
+  b.sign(v3(0, yE + 11.4, -ER + 0.9), pZ, 13, 1.7, sg(13)); b.sign(v3(0, yE + 11.4, ER - 0.9), nZ, 13, 1.7, sg(15));
+  /* ------------------------------------------------------------ the ice outside */
+  b.zone = Z.out; b.density = 0.12;
+  zones[Z.out] = { name: 'Surface', probe: v3(0, TOP + 14, 0), exposure: 1, gain: 1, sun: { c: v3(0, TOP, 0), h: v3(40, 90, 40) }, air: 'wind', echo: 'none' };
+  const H = (x: number, z: number) => { const r = Math.hypot(x, z); return TOP - 1.2 + Math.min(1, Math.max(0, (r - 60) / 260)) * (14 * Math.sin(x * 0.011 + 1) * Math.cos(z * 0.013) + 9 * Math.sin(x * 0.031 + z * 0.02) + 22 * Math.max(0, (r - 240) / 260)); };
+  const rr = [39, 60, 90, 130, 180, 240, 310, 400, 520]; for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 40; k++) { const P = (r: number, q: number) => { const a = (q / 40) * TAU, x = Math.cos(a) * r, z = -Math.sin(a) * r; return v3(x, H(x, z), z); }; face(P(rr[i], k), P(rr[i], k + 1), P(rr[i + 1], k + 1), P(rr[i + 1], k), v3(0, TOP + 400, 0), { mat: M.plaster, collide: false, dens: 0.12 }); }
+  b.density = 3.4;
+
+  const sun = v3(-0.2, -0.95, 0.12).norm();
+  b.lights.push({ kind: 'sun', d: sun, col: [7.6, 6.9, 5.8], spread: 0.02 });
+  b.pack();
+
+  /* ------------------------------------------------------------ levers, one for each arm */
+  const lever = (id: string, j: number, r: number, y: number, arm: number, sym: string) => ({ id, p: at(C, r, j, y), q: lookAt(j), arm, sym });
+  const levers = [lever('lever0', 1, 27.6, -4, 0, 'bell'), lever('lever1', 5, 27.6, 12.5, 1, 'leaf'), lever('lever2', 9, 17.6, -20.5, 2, 'drop'), lever('lever3', 14, 22, 20, 3, 'cup')];
+  const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', up?: V3) => ({ id, name, c, q: Quat.look(axis, up), hw, hh, mode });
+  const gates = [{ id: 'gate6', y: 236 }, { id: 'gate5', y: 446 }, { id: 'gate4', y: 676 }, { id: 'gate1', y: 1380 }].map((g) => ({ ...g, s: shaft.s[ringAt(g.y)] }));
+  const places: HaulPlaces = { shaft, bell, phone, dock: v3(74, -8.8, -15), dray, pad, padR, door0: at(C, CR + 1.4, 0, -8), levers, arms, landings, ice: [], gates, ledge: v3(0, yT, 0) };
+  const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind });
+  return {
+    name: 'The Long Haul', b, zones, sun, sky: [1.05, 1.3, 1.75] as [number, number, number], water: -24,
+    ship: 'darter',
+    paths: { pipe, entry, loft, staff, gate, shaft },
+    start: { p: pipe.at(5).p, q: Quat.look(pipe.at(8).t) },
+    exit: { c: add(pad, v3(0, 8, 0)), r: 6 },
+    navSeeds: [v3(0, -8, 60), v3(14, 4, 14), v3(74, -4, -6), v3(76, -12, 16), v3(20, TOP + 8, 0)],
+    navPaths: [pipe, entry, loft, staff, gate, shaft],
+    doors: [
+      door('lock', 'Pressure lock, wine cellar', v3(0, -8, 50.6), nZ, 4.5, 4.5, 'auto'), door('staff', 'Staff entrance', at(C, CR + 1.4, 0, -8), X, 3.6, 3.6, 'locked'), door('shed', 'Tug shed', at(C, CR + 1.6, 2, -6), dir(2), 5.2, 5, 'locked'),
+      door('rest', 'Staff room', v3(74, -13, 6.5), pZ, 3, 3, 'auto'),
+      ...gates.map((g) => { const f = shaft.at(g.s); return door(g.id, 'Pressure gate', f.p, f.t, 12.2, 12.2, 'locked', pZ); }),
+    ],
+    boosts: [], obstacles: [], signs: HAUL_SIGNS, props, lamps, emitters, tags, hums,
+    waters: [{ id: 'sea', y: -24, box: { c: v3(0, 800, 0), h: v3(90, 860, 90) } }],
+    workshop: { p: v3(88, -14, -12), q: Quat.look(X) },
+    crates: [G('ammo', v3(58, -16.9, -20)), G('shield', v3(60.5, -16.9, -21), 1.05, 0.5), G('energy', v3(68, -16.9, 1.5), 1.05, 0.2)],
+    pickups: [{ kind: 'shield', p: v3(0, -8, 78) }, { kind: 'shield', p: v3(-20, -10, -14) }, { kind: 'ammo', p: v3(20, 12, -14) }],
+    groups: { angry: [{ kind: 'porter', p: v3(12, -6, 14) }, { kind: 'porter', p: v3(-12, -6, 14) }, { kind: 'gardener', p: v3(8, 4, 16) }, { kind: 'gardener', p: v3(-8, 4, 16) }] },
+    rooms: { lock: { c: v3(0, -6, 62), r: 13 }, cellar: { c: v3(0, -2, 0), r: 30 }, shed: { c: v3(72, -6, -14), r: 24 }, rest: { c: v3(75, -13, 16), r: 12 }, top: { c: v3(0, TOP + 8, 0), r: 38 } },
+    puzzle: { src: v3(), dir: v3(0, -1, 0), mirrors: [], fixed: [], target: v3(0, -900, 0), targetR: 1, door: 'none' }, registry: v3(),
+    places,
+  };
+}
