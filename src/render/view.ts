@@ -40,6 +40,12 @@ function outline(model: Model) {
     m = new pc.Mesh(model[0].mesh.device); m.setPositions(pos); m.setIndices(idx); m.update(pc.PRIMITIVE_TRIANGLES); (m as any).incRefCount(); } outlines.set(model, m); return m;
 }
 
+/** The cockpit reaches further than the ship's round hull, so a wall right next to the ship would cut into it. Its parts write a depth close to the eye and always stay in front. */
+function snug<T extends pc.StandardMaterial>(m: T) {
+  for (const [lang, decl, line] of [[pc.SHADERLANGUAGE_GLSL, 'uniform float uSnug;', 'gl_Position.z = mix(gl_Position.z, -gl_Position.w, uSnug * 0.5);'], [pc.SHADERLANGUAGE_WGSL, 'uniform uSnug: f32;', 'output.position.z = output.position.z * (1.0 - uniform.uSnug * 0.5);']] as const) { const c = m.getShaderChunks(lang); c.set('litUserDeclarationVS', '\n' + decl + '\n'); c.set('litUserMainEndVS', '\n  ' + line + '\n'); }
+  m.shaderChunksVersion = '2.25'; m.setParameter('uSnug', 0); m.update(); return m;
+}
+
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
@@ -54,6 +60,7 @@ export class Actor {
   /** Throws shadows or not. The list of casters is kept by hand, because the same mesh is also in the layer of the pool. */
   cast(on: boolean) { for (const k of this.kids) k.cast(on); on = on && this.shadow && this.solid.length > 0; if (on === this.casts) return; this.casts = on; const l = this.v.casters; if (on) l.addShadowCasters(this.solid); else l.removeShadowCasters(this.solid); }
   private kids: Actor[] = [];
+  /** part of the cockpit, see above */ snug() { for (const m of this.mis) m.setParameter('uSnug', 1); return this; }
   child(model: Model) { const k = new Actor(this.v, model, this.e); this.kids.push(k); return k; }
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
   light(p: V3, dt: number, kids: Actor[] = []) {
@@ -106,8 +113,8 @@ export class View {
   async build(step: (t: number, s: string) => Promise<void>) {
     this.blank = new pc.Texture(this.g.device, { name: 'blank', width: 512, height: 512, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
     const dev = this.g.device, half = this.lib.half, shade = [...this.g.lightLayers, this.g.lampLayer.id];
-    const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; m.update(); return m; };
-    const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; glow.update();
+    const mk = (metal: number, gloss: number, hull = this.lib.tex.hull) => { const m = new pc.StandardMaterial(); m.useMetalness = true; m.diffuseMap = hull.color; m.normalMap = hull.normal; m.bumpiness = 0.6; m.glossMap = hull.orm; m.glossMapChannel = 'g'; m.metalness = metal; m.gloss = gloss; m.diffuse = new pc.Color(1, 1, 1); m.diffuseVertexColor = true; m.vertexColorGamma = true; (m as any).ambientSH = new Float32Array(27); m.envAtlas = this.blank; m.useSkybox = false; m.useFog = false; return snug(m); };
+    const glow = new pc.StandardMaterial(); glow.useLighting = false; glow.useSkybox = false; glow.diffuse = new pc.Color(0, 0, 0); glow.emissive = new pc.Color(1, 1, 1); glow.emissiveVertexColor = true; glow.vertexColorGamma = true; glow.emissiveIntensity = 3.2; snug(glow);
     const glass = mk(0, 0.97); glass.diffuseMap = null as any; glass.normalMap = null as any; glass.glossMap = null as any; glass.opacity = 0.55; glass.blendType = pc.BLEND_NORMAL; glass.depthWrite = false; glass.update();
     this.mat = { paint: mk(0, 0.8), enamel: mk(0, 0.86, paint(dev, 'enamel', half)), cloth: mk(0, 1, paint(dev, 'felt', half)), hide: mk(0, 1, paint(dev, 'hide', half)), metal: mk(1, 0.84, paint(dev, 'steel', half)), glow, glass } as Record<Part, pc.StandardMaterial>;
     this.furniture = new PropLibrary(dev); await this.furniture.load(this.lib.half, (t) => step(t * 0.85, 'Carrying in the furniture'));
@@ -130,10 +137,10 @@ export class View {
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
-    for (const n of KINDS) { const ship = new Actor(this, M[n], this.g.app.root), pods = PODS[n].at.map(() => ship.child(M[n + '-pod'])), cockpit = new Actor(this, M[n + '-cockpit'], this.g.cam, false); this.rigs[n] = { ship, pods, cockpit }; this.life.attach(n, cockpit); ship.show(false); cockpit.show(false); }
+    for (const n of KINDS) { const ship = new Actor(this, M[n], this.g.app.root), pods = PODS[n].at.map(() => ship.child(M[n + '-pod'])), cockpit = new Actor(this, M[n + '-cockpit'], this.g.cam, false).snug(); this.rigs[n] = { ship, pods, cockpit }; this.life.attach(n, cockpit); ship.show(false); cockpit.show(false); }
     this.board('tern');
-    const sm = new pc.StandardMaterial(); sm.useLighting = false; sm.useSkybox = false; sm.diffuse = new pc.Color(0, 0, 0); sm.emissive = new pc.Color(1, 1, 1); sm.emissiveMap = this.dashTex; sm.emissiveIntensity = 1.15; sm.opacityMap = this.dashTex; sm.opacityMapChannel = 'a'; sm.alphaTest = 0.5; sm.update();
-    const screen = (u0: number, u1: number, p: V3, q: Quat, w: number) => { const h = (w * this.dash.h) / ((u1 - u0) * this.dash.w), m = new pc.Mesh(dev); m.setPositions([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]); m.setNormals([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]); m.setUvs(0, [u0, 1, u1, 1, u1, 0, u0, 0]); m.setIndices([0, 1, 2, 0, 2, 3]); m.update(); const e = new pc.Entity(); e.addComponent('render', { meshInstances: [new pc.MeshInstance(m, sm)], castShadows: false }); e.setLocalPosition(p.x, p.y, p.z); e.setLocalRotation(q.x, q.y, q.z, q.w); this.cockpit.e.addChild(e); this.screens.push(e); };
+    const sm = new pc.StandardMaterial(); sm.useLighting = false; sm.useSkybox = false; sm.diffuse = new pc.Color(0, 0, 0); sm.emissive = new pc.Color(1, 1, 1); sm.emissiveMap = this.dashTex; sm.emissiveIntensity = 1.15; sm.opacityMap = this.dashTex; sm.opacityMapChannel = 'a'; sm.alphaTest = 0.5; snug(sm);
+    const screen = (u0: number, u1: number, p: V3, q: Quat, w: number) => { const h = (w * this.dash.h) / ((u1 - u0) * this.dash.w), m = new pc.Mesh(dev); m.setPositions([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]); m.setNormals([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]); m.setUvs(0, [u0, 1, u1, 1, u1, 0, u0, 0]); m.setIndices([0, 1, 2, 0, 2, 3]); m.update(); const e = new pc.Entity(); const mi = new pc.MeshInstance(m, sm); mi.setParameter('uSnug', 1); e.addComponent('render', { meshInstances: [mi], castShadows: false }); e.setLocalPosition(p.x, p.y, p.z); e.setLocalRotation(q.x, q.y, q.z, q.w); this.cockpit.e.addChild(e); this.screens.push(e); };
     const rx = Quat.axis(1, 0, 0, -0.5), ry = (s: number) => Quat.axis(0, 1, 0, -s * 0.32).mul(Quat.axis(1, 0, 0, -0.42));
     const o = (q: Quat, p: V3) => p.clone().addS(q.rot(v3(0, 0, 1)), 0.034);
     screen(0, 660 / 2048, o(ry(-1), v3(-0.56, -0.44, -0.98)), ry(-1), 0.42); screen(660 / 2048, 1388 / 2048, o(rx, v3(0, -0.4, -0.98)), rx, 0.5); screen(1388 / 2048, 1, o(ry(1), v3(0.56, -0.44, -0.98)), ry(1), 0.42);

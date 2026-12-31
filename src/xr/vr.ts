@@ -72,7 +72,7 @@ export class Vr {
     this.view = v; const app = this.app, dev = app.graphicsDevice, B = this.layerBridge.id, V = v as any;
     const make = (kit: ReturnType<typeof bridge>, parent: pc.Entity) => { const a = new Actor(v, kit.meshes(dev), parent, false); a.e.render!.layers = [B]; return a; };
     this.inner = make(bridge(), this.base); this.inner.place = () => { /* the bridge never sways */ }; this.inner.show = () => { /* and never goes away */ }; for (const r of Object.values(V.rigs) as any[]) { r.cockpit.show(false); r.cockpit.e.enabled = false; r.cockpit = this.inner; } V.cockpit = this.inner;
-    (V.screens as pc.Entity[]).forEach((s, i) => { this.inner.e.addChild(s); s.render!.layers = [B]; const S = SCREENS[i]; s.setLocalPosition(S.p.x, S.p.y, S.p.z); s.setLocalRotation(S.q.x, S.q.y, S.q.z, S.q.w); });
+    (V.screens as pc.Entity[]).forEach((s, i) => { this.inner.e.addChild(s); s.render!.layers = [B]; for (const m of s.render!.meshInstances) m.setParameter('uSnug', 0); const S = SCREENS[i]; s.setLocalPosition(S.p.x, S.p.y, S.p.z); s.setLocalRotation(S.q.x, S.q.y, S.q.z, S.q.w); });
     this.lampL = make(pointer([1, 0.66, 0.25]), this.own); this.lampR = make(pointer(), this.own);
     // the own lamp shines from the hand: it must not blind the player by lighting the rail
     v.lampL.light!.layers = v.lampL.light!.layers.filter((l) => l !== B);
