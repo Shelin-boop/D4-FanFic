@@ -6,6 +6,7 @@ import { ArrivalsScript } from './arrivals-script';
 import type { EmitterDef, LampDef, LevelDef, MirrorDef, PropDef, ThingDef } from './types';
 import { dock } from './arrivals-dock';
 import { SC, SR, beach, portalsS } from './arrivals-beach';
+import { H, HOOP, LOST, baggage, lift, pipes, staff } from './arrivals-hall';
 import { AR, Ay0, atrium, bar, portalsA } from './arrivals-atrium';
 import { Room, SIGN_TEXT, TAU, Z, side } from './arrivals-kit';
 
@@ -80,9 +81,9 @@ export function buildArrivals(): LevelDef {
   /* ------------------------------------------------------------ staff corridor */
   b.zone = Z.staff;
   zones[Z.staff] = { name: 'Staff corridor', air: 'vent', echo: 'room', dust: 0.02, probe: v3(64, 0, -60), exposure: 1.2, gain: 2.4 };
-  const staff = new Path([v3(AR, -3, 0), v3(46, -3, 0), v3(59, -3, -9), v3(65, -2.5, -28), v3(65, 0, -68), v3(63, 0, -104), v3(55, -1.5, -124), v3(44, -2, -130), v3(SC.x + SR, -2, SC.z)], X, nX, 2.4);
-  zones[Z.staff].probe = staff.at(staff.len * 0.5).p;
-  tunnel(b, staff, { ...portalsA[3], floor: M.tile, low: M.dark, side: M.panel, high: M.panel, ceil: M.dark, strip: { mat: M.cool, every: 5, on: 1 }, rib: { mat: M.dark, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: 1.9, b: 3.65, r: 0.25, mat: M.dark }, { a: 1.2, b: 3.7, r: 0.16, mat: M.brass }, { a: -2, b: 3.65, r: 0.3, mat: M.teal }] });
+  const staffPath = new Path([v3(AR, -3, 0), v3(46, -3, 0), v3(59, -3, -9), v3(65, -2.5, -28), v3(65, 0, -68), v3(63, 0, -104), v3(55, -1.5, -124), v3(44, -2, -130), v3(SC.x + SR, -2, SC.z)], X, nX, 2.4);
+  zones[Z.staff].probe = staffPath.at(staffPath.len * 0.5).p;
+  tunnel(b, staffPath, { ...portalsA[3], floor: M.tile, low: M.dark, side: M.panel, high: M.panel, ceil: M.dark, strip: { mat: M.cool, every: 5, on: 1 }, rib: { mat: M.dark, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: 1.9, b: 3.65, r: 0.25, mat: M.dark }, { a: 1.2, b: 3.7, r: 0.16, mat: M.brass }, { a: -2, b: 3.65, r: 0.3, mat: M.teal }] });
 
   /* ------------------------------------------------------------ dark duct */
   b.zone = Z.duct;
@@ -94,86 +95,34 @@ export function buildArrivals(): LevelDef {
   /* ------------------------------------------------------------ baggage hall */
   b.zone = Z.hall;
   zones[Z.hall] = { name: 'Baggage hall', air: 'belt', echo: 'garage', dust: 0.026, probe: v3(0, -30, -275), exposure: 1.45, gain: 9 };
-  const H = { x0: -34, x1: 34, z0: -302, z1: -250, y0: -44, y1: -18 };
-  const hx = H.x1 - H.x0, hz = H.z1 - H.z0, hy = H.y1 - H.y0;
-  const belt = { hw: 3.4, hh: 3.4, c: 1 };
-  b.wall(v3(H.x1, H.y0, H.z1), nX, Y, hx, hy, { u: H.x1, v: 12, ...portalsS[6] }, { mat: M.dark });
-  b.wall(v3(H.x0, H.y0, H.z0), X, Y, hx, hy, { u: -H.x0, v: 12, hw: 5, hh: 5, c: 2 }, { mat: M.dark });
-  b.wall(v3(H.x0, H.y0, H.z1), nZ, Y, hz, hy, { u: H.z1 + 268, v: 18, ...belt }, { mat: M.dark });
-  b.wall(v3(H.x1, H.y0, H.z0), pZ, Y, hz, hy, { u: -284 - H.z0, v: 18, ...belt }, { mat: M.dark });
-  b.wall(v3(H.x0, H.y0, H.z1), X, nZ, hx, hz, null, { mat: M.grate });
-  b.wall(v3(H.x0, H.y1, H.z0), X, pZ, hx, hz, null, { mat: M.dark });
-  b.frame(v3(0, -32, H.z1), nZ, 3.6, 3.6, 1.2, 0.6, 0.5, M.hazard);
-  b.frame(v3(0, -32, H.z0), pZ, 5, 5, 2, 0.8, 0.7, M.brass);
-  b.frame(v3(H.x0, -26, -268), X, 3.4, 3.4, 1, 0.6, 0.5, M.hazard);
-  b.frame(v3(H.x1, -26, -284), nX, 3.4, 3.4, 1, 0.6, 0.5, M.hazard);
-  const beltSt = { ...belt, floor: M.rubber, low: M.hazard, side: M.dark, high: M.dark, ceil: M.dark };
-  tunnel(b, new Path([v3(H.x0, -26, -268), v3(H.x0 - 16, -26, -268)], nX, nX, 2.3), beltSt);
-  b.poly(v3(H.x0 - 16, -26, -268), nZ, Y, oct(3.4, 3.4, 1), { mat: M.rubber });
-  tunnel(b, new Path([v3(H.x1, -26, -284), v3(H.x1 + 16, -26, -284)], X, X, 2.3), beltSt);
-  b.poly(v3(H.x1 + 16, -26, -284), pZ, Y, oct(3.4, 3.4, 1), { mat: M.rubber });
-  b.sign(v3(H.x0 + 0.2, -21.2, -268), X, 4, 0.9, 14); b.sign(v3(H.x1 - 0.2, -21.2, -284), nX, 4, 0.9, 15);
-  b.sign(v3(0, -25.4, H.z0 + 0.4), pZ, 11, 1.2, 8); b.sign(v3(-20, -36, H.z0 + 0.3), pZ, 8, 1, 12);
-  b.sign(v3(20, -30, H.z0 + 0.3), pZ, 9, 1, 11);
-  // pillars, beams, hanging lamps
-  for (const px of [-16, 16]) for (const pz of [-264, -288]) {
-    b.box(v3(px, (H.y0 + H.y1) / 2, pz), v3(1.5, hy / 2, 1.5), M.dark, { faces: 'xXzZ' });
-    b.box(v3(px, H.y0 + 1.4, pz), v3(1.75, 1.4, 1.75), M.hazard, { faces: 'xXzZY' });
-    b.box(v3(px, -24, pz), v3(1.8, 0.4, 1.8), M.brass);
-    for (const s of [-1, 1]) b.quad(v3(px + s * 1.52, -26.6, pz + s * 0.6), v3(px + s * 1.52, -26.6, pz - s * 0.6), v3(px + s * 1.52, -24.8, pz - s * 0.6), v3(px + s * 1.52, -24.8, pz + s * 0.6), { mat: M.amber });
-  }
-  for (const pz of [-264, -276, -288]) b.box(v3(0, H.y1 - 1, pz), v3(hx / 2, 0.8, 0.5), M.dark, { faces: 'yzZ' });
-  for (const [lx, lz] of [[-8, -270], [8, -282], [-24, -290], [24, -262], [-24, -260], [24, -292], [0, -258], [-6, -294]] as const) {
-    b.lathe(v3(lx, -25.5, lz), [[2.2, 0], [0.5, 1.1], [0.15, 1.4], [0.05, 7.4]], 24, [M.brass, M.brass, M.dark]);
-    b.lathe(v3(lx, -25.5, lz), [[0.05, 0.9], [2.1, 0.02]], 24, M.rubber, { occlude: false });
-    b.quad(v3(lx - 1, -25.2, lz - 1), v3(lx + 1, -25.2, lz - 1), v3(lx + 1, -25.2, lz + 1), v3(lx - 1, -25.2, lz + 1), { mat: M.warm });
-  }
-  // wall washers
-  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
-    const z = -256.5 - i * 13, x = s < 0 ? H.x0 : H.x1;
-    b.push(v3(x, -36.5, z), Quat.look(v3(s, 0, 0)));
-    b.box(v3(0, 0, 0.25), v3(2.4, 0.25, 0.28), M.brass, { faces: 'xXyYZ' });
-    b.quad(v3(-2.2, 0.27, 0.5), v3(2.2, 0.27, 0.5), v3(2.2, 0.27, 0.05), v3(-2.2, 0.27, 0.05), { mat: i % 2 ? M.amber : M.cool });
-    b.pop();
-  }
-  // two luggage carousels
-  for (const [x, z] of [[-10, -278], [11, -268]] as const) {
-    const y = H.y0;
-    b.lathe(v3(x, y, z), [[7, 0], [7, 1.2], [6.6, 1.5], [4.2, 1.9], [4, 2.6], [1.5, 3.6], [0.05, 3.7]], 48, [M.dark, M.brass, M.rubber, M.brass, M.dark, M.dark]);
-    b.lathe(v3(x, y, z), [[4.02, 2.3], [3.98, 2.5]], 48, M.aqua, {});
-    for (let i = 0; i < 9; i++) {
-      const a = rng.range(0, TAU), s = rng.range(0.5, 0.9);
-      b.box(v3(x + Math.sin(a) * 5.4, y + 1.7 + s, z + Math.cos(a) * 5.4), v3(s * 1.3, s, s * 0.5), rng.next() < 0.5 ? M.case : rng.next() < 0.5 ? M.cloth : M.teal, { q: Quat.axis(0, 1, 0, a), faces: 'xXzZY' });
-    }
-  }
-  // container stacks
-  for (const [x, z, n, r] of [[-27, -256, 3, 0.1], [27, -295, 3, 0], [-27, -282, 2, 0.05], [26, -272, 2, -0.1], [-22, -297, 1, 0.3], [4, -256.5, 1, 1.3]] as const)
-    for (let i = 0; i < n; i++) b.box(v3(x + i * 0.3, H.y0 + 2.1 + i * 4.25, z), v3(3.2, 2.1, 2.4), i % 2 ? M.teal : M.hazard, { q: Quat.axis(0, 1, 0, r + i * 0.12), top: M.dark });
-  // lost and found: a small niche behind a loose panel
-  b.box(v3(-20, -40.5, H.z0 + 2), v3(4, 0.25, 2), M.dark);
+  baggage(room, extra);
 
   /* ------------------------------------------------------------ exit */
-  b.zone = Z.exit;
   zones[Z.exit] = { name: 'Express lift', air: 'lift', echo: 'room', dust: 0.015, probe: v3(0, -32, -316), exposure: 1.2, gain: 1 };
-  tunnel(b, new Path([v3(0, -32, H.z0), v3(0, -32, H.z0 - 30)], nZ, nZ, 2.3), { hw: 5, hh: 5, c: 2, floor: M.tile, low: M.brass, side: M.panel, high: M.panel, ceil: M.brass, strip: { mat: M.warm, every: 2, on: 1 }, rib: { mat: M.brass, every: 4, depth: 0.35, width: 0.5 } });
-  b.poly(v3(0, -32, H.z0 - 30), X, Y, oct(5, 5, 2), { mat: M.wood });
-  b.box(v3(0, -32, H.z0 - 29.6), v3(3.4, 3.8, 0.3), M.brass, { faces: 'xXyYZ' });
+  lift(room); staff(room, staffPath, extra); pipes(room, duct, chute, extra);
 
   /* ------------------------------------------------------------ sun and sky */
   const sun = v3(0.36, -0.86, 0.36).norm();
   b.lights.push({ kind: 'sun', d: sun, col: [7.6, 6.8, 5.6], spread: 0.02 });
   b.pack();
 
+  // centre lines through the side rooms: nodes for the machines and light probes for the furniture
+  const rooms = [1, 2, 4, 5, 7, 8, 10, 11].map((k) => { const { d } = side(k), y = Ay0 + 3.2; return new Path([add(scale(d, 27), v3(0, y, 0)), add(scale(d, k === 11 ? 43 : 36.5), v3(0, y, 0))], d, d, 2); });
+  rooms.push(new Path([add(LOST, v3(0, 3.4, 4)), add(LOST, v3(0, 4.6, -13))], nZ, nZ, 2));
+
+  // luggage tags hang in the air, off the direct way
+  const inRoom = (k: number, y: number, R: number) => add(scale(side(k).d, R), v3(0, Ay0 + y, 0));
+  const tags = [v3(0, -8.6, 71), inRoom(11, 2.6, 43), inRoom(7, 3.4, 36), inRoom(5, 3.2, 35.6), v3(0, 9.5, -28), v3(-17, 15.5, 14), v3(-4, -9.8, -178), v3(SC.x - 14, -8.6, SC.z + 13), v3(SC.x + 3, 17, SC.z + 10), v3(65, 1.5, -66), add(LOST, v3(6, 3.6, -13)), v3(29, -31, -298)];
   const q0 = new Quat();
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto', inside?: number) => ({ id, name, c, q: Quat.look(axis), hw, hh, mode, inside });
   return {
     name: 'Arrivals', b, zones, sun, props, signs: SIGN_TEXT,
     sky: [1.15, 1.35, 1.7], water: Ay0 + 0.45,
-    paths: { dock: dockPath, chute, staff, duct },
+    paths: { dock: dockPath, chute, staff: staffPath, duct },
     start: { p: v3(0, -3, 66), q: q0 },
     exit: { c: v3(0, -32, H.z0 - 24), r: 5 },
     navSeeds: [v3(0, -3, 60), v3(16, 0, 8), v3(SC.x + 8, 0, SC.z + 8), v3(0, -30, -275), v3(0, -32, -312)],
-    navPaths: [dockPath, chute, staff, duct],
+    navPaths: [dockPath, chute, staffPath, duct, ...rooms],
     doors: [
       door('staffA', 'Staff door, atrium', v3(AR + 1.2, -3, 0), X, 4, 4, 'staff', Z.staff),
       door('staffS', 'Staff door, solarium', v3(SC.x + SR + 1.2, -2, SC.z), X, 4, 4, 'staff'),
@@ -197,7 +146,7 @@ export function buildArrivals(): LevelDef {
     ],
     crates: [
       ...[[-9, -12.9, 21], [-11, -12.9, 20], [-10, -10.8, 20.6], [22, -12.9, -14], [20, -12.9, -16], [-22, 7.1, -17], [-24, 7.1, -14], [8, 7.1, 27], [10.4, 7.1, 26.4]].map(([x, y, z], i) => ({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, i * 0.7), drop: (['ammo', 'hound', 'shield', 'ammo', 'energy', 'hound', 'ammo', 'shield', 'ammo'] as const)[i] })),
-      ...[[-6, -42.9, -290], [-4, -42.9, -292], [24, -42.9, -283], [22, -42.9, -281], [-28, -42.9, -270], [18, -42.9, -256], [15.6, -42.9, -256.4]].map(([x, y, z], i) => ({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, i * 0.9), drop: (['ammo', 'shield', 'hound', 'ammo', 'shield', 'ammo', 'energy'] as const)[i] })),
+      ...[[-11, -42.9, -291], [-13, -42.9, -292.5], [22, -42.9, -279], [20, -42.9, -280], [-28, -42.9, -270], [18, -42.9, -256], [15.6, -42.9, -256.4]].map(([x, y, z], i) => ({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, i * 0.9), drop: (['ammo', 'shield', 'hound', 'ammo', 'shield', 'ammo', 'energy'] as const)[i] })),
     ],
     pickups: [
       { kind: 'ammo', p: v3(0, -6, 50) }, { kind: 'hound', p: v3(3, -5.5, 44) },
@@ -206,7 +155,7 @@ export function buildArrivals(): LevelDef {
       { kind: 'ammo', p: v3(24, -8, -140) }, { kind: 'hound', p: v3(0, 10, -118) }, { kind: 'shield', p: v3(16, -9, -146) }, { kind: 'energy', p: v3(-4, -9, -120) },
       { kind: 'ammo', p: v3(64, -1, -50) }, { kind: 'shield', p: v3(64, 0, -84) }, { kind: 'hound', p: v3(64, 0, -88) },
       { kind: 'ammo', p: v3(10, -3, -172) }, { kind: 'shield', p: v3(-18, -26, -216) }, { kind: 'hound', p: v3(-16, -29, -228) },
-      { kind: 'ammo', p: v3(-26, -38, -262) }, { kind: 'ammo', p: v3(26, -38, -290) }, { kind: 'shield', p: v3(0, -24, -276) }, { kind: 'hound', p: v3(-20, -43, -299) }, { kind: 'hound', p: v3(-22, -43, -299) }, { kind: 'shield', p: v3(-18, -43, -299) },
+      { kind: 'ammo', p: v3(-26, -38, -262) }, { kind: 'ammo', p: v3(26, -38, -290) }, { kind: 'shield', p: v3(0, -24, -276) }, { kind: 'hound', p: add(LOST, v3(-5, 2, -7)) }, { kind: 'hound', p: add(LOST, v3(-5, 2, -9)) }, { kind: 'shield', p: add(LOST, v3(5, 2, -6)) },
     ],
     groups: {
       atrium: [
@@ -223,7 +172,7 @@ export function buildArrivals(): LevelDef {
     rooms: {
       atrium: { c: v3(0, 5, 0), r: 34 }, solarium: { c: v3(SC.x, 4, SC.z), r: 25 }, hall: { c: v3(0, -31, -276), r: 42 },
     },
-    registry: v3(0, -34, -296),
+    registry: v3(0, -34, -296), workshop: { p: HOOP, q: Quat.look(nZ) }, tags,
   };
 }
 
