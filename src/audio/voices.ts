@@ -9,10 +9,10 @@ export class Voices {
   /** `out` has one input per place, `click` plays the radio's switch. */
   constructor(private c: AudioContext, private out: Record<VoicePlace, AudioNode>, private click: (on: boolean) => void) {}
 
-  /** Loads the lines of a chapter. The ones of the last chapter are dropped, 'common' stays. */
+  /** Loads the lines of a chapter, and what is said on the bill after it. The ones of the last chapter are dropped. The guests speak during the credits. */
   async chapter(name: string) {
-    for (const p of [...this.packs]) if (p !== 'common' && p !== name) { dropPack('voice-' + p); this.packs.delete(p); }
-    for (const p of ['common', name]) if (!this.packs.has(p)) { this.packs.add(p); for (const [id, l] of Object.entries((await lines(p)) ?? {})) this.known.set(id, l); }
+    const need = ['common', 'bill', name, ...(name === 'haul' ? ['guests'] : [])]; for (const p of [...this.packs]) if (!need.includes(p)) { dropPack('voice-' + p); this.packs.delete(p); }
+    for (const p of need) if (!this.packs.has(p)) { this.packs.add(p); for (const [id, l] of Object.entries((await lines(p)) ?? {})) this.known.set(id, l); }
   }
   has(id: string) { return this.known.has(id); }
   secs(id: string) { return this.known.get(id)?.secs ?? 0; }
