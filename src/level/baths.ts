@@ -25,7 +25,7 @@ function build(): LevelDef {
       { id: 'hall', y: HALL_WATER[0], box: { c: v3(0, 0, -6), h: v3(37, 12, 61) }, light: { zones: [1], color: [0.55, 1, 0.92], power: 1.1, size: 6, reach: 10, above: 0.4 } },
       // the same water one door further, a sheet of its own because the light is another one there
       { id: 'change', y: HALL_WATER[0], box: { c: v3(0, 0, 86), h: v3(14, 12, 31) }, light: { zones: [0], color: [0.3, 1, 0.8], power: 0.35, size: 5, reach: 6, above: 0.5 } },
-      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 5, reach: 7, above: 0.26 } },
+      { id: 'cistern', y: CISTERN_WATER[0], box: { c: v3(-118, 0, 8), h: v3(30, 12, 20) }, light: { zones: [3], color: [0.35, 1, 0.85], power: 0.7, size: 8, reach: 7, above: 0.26 } },
       // the sea behind the glass: only its light, nobody swims in it
       { id: 'tank', y: 28, box: { c: v3(81, 0, -60), h: v3(0.01, 0.01, 0.01) }, light: { zones: [5], color: [0.4, 0.85, 1], power: 1.5, size: 7 } },
     ],
@@ -90,7 +90,7 @@ function things(r: Rooms): ThingDef[] {
 function lamps(): LampDef[] {
   const L: LampDef[] = [];
   for (const s of [-1, 1]) for (const z of [-28, -16.8, -5.6, 5.6, 16.8, 28]) L.push({ id: `night-pool${s}${z}`, p: v3(s * 8, -2.2, z), color: [0.12, 0.8, 1], power: 13, range: 15, on: false });
-  for (const s of [-1, 1]) for (const z of [-36, -12, 12, 36]) L.push({ id: `night-wall${s}${z}`, p: v3(s * 15.2, 8.2, z), color: [1, 0.5, 0.16], power: 10, range: 12, on: false });
+  for (const s of [-1, 1]) for (const z of [-36, -12, 12, 36]) L.push({ id: `night-wall${s}${z}`, p: v3(s * 15.2, 8.2, z), color: [1, 0.5, 0.16], power: 6, range: 12, on: false });
   // a shaft of daylight on the hot stone, embers around it
   L.push({ id: 'dome', p: v3(-64, 25.5, -30), color: [0.85, 0.95, 1], power: 60, range: 24, spot: v3(0, -1, 0), angle: 17, beam: 0.8, cast: true });
   for (const k of [1, 3, 5, 7]) { const a = (k * Math.PI) / 4; L.push({ id: 'ember' + k, p: v3(-64 + Math.sin(a) * 14.5, 6.6, -30 + Math.cos(a) * 14.5), color: [1, 0.42, 0.14], power: 9, range: 10 }); }

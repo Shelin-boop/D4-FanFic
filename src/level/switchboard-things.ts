@@ -1,9 +1,12 @@
+import { TINT } from '../ui/tints';
 import { Quat, V3, add, scale, v3 } from '../core/math';
 import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, FIXED, RING, RINGS, STEPS, drumX, ringY } from './switchboard-wires';
 import type { RGB, ThingDef } from './types';
 
 // Everything in chapter 6 that moves, lights up or can be shot at.
 export const GOLD: RGB = [1, 0.4, 0.05], AQUA: RGB = [0.06, 0.62, 1], IDLE: RGB = [0.85, 0.8, 0.7];
+/** The two currents have the colors of the options page, deeper, because glowing glass looks paler than paint. */
+export function tones() { const k = (c: RGB, t: RGB, g: number) => { for (let i = 0; i < 3; i++) c[i] = Math.pow(t[i], 2.4) * (i === 1 ? g : 1); }; k(GOLD, TINT.gold, 0.88); k(AQUA, TINT.aqua, 0.75); }
 /** nothing can touch a thing with this shape */
 const AIR = { r: NaN };
 /** local y runs along the barrel, that is along +x */
@@ -17,7 +20,7 @@ export function things(): ThingDef[] {
   const l: ThingDef[] = [], ghost = (id: string, model: string, p: V3, o: Partial<ThingDef> = {}) => l.push({ id, model, p, shape: AIR, solid: false, ...o });
   // three rings on the column
   RINGS.forEach((r, i) => {
-    const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
+    const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'battery-ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
     for (let k = 0; k < STEPS; k++) l.push({ id: `${r.id}t${k}`, p: add(c, scale(spoke(k), RING.r)), q: Quat.look(scale(spoke(k), -1)), shape: { h: v3(1.5, RING.h, 0.12) }, solid: false, data: { part: r.id } });
   });
   // four sections of the barrel
@@ -33,10 +36,11 @@ export function things(): ThingDef[] {
   for (const f of FIXED) ghost(f.id, 'fix.' + f.id, v3(0, 0, BOARD_Z), { tint: IDLE, glow: 0.02 });
   ghost('lampL', 'masterL', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.04 }); ghost('lampR', 'masterR', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.04 });
   // lines from room to room
-  ghost('batIn', 'line.batIn', BAT, { tint: GOLD, glow: 0.5 }); ghost('batOut', 'line.batOut', BAT, { tint: GOLD, glow: 0.03 }); ghost('batLamp', 'bigLamp', v3(BAT.x + 14.6, -5.6, BAT.z), { tint: GOLD, glow: 0.1 });
-  ghost('longIn', 'line.longIn', v3(BAR.x0, BAR.y, BAR.z), { tint: AQUA, glow: 0.5 }); ghost('longOut', 'line.longOut', v3(drumX(3) + BAR.half, BAR.y, BAR.z), { tint: AQUA, glow: 0.03 }); ghost('longLamp', 'bigLamp', v3(drumX(3) + BAR.half + 1.6, BAR.y + BAR.r - 1.1, BAR.z), { tint: AQUA, glow: 0.1 });
+  ghost('batIn', 'line.batIn', BAT, { tint: GOLD, glow: 0.5 }); ghost('batOut', 'line.batOut', BAT, { tint: GOLD, glow: 0.03 }); ghost('batLamp', 'bigLamp', v3(BAT.x + 14.6, -5.6, BAT.z), { tint: GOLD, glow: 0.1, data: { tint: 'gold' } });
+  ghost('longIn', 'line.longIn', v3(BAR.x0, BAR.y, BAR.z), { tint: AQUA, glow: 0.5 }); ghost('longOut', 'line.longOut', v3(drumX(3) + BAR.half, BAR.y, BAR.z), { tint: AQUA, glow: 0.03 }); ghost('longLamp', 'bigLamp', v3(drumX(3) + BAR.half + 1.6, BAR.y + BAR.r - 1.1, BAR.z), { tint: AQUA, glow: 0.1, data: { tint: 'aqua' } });
   ghost('hallG', 'line.hallG', v3(0, 0, 0), { tint: GOLD, glow: 0.03 }); ghost('hallA', 'line.hallA', v3(0, 0, 0), { tint: AQUA, glow: 0.03 });
   // the light itself, running along the cable
+  for (const [id, x, y, tint] of [['signG', -9.5, 0, 'gold'], ['signA', 9.5, 0, 'aqua']] as const) l.push({ id, p: v3(x, y, BOARD_Z + 1.2), shape: { h: v3(0.1, 0.1, 0.1) }, solid: false, data: { tint } });
   ghost('sparkG', 'spark', v3(0, 0, 0), { tint: GOLD, glow: 1, visible: false }); ghost('sparkA', 'spark', v3(0, 0, 0), { tint: AQUA, glow: 1, visible: false });
   // small lamps in groups
   for (let i = 0; i < JACKS; i++) ghost('jack' + i, 'jack' + i, v3(0, 0, BOARD_Z), { tint: [1, 0.75, 0.4], glow: 0 });

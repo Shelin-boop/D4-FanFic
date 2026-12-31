@@ -104,7 +104,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 0 hangar */
   b.zone = ZB.hangar;
-  zones[ZB.hangar] = { name: 'Hangar', air: 'station', echo: 'hall', mood: 'dark', dust: 0.02, probe: v3(0, 0, 0), exposure: 1.5, gain: 2.2 };
+  zones[ZB.hangar] = { name: 'Hangar', air: 'station', echo: 'hall', mood: 'dark', dust: 0.02, probe: v3(0, 0, 0), exposure: 1.5, gain: 3 };
   {
     const W = 20, F = -10, T = 2, z0 = -26, z1 = 26, N = 12;
     const arch: [number, number][] = []; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI; arch.push([Math.cos(a) * W, T + Math.sin(a) * 9]); }
@@ -179,7 +179,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ 1 gallery, with a window into the pump room */
   b.zone = ZB.gallery;
-  zones[ZB.gallery] = { name: 'Gallery', air: 'station', echo: 'tube', mood: 'dark', dust: 0.022, probe: v3(-6, -4.5, -39), exposure: 1.7, gain: 3 };
+  zones[ZB.gallery] = { name: 'Gallery', air: 'station', echo: 'tube', mood: 'dark', dust: 0.022, probe: v3(-6, -4.5, -39), exposure: 1.7, gain: 4.5 };
   const corridor: TunnelStyle = { hw: 4.5, hh: 4.5, c: 1.2, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con };
   const entry = new Path([v3(8, -4.5, -26), v3(8, -4.5, -34)], nZ, nZ, 2);
   tunnel(b, entry, corridor);
@@ -204,7 +204,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
 
   /* ------------------------------------------------------------ 2 pump room */
   b.zone = ZB.pumps;
-  zones[ZB.pumps] = { name: 'Pump room', air: 'station', echo: 'hall', mood: 'dark', dust: 0.026, probe: v3(-4, -10, -76), exposure: 1.7, gain: 3 };
+  zones[ZB.pumps] = { name: 'Pump room', air: 'station', echo: 'hall', mood: 'dark', dust: 0.026, probe: v3(-4, -10, -76), exposure: 1.7, gain: 4.3 };
   const P = { x0: -34, x1: 30, y0: -24, y1: 4, z0: -106, z1: -46 }, pumps: [number, number][] = [[-17, -63], [9, -63], [-17, -87], [9, -87]];
   {
     room(P.x0, P.x1, P.y0, P.y1, P.z0, P.z1, { wall: S.con, floor: S.con, ceil: S.con }, {
@@ -264,14 +264,14 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
   /* ------------------------------------------------------------ 3 culvert, the second way */
   b.zone = ZB.culvert;
   const culvert = new Path([v3(P.x0, -20.6, -62), v3(-41, -21.5, -64), v3(-47, -24.5, -78), v3(-46, -26, -98), v3(-40, -23, -114), v3(-30, -20, -122)], nX, X, 2.1);
-  zones[ZB.culvert] = { name: 'Culvert', air: 'duct', echo: 'tube', mood: 'dark', dust: 0.024, probe: culvert.at(culvert.len * 0.5).p, exposure: 2, gain: 2.5 };
+  zones[ZB.culvert] = { name: 'Culvert', air: 'duct', echo: 'tube', mood: 'dark', dust: 0.024, probe: culvert.at(culvert.len * 0.5).p, exposure: 2, gain: 3 };
   tunnel(b, culvert, { hw: 3, hh: 3, c: 0.8, floor: S.rust, low: S.rust, side: S.con, high: S.con, ceil: S.con, strip: { mat: S.red, every: 15, on: 1, phase: 3 }, rib: { mat: S.iron, every: 5, depth: 0.3, width: 0.4 }, pipes: [{ a: -2.4, b: 1.7, r: 0.22, mat: S.pump }, { a: 2.5, b: 1.2, r: 0.16, mat: S.rust }] });
 
   for (let i = 0; i < 5; i++) { const a = culvert.at(10 + i * 15), n = cross(a.t, Y).norm().mul(i % 2 ? 1 : -1); bulk(a.p.clone().addS(n, -2.95).addS(Y, 0.6), n, S.tube, 0.45); fill(a.p.clone().addS(n, -2.6).addS(Y, 0.6), Y.clone().mul(0.25), a.t.clone().mul(0.25), n, [9, 14, 15]); }
 
   /* ------------------------------------------------------------ 4 canteen, the side room */
   b.zone = ZB.mess;
-  zones[ZB.mess] = { name: 'Canteen', air: 'station', echo: 'room', mood: 'quiet', dust: 0.02, probe: v3(-19, -18, -122), exposure: 1.5, gain: 2.4 };
+  zones[ZB.mess] = { name: 'Canteen', air: 'station', echo: 'room', mood: 'quiet', dust: 0.02, probe: v3(-19, -18, -122), exposure: 1.5, gain: 3.6 };
   {
     const F = -24.2, T = -15, x0 = -30, x1 = -8, z0 = -131, z1 = -113;
     room(x0, x1, F, T, z0, z1, { wall: S.cream, floor: M.checker, ceil: S.con }, { w: [{ u: z1 + 122, v: -20 - F, hw: 3, hh: 3, c: 0.8 }], n: [{ u: 14, v: -20 - F, hw: 3.4, hh: 3.4, c: 1 }] });
@@ -292,7 +292,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
 
   /* ------------------------------------------------------------ 5 laboratory */
   b.zone = ZB.lab;
-  zones[ZB.lab] = { name: 'Laboratory', air: 'station', echo: 'dome', mood: 'quiet', dust: 0.016, probe: v3(24, -14, -138), exposure: 1.35, gain: 1.1 };
+  zones[ZB.lab] = { name: 'Laboratory', air: 'station', echo: 'dome', mood: 'quiet', dust: 0.016, probe: v3(24, -14, -138), exposure: 1.35, gain: 1.5 };
   const L = AT.lab, LR = 20, LS = 2 * LR * Math.tan(Math.PI / 12), Ly = -26;
   tunnel(b, new Path([v3(16, -16, P.z0), v3(16, -16, L.z + LR)], nZ, nZ, 2), { ...corridor, strip: { mat: S.tube, every: 5, on: 1, phase: 2 }, rib: { mat: S.iron, every: 3, depth: 0.3, width: 0.5 } });
   {
@@ -334,7 +334,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
 
   /* ------------------------------------------------------------ 6 the shaft */
   b.zone = ZB.well;
-  zones[ZB.well] = { name: 'Shaft 1', air: 'shaft', echo: 'dome', mood: 'dark', dust: 0.028, probe: v3(28, -46, -190), exposure: 1.8, gain: 2.6 };
+  zones[ZB.well] = { name: 'Shaft 1', air: 'shaft', echo: 'dome', mood: 'dark', dust: 0.028, probe: v3(28, -46, -190), exposure: 1.8, gain: 3.4 };
   const WC = AT.well, WR = 28, N = 20, WS = 2 * WR * Math.tan(Math.PI / N), Wy = -92;
   tunnel(b, new Path([v3(16, -16, L.z - LR), v3(16, -16, WC.z + WR)], nZ, nZ, 2), { hw: 3.8, hh: 4, c: 1.2, floor: S.deck, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
   {
@@ -379,7 +379,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
     const lan = [-34, -62];
     b.lathe(WC, [[3, Wy], [3, lan[1] - 3], [3.8, lan[1] - 2.6], [3.8, lan[1] - 2.2]], 20, [S.col, S.iron, M.hazard], { dens: 1.6 }); b.lathe(WC, [[3.8, lan[1] + 2.2], [3.8, lan[1] + 2.6], [3, lan[1] + 3], [3, lan[0] - 3], [3.8, lan[0] - 2.6], [3.8, lan[0] - 2.2]], 20, [M.hazard, S.iron, S.col, S.iron, M.hazard], { dens: 1.6 }); b.lathe(WC, [[3.8, lan[0] + 2.2], [3.8, lan[0] + 2.6], [3, lan[0] + 3], [3, 2]], 20, [M.hazard, S.iron, S.col], { dens: 1.6 });
     for (const y of lan) { b.lathe(WC, [[3.8, y - 2.2], [0.05, y - 2.2]], 20, S.iron, { flat: true, dens: 1.6 }); b.lathe(WC, [[0.05, y + 2.2], [3.8, y + 2.2]], 20, S.iron, { flat: true, dens: 1.6 }); b.lathe(WC, [[3.7, y - 2.2], [3.7, y + 2.2]], 20, M.glass, { occlude: false, dens: 1 }); for (let i = 0; i < 10; i++) { const p = add(WC, scale(dir(i * 36), 3.75)); b.cyl(add(p, v3(0, y - 2.2, 0)), add(p, v3(0, y + 2.2, 0)), 0.08, 5, S.iron, { collide: false, dens: 1 }); } }
-    lan.forEach((y, i) => { things.push({ id: 'lens' + i, p: v3(WC.x, y, WC.z), shape: { r: 1.6 }, model: 'lens', solid: false, glow: 1 }); lamps.push({ id: 'beam' + i, p: v3(WC.x, y, WC.z), color: [1, 0.94, 0.78], power: 60, range: 44, spot: v3(0, 0, 1), angle: 13, cast: i === 0, beam: 1 }); });
+    lan.forEach((y, i) => { things.push({ id: 'lens' + i, p: v3(WC.x, y, WC.z), shape: { r: 1.6 }, model: 'lighthouse-lens', solid: false, glow: 1 }); lamps.push({ id: 'beam' + i, p: v3(WC.x, y, WC.z), color: [1, 0.94, 0.78], power: 60, range: 44, spot: v3(0, 0, 1), angle: 13, cast: i === 0, beam: 1 }); });
     // deep blue from the middle: the beams stand dark against it, what lies behind them stays in the shade
     fill(add(WC, v3(0, 1.4, 0)), v3(18, 0, 0), v3(0, 0, 18), v3(0, -1, 0), [0.0563, 0.1197, 0.2323]);
     for (const y of [-14, -26, -43, -52, -76]) for (let i = 0; i < 5; i++) { const d = dir(i * 72 + 18); fill(add(add(WC, scale(d, 4.4)), v3(0, y, 0)), scale(cross(Y, d), 2.4), v3(0, 5, 0), d, [0.2112, 0.4752, 0.88]); }
@@ -396,7 +396,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
 
   /* ------------------------------------------------------------ 7 the last door */
   b.zone = ZB.lock;
-  zones[ZB.lock] = { name: 'Vault access', air: 'station', echo: 'room', mood: 'quiet', dust: 0.022, probe: v3(18, -74, -252), exposure: 1.6, gain: 3 };
+  zones[ZB.lock] = { name: 'Vault access', air: 'station', echo: 'room', mood: 'quiet', dust: 0.022, probe: v3(18, -74, -252), exposure: 1.6, gain: 4.2 };
   const stairs = new Path([v3(16, -80, WC.z - WR), v3(16, -79.6, -232), v3(16, -76.5, -239), v3(16, -76, -243)], nZ, nZ, 1.6);
   tunnel(b, stairs, { hw: 3.8, hh: 3.8, c: 1.2, floor: S.con, low: S.paint, side: S.cream, high: S.cream, ceil: S.con });
   for (let i = 0; i < 9; i++) { const z = -231.6 - i * 0.95, y = -83.4 + i * 0.46; b.box(v3(16, y, z), v3(2.6, 0.24, 0.52), S.con, { faces: 'xXYZ', dens: 2 }); }
@@ -421,7 +421,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
 
   /* ------------------------------------------------------------ 8 behind the door: bare tunnel, hotel carpet */
   b.zone = ZB.runner;
-  zones[ZB.runner] = { name: 'Behind the door', air: 'none', echo: 'tube', mood: 'none', dust: 0.018, probe: v3(16, -76, -289), exposure: 1.5, gain: 3.5 };
+  zones[ZB.runner] = { name: 'Behind the door', air: 'none', echo: 'tube', mood: 'none', dust: 0.018, probe: v3(16, -76, -289), exposure: 1.5, gain: 5 };
   tunnel(b, new Path([v3(16, -76, -264), v3(16, -76, -278)], nZ, nZ, 2), { hw: 5, hh: 5, c: 1, floor: S.con, low: S.iron, side: S.iron, high: S.iron, ceil: S.iron });
   const FK = { hw: 4, hh: 3.8, c: 1 };
   room(4, 28, -82, -69, -300, -278, { wall: S.con, floor: S.con, ceil: S.con }, { s: [{ u: 12, v: 6, hw: 5, hh: 5, c: 1 }], e: [{ u: 11, v: 6, ...FK }], w: [{ u: 11, v: 6, ...FK }] });
@@ -458,7 +458,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
 
   /* ------------------------------------------------------------ 9 the light of the vault */
   b.zone = ZB.vault;
-  zones[ZB.vault] = { name: 'Vault', air: 'vault', echo: 'room', mood: 'quiet', dust: 0.016, probe: v3(38, -95, -510), exposure: 1.1, gain: 0.5 };
+  zones[ZB.vault] = { name: 'Vault', air: 'vault', echo: 'room', mood: 'quiet', dust: 0.016, probe: v3(38, -95, -510), exposure: 1.1, gain: 0.6 };
   room(26, 50, -101, -88, -522, -500, { wall: M.wallpaper, floor: M.parquet, ceil: M.plaster }, { s: [{ u: 12, v: 5, ...FK }] });
   b.frame(v3(38, -96, -500), nZ, FK.hw, FK.hh, FK.c, 0.4, 0.3, M.brass);
   {

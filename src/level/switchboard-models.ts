@@ -6,7 +6,7 @@ import { phonePlaces } from './switchboard-furniture';
 import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, Rotor, SOCKETS, STEPS, contact, drumX, ringY } from './switchboard-wires';
 
 // Own objects of chapter 6, drawn by name: things use them with `model: 'name'`.
-const TAU = Math.PI * 2, BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.5, 0.52, 0.55], INK: Rgb = [0.045, 0.045, 0.055], GREEN: Rgb = [0.05, 0.13, 0.12], CORD: Rgb = [0.03, 0.03, 0.035], IVORY: Rgb = [0.86, 0.8, 0.66], WHITE: Rgb = [1, 1, 1];
+const TAU = Math.PI * 2, BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.5, 0.52, 0.55], INK: Rgb = [0.045, 0.045, 0.055], CORD: Rgb = [0.03, 0.03, 0.035], IVORY: Rgb = [0.86, 0.8, 0.66], WHITE: Rgb = [1, 1, 1];
 const rx = (a: number) => Quat.axis(1, 0, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 const tube = (k: Kit, p: V3[], r: number, seg = 6) => { for (let i = 0; i < p.length - 1; i++) k.cyl(p[i], p[i + 1], r, r, seg, i === 0 || i === p.length - 2); return k; };
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -19,12 +19,12 @@ export const models: Record<string, () => Kit> = {};
 const wire = (name: string, r: number, pts: () => V3[], seg = 6) => { models[name] = () => { const k = new Kit(); k.use('glow', WHITE); return tube(k, pts(), r, seg); }; };
 
 /* ---------------------------------------------------------------- rings on the column */
-models.ring = () => {
+models['battery-ring'] = () => {
   const k = new Kit(), { r, h } = RING, rng = new Rng(5);
-  k.use('paint', GREEN).lathe([[r - 0.12, -h], [r - 0.06, -h + 0.02], [r - 0.06, h - 0.02], [r - 0.12, h]], 48);
+  k.use('paint', [0.11, 0.21, 0.2]).lathe([[r - 0.12, -h], [r - 0.06, -h + 0.02], [r - 0.06, h - 0.02], [r - 0.12, h]], 48);
   k.use('metal', BRASS); for (const s of [-1, 1]) k.lathe([[r - 0.12, s * (h - 0.14) - 0.14], [r + 0.1, s * (h - 0.14) - 0.12], [r + 0.1, s * (h - 0.14) + 0.12], [r - 0.12, s * (h - 0.14) + 0.14]], 48);
   for (let i = 0; i < STEPS; i++) for (const s of [-1, 1]) { const d = spoke(i); k.use('metal', STEEL).ball(add(scale(d, r + 0.06), v3(0, s * (h - 0.14), 0)), v3(0.17, 0.17, 0.17), 10, 6); }
-  k.use('paint', CORD); for (let i = 0; i < 9; i++) tube(k, wrap(rng.range(0, 8), rng.range(-3, 3), r + 0.01, h - 0.3, 1, 10), 0.055, 5);
+  k.use('paint', [0.055, 0.1, 0.095]); for (let i = 0; i < 6; i++) tube(k, wrap(rng.range(0, 8), rng.range(-3, 3), r + 0.01, h - 0.3, 1, 10), 0.045, 5); // old cables under the enamel, quiet, so that only the live ones read
   // handles, so that it looks like something that turns
   for (let i = 0; i < 4; i++) { const d = spoke(i * 2 + 1); k.at(scale(d, r + 0.05), Quat.look(scale(d, -1)), () => { k.use('metal', BRASS).cyl(v3(-0.5, -0.35, 0.32), v3(0.5, -0.35, 0.32), 0.06, 0.06, 8); for (const x of [-0.45, 0.45]) k.cyl(v3(x, -0.35, 0), v3(x, -0.35, 0.32), 0.05, 0.05, 8); }); }
   return k;

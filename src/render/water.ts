@@ -15,7 +15,8 @@ var uCausticSampler: sampler;
 fn wetLight(p: vec3f, n: vec3f) -> vec3f {
 	let d: f32 = uniform.uWetA.x - p.y;
 	let t: f32 = uniform.uWetA.y;
-	let q: vec2f = (p.xz + vec2f(0.62, 0.41) * p.y) * uniform.uWetC.w;
+	let an: vec3f = abs(n);
+	let q: vec2f = select(select(p.xy, p.zy, an.x > an.z), p.xz, an.y > 0.7) * uniform.uWetC.w;
 	let a: vec3f = textureSample(uCaustic, uCausticSampler, q + vec2f(0.011, 0.017) * t).rgb;
 	let b: vec3f = textureSample(uCaustic, uCausticSampler, q * 0.87 + vec2f(0.37 - 0.015 * t, 0.61 - 0.008 * t)).rgb;
 	let m: f32 = min(a.g, b.g);
@@ -32,7 +33,8 @@ uniform sampler2D uCaustic;
 vec3 wetLight(vec3 p, vec3 n) {
 	float d = uWetA.x - p.y;
 	float t = uWetA.y;
-	vec2 q = (p.xz + vec2(0.62, 0.41) * p.y) * uWetC.w;
+	vec3 an = abs(n);
+	vec2 q = (an.y > 0.7 ? p.xz : an.x > an.z ? p.zy : p.xy) * uWetC.w;
 	float a = texture2D(uCaustic, q + vec2(0.011, 0.017) * t).g;
 	float b = texture2D(uCaustic, q * 0.87 + vec2(0.37 - 0.015 * t, 0.61 - 0.008 * t)).g;
 	float m = min(a, b);
