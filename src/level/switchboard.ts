@@ -13,12 +13,12 @@ import { things } from './switchboard-things';
 /** Chapter 6, "The Switchboard": a telephone exchange like a cathedral, three power puzzles, the door log and the flight from the flood. */
 function build(): LevelDef {
   const b = new LevelBuilder(), R = buildRooms(b), zones: LevelDef['zones'] = [], P = R.paths;
-  zones[Z.lift] = { name: 'Lift lobby', probe: v3(0, -13, 64), exposure: 1.1, gain: 1, sees: [Z.hall], air: 'lift', echo: 'room', dust: 0.012 };
+  zones[Z.lift] = { name: 'Lift lobby', probe: v3(0, -13, 64), exposure: 1.1, gain: 1.3, sees: [Z.hall], air: 'lift', echo: 'room', dust: 0.012 };
   zones[Z.hall] = { name: 'Telephone exchange', probe: v3(0, 0, 8), exposure: 1.1, gain: 1, sees: [Z.lift, Z.battery, Z.long, Z.calls, Z.log, Z.riser], air: 'relays', echo: 'dome', dust: 0.024 };
-  zones[Z.battery] = { name: 'Battery room', probe: v3(BAT.x + 9, -8, BAT.z + 7), exposure: 1.15, gain: 1, sees: [Z.hall, Z.calls], air: 'relays', echo: 'hall', dust: 0.02 };
-  zones[Z.long] = { name: 'Long Distance', probe: v3(70, 3, -14), exposure: 1.2, gain: 1, sees: [Z.hall, Z.calls], air: 'relays', echo: 'tube', dust: 0.02 };
-  zones[Z.calls] = { name: 'Unanswered calls', probe: v3(50, -13, 21), exposure: 1.2, gain: 1, sees: [Z.hall, Z.long, Z.battery], air: 'none', echo: 'room', dust: 0.015 };
-  zones[Z.log] = { name: 'Door log', probe: v3(0, -11, -64), exposure: 1.2, gain: 1, sees: [Z.hall, Z.lift], air: 'none', echo: 'room', dust: 0.015 };
+  zones[Z.battery] = { name: 'Battery room', probe: v3(BAT.x + 9, -8, BAT.z + 7), exposure: 1.15, gain: 1.7, sees: [Z.hall, Z.calls], air: 'relays', echo: 'hall', dust: 0.02 };
+  zones[Z.long] = { name: 'Long Distance', probe: v3(70, 3, -14), exposure: 1.2, gain: 2.6, sees: [Z.hall, Z.calls], air: 'relays', echo: 'tube', dust: 0.02 };
+  zones[Z.calls] = { name: 'Unanswered calls', probe: v3(50, -13, 21), exposure: 1.2, gain: 1.4, sees: [Z.hall, Z.long, Z.battery], air: 'none', echo: 'room', dust: 0.015 };
+  zones[Z.log] = { name: 'Door log', probe: v3(0, -11, -64), exposure: 1.2, gain: 1.6, sees: [Z.hall, Z.lift], air: 'none', echo: 'room', dust: 0.015 };
   zones[Z.riser] = { name: 'Cable riser', probe: P.riser.at(P.riser.len * 0.5).p, exposure: 1.3, gain: 1, sees: [Z.hall, Z.floor], air: 'flood', echo: 'tube', dust: 0.02 };
   zones[Z.floor] = { name: 'Guest floor 4', probe: P.floor.at(P.floor.len * 0.5).p, exposure: 1.2, gain: 1, sees: [Z.riser, Z.stairs], air: 'flood', echo: 'tube', dust: 0.015 };
   zones[Z.stairs] = { name: 'Grand staircase', probe: v3(WELL.x, 185, WELL.z), exposure: 1.2, gain: 1, sees: [Z.floor, Z.main], air: 'flood', echo: 'hall', dust: 0.02 };
@@ -45,7 +45,7 @@ function build(): LevelDef {
       ...R.bulk.map((k, i) => door('bulk' + i, ['Bulkhead, guest floor 4', 'Bulkhead, grand staircase', 'Bulkhead, water main'][i], k.p, k.t, 5, i === 2 ? 5 : 4.4, 'locked')),
     ],
     things: things(), screens: [WALL], props: props(R), lamps: lamps(R), emitters: emitters(R), hums: hums(), tags: TAGS,
-    workshop: { p: v3(-SIDE - 7.2, 3, -28), q: Quat.look(v3(1, 0, 0)) },
+    workshop: { p: v3(-SIDE - 4.8, 3, -28), q: Quat.look(v3(-1, 0, 0)) },
     waters: [{ id: 'flood', y: -90, box: { c: v3(30, 140, 60), h: v3(170, 220, 170) } }],
     currents: [{ path: 'main', r: 7, speed: 7, zone: Z.main }],
     boosts: onMain.map((t) => { const a = main.at(t * main.len); return { c: a.p, d: a.t, r: 4.6 }; }),

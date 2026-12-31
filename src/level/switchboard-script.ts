@@ -91,11 +91,12 @@ export class SwitchboardScript extends ChapterScript {
     }
     if (turned) this.place();
     this.light();
+    if (this.stage >= ST.climb) for (const k of Object.keys(this.want)) this.want[k].g = -1; // everything goes dark again
     const chains: number[] = [1, 1]; // how far the light has come: a cable starts when the one before it is bright
     for (const id of Object.keys(this.want).sort((a, b) => this.want[a].o - this.want[b].o)) {
       const x = this.want[id], t = w.thing(id), base = 0.02; let g = this.glow[id] ?? 0;
       if (x.g > 0 && x.c < 2) { if (chains[x.c] > 0.75) g = Math.min(1, g + dt * 7); chains[x.c] = g; t.tint = x.c ? AQUA : GOLD; } else { g = Math.max(0, g - dt * 9); if (g === 0 && !/^(bat|long|hall)/.test(id)) t.tint = IDLE; }
-      this.glow[id] = g; t.glow = base + (1 - base) * g;
+      this.glow[id] = g; t.glow = base + ((/amp/.test(id) ? 0.9 : 0.5) - base) * g;
     }
     // the great board: a wave of lamps, later every lamp has a life of its own
     const T = this.t, alive = this.wave >= 0 && this.stage < ST.climb; if (this.wave >= 0) this.wave += dt;
@@ -212,7 +213,7 @@ export class SwitchboardScript extends ChapterScript {
   private breach() {
     const w = this.w, a = w.water('flood'); this.to(ST.climb); this.wall('mad'); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
     for (const id of ['battery', 'long', 'calls']) { w.door(id).mode = 'locked'; w.door(id).want = true; }
-    w.power(Z.hall, 0.3, 0.4); w.power(Z.log, 0.35, 0.3); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
+    w.power(Z.hall, 0.12, 0.5); w.power(Z.log, 0.3, 0.3); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
     for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 14 }); this.jets.push({ p: v3(0, -9, -78), d: v3(0, 0, 1), t: 5 });
     for (const l of w.lamps) { if (/^(alarm|out)/.test(l.id)) l.on = true; if (/^(desk|door|logdesk|chair|calls)/.test(l.id)) l.on = false; if (/^log\d/.test(l.id)) { l.color = [1, 0.07, 0.03]; l.flicker = 1; } }
     w.player.push.add(v3(0, 0, 9)); w.say('switchboard.breach');

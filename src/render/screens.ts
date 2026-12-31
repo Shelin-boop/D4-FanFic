@@ -7,7 +7,7 @@ import type { LevelView } from './level-view';
 import type { World } from '../sim/world';
 
 // Walls of small flaps with letters, like in an old station. The level says where they are, the script what they show.
-const SET = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-\'&/()!?+*#$%="<>@;_', CW = 96, CH = 160, AC = 8, AR = 8, SPEED = 22, MOST = 9, LIGHT = 0.6;
+const SET = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:-\'&/()!?+*#$%="<>@;_', CW = 96, CH = 160, AC = 8, AR = 8, SPEED = 22, MOST = 9, LIGHT = 1;
 
 function atlas(dev: pc.GraphicsDevice) {
   const c = document.createElement('canvas'); c.width = CW * AC; c.height = CH * AR; const g = c.getContext('2d')!; g.fillStyle = '#15120f'; g.fillRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -28,13 +28,13 @@ class Wall {
     const idx = new Uint16Array(n * 18), T = [0, 1, 2, 0, 2, 3]; for (let q = 0; q < n * 3; q++) for (let k = 0; k < 6; k++) idx[q * 6 + k] = q * 4 + T[k];
     this.mesh = new pc.Mesh(dev); this.mesh.clear(true, false); this.mesh.setIndices(idx); for (let i = 0; i < n; i++) this.cell(i); this.push();
     this.mi = new pc.MeshInstance(this.mesh, mat); this.mi.castShadow = false; const e = new pc.Entity('screen-' + d.id); e.addComponent('render', { meshInstances: [this.mi], castShadows: false, layers: [pc.LAYERID_WORLD] }); this.mi.mask = LIT; this.mi.setParameter('ambientSH[0]', this.sh);
-    e.setLocalPosition(d.p.x, d.p.y, d.p.z); const q = d.q.clone().mul(Quat.axis(0, 1, 0, Math.PI)); e.setLocalRotation(q.x, q.y, q.z, q.w); // q looks out of the wall, the letters are on the +z side root.addChild(e);
+    e.setLocalPosition(d.p.x, d.p.y, d.p.z); const q = d.q.clone().mul(Quat.axis(0, 1, 0, Math.PI)); e.setLocalRotation(q.x, q.y, q.z, q.w); root.addChild(e);
   }
   private push() { const m = this.mesh; m.setPositions(this.pos); m.setNormals(this.nrm); m.setUvs(0, this.uv); m.update(pc.PRIMITIVE_TRIANGLES, true); }
   /** half a letter: from y0 to y1 of the cell (0 bottom, 1 top), texture rows the same, tilted outward by z */
   private quad(o: number, i: number, ch: number, y0: number, y1: number, z0: number, z1: number, t0: number, t1: number) {
     const { cols, rows, w, h } = this.d, c = i % cols, r = Math.floor(i / cols), W = w / cols, H = h / rows, x0 = -w / 2 + c * W, yb = h / 2 - (r + 1) * H, P = this.pos, U = this.uv, u = (ch % AC) / AC, v = Math.floor(ch / AC) / AR;
-    const put = (k: number, x: number, y: number, z: number, s: number, t: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; U[k * 2] = u + (0.02 + s * 0.96) / AC; U[k * 2 + 1] = 1 - (v + (1 - t) / AR); };
+    const put = (k: number, x: number, y: number, z: number, s: number, t: number) => { P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; U[k * 2] = u + (0.02 + s * 0.96) / AC; U[k * 2 + 1] = v + (1 - t) / AR; };
     put(o, x0, yb + y0 * H, z0, 0, t0); put(o + 1, x0 + W, yb + y0 * H, z0, 1, t0); put(o + 2, x0 + W, yb + y1 * H, z1, 1, t1); put(o + 3, x0, yb + y1 * H, z1, 0, t1);
   }
   private cell(i: number) {

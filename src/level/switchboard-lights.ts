@@ -63,15 +63,15 @@ export function hums(): { what: string; p: V3; off?: boolean }[] {
 
 /** Eleven places where a luggage tag can hide. All can be reached by the ship before the water comes. */
 export const TAGS: V3[] = [
-  v3(-10.4, -19.2, 47.4), // behind the reception
-  v3(0, 12.9, -7), // on a chandelier
-  v3(0.6, -18.9, -40.5), // between the desks and the board
-  v3(25.2, -2.6, 47.6), // end of the east gallery
-  v3(-34.8, 0.2, -30.2), // workshop, on the floor
-  v3(-64, -19.2, 28.2), // battery room, behind the column
-  v3(drumX(1) + BAR.half + 1, BAR.y - BAR.r + 0.9, BAR.z), // in the gap between two sections of the barrel
-  v3(119, 10.2, -19.4), // end station, under the ceiling
-  v3(93.5, -11.6, 25.6), // the long way back
-  v3(55.4, -19.3, 25.6), // message room, behind the chair
-  v3(9.4, -19.3, -57), // door log, behind the clock
+  v3(-10.4, -18.2, 47.3), // behind the reception
+  v3(0, 13.4, -7), // above a chandelier
+  v3(0.6, -18.3, -40.5), // between the desks and the board
+  v3(24.7, -1.6, 47.1), // end of the east gallery
+  v3(-34.3, 1.3, -29.6), // workshop, in the back corner
+  v3(-65, -18.2, 27.2), // battery room, behind the column
+  v3(drumX(1) + BAR.half + 1, BAR.y - BAR.r + 1.9, BAR.z), // in the gap between two sections of the barrel
+  v3(119, 9.2, -19.4), // end station, under the ceiling
+  v3(93.5, -11.4, 25.6), // the long way back
+  v3(54.4, -18.3, 25.1), // message room, behind the chair
+  v3(8.4, -18.3, -57.5), // door log, behind the clock
 ];

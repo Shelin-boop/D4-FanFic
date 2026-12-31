@@ -17,25 +17,25 @@ export function things(): ThingDef[] {
   const l: ThingDef[] = [], ghost = (id: string, model: string, p: V3, o: Partial<ThingDef> = {}) => l.push({ id, model, p, shape: AIR, solid: false, ...o });
   // three rings on the column
   RINGS.forEach((r, i) => {
-    const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.2 }));
+    const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
     for (let k = 0; k < STEPS; k++) l.push({ id: `${r.id}t${k}`, p: add(c, scale(spoke(k), RING.r)), q: Quat.look(scale(spoke(k), -1)), shape: { h: v3(1.5, RING.h, 0.12) }, solid: false, data: { part: r.id } });
   });
   // four sections of the barrel
   DRUMS.forEach((r, i) => {
-    const c = v3(drumX(i), BAR.y, BAR.z); ghost(r.id, 'drum', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.2 }));
+    const c = v3(drumX(i), BAR.y, BAR.z); ghost(r.id, 'drum', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
     for (let k = 0; k < STEPS; k++) { const d = BARQ.rot(spoke(k)); l.push({ id: `${r.id}t${k}`, p: add(c, scale(d, BAR.r - 0.25)), q: Quat.look(d, v3(1, 0, 0)), shape: { h: v3(4, BAR.half, 0.15) }, solid: false, data: { part: r.id } }); }
   });
   // discs and cables of the board
   for (const d of DISCS) {
     const c = v3(d.x, d.y, BOARD_Z + 0.25); l.push({ id: d.id, model: 'disc', p: c, shape: { h: v3(DISC_R * 0.94, DISC_R * 0.94, 0.4) }, solid: false, data: { part: d.id } });
-    d.wires.forEach((_, k) => ghost(`${d.id}w${k}`, `${d.id}w${k}`, c, { tint: IDLE, glow: 0.2 }));
+    d.wires.forEach((_, k) => ghost(`${d.id}w${k}`, `${d.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
   }
-  for (const f of FIXED) ghost(f.id, 'fix.' + f.id, v3(0, 0, BOARD_Z), { tint: IDLE, glow: 0.12 });
-  ghost('lampL', 'masterL', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.08 }); ghost('lampR', 'masterR', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.08 });
+  for (const f of FIXED) ghost(f.id, 'fix.' + f.id, v3(0, 0, BOARD_Z), { tint: IDLE, glow: 0.02 });
+  ghost('lampL', 'masterL', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.04 }); ghost('lampR', 'masterR', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.04 });
   // lines from room to room
-  ghost('batIn', 'line.batIn', BAT, { tint: GOLD, glow: 1 }); ghost('batOut', 'line.batOut', BAT, { tint: GOLD, glow: 0.12 }); ghost('batLamp', 'bigLamp', v3(BAT.x + 14.6, -5.6, BAT.z), { tint: GOLD, glow: 0.1 });
-  ghost('longIn', 'line.longIn', v3(BAR.x0, BAR.y, BAR.z), { tint: AQUA, glow: 1 }); ghost('longOut', 'line.longOut', v3(drumX(3) + BAR.half, BAR.y, BAR.z), { tint: AQUA, glow: 0.12 }); ghost('longLamp', 'bigLamp', v3(drumX(3) + BAR.half + 1.6, BAR.y + BAR.r - 1.1, BAR.z), { tint: AQUA, glow: 0.1 });
-  ghost('hallG', 'line.hallG', v3(0, 0, 0), { tint: GOLD, glow: 0.12 }); ghost('hallA', 'line.hallA', v3(0, 0, 0), { tint: AQUA, glow: 0.12 });
+  ghost('batIn', 'line.batIn', BAT, { tint: GOLD, glow: 0.5 }); ghost('batOut', 'line.batOut', BAT, { tint: GOLD, glow: 0.03 }); ghost('batLamp', 'bigLamp', v3(BAT.x + 14.6, -5.6, BAT.z), { tint: GOLD, glow: 0.1 });
+  ghost('longIn', 'line.longIn', v3(BAR.x0, BAR.y, BAR.z), { tint: AQUA, glow: 0.5 }); ghost('longOut', 'line.longOut', v3(drumX(3) + BAR.half, BAR.y, BAR.z), { tint: AQUA, glow: 0.03 }); ghost('longLamp', 'bigLamp', v3(drumX(3) + BAR.half + 1.6, BAR.y + BAR.r - 1.1, BAR.z), { tint: AQUA, glow: 0.1 });
+  ghost('hallG', 'line.hallG', v3(0, 0, 0), { tint: GOLD, glow: 0.03 }); ghost('hallA', 'line.hallA', v3(0, 0, 0), { tint: AQUA, glow: 0.03 });
   // the light itself, running along the cable
   ghost('sparkG', 'spark', v3(0, 0, 0), { tint: GOLD, glow: 1, visible: false }); ghost('sparkA', 'spark', v3(0, 0, 0), { tint: AQUA, glow: 1, visible: false });
   // small lamps in groups
