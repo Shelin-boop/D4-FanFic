@@ -13,10 +13,10 @@ export const SIGN_TEXT = ['THE LIFT IS RESTING. PLEASE DO THE SAME', 'RECEPTION'
 
 /** Pictures of this chapter: assets/surfaces/arrivals/<name>.*, a sheet of 4 x 4 fields (murals: 4 x 2). */
 export const PRINT = addMat('panel', 'arr-print', { own: true, tile: 4, gloss: 0.35, albedo: [0.3, 0.26, 0.2] });
-export const MURAL = addMat('panel', 'arr-mural', { own: true, tile: 8, gloss: 0.3, albedo: [0.25, 0.27, 0.24] });
-export const SAND = addMat('plaster', 'arr-sand', { own: true, tile: 5, gloss: 0.15, albedo: [0.52, 0.4, 0.24] });
-export const SEA = addMat('plaster', 'arr-sea', { own: true, tile: 40, gloss: 0.1, albedo: [0.02, 0.09, 0.16] });
-export const DECK = addMat('parquet', 'arr-deck', { tint: [2.6, 2.7, 2.5] });
+export const MURAL = addMat('panel', 'arr-mural', { own: true, tile: 8, gloss: 0.3, albedo: [0.31, 0.26, 0.19] });
+export const SAND = addMat('plaster', 'arr-sand', { own: true, tile: 5, gloss: 0.15, albedo: [0.57, 0.37, 0.16] });
+export const SEA = addMat('plaster', 'arr-sea', { own: true, tile: 62, gloss: 0.1, albedo: [0.013, 0.11, 0.17] });
+export const DECK = addMat('parquet', 'arr-deck', { tint: [1.5, 1.55, 1.45] });
 export const ICE = addMat('concrete', 'arr-ice', { tint: [3.2, 5, 6], gloss: 0.7 });
 export const TOWER = addMat('concrete', 'arr-tower', { tint: [0.5, 1.1, 1.3] });
 export const WALNUT = addMat('wood', 'arr-walnut', { tint: [0.75, 0.75, 0.8] });

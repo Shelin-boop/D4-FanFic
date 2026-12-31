@@ -4,7 +4,7 @@ import type { Chapter } from './chapter';
 import { M, SIGNS } from './materials';
 import { Decor } from './orchard-decor';
 import { HUMS, TAGS, WORKSHOP, emitters, furniture, lamps } from './orchard-furniture';
-import { CLAY, COPPER, DAY, DRAWERS, DUSK, BRIGHT, EVE, EVE2, GRAVEL, GROW, HEDGE, IRON, LANTERN, LAWN, MINT, PALE, SOIL, SUN, VISTA, WET, WHITE } from './orchard-mats';
+import { CLAY, COPPER, DAY, DRAWERS, DUSK, BRIGHT, EVE, EVE2, GRAVEL, GROW, HEDGE, HEDGE2, IRON, LANTERN, LAWN, LAWN2, MINT, PALE, SOIL, SUN, VISTA, WET, WHITE } from './orchard-mats';
 import { CREST, crestPieces } from './orchard-crest';
 import { POND, fruit } from './orchard-fruit';
 import { OrchardScript } from './orchard-script';
@@ -68,7 +68,7 @@ function build(): LevelDef {
   };
   /** ring over the top of a wall with flat sides, closes the gap to a round ceiling */
   const cornice = (c: V3, R: number, n: number, y: number, mat: number) => { const o = R / Math.cos(P / n) + 0.15; b.lathe(v3(c.x, 0, c.z), [[R - 0.4, y + 0.4], [R - 0.4, y], [o, y]], 48, mat, { flat: true }); b.lathe(v3(c.x, 0, c.z), [[o, y + 0.4], [R - 0.4, y + 0.4]], 48, mat, { flat: true }); };
-  const lantern = (c: V3, r = 0.34) => { b.lathe(v3(c.x, c.y - r, c.z), [[0.02, 0], [r * 0.8, r * 0.35], [r, r], [r * 0.8, r * 1.65], [0.02, r * 2]], 8, LANTERN, { collide: false, occlude: false, light: false }); b.lights.push({ kind: 'ball', c: c.clone(), r, col: [110, 54, 17] }); b.lathe(v3(c.x, c.y + r * 0.9, c.z), [[r * 0.75, 0], [r * 0.3, r * 0.5], [0.02, r * 0.6]], 8, M.brass, { collide: false, occlude: false }); };
+  const lantern = (c: V3, r = 0.34) => { b.lathe(v3(c.x, c.y - r, c.z), [[0.02, 0], [r * 0.8, r * 0.35], [r, r], [r * 0.8, r * 1.65], [0.02, r * 2]], 8, LANTERN, { collide: false, occlude: false, light: false }); deco.shine(c, r, [70, 35, 11]); b.lathe(v3(c.x, c.y + r * 0.9, c.z), [[r * 0.75, 0], [r * 0.3, r * 0.5], [0.02, r * 0.6]], 8, M.brass, { collide: false, occlude: false }); };
   const tun = (name: string, zone: number, ctrl: V3[], d0: V3, d1: V3, st: TunnelStyle, step = 2.2) => { b.zone = zone; const p = new Path(ctrl, d0, d1, step); tunnel(b, p, st); navPaths.push(p); paths[name] = p; return p; };
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: DoorDef['mode'], inside?: number) => { doors.push({ id, name, c, q: Quat.look(axis), hw, hh, mode, inside }); };
   const sign = (c: V3, axis: V3, w: number, h: number, i: number, border = IRON) => b.sign(c, axis, w, h, SIGNS.length + i, border);
@@ -91,7 +91,7 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ terraces */
   const H = { x: 32, z0: -50, z1: 46, y: 8, top: 28 }, POOL = v3(0, 0, -14), GZ = { z0: -19, z1: -9 };
   b.zone = Z.terraces;
-  zones[Z.terraces] = { name: 'Terraces', air: 'garden', echo: 'hall', dust: 0.002, probe: v3(10, 2, 14), exposure: 0.95, gain: 0.6, sun: { c: v3(0, 5, -2), h: v3(34, 24, 50) }, mood: 'calm', sees: [Z.shed, Z.terraces, Z.library, Z.pumps, Z.walk] };
+  zones[Z.terraces] = { name: 'Terraces', air: 'garden', echo: 'hall', dust: 0.0012, probe: v3(10, 2, 14), exposure: 0.84, gain: 0.42, sun: { c: v3(0, 5, -2), h: v3(34, 24, 50) }, mood: 'calm', sees: [Z.shed, Z.terraces, Z.library, Z.pumps, Z.walk] };
   for (const s of [-1, 1]) {
     const pair = (a: number, c: number): [number, number] => (s > 0 ? [a, c] : [-c, -a]);
     for (const [z0, z1] of [[-2, 46], [-50, -26]]) {
@@ -201,7 +201,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ hedge walk */
   const hedge: TunnelStyle = { ...G5, floor: GRAVEL, low: HEDGE, side: HEDGE, high: HEDGE, ceil: EVE, rib: { mat: IRON, every: 4, depth: 0.22, width: 0.22 } }, C1 = v3(0, 0, -90), C2 = v3(0, 0, -172), CR = 13;
-  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.02, probe: v3(4, -5, -90), exposure: 1.15, gain: 2.6, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps] };
+  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.02, probe: v3(4, -5, -90), exposure: 1.15, gain: 1.5, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps] };
   /** leaves on the sides of a hedge tunnel, and lanterns under its top */
   const grow = (p: Path, every: number, lamp: number) => { b.zone = Z.walk; for (let s = 1; s < p.len - 1; s += every) { const a = p.at(s), r = cross(a.t, Y).norm(); for (const k of [-1, 1]) for (let i = 0; i < 5; i++) { const y = rng.range(-3.4, 4.4), x = Math.abs(y) > 3 ? 5 - (Math.abs(y) - 3) : 5; leaf(add(a.p, scale(r, k * x)).addS(Y, y), scale(r, -k).addS(Y, rng.range(-0.3, 0.7)).addS(a.t, rng.range(-0.6, 0.6)).norm(), rng.range(0.45, 0.9), scale(r, -k).addS(Y, 0.6)); } }
     for (let s = lamp / 2; s < p.len; s += lamp) { const a = p.at(s); b.cyl(add(a.p, v3(0, 5, 0)), add(a.p, v3(0, 4.3, 0)), 0.04, 4, M.brass, { collide: false, dens: 0.5 }); lantern(add(a.p, v3(0, 4, 0))); } };
@@ -218,6 +218,7 @@ function build(): LevelDef {
     for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * TAU, d = v3(Math.sin(a), 0, Math.cos(a)); b.push(v3(c.x + d.x * (R - 0.7), -4, c.z + d.z * (R - 0.7)), Quat.look(d)); b.box(v3(), v3(0.5, 9, 0.5), IRON, { faces: 'xXZ' }); b.pop(); for (let i = 0; i < 26; i++) { const t = rng.range(-4.8, 4.8), q = add(c, scale(d, CR * 1.0)).addS(cross(Y, d), t); if (k < 0) leaf(q, d, 1); } }
     for (let k = 0; k < 8; k++) { const { d, u } = side(k, 8); for (let i = 0; i < 70; i++) { const t = rng.range(-5, 5), y = rng.range(-12.5, 4.5); if (k in h && Math.abs(t) < 5.2 && Math.abs(y - GY) < 5.4) continue; leaf(add(c, scale(d, CR)).addS(u, t).addS(Y, y), scale(d, -1).addS(Y, rng.range(-0.2, 0.8)).addS(u, rng.range(-0.6, 0.6)).norm(), rng.range(0.45, 1), scale(d, -1).addS(Y, 0.6)); } }
   }
+  for (const c of [C1, C2]) for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * TAU, d = v3(Math.sin(a), 0, Math.cos(a)); deco.garland(v3(c.x + d.x * 12.6, 3.6, c.z + d.z * 12.6), v3(c.x + d.x * 0.6, 6.9, c.z + d.z * 0.6), 2.6, 9); }
   deco.fountain(v3(C1.x, -13, C1.z), 0.92); deco.topiary(v3(C2.x, -13, C2.z), 'bell', 0.9);
   for (const [c, k0] of [[C1, 'balls'], [C2, 'cone']] as const) for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + P / 4; deco.topiary(v3(c.x + Math.sin(a) * 9.6, -13, c.z + Math.cos(a) * 9.6), k0, 0.75); deco.border(v3(c.x, -13, c.z), 7.2, 0.7, 0.9, a - 0.42, a + 0.42); }
   sign(v3(0, -0.8, C1.z - CR + 0.4), pZ, 8.5, 0.75, 4); sign(v3(-CR + 0.4, -0.8, C1.z), X, 8.5, 0.75, 0);
@@ -226,9 +227,10 @@ function build(): LevelDef {
   const D = v3(38, 0, -200), DR = 26, DY = -16;
   grow(tun('bend', Z.walk, [v3(0, GY, -185), v3(1.6, GY, -192), v3(6, GY, -198), v3(12, GY, -200)], nZ, X, hedge, 1.8), 0.7, 9);
   b.zone = Z.dome;
-  zones[Z.dome] = { name: 'Crest dome', air: 'garden', echo: 'dome', dust: 0.016, probe: v3(D.x + 4, -4, D.z + 6), exposure: 1.1, gain: 2.1, mood: 'calm', sees: [Z.dome, Z.walk, Z.nursery] };
-  round(D, 12, DR, DY, 3, HEDGE, { 9: { y: GY, ...G5 }, 6: { y: GY, ...G5 } }, IRON);
-  const dr = DR / Math.cos(P / 12) + 0.1; cornice(D, DR, 12, 3, IRON); disc(D, dr, DY, LAWN, true, 48, 17); disc(D, 17, DY, GRAVEL, true, 48, 14); disc(D, 14, DY, LAWN, true, 48);
+  zones[Z.dome] = { name: 'Crest dome', air: 'garden', echo: 'dome', dust: 0.016, probe: v3(D.x + 4, -4, D.z + 6), exposure: 1.05, gain: 3, mood: 'calm', sees: [Z.dome, Z.walk, Z.nursery] };
+  round(D, 12, DR, DY, 3, HEDGE2, { 9: { y: GY, ...G5 }, 6: { y: GY, ...G5 } }, IRON);
+  const dr = DR / Math.cos(P / 12) + 0.1; cornice(D, DR, 12, 3, IRON); disc(D, dr, DY, LAWN2, true, 48, 17); disc(D, 17, DY, GRAVEL, true, 48, 14); disc(D, 14, DY, LAWN2, true, 48);
+  for (let k = 0; k < 12; k++) { const { d, u } = side(k, 12); for (let i = 0; i < 46; i++) { const t = rng.range(-6.2, 6.2), y = -15.6 + 18 * rng.next(); if ((k === 9 || k === 6) && Math.abs(t) < 5.4 && Math.abs(y - GY) < 5.6) continue; leaf(add(D, scale(d, DR)).addS(u, t).addS(Y, y), scale(d, -1).addS(Y, rng.range(-0.2, 0.8)).addS(u, rng.range(-0.6, 0.6)).norm(), rng.range(0.5, 1.15), scale(d, -1).addS(Y, 0.6)); } }
   { const N = 18, pr = Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * (P / 2); return [Math.max(0.05, Math.cos(a) * dr), 3 + Math.sin(a) * 21] as [number, number]; }); b.lathe(v3(D.x, 0, D.z), pr.slice().reverse(), 36, DUSK.slice().reverse(), { flat: true });
     for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU, d = v3(Math.sin(a), 0, Math.cos(a)); for (let i = 0; i < N - 1; i++) b.cyl(v3(D.x + d.x * (pr[i][0] - 0.2), pr[i][1], D.z + d.z * (pr[i][0] - 0.2)), v3(D.x + d.x * (pr[i + 1][0] - 0.2), pr[i + 1][1] - 0.1, D.z + d.z * (pr[i + 1][0] - 0.2)), 0.2, 5, IRON, { dens: 1, collide: false }); b.push(v3(D.x + d.x * (dr - 0.5), -6.5, D.z + d.z * (dr - 0.5)), Quat.look(d)); b.box(v3(), v3(0.5, 9.5, 0.5), IRON, { faces: 'xXZ' }); b.pop(); } }
   // little hill with the bench, clipped shapes around the lawn
@@ -263,7 +265,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
   for (const x of [30, 34, 42, 46]) { b.cyl(v3(x, 2.5, -324.2), v3(x, 2.5, -351.8), 0.13, 8, M.brass, { collide: false, dens: 1 }); for (let z = -327; z > -351; z -= 4) { b.cyl(v3(x, 2.5, z), v3(x, 2, z), 0.07, 6, M.brass, { collide: false, dens: 1 }); b.lathe(v3(x, 1.86, z), [[0.05, 0], [0.26, 0.06], [0.26, 0.1], [0.05, 0.16]], 10, M.brass, { collide: false, dens: 1 }); } }
   deco.pipe([v3(27, 2.2, -326), v3(27, -8, -326), v3(27, -8, -349), v3(27, 2.2, -349)], 0.5, M.teal); deco.pipe([v3(28.4, 2.2, -326), v3(28.4, -5.6, -326), v3(28.4, -5.6, -349), v3(28.4, 2.2, -349)], 0.35); deco.gauge(v3(26.1, -3, -338), X, 1.1, 0.9);
   tun('duct', Z.duct, [v3(N.x1, 1.4, -247), v3(61, 1.4, -252), v3(66, 0, -272), v3(65, -2, -304), v3(60, -4, -328), v3(50, -4, -338)], X, nX, { ...dq, floor: M.grate, low: M.dark, side: M.dark, high: M.dark, ceil: M.dark, strip: { mat: M.amber, every: 7, on: 1 }, rib: { mat: M.dark, every: 3, depth: 0.2, width: 0.3 } });
-  zones[Z.duct] = { name: 'Air duct', air: 'duct', echo: 'tube', dust: 0.026, probe: paths.duct.at(paths.duct.len * 0.5).p, exposure: 1.5, gain: 4, mood: 'calm', sees: [Z.duct, Z.nursery, Z.sluice] };
+  zones[Z.duct] = { name: 'Air duct', air: 'duct', echo: 'tube', dust: 0.026, probe: paths.duct.at(paths.duct.len * 0.5).p, exposure: 1.6, gain: 9, mood: 'calm', sees: [Z.duct, Z.nursery, Z.sluice] };
 
   /* ------------------------------------------------------------ seed library */
   tun('shelf', Z.library, [v3(-32, 0, 4), v3(-40, 0, 4)], nX, nX, { hw: 3.6, hh: 3.8, c: 1.2, floor: M.parquet, low: M.wood, side: M.wallpaper, high: M.wallpaper, ceil: M.wood });
@@ -288,7 +290,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
   b.lights.push({ kind: 'sun', d: sun, col: [8.2, 7.2, 5.4], spread: 0.03 });
   b.pack();
 
-  for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, tint: [1.9, 1.9, 1.9], glow: 0.05, data: q });
+  for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, tint: q.i > 6 ? [4.6, 4.2, 3.4] : [3, 3.6, 2.6], glow: 0.05, data: q });
   things.push({ id: 'plugA', p: paths.loop.at(26).p, q: Quat.look(paths.loop.at(26).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' }, { id: 'plugB', p: paths.loop.at(92).p, q: Quat.look(paths.loop.at(92).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' });
   things.push({ id: 'grille', p: v3(N.x1 + 0.6, 1.4, -247), q: Quat.look(X), shape: { h: v3(2.9, 2.9, 0.15) }, solid: true, hp: 20, model: 'grille' });
 

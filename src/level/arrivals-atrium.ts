@@ -184,7 +184,7 @@ function ground(r: Room) {
 
   /* 10: day trips */
   room(10, () => {
-    box(M.parquet, M.wallpaper); const z = -7; r.dado(-6.8, 6.8, 1.2, z); r.picture(PRINT, 2, 4, 1, 0, v3(0, 3.35, z), 5.6, 2.8, 0.14); for (const [x, m] of [[-4.6, 'poster1'], [4.6, 'poster3']] as const) r.put(m, x, 2.9, z + 0.02, 0, { fixed: true });
+    box(M.parquet, M.wallpaper); const z = -7; r.dado(-6.8, 6.8, 1.2, z); r.picture(PRINT, 2, 4, 1, 1, v3(0, 3.35, z), 5.6, 2.8, 0.14); for (const [x, m] of [[-4.6, 'poster1'], [4.6, 'poster3']] as const) r.put(m, x, 2.9, z + 0.02, 0, { fixed: true });
     for (const s of [-1, 1]) { r.put('counter', s * 1.02, 0, -4.7); for (let i = 0; i < 3; i++) { r.put('hatstand', s * 5.9, 0, -2.2 - i * 1.4); r.put('helmet', s * 5.9, 1.75, -2.2 - i * 1.4, -s * 1.3); } r.loose('sidechair', s * 1.4, 0, -3.3, Math.PI); r.loose('carved', s * 3.6, 0, -2.4, -s * 1.1); }
     r.put('globe', -3.6, 0, -4.6); r.loose('submarine', -1.4, 1.1, -4.7, 0.8, 1, { s: 1.6 }); r.loose('submarine', 3.7, 0, -4.3, 0.8, 1, { s: 5 }); r.put('phone', 1.6, 1.1, -4.8, Math.PI); r.loose('paper', 0.3, 1.1, -4.6); r.loose('paper', -0.3, 1.1, -4.7); r.put('banker', 0.9, 1.1, -4.8, Math.PI); r.put('bell', 0, 1.1, -4.45); r.loose('case4', -2.5, 0, -2.9); r.loose('hatbox', 2.4, 0, -2.6); r.put('menu', 4.9, 0, -0.9, -0.2);
   });
@@ -222,7 +222,7 @@ function balcony(r: Room) {
       const kind = k === ROOM ? -1 : k % 4; if (kind < 0) { for (const s of [-1, 1]) { r.put('urn', s * 5.6, 0, 0.7); r.put('broad', s * 5.6, 1.31, 0.7); } } else if (kind === 0) { r.put('sofaTeal', 0, 0, 0.75); r.put('side', -1.6, 0, 0.6); r.put('tablelamp', -1.6, 0.57, 0.6); r.put('ashtray', 1.6, 0, 0.6); r.put('poster1', 0, 2.6, 0.02, 0, { fixed: true }); }
       else if (kind === 1) { r.put('cabinet', 0, 0, 0.4); r.put('showcase', 0, 0, 0.4); r.loose('redcoral', -0.3, 0.72, 0.4); r.loose('ammonite', 0.35, 0.72, 0.4); r.loose('helmetshell', 0, 1.18, 0.4); r.loose('clam', 0, 1.65, 0.4, 0, 1, { s: 0.7 }); r.put('sidechair', 1.7, 0, 0.6); r.put('sidechair', -1.7, 0, 0.6); }
       else if (kind === 2) { r.put('longcase', 0, 0, 0.28); for (const s of [-1, 1]) { r.put('carved', s * 1.1, 0, 0.55); r.put('urn', s * 2.1, 0, 0.6); r.put(s < 0 ? 'fern' : 'broad', s * 2.1, 1.31, 0.6); } }
-      else { r.put('wallshelf', 0, 1.25, 0.03, 0, { fixed: true }); r.put('vaseA', -0.6, 1.27, 0.15, 0, { s: 0.55 }); r.put('vaseD', 0.6, 1.27, 0.15, 0, { s: 0.55 }); r.put('phone', 0, 1.27, 0.15); r.put('poster3', 0, 2.9, 0.02, 0, { fixed: true, s: 0.8 }); r.put('armchair', -1.5, 0, 0.6, 0.3); r.put('armchair', 1.5, 0, 0.6, -0.3); }
+      else { r.put('wallshelf', 0, 1.25, 0.03, 0, { fixed: true }); r.put('vaseA', -0.6, 1.27, 0.15, 0, { s: 0.55 }); r.put('vaseD', 0.6, 1.27, 0.15, 0, { s: 0.55 }); r.put('phone', 0, 1.27, 0.15); for (const s of [-1, 1]) r.picture(PRINT, 4, 4, (k + (s > 0 ? 2 : 0)) % 4, 3, v3(s * 0.75, 3.0, 0.03), 1.15, 1.15, 0.07, WALNUT); r.put('armchair', -1.5, 0, 0.6, 0.3); r.put('armchair', 1.5, 0, 0.6, -0.3); }
       // toward the edge: palms, a trolley now and then
       if (k === ROOM) { r.put('cart', -2.9, 0, 1.6, 0.3); r.put('case3', -2.9, 0.24, 1.6, 0.3); r.put('hatbox', -2.75, 0.75, 1.6); } else if (k % 2) { r.put('pot', 0, 0, 5.4); r.put('palm', 0, 0.6, 5.4); } else if (k % 3 === 0) { r.put('cart', 2.4, 0, 3.4, 0.7); r.put('case2', 2.3, 0.24, 3.4, 0.7); r.put('case1', 2.5, 0.89, 3.4, 0.9); }
     });
@@ -267,6 +267,6 @@ export function guestRoom(r: Room) {
     r.downlight(0, T, -4.6, 1.5, 1.5); for (const s of [-1, 1]) r.downlight(s * 3.6, T, -2, 0.5, 0.3);
     r.put('bed', 0, 0, z + 1.75, 0, { s: 1.3 }); r.put('rug', 0, 0.01, z + 4.6, 0, { s: 0.9 }); r.put('slippers', 1.75, 0.02, z + 2.7, 0.15, { s: 1.35 });
     for (const s of [-1, 1]) { r.put('side', s * 1.95, 0, z + 0.55, 0, { s: 1.1 }); r.put('tablelamp', s * 1.95, 0.62, z + 0.55); } r.put('phone', -1.72, 0.62, z + 0.72, 0.3); r.put('coupe', 1.72, 0.62, z + 0.75);
-    r.put('cabinet', -W + 0.45, 0, -3.1, Math.PI / 2); r.put('hatstand', -W + 0.5, 0, -1.4); r.put('armchair', 3.9, 0, -5.9, -0.9); r.put('torch', 4.7, 0, -7.4); r.put('bench', 3.6, 0, -2.0, -Math.PI / 2); r.put('case2', 3.6, 0.52, -2.0, -Math.PI / 2, { s: 1 }); r.put('flowers', -4.2, 0.02, -5.3); r.put('helmet', -4.3, 0, -8.2, 0.7); r.put('poster3', -W + 0.02, 2.9, -5.6, Math.PI / 2, { fixed: true, s: 1.1 }); r.put('poster2', W - 0.02, 2.9, -3.7, -Math.PI / 2, { fixed: true, s: 1.1 });
+    r.put('cabinet', -W + 0.45, 0, -3.1, Math.PI / 2); r.put('hatstand', -W + 0.5, 0, -1.4); r.put('armchair', 3.9, 0, -5.9, -0.9); r.put('torch', 4.7, 0, -7.4); r.put('bench', 3.6, 0, -2.0, -Math.PI / 2); r.put('case2', 3.6, 0.52, -2.0, -Math.PI / 2, { s: 1 }); r.put('flowers', -4.2, 0.02, -5.3); r.put('helmet', -4.3, 0, -8.2, 0.7); for (const s of [-1, 1]) r.at(v3(s * W, 0, 0), v3(-s, 0, 0), () => { for (let i = 0; i < 2; i++) r.picture(PRINT, 4, 4, i + (s > 0 ? 2 : 0), 3, v3(s * (-3.4 - i * 2.6), 2.75, 0), 1.7, 1.7, 0.1, WALNUT); });
   });
 }

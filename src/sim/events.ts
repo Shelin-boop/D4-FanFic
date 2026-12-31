@@ -3,7 +3,7 @@ import type { ShotKind } from './config';
 
 export type Speaker = 'biscuit' | 'concierge' | 'juno' | 'hollis' | 'night' | 'fink' | 'guest1' | 'guest2' | 'guest3' | 'guest4' | 'guest5' | 'guest6' | 'guest7' | 'guest8';
 export type Place = 'radio' | 'hotel' | 'room' | 'cutscene';
-export type FxKind = 'steam' | 'splash' | 'sparks' | 'dust' | 'shatter' | 'confetti';
+export type FxKind = 'steam' | 'splash' | 'sparks' | 'dust' | 'shatter' | 'jet' | 'confetti';
 /** Things that happened during a step, for sound, effects and the HUD. */
 export type Ev =
   | { t: 'fire'; kind: ShotKind; p: V3; d: V3; mine: boolean }
@@ -16,6 +16,8 @@ export type Ev =
   | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark' | 'throw' | 'room'; to?: V3 }
   /** a machine lifts a piece of furniture, and throws it. what: material as in knock and break, size: radius in m */
   | { t: 'lift' | 'toss'; p: V3; what: string; size: number }
+  /** a machine has lost its hat, half of its strength is gone */
+  | { t: 'hat'; p: V3; kind: string }
   /** the aim line of the Lifeguard stands still now */
   | { t: 'lockon'; p: V3 }
   /** a guard wakes up because the ship is close to its door, or calms down again */
