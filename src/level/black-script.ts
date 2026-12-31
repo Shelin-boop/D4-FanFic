@@ -29,6 +29,7 @@ export class BlackScript extends ChapterScript {
     this.night.onSeen = () => { if (this.stage > 0) this.once('seen', true, () => w.say('black.seen')); };
     this.night.onLured = () => { this.once('lured', true, () => w.say('black.flare')); };
     this.night.onDone = (m) => { if (m.def.post) this.once('lamps', w.zone === 2, () => w.say('black.lamps')); };
+    w.level.hums = (w.level.hums ?? []).filter((h) => h.what !== 'watch').concat(this.night.men.map((m) => ({ what: 'watch', p: m.p })));
     w.power(0, 0.02, 0); w.lamp('beaconH').on = false; w.lamp('old2').on = true;
     const L = w.level; w.drone = { p: v3(-9, -10.15, 10.4), q: Quat.look(v3(0.35, 0.25, -1).norm()).mul(Quat.axis(0, 0, 1, this.roll)), fov: 78, label: '' }; void L;
   }
@@ -96,18 +97,19 @@ export class BlackScript extends ChapterScript {
     if (t.id.startsWith('sw') || t.id.startsWith('old')) this.toggle(t.id.slice(-1));
     if (t.id.startsWith('floor')) this.floor(+t.id.slice(5), true);
     if (t.id.startsWith('watch')) w.use('watch.clang', s.p);
+    if (t.id.startsWith('fly')) { t.data.push = Math.min(14, (t.data.push ?? 0) + 2.5); w.fx('sparks', s.p, { size: 0.4 }); }
     if (t.id === 'grate' && t.hp <= 0) { t.solid = false; t.visible = false; w.fx('dust', t.p, { size: 1.4 }); }
   }
   private pressT = 0;
   private toggle(k: string) { const w = this.w, l = w.lamp('old' + k); if (this.pressT > 0 || l.on) return; this.pressT = 0.8; l.on = true; w.use('switch', w.thing('sw' + k).p); }
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
-  private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('switch', t.p); t.data.lit = on; }
+  private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('floor.on' + i, t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
   private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
-    if (this.stage > 0) this.night.step(dt); if (!pl.alive) this.night.calm();
+    if (this.stage > 0) this.night.step(dt); if (!pl.alive) this.night.calm(); w.seen = this.stage > 0 && this.stage < 6 ? this.night.meter : 0;
     switch (this.stage) {
       case 0:
         w.goal('black.goal.wake'); this.once('wake', this.t > 1.6, () => { w.power(0, 0.75, 7); w.say('black.wake'); }); this.once('red', this.t > 3, () => { w.lamp('beaconH').on = true; });
@@ -171,17 +173,18 @@ export class BlackScript extends ChapterScript {
     const w = this.w, t = w.time;
     if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
     for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }
+    for (let i = 0; i < 4; i++) { const f = w.thing('fly' + i), d = f.data; d.push = (d.push ?? 0) * (1 - damp(0.35, dt)); d.a = (d.a ?? i) + dt * ([1.5, 0.9, 0, 1.15][i] + d.push) * (i % 2 ? -1 : 1); f.q.copy(Quat.axis(1, 0, 0, d.a)); }
     for (let i = 0; i < 5; i++) { const f = w.thing('floor' + i), to = f.data.lit ? (i === 4 ? 0.65 + 0.35 * Math.sin(t * 4) : 1) : 0.06; f.glow += (to - f.glow) * damp(5, dt); if (this.stage > 0 && w.touching(f, 0.2)) this.floor(i, true); }
     for (const x of w.things) if (x.id.startsWith('core')) x.q.copy(Quat.axis(0, 1, 0, t * 0.12 + x.p.x));
     this.gate(dt);
   }
   /** The vault gate and its lever. */
-  private gate(dt: number) {
+  private gate(dt: number, still = false) {
     const w = this.w;
     const g = w.thing('gate'), closed = w.level.things!.find((x) => x.id === 'gate')!.p.y;
-    if (g.data.open) { g.data.y = Math.min(10.6, (g.data.y ?? 0) + dt * 2.4); if (g.data.y < 10.5) w.shake(0.06); } else if (g.data.y > 0) { g.data.fall = (g.data.fall ?? 0) + 26 * dt; g.data.y -= g.data.fall * dt; if (g.data.y <= 0) { g.data.y = 0; w.shake(0.8); w.use('gate.slam', g.p); w.fx('dust', v3(g.p.x, closed - 5, g.p.z), { size: 3 }); w.lamp('biscuit').on = false; } }
+    if (g.data.open) { if (!g.data.y && !still) w.use('gate.lift', g.p); g.data.y = Math.min(10.6, (g.data.y ?? 0) + dt * 2.4); if (g.data.y < 10.5) w.shake(0.06); } else if (g.data.y > 0) { g.data.fall = (g.data.fall ?? 0) + 26 * dt; g.data.y -= g.data.fall * dt; if (g.data.y <= 0) { g.data.y = 0; w.shake(0.8); w.use('gate.slam', g.p); w.fx('dust', v3(g.p.x, closed - 5, g.p.z), { size: 3 }); w.lamp('biscuit').on = false; } }
     g.p.y = closed + (g.data.y ?? 0); const lv = w.thing('lever'); lv.data.a = (lv.data.a ?? 0) + ((g.data.open ? 1 : 0) - (lv.data.a ?? 0)) * damp(5, dt); lv.q.copy(Quat.look(v3(-1, 0, 0))).mul(Quat.axis(1, 0, 0, -0.9 * lv.data.a)); void Y;
   }
   /** During a sequence only the gate moves. */
-  still(dt: number) { this.gate(dt); }
+  still(dt: number) { this.gate(dt, true); }
 }

@@ -119,8 +119,18 @@ function wheel() {
   return k;
 }
 
+/** Flywheel of a pump, axis X, six spokes and a heavy rim. */
+function flywheel() {
+  const k = new Kit(); k.uvs = 0.4; k.at(v3(), rz(P / 2), () => {
+    k.use('paint', RED).lathe([[2.3, -0.14], [2.42, -0.22], [2.74, -0.22], [2.8, -0.16], [2.8, 0.16], [2.74, 0.22], [2.42, 0.22], [2.3, 0.14], [2.3, -0.14]], 48); k.use('metal', STEEL).lathe([[2.805, -0.1], [2.83, -0.08], [2.83, 0.08], [2.805, 0.1]], 48);
+    k.use('metal', BRASS).lathe([[0.0001, -0.42], [0.3, -0.42], [0.36, -0.36], [0.36, 0.36], [0.3, 0.42], [0.0001, 0.42]], 24); k.use('metal', IRON).lathe([[0.36, -0.2], [0.62, -0.18], [0.62, 0.18], [0.36, 0.2]], 24);
+  });
+  for (let i = 0; i < 6; i++) k.at(v3(), rx((i / 6) * P * 2), () => { k.use('paint', RED).cyl(v3(0, 0.55, 0), v3(0, 2.36, 0), 0.17, 0.12, 12); k.use('metal', IRON); for (const y of [0.72, 2.2]) k.cyl(v3(0, y, 0), v3(0, y + 0.07, 0), 0.2, 0.2, 12); });
+  k.use('metal', STEEL).cyl(v3(0.2, 1.35, 0.4), v3(0.62, 1.35, 0.4), 0.13, 0.13, 14); return k;
+}
+
 /** Own objects of chapter 7, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, wheel, biscuit: told.biscuit, 'face-brave': told['face-brave'],
+  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, wheel, flywheel, biscuit: told.biscuit, 'face-brave': told['face-brave'],
   ...Object.fromEntries(FLOORS.map((_, i) => ['floor' + i, () => stationFloor(i)])),
 };
