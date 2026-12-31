@@ -88,7 +88,7 @@ export class Script {
       }
       case 6:
         this.setGoal('Read the guest registry by the lift');
-        if (p.dist(L.registry) < 7) { this.to(7); w.saveCheck(); w.door('exit').mode = 'auto'; w.ev.push({ t: 'solved', p: L.registry }); w.say('juno', 'All 63 guests are in here, and every entry says the same thing. Moved to a lower floor for their own safety.'); w.say('biscuit', 'Safety from what?'); w.say('concierge', 'From leaving too early. The express lift is ready for you now.'); }
+        if (p.dist(L.registry) < 7) { this.to(7); w.saveCheck(); w.door('exit').mode = 'auto'; w.ev.push({ t: 'solved', p: L.registry }); w.say('juno', 'All 63 guests are in here, and every entry says the same thing. Moved to a deeper floor for their own safety.'); w.say('biscuit', 'Safety from what?'); w.say('concierge', 'From leaving too early. The express lift is ready for you now.'); }
         break;
       case 7:
         this.setGoal('Take the express lift down');
