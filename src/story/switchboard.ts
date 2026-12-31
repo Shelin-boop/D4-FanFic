@@ -59,6 +59,9 @@ export const lines: Lines = {
   "switchboard.tern.3": { who: "juno", text: "It's a ship.", mood: "gentle", place: "cutscene", cut: false, rank: "cutscene" },
   "switchboard.tern.4": { who: "hollis", text: "Tern, this is Hollis. Say something.", mood: "broken radio", place: "cutscene", cut: false, rank: "cutscene" },
   "switchboard.tern.5": { who: "hollis", text: "Juno?", mood: "broken radio, quieter", place: "cutscene", cut: false, rank: "cutscene" },
+  "switchboard.halo.1": { who: "biscuit", text: "Look up! Those chandeliers hang on chains. Shoot a chain while it's underneath.", mood: "urgent, has an idea", place: "radio", cut: true, rank: "hint" },
+  "switchboard.crash.1": { who: "concierge", text: "That chandelier had four hundred bulbs. We changed every one of them by hand.", mood: "a small sigh", place: "hotel", cut: true, rank: "chat", set: "switchboard.crash" },
+  "switchboard.crash.2": { who: "concierge", text: "Half a ton of brass, Miss Marr. I shall put it on your bill.", mood: "dry", place: "hotel", cut: true, rank: "chat", set: "switchboard.crash" },
 };
 
 export const goals: Record<string, string> = {
