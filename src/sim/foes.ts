@@ -19,7 +19,7 @@ export class Bellhop extends Enemy {
     this.free = w.bvh.clear(this.p, this.place);
     if (this.free) this.hasGoal = false; else if (!this.hasGoal) this.go(this.nearNode(this.place, 0, 7));
     // the next one leaves the ring when its turn comes
-    const max = w.diff.attackers < 3 ? 1 : w.diff.attackers < 5 ? 2 : 3;
+    const max = w.squad.attackers < 3 ? 1 : w.squad.attackers < 5 ? 2 : 3;
     if (this.phaseD === 'ring' && this.sees && r.next <= 0 && r.diving < max && this.p.dist(this.known) < 30) { r.diving++; this.start(); }
   }
   protected position() { /* the ring decides */ }
