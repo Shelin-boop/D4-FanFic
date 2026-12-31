@@ -75,7 +75,10 @@ export class Menus {
     this.show(h('div.veil', {}, e), o.back ?? null, o.focus ?? true); return e;
   }
 
-  loading() { const bar = h('i'), txt = h('div', {}, 'Loading'); this.show(h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; }; }
+  /** With a chapter: its key, its name and where it is. */
+  loading(c?: Chapter) {
+    const bar = h('i'), txt = h('div.step', {}, 'Loading'), a = c && ABOUT[c]; this.show(a ? h('div.load.floor', {}, fob(a.no, 'open'), h('div', {}, h('p', {}, `Chapter ${a.no}`), h('h1', {}, a.title), rule(), h('p.where', {}, a.place), h('div.bar', {}, bar), txt)) : h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; };
+  }
   fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }
   /** First page: the browser allows sound and full screen only after a click or a key. */
   gate(done: () => void) {

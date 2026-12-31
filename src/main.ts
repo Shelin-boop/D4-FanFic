@@ -68,7 +68,7 @@ class Game {
   }
 
   /** The loading screen stays alive between two steps. */
-  private stepper(from = 0, to = 1): Step { const bar = this.menus.loading(); return async (t, m) => { bar(from + t * (to - from), m); await new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); }); }; }
+  private stepper(chapter?: ChapterId, from = 0, to = 1): Step { const bar = this.menus.loading(chapter); return async (t, m) => { bar(from + t * (to - from), m); await new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); }); }; }
 
   async boot() {
     const fonts = loadFonts(), step = this.stepper(); await fonts;
@@ -106,7 +106,7 @@ class Game {
   /** Starts a chapter with its opening sequence, or continues it at a checkpoint. */
   private async story(id: ChapterId, campaign: Campaign, fresh = false, from: SavedGame | null = null) {
     if (this.starting) return; this.starting = true; this.snd.start(); void this.capture(); if (fresh) this.store.fresh(); this.mode = 'load'; $('hud').hidden = true; this.toy(false); this.speech.clear(); this.view.festive = null; this.bench = null; this.flight = null;
-    try { await this.load(id, this.stepper()); } catch (e) { console.error(e); this.menus.fail(String((e as Error)?.message ?? e)); return; }
+    try { await this.load(id, this.stepper(id)); } catch (e) { console.error(e); this.menus.fail(String((e as Error)?.message ?? e)); return; }
     this.snd.again(); this.campaign = campaign; if (!from) this.store.enter(id, campaign);
     const w = (this.world = newWorld(this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
     this.hud.reset(); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
