@@ -131,6 +131,6 @@ function flywheel() {
 
 /** Own objects of chapter 7, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  lighter, eye, lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, wheel, flywheel, biscuit: told.biscuit, 'face-brave': told['face-brave'],
+  lighter, eye, 'lighthouse-lens': lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, wheel, flywheel, biscuit: told.biscuit, 'face-brave': told['face-brave'],
   ...Object.fromEntries(FLOORS.map((_, i) => ['floor' + i, () => stationFloor(i)])),
 };
