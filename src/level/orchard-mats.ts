@@ -12,11 +12,14 @@ const mixC = (a: C3, b: C3, t: number): C3 => [a[0] + (b[0] - a[0]) * t, a[1] + 
 const shades = (name: string, stops: C3[], n: number) => Array.from({ length: n }, (_, i) => { const f = (i / (n - 1)) * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(f)); return addMat('cool', name + i, { emit: mixC(stops[k], stops[k + 1], f - k) }); });
 /** painted sky: from the horizon up */
 export const DAY = shades('day', [[1.45, 1.5, 1.35], [0.85, 1.3, 1.6], [0.36, 0.85, 1.6], [0.2, 0.58, 1.35]], 8);
-export const DUSK = shades('dusk', [[3, 1.75, 0.95], [2.4, 1.05, 0.85], [0.95, 0.38, 0.8], [0.3, 0.22, 0.7], [0.12, 0.12, 0.42]], 18);
+export const DUSK = shades('dusk', [[1.75, 0.92, 0.36], [1.5, 0.6, 0.4], [0.8, 0.32, 0.56], [0.27, 0.19, 0.58], [0.09, 0.09, 0.34]], 18);
 export const SUN = addMat('warm', 'sundisc', { emit: [60, 50, 32] }), GROW = addMat('warm', 'grow', { emit: [8, 4.2, 7.6] }), BRIGHT = addMat('cool', 'bright', { emit: [11, 11.6, 10.4] }), PALE = addMat('warm', 'palelight', { emit: [4.4, 4.6, 4] }), LANTERN = addMat('warm', 'lantern', { emit: [16, 8.2, 2.7] });
 
 /** evening sky over the hedge walk, daylight behind the panes of the shed */
-export const EVE = addMat('cool', 'evening', { emit: [0.22, 0.5, 1.35] }), EVE2 = addMat('cool', 'evening2', { emit: [0.4, 0.85, 2.1] }), PANE = addMat('cool', 'pane', { emit: [2.3, 2.5, 2] }), DIAL = addMat('warm', 'dial', { emit: [1.6, 1.4, 1] });
+export const EVE = addMat('cool', 'evening', { emit: [0.2, 0.27, 0.78] }), EVE2 = addMat('cool', 'evening2', { emit: [0.3, 0.36, 1] }), PANE = addMat('cool', 'pane', { emit: [2.3, 2.5, 2] }), DIAL = addMat('warm', 'dial', { emit: [1.6, 1.4, 1] });
+/** the same plants under the orange evening of the dome */
+const shade = (of: number, name: string, tint: C3) => { const { albedo: a, tile, gloss, like } = MATS[of], i = addMat('cloth', name, { tile, gloss, tint, albedo: [a[0] * tint[0], a[1] * tint[1], a[2] * tint[2]] }); MATS[i].like = like; return i; };
+export const HEDGE2 = shade(HEDGE, 'hedge2', [0.72, 1.12, 0.95]), LAWN2 = shade(LAWN, 'lawn2', [0.72, 1.15, 0.95]);
 /** painted canvas with a landscape, and the front of a seed cabinet */
 export const VISTA = own('vista', { tile: 24, albedo: [0.28, 0.38, 0.27], gloss: 0.16 }), DRAWERS = own('drawers', { tile: 3.4, albedo: [0.28, 0.16, 0.08], gloss: 0.45 });
 export const CLOUD = addMat('plaster', 'cloud', { tint: [1.35, 1.35, 1.35], emit: [0.85, 0.84, 0.8] }), WET = addMat('tile', 'wettile', { gloss: 1, tint: [0.75, 0.82, 0.85] }), PUMPKIN = addMat('plaster', 'pumpkin', { tint: [1.15, 0.42, 0.07], gloss: 0.6 }), RED = addMat('plaster', 'redpaint', { tint: [0.85, 0.12, 0.08], gloss: 0.65 });
