@@ -1,0 +1,22 @@
+import { Quat, V3, v3 } from '../core/math';
+import type { ShipKind } from '../level/types';
+import * as Mod from './models';
+import type { Kit } from './kit';
+import * as S from './ships';
+import type { Actor } from './view';
+
+/** Thrusters: where they sit and how far they swivel. */
+export const PODS: Record<ShipKind, { at: V3[]; swing: number; size: number }> = {
+  tern: { at: [v3(-1.5, 0, 0.1), v3(1.5, 0, 0.1), v3(0, 0.12, 1.55)], swing: 1, size: 1 },
+  darter: { at: [v3(-0.24, -0.03, 1.45), v3(0.24, -0.03, 1.45)], swing: 0.45, size: 0.62 },
+  drayhorse: { at: [v3(-0.78, 0.36, 1.35), v3(0.78, 0.36, 1.35)], swing: 0.5, size: 1.45 },
+};
+export interface Rig { ship: Actor; pods: Actor[]; cockpit: Actor }
+export const KINDS: ShipKind[] = ['tern', 'darter', 'drayhorse'];
+
+export function buildShips(put: (n: string, k: Kit) => void) {
+  put('tern', Mod.tern()); put('tern-pod', Mod.ternPod()); put('tern-cockpit', Mod.cockpit());
+  put('darter', S.darter()); put('darter-pod', S.darterPod()); put('darter-cockpit', S.darterCockpit());
+  put('drayhorse', S.drayhorse()); put('drayhorse-pod', S.drayPod()); put('drayhorse-cockpit', S.drayCockpit());
+}
+void Quat;
