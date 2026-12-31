@@ -15,7 +15,7 @@ export type Device = 'mouse' | 'pad';
 
 /** Keyboard, mouse, gamepads and joysticks. Keys go by position, so every keyboard layout works the same. */
 export class Controls {
-  mx = 0; my = 0; locked = false; active = false; /** true while the computer flies: only the view key works then */ watching = false;
+  mx = 0; my = 0; locked = false; active = false; /** true while the computer flies: only the view key works then */ watching = false; /** map or list of lines, opened in flight: the same key closes it */ peek: Action | null = null;
   onAction: (a: Action) => void = () => {}; onLost: () => void = () => {};
   /** Gamepad in menus: directions and buttons, and the right stick with the triggers for scrolling and turning the map. */
   onMenu: (k: MenuKey) => void = () => {}; onStick: (x: number, y: number, zoom: number, dt: number) => void = () => {};
@@ -29,7 +29,7 @@ export class Controls {
     addEventListener('keydown', (e) => {
       if (e.isTrusted || !this.active) this.use('mouse');
       if (this.grab) { e.preventDefault(); e.stopPropagation(); if (e.repeat) return; const g = this.grab; if (e.code === 'Escape') this.finish(null); else if (e.code === 'Delete' || e.code === 'Backspace') this.finish(''); else if (g.kind === 'key' && e.code && !e.metaKey) this.finish(e.code); return; }
-      if (!this.active) { if (e.code === 'Escape') this.onAction('pause'); else if (this.watching && !e.repeat && this.has('view', e.code)) this.onAction('view'); return; }
+      if (!this.active) { if (e.code === 'Escape') this.onAction('pause'); else if (this.peek && this.has(this.peek, e.code)) { e.preventDefault(); if (!e.repeat) this.onAction(this.peek); } else if (this.watching && !e.repeat && this.has('view', e.code)) this.onAction('view'); return; }
       if (e.metaKey || ['F5', 'F11', 'F12'].includes(e.code)) return; e.preventDefault(); if (e.repeat) return;
       if (e.code === 'Escape') this.onAction('pause'); else this.press(e.code);
     }, true);
@@ -101,7 +101,7 @@ export class Controls {
     const old = this.pads, now = new Map<string, number>(), dz = this.s.dead; this.readPads();
     for (const [k, v] of this.raw) { if (k.includes(':B')) now.set(k, v); else for (const side of [1, -1]) { const a = v * side; now.set(k + (side > 0 ? '+' : '-'), a <= dz ? 0 : Math.pow(Math.min(1, (a - dz) / (1 - dz)), 1.6)); } }
     for (const [k, v] of now) {
-      const was = old.get(k) ?? 0; if (v > 0.5 && was <= 0.5) { this.use('pad'); if (this.active || !this.grab) for (const a of ACTIONS) if (this.has(a, k) && (this.active || a === 'pause')) this.onAction(a); } else if (v > 0.2 && k.includes(':A') && was <= 0.2 && was > 0) this.use('pad');
+      const was = old.get(k) ?? 0; if (v > 0.5 && was <= 0.5) { this.use('pad'); if (this.active || !this.grab) for (const a of ACTIONS) if (this.has(a, k) && (this.active || a === 'pause' || a === this.peek)) this.onAction(a); } else if (v > 0.2 && k.includes(':A') && was <= 0.2 && was > 0) this.use('pad');
       if (v <= 0.3) this.held.delete(k);
     }
     this.pads = now;

@@ -225,12 +225,12 @@ class Game {
   async go() {
     this.world?.locate(); // a sequence or a saved game may have moved the ship
     if (this.starting) return; this.starting = true; this.snd.start(); this.ctl.clear(); await this.capture();
-    this.menus.close(); $('hud').hidden = false; this.g.canvas.focus(); this.mode = 'play'; this.ctl.active = true; this.starting = false;
+    this.menus.close(); $('hud').hidden = false; this.g.canvas.focus(); this.mode = 'play'; this.ctl.active = true; this.ctl.peek = null; this.starting = false;
     setTimeout(() => { if (this.mode === 'play' && !this.ctl.locked && this.ctl.device !== 'pad') this.hud.note('Click to take control'); }, 700);
   }
   /** Keys the browser would otherwise take in full screen: Esc, and Ctrl combinations when Ctrl is a flight key. */
   private lockKeys() { const all = Object.values(this.s.binds).flat().filter((c) => /^(Key|Digit|Control|Tab|Space)/.test(c)); return all.some((c) => c.startsWith('Control')) ? ['Escape', ...all] : ['Escape']; }
-  pause(open?: 'map' | 'log') { if (this.mode !== 'play' || this.question) return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; const back = () => void this.go(); if (open === 'map') this.menus.map(back); else if (open === 'log') this.menus.log(back); else this.menus.pause(this.world, this.id!); }
+  pause(open?: 'map' | 'log') { if (this.mode !== 'play' || this.question) return; this.mode = 'pause'; this.ctl.unlock(); this.ctl.peek = open ?? null; $('hud').hidden = true; const back = () => void this.go(); if (open === 'map') this.menus.map(back); else if (open === 'log') this.menus.log(back); else this.menus.pause(this.world, this.id!); }
   private async lobby() { if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
   async test() { this.outdoors(false); await this.lobby(); this.toy(true); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await pause(400); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
 
@@ -245,6 +245,7 @@ class Game {
   private action(a: Action) {
     const s = this.s, w = this.world, p = w?.player;
     if (a === 'pause') { if (this.mode === 'play') this.pause(); else if (this.mode === 'bench' || this.mode === 'flight') void this.title(); else if (!this.menus.escape() && this.mode === 'pause') void this.go(); return; }
+    if (this.mode === 'pause' && a === this.ctl.peek) { void this.go(); return; }
     if (this.mode === 'flight' && a === 'view') s.third = !s.third;
     if (this.mode !== 'play' || this.question) return;
     switch (a) {
