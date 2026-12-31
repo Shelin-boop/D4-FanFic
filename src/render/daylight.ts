@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS } from '../level/materials';
-import type { V3 } from '../core/math';
+import { type V3, v3 } from '../core/math';
 import type { Gfx } from './gfx';
 import type { Pool } from './level-view';
 
@@ -142,6 +142,7 @@ export class Daylight {
   private mirror = new pc.Entity('mirror'); private tex!: pc.Texture; private rt: pc.RenderTarget | null = null; private vp = new pc.Mat4(); private wet: Pool[] = []; private now: Pool | null = null; private node: pc.Entity | null = null; private solid: pc.MeshInstance[] = []; private has: boolean;
   private whole: Record<number, { mi: pc.MeshInstance; n: number }> = {};
   /** no water closer to the eye than this */ private dry = 1.7;
+  /** A place above the first mirroring water, if there is one. */ get above(): V3 | null { const w = this.wet[0]; return w ? v3((w.lo.x + w.hi.x) / 2, w.y + 3, (w.lo.z + w.hi.z) / 2) : null; }
   /** The cockpit reaches 2.7 m forward. Seen from outside, the water may come close. */
   inside(on: boolean) { const d = on ? 2.7 : 0.4; if (d === this.dry) return; this.dry = d; for (const w of this.wet) w.mat.setParameter('uDry', d); }
   private stale = true; private lo = new Float32Array(3); private hi = new Float32Array(3);
