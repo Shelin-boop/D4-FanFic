@@ -7,7 +7,7 @@ export type Chapter = (typeof CHAPTERS)[number];
 /** What is on board at a checkpoint. */
 export interface Hold { shield: number; energy: number; ammo: number; hounds: number; kites?: number; gun: string; lamp: boolean; /** place and direction of the ship at the checkpoint */ p?: number[]; q?: number[] }
 export interface SavedGame {
-  chapter: Chapter; check: string; diff: number; campaign: any; hold: Hold; stats: any; time: number;
+  chapter: Chapter; check: string; /** id of the goal at that moment, in case the script does not set one */ goal?: string; diff: number; campaign: any; hold: Hold; stats: any; time: number;
   /** triangles the player has seen, as text */ seen: string; /** when it was saved */ at: string;
 }
 export interface Best { time: number; bill: number; hits: number; diff: number }
@@ -57,7 +57,7 @@ export class Store {
   /** At every checkpoint. `w` is the running world. */
   check(w: any, c: Chapter, name: string) {
     this.collect(w); if (this.visit) { this.write(); return; }
-    const p = w.player, k = w.check ?? { p, q: { x: 0, y: 0, z: 0, w: 1 } }; this.p.game = { chapter: c, check: name, diff: level(w), campaign: plain(w.campaign), hold: { shield: Math.round(p.shield), energy: Math.round(p.energy), ammo: p.ammo, hounds: p.hounds, kites: p.kites, gun: p.gun, lamp: !!p.lamp, p: [k.p.x, k.p.y, k.p.z].map((v) => +v.toFixed(2)), q: [k.q.x, k.q.y, k.q.z, k.q.w].map((v) => +v.toFixed(4)) }, stats: plain(w.stats), time: w.time, seen: this.seenNow?.() ?? '', at: new Date().toISOString() };
+    const p = w.player, k = w.check ?? { p, q: { x: 0, y: 0, z: 0, w: 1 } }; this.p.game = { chapter: c, check: name, goal: w.goalId || undefined, diff: level(w), campaign: plain(w.campaign), hold: { shield: Math.round(p.shield), energy: Math.round(p.energy), ammo: p.ammo, hounds: p.hounds, kites: p.kites, gun: p.gun, lamp: !!p.lamp, p: [k.p.x, k.p.y, k.p.z].map((v) => +v.toFixed(2)), q: [k.q.x, k.q.y, k.q.z, k.q.w].map((v) => +v.toFixed(4)) }, stats: plain(w.stats), time: w.time, seen: this.seenNow?.() ?? '', at: new Date().toISOString() };
     this.write();
   }
   private collect(w: any) { for (const t of w.campaign?.tags ?? []) if (!this.p.tags.includes(t)) this.p.tags.push(t); }
@@ -78,7 +78,7 @@ export class Store {
 
 /** Puts a new world of the right chapter into the state of a saved game. The campaign has to be in the world already. */
 export function restore(w: any, g: SavedGame) {
-  if (g.stats) Object.assign(w.stats, plain(g.stats)); w.time = g.time; if (w.resume) w.resume(g.check); else { w.script.jump?.(g.check); w.checkName = g.check; } const p = w.player, h = g.hold, n = (v: unknown, d: number, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : d);
+  if (g.stats) Object.assign(w.stats, plain(g.stats)); w.time = g.time; if (w.resume) w.resume(g.check); else { w.script.jump?.(g.check); w.checkName = g.check; } if (!w.goalId && g.goal) w.goal?.(g.goal); const p = w.player, h = g.hold, n = (v: unknown, d: number, max: number) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v as number)) : d);
   if (h.p?.length === 3 && h.p.every(Number.isFinite)) { p.p.set(h.p[0], h.p[1], h.p[2]); w.check.p.copy(p.p); } if (h.q?.length === 4 && h.q.every(Number.isFinite)) { [p.q.x, p.q.y, p.q.z, p.q.w] = h.q; p.q.norm(); w.check.q.copy(p.q); }
   p.shield = Math.max(40, n(h.shield, 100, 200)); p.energy = n(h.energy, 100, 100); p.ammo = Math.max(200, n(h.ammo, 300, 999)); p.hounds = Math.max(8, n(h.hounds, 16, 60)); if (Number.isFinite(h.kites)) p.kites = h.kites; if (h.gun === 'cutter' || h.gun === 'gauss') p.gun = h.gun; p.lamp = !!h.lamp;
 }
