@@ -117,7 +117,7 @@ class Game {
     this.hud.reset(); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
     this.finds = new Finds(w, id);
     w.locate(); this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
-    if (!from && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
+    this.curtain(false); if (!from && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
   }
   private async resumeSaved() { const g = this.store.game; if (!g) return; this.store.visit = false; this.s.diff = g.diff; await this.story(g.chapter, Campaign.from(g.campaign), false, g); }
   /** One chapter from the key board. The saved story is not touched. */
@@ -149,6 +149,13 @@ class Game {
       bars: (on) => { $('cine').hidden = !on; document.body.classList.toggle('cine', on); }, ask: (q, f) => this.ask(q, f), sound: (n) => this.snd.cue(n), mouth: () => this.snd.mouth, secs: (l) => this.snd.secs(l),
     }, () => { this.cine = null; this.snd.scene(null); this.hud.end(); this.log.close(); const f = this.after; this.after = null; this.world.ev.length = 0; f?.(); });
   }
+  /** A sequence that the chapter asked for is over. If it was the last thing in the chapter, the bill comes at once: nobody wants to sit in the ship that has just sunk. */
+  private back() {
+    const w = this.world, still = noInput(); w.locate(); for (let i = 0; i < 18 && !w.done && !w.ev.some((e) => e.t === 'scene'); i++) w.step(1 / 120, still);
+    if (!w.done) { void this.go(); return; } this.drain(); this.curtain(true); this.finish();
+  }
+  /** black behind the menus */
+  private curtain(on: boolean) { $('fade').style.opacity = on ? '1' : '0'; }
   private showSkip() { $('cine').querySelector('em')!.textContent = `${this.ctl.device === 'pad' ? label('P:B0') : 'Space'}: skip`; $('cine').classList.add('hint'); this.hint = 3; }
   /** The first press only shows how to skip, so that nobody loses a scene by accident. */
   private skip() { if (!this.cine || this.question) return; if (this.hint > 0) this.cine.skip(); else this.showSkip(); }
@@ -213,7 +220,7 @@ class Game {
   private yard: Cine | null = null;
 
   async title() {
-    if (this.starting) return; this.starting = true; this.toy(false); this.speech.clear(); this.snd.again(); this.bench = null; this.flight = null; this.view.festive = null; this.ctl.watching = false; this.store.visit = false; this.map = null; this.ctl.unlock(); $('hud').hidden = true;
+    if (this.starting) return; this.curtain(false); this.starting = true; this.toy(false); this.speech.clear(); this.snd.again(); this.bench = null; this.flight = null; this.view.festive = null; this.ctl.watching = false; this.store.visit = false; this.map = null; this.ctl.unlock(); $('hud').hidden = true;
     if (HEADSET && this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } this.starting = false;
     this.mode = 'title'; this.quality(); this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); if (!this.yard) this.outdoors(true); this.menus.title();
   }
@@ -299,7 +306,7 @@ class Game {
     const w = this.world, list = w.ev; w.ev = [];
     for (const e of list) {
       this.view.handle(e, this.s.shake); if (this.mode === 'bench') continue; if (this.mode === 'flight') { this.arcade.handle(e, w); continue; } this.snd.handle(e, w);
-      this.ctl.feel(e, w.player.p); this.hud.hear(e, w); if (e.t === 'say') this.speech.say(e.id, e.place); else if (e.t === 'ask') this.ask(e.id, (i) => w.answer(i)); else if (e.t === 'scene') { if (this.mode === 'play') this.scene(e.id, () => void this.go()); else applyScene(e.id, w); } else if (e.t === 'check') { this.store.check(w, this.id!, e.name); } else if (e.t === 'dead') this.speech.clear(); else if (e.t === 'tag') { const t = TAGS.find((x) => x.id === e.id); if (t) this.hud.tag(t, w.campaign.tags.length); }
+      this.ctl.feel(e, w.player.p); this.hud.hear(e, w); if (e.t === 'say') this.speech.say(e.id, e.place); else if (e.t === 'ask') this.ask(e.id, (i) => w.answer(i)); else if (e.t === 'scene') { if (this.mode === 'play') this.scene(e.id, () => this.back()); else applyScene(e.id, w); } else if (e.t === 'check') { this.store.check(w, this.id!, e.name); } else if (e.t === 'dead') this.speech.clear(); else if (e.t === 'tag') { const t = TAGS.find((x) => x.id === e.id); if (t) this.hud.tag(t, w.campaign.tags.length); }
       else if (e.t === 'goal') this.hud.goal(e.text); else if (e.t === 'hurt') this.hud.hurt(e.d, w.player.q, e.dmg); else if (e.t === 'empty') this.hud.note({ cutter: 'Cutter is recharging', flare: 'No flare ready' }[e.gun] ?? 'Out of ammunition');
       else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full', kite: 'Kite +1' }[e.kind] ?? '');
     }
