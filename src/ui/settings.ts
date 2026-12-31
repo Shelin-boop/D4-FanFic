@@ -12,7 +12,7 @@ export interface Settings {
   speed: number; boost: number;
   fov: number; level: boolean; sway: boolean; shake: boolean;
   target: number; quality: 'auto' | 'full' | 'fast'; api: 'auto' | 'webgl2';
-  volume: number; music: number; voice: number;
+  volume: number; music: number; voice: number; effects: number; /** the same sound in both ears */ mono: boolean;
   /** size of all texts, subtitles with their own size and background */
   text: number; subs: boolean; subSize: number; subBack: number; faces: boolean; captions: boolean;
   /** less flashing, colors of the puzzles, shapes on everything that is told apart by color */
@@ -20,13 +20,13 @@ export interface Settings {
 }
 export const DEFAULTS: Omit<Settings, 'binds'> = {
   diff: 1, third: false, help: true, fps: false, fullscreen: true, sens: 1, sensY: 1, invert: false, invertX: false, mouseRoll: false, padSens: 1, dead: 0.13, invertPad: false, rumble: 0.7, aim: 'pad', boostToggle: false, fireToggle: false,
-  speed: 20, boost: 40, fov: 95, level: false, sway: true, shake: true, target: 0, quality: 'auto', api: 'auto', volume: 0.8, music: 0.6, voice: 1,
+  speed: 20, boost: 40, fov: 95, level: false, sway: true, shake: true, target: 0, quality: 'auto', api: 'auto', volume: 0.8, music: 0.6, voice: 1, effects: 0.8, mono: false,
   text: 1, subs: true, subSize: 1, subBack: 0.75, faces: true, captions: false, calm: false, colors: 'normal', shapes: false,
 };
 const KEY = 'tolliver-deep', VERSION = 3;
 /** Values that come from a list. Anything else in the storage is damaged or from another version. */
 const LISTS: Partial<Record<keyof Settings, readonly unknown[]>> = { aim: ['off', 'pad', 'all'], quality: ['auto', 'full', 'fast'], api: ['auto', 'webgl2'], colors: ['normal', 'contrast'], target: [0, 60, 90, 120, 240] };
-const RANGES: Partial<Record<keyof Settings, [number, number]>> = { diff: [0, 3], sens: [0.1, 4], sensY: [0.1, 4], padSens: [0.2, 2], dead: [0, 0.4], rumble: [0, 1], speed: [10, 40], boost: [20, 80], fov: [70, 120], volume: [0, 1], music: [0, 1], voice: [0, 1], text: [0.85, 1.6], subSize: [0.8, 2], subBack: [0, 1] };
+const RANGES: Partial<Record<keyof Settings, [number, number]>> = { diff: [0, 3], sens: [0.1, 4], sensY: [0.1, 4], padSens: [0.2, 2], dead: [0, 0.4], rumble: [0, 1], speed: [10, 40], boost: [20, 80], fov: [70, 120], volume: [0, 1], music: [0, 1], voice: [0, 1], effects: [0, 1], text: [0.85, 1.6], subSize: [0.8, 2], subBack: [0, 1] };
 
 /** Options survive a reload where the browser allows it. */
 export function loadSettings(): Settings {

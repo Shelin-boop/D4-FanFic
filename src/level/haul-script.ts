@@ -225,7 +225,7 @@ export class HaulScript extends ChapterScript {
     if ((zone === 3 || (this.torn && this.s > this.zoneS(1) + 78)) && pl.alive) pl.boost = Math.min(100, pl.boost + 22 * dt);
     this.sea(dt, sea); this.falling(dt, zone); this.hedge(zone);
     this.once('sky', pl.p.y > 1560, () => { this.run({ say: 'haul.sky' }); w.saveCheck('sky'); });
-    if (pl.p.y > TOP + 6 && l.p.y > TOP + 1) { this.to(7); w.goal(G + 'down'); w.thing('hoop').visible = w.thing('hotelglow').visible = true; w.saveCheck(); w.say('haul.down'); const r = (i: number, n: number) => { const a = 2.2 + (i / n) * 3.9; return v3(Math.cos(a) * 26, TOP + 3.4, Math.sin(a) * 26); }; this.crew.forEach((h, i) => { const p = r(i, this.crew.length); h.speed = 16; h.post = () => ({ p, look: this.load.p }); }); }
+    if (pl.p.y > TOP + 6 && l.p.y > TOP + 1) { this.to(7); { const a = w.water('sea'); a.y = Math.max(a.y, TOP - 150); } w.goal(G + 'down'); w.thing('hoop').visible = w.thing('hotelglow').visible = true; w.saveCheck(); w.say('haul.down'); const r = (i: number, n: number) => { const a = 2.2 + (i / n) * 3.9; return v3(Math.cos(a) * 26, TOP + 3.4, Math.sin(a) * 26); }; this.crew.forEach((h, i) => { const p = r(i, this.crew.length); h.speed = 16; h.post = () => ({ p, look: this.load.p }); }); }
   }
 
   /** Rises behind the load. Never far away, and never faster than a player who keeps going. */
@@ -297,7 +297,7 @@ export class HaulScript extends ChapterScript {
 
   /* -------------------------------------------------- the last meters */
   private land(dt: number) {
-    const w = this.w, l = this.load, P = this.P, t = this.tow, sea = w.water('sea'); t.drag = 0.7; sea.to = SEA; sea.speed = Math.min(8, sea.speed + dt);
+    const w = this.w, l = this.load, P = this.P, t = this.tow, sea = w.water('sea'); t.drag = 0.7; sea.to = TOP - 56; sea.speed = sea.y < sea.to ? Math.min(15, sea.speed + 4 * dt) : 0;
     if (w.stats.deaths !== this.dead && w.player.alive) { this.dead = w.stats.deaths; l.p.copy(w.player.p).add(v3(0, -16, 0)); if (l.p.y < TOP + 5.2) l.p.y = TOP + 5.2; }
     const d = sub(l.p, P.pad), low = d.y - 5.05; d.y = 0; const off = d.len();
     if (off < 6 && low < 12) l.v.addS(d, -1.1 * dt).mul(1 - damp(0.9, dt));
@@ -308,6 +308,7 @@ export class HaulScript extends ChapterScript {
   /* -------------------------------------------------- */
   step(dt: number) {
     const w = this.w, p = w.player.p, L = w.level, t = this.tow; this.talk(dt);
+    if (this.stage >= 7) { const y = w.water('sea').y; w.thing('hotelglow').p.y = y - 2.2; w.lamp('hotel').p.y = y + 3; } // the lights of the hotel, in the water below the hall
     switch (this.stage) {
       case 0:
         w.goal(G + 'corridor'); this.once('intro', true, () => { w.scene('haul.intro'); w.saveCheck('shed'); }); this.once('dray', this.t > 1.5, () => w.say('haul.dray'));

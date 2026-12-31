@@ -27,7 +27,7 @@ export interface Shot {
   /** question at the end of the shot, also when it is skipped. answer: what is spoken for answer 0, 1, 2 ... */ ask?: string; answer?: string[];
   /** seconds, name of the sound */ sounds?: [number, string][];
 }
-export type Stage = 'level' | 'space' | 'void';
+export type Stage = 'level' | 'space' | 'void' | 'deep';
 export interface Scene {
   id: string; shots: Shot[]; /** music mood */ music?: string;
   /** level: where the player is. space: outside on the ice, black sky with stars. void: nothing but black, for close-ups and under water */ stage?: Stage;

@@ -7,7 +7,7 @@ import type { EmitterDef, LampDef, ThingDef } from './types';
 export const SC = v3(10, 0, -130), SR = 24, Sy0 = -12;
 const SKY = addMat('plaster', 'arr-sky', { tint: [0.2, 0.42, 0.62] });
 /** 77 x 17 m of painted sea, twice around the room */
-const HORIZON = addMat('plaster', 'arr-horizon', { own: true, tile: 17, gloss: 0.25, albedo: [0.3, 0.42, 0.42] });
+const HORIZON = addMat('plaster', 'arr-horizon', { own: true, tile: 17, gloss: 0.25, albedo: [0.47, 0.63, 0.55] });
 export const portalsS: Record<number, { hw: number; hh: number; c: number }> = { 3: { hw: 4, hh: 4, c: 1.2 }, 6: { hw: 3.6, hh: 3.6, c: 1.2 }, 9: portalsA[9] };
 
 export function beach(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[]; lamps: LampDef[] }) {
@@ -17,7 +17,7 @@ export function beach(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[]
     const { d, u } = side(k), c = add(SC, scale(d, SR)), o = add(c, v3(0, Sy0, 0)).addS(u, -SS / 2), P = portalsS[k], from = b.uv0.length;
     b.wall(o, u, Y, SS, 18, P ? { u: SS / 2, v: 10, ...P } : null, { mat: HORIZON });
     // side goes right to left as k grows, the picture runs on across the corners
-    for (let i = from; i < b.uv0.length; i += 2) { b.uv0[i] = ((11 - k) * SS + b.uv0[i] * 17) / (6 * SS); b.uv0[i + 1] = Math.min(0.998, (b.uv0[i + 1] * 17) / 17.2 + 0.001); }
+    for (let i = from; i < b.uv0.length; i += 2) { b.uv0[i] = ((11 - k) * SS + b.uv0[i] * 17) / (6 * SS); b.uv0[i + 1] = 0.001 + (b.uv0[i + 1] * 17) / 18.04; }
     r.at(add(c, v3(0, Sy0, 0)), scale(d, -1), () => {
       const e = SS / 2 - 0.65; b.box(v3(0, 0.2, 0.1), v3(e, 0.2, 0.12), WALNUT, { faces: 'YZ' }); b.box(v3(0, 0.46, 0.09), v3(e, 0.06, 0.14), M.brass, { faces: 'yYZ' });
       if (P) { b.frame(v3(0, 10, 0), pZ, P.hw, P.hh, P.c, 0.5, 0.5, M.brass); b.frame(v3(0, 10, 0), pZ, P.hw + 0.5, P.hh + 0.5, P.c + 0.2, 0.35, 0.22, WALNUT); return; }

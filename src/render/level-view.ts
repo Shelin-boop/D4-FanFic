@@ -22,7 +22,7 @@ function unpack(src: Uint32Array, w: number, L: LevelDef) {
   return out;
 }
 
-const SHADERDEF_LM = 64, SHADERDEF_DIRLM = 128;
+const SHADERDEF_LM = 64, SHADERDEF_DIRLM = 128, SHADERDEF_LMAMBIENT = 4096;
 
 /** The baked light of a room can be dimmed: the shader part for the lightmap gets one more factor. */
 const dimmable = (m: pc.StandardMaterial, device: pc.GraphicsDevice) => {
@@ -110,7 +110,7 @@ export class LevelView {
         const names = (pc.MeshInstance as any).lightmapParamNames as string[];
         inst.setParameter(names[0], this.light); inst.setParameter(names[1], this.dir);
         const a = inst as any;
-        a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM);
+        a._updateShaderDefs(a._shaderDefs | SHADERDEF_LM | SHADERDEF_DIRLM | SHADERDEF_LMAMBIENT);
       }
       inst.mask = LIT | (this.level.zones[zone].sun ? SUNLIT : 0);
       this.root.addChild(e);
@@ -149,7 +149,7 @@ export class LevelView {
       const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any;
     }
     if (d.kind === 'sign') { m.diffuse = new pc.Color(0.02, 0.02, 0.02); m.emissive = new pc.Color(1, 1, 1); m.emissiveMap = sign; m.emissiveIntensity = 1.7; }
-    if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; m.gloss = 0.35; m.metalness = 0; }
+    if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = false; m.gloss = 0.35; m.metalness = 0; }
     if (d.kind === 'glass') { m.diffuse = new pc.Color(0, 0, 0); m.normalMap = null as any; m.opacity = 0.1; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.gloss = 0.96; m.metalness = 0; m.cull = pc.CULLFACE_NONE; }
     if (d.kind === 'water') { m.reflectivity = 1; m.bumpiness = 0.35; m.metalness = 0; m.metalnessMap = null as any; }
     if ((!d.emit || d.inner) && d.kind !== 'glass' && d.kind !== 'sign') { dimmable(m, this.gfx.device); this.ripple.add(m, zone); }

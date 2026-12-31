@@ -24,7 +24,7 @@ const HOT: C3 = [1, 0.13, 0.06];
 const BALL = (n: number) => Array.from({ length: n }, (_, i) => { const z = 1 - ((i + 0.5) / n) * 2, a = i * 2.39996, r = Math.sqrt(1 - z * z); return v3(r * Math.cos(a), z, r * Math.sin(a)); });
 const HEX = BALL(30), BLOBS = BALL(13);
 
-interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; waves: number; swing: number; kick: number; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number }
+interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; bare: boolean; waves: number; swing: number; kick: number; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number }
 
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
@@ -37,12 +37,12 @@ export class FoeView {
   clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
 
   private make(e: Enemy): Foe {
-    const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[worn ? 'manager-worn' : e.kind], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], waves: 0, swing: 0, kick: 0, bow: 0, next: 0 };
+    const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[(worn ? 'manager-worn' : e.kind) + (e.bare ? '-bare' : '')], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], bare: e.bare, waves: 0, swing: 0, kick: 0, bow: 0, next: 0 };
     if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75);
     if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.kids.push(a.child(M.shears));
     if (e.kind === 'bellhop') for (const s of [-1, 1]) { const k = a.child(M.fan); k.place(v3(s * 0.62, -0.05, 0.05), new Quat()); f.kids.push(k); }
     if (e.kind === 'manager') { f.kids.push(a.child(M['glove-l']), a.child(M['glove-r'])); for (let i = 0; i < 8; i++) f.keys.push(new Actor(v, M.key, root)); }
-    if (v.festive && (e.kind === 'porter' || e.kind === 'head')) { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.kids.push(h); }
+    if (v.festive && !e.bare && (e.kind === 'porter' || e.kind === 'head')) { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.kids.push(h); }
     this.foes.set(e, f); return f;
   }
 
@@ -51,7 +51,7 @@ export class FoeView {
     const v = this.v, w = v.w, t = v.t; this.n++;
     for (const [e, f] of this.foes) if (e.hp <= 0 || !w.enemies.includes(e)) { if (e.hp <= 0 && !e.gone && e.p.dist(v.camP) < 90) this.apart(e, f); this.drop(e, f); }
     for (const e of w.enemies) {
-      if (e.hp <= 0) continue; const f = this.foes.get(e) ?? this.make(e), ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v), L = LAMP[e.kind];
+      if (e.hp <= 0) continue; let f = this.foes.get(e) ?? this.make(e); if (e.bare && !f.bare) f = this.bare(e, f); const ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v), L = LAMP[e.kind];
       f.kick *= Math.exp(-7 * dt); if (f.kick > 0.01) ep.addS(e.q.fwd(), -f.kick);
       const sway = e.kind === 'bellhop' ? 0.035 : e.kind === 'manager' ? 0.012 : 0.022, dizzy = e.blind > 0 ? Math.sin(t * 9 + e.phase) * 0.22 : 0;
       // a calm machine bows when a guest comes close
@@ -70,10 +70,16 @@ export class FoeView {
     for (this.used = i; i < this.keyPool.length; i++) this.keyPool[i].show(false);
   }
 
+  /** The hat flies off. */
+  private bare(e: Enemy, f: Foe) {
+    const { hot, shell, hands, waves, swing, bow, next } = f, v = this.v; this.drop(e, f); const n = this.make(e); Object.assign(n, { hot, shell, hands, waves, swing, bow, next, kick: 0.35 });
+    if (e.p.dist(v.camP) < 90) { v.wreck.lose(e.kind === 'manager' && v.w.chapter.no >= 8 ? 'manager-worn' : e.kind, e.p, e.q, e.v, e.kind === 'head' ? 1.75 : 1); v.fx.smoke(e.q.rot(v3(0, e.def.r * 0.8, 0)).add(e.p), 5, 0.7, 2, 0.4, 0.8); } return n;
+  }
+
   /** A beaten machine: everything it wore and carried flies through the room. */
   private apart(e: Enemy, f: Foe) {
     const W = this.v.wreck, R = this.v.rng, s = e.kind === 'head' ? 1.75 : 1, fly = (n: number) => e.v.clone().mul(0.6).addS(R.dir(), n).add(v3(0, n * 0.4, 0)), at = (x: number, y: number, z: number) => e.q.rot(v3(x, y, z)).add(e.p);
-    W.burst(e.kind === 'manager' && this.v.w.chapter.no >= 8 ? 'manager-worn' : e.kind, e.p, e.q, e.v, e.kind === 'bellhop' ? 5 : e.kind === 'manager' ? 9 : 7, s);
+    W.burst((e.kind === 'manager' && this.v.w.chapter.no >= 8 ? 'manager-worn' : e.kind) + (f.bare ? '-bare' : ''), e.p, e.q, e.v, e.kind === 'bellhop' ? 5 : e.kind === 'manager' ? 9 : 7, s);
     for (const c of e.cases) if (c.hp > 0) W.add('trunk', c.box.c, c.box.q, fly(4), 0.45, { spin: 4, s: c.box.h.x / 1.25 });
     if (e.kind === 'gardener') for (const g of [-0.2, 0.2]) W.add('shears', at(g, -0.12, -1), e.q, fly(6), 0.08);
     if (e.kind === 'bellhop') for (const g of [-0.62, 0.62]) W.add('fan', at(g, 0, 0), e.q, fly(8), 0.05, { spin: 16 });
