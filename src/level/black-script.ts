@@ -71,13 +71,13 @@ export class BlackScript extends ChapterScript {
       this.climb += dt / 1.5; const k = clamp(this.climb, 0, 1), e = k * k * (3 - 2 * k); d.p.copy(this.from.p).lerp(ship.p, e); d.p.y += Math.sin(e * Math.PI) * 0.9; d.q.copy(this.from.q).slerp(ship.q, e); d.fov = 78 + 17 * e; if (this.climb >= 1) this.land(); return;
     }
     // lying first, then up: 0 on the floor, 1 on both feet
-    const up = this.t > 9.5 || (this.t > 5 && (Math.abs(i.fwd) + Math.abs(i.side) > 0.3 || i.lift > 0.3)); if (up || this.rise > 0) this.rise = Math.min(1, this.rise + dt / 2.4);
+    const up = this.t > 11 || (this.t > 7 && (Math.abs(i.fwd) + Math.abs(i.side) > 0.3 || i.lift > 0.3)); if (up || this.rise > 0) this.rise = Math.min(1, this.rise + dt / 2.8);
     const e = this.rise * this.rise * (3 - 2 * this.rise); this.roll = 1.25 * (1 - e);
     const f = d.q.fwd(); f.y = clamp(f.y, -0.9, 0.9); f.norm(); d.q.copy(Quat.look(f)).mul(Quat.axis(0, 0, 1, this.roll));
     const flat = v3(f.x, 0, f.z).norm(), right = v3(-flat.z, 0, flat.x), goal = sub(ship.p, d.p); goal.y = 0; const far = goal.len(), want = v3(); goal.norm();
     const moves = Math.hypot(i.fwd, i.side); if (moves > 0.15) this.idle = 0; else this.idle += dt;
     if (this.rise > 0.7) {
-      if (moves > 0.15) want.copy(flat).mul(i.fwd).addS(right, i.side).mul((i.boost ? 5.2 : 3.4) / Math.max(1, moves));
+      if (moves > 0.15) want.copy(flat).mul(i.fwd).addS(right, i.side).mul((i.boost ? 4.6 : 3.1) / Math.max(1, moves));
       // nobody gets stuck here: after a while Juno finds the way alone
       else if (this.idle > 13) { want.copy(goal).mul(2.8); const l = goal.clone(); l.y = 0.05; f.lerp(l, damp(1.6, dt)).norm(); d.q.copy(Quat.look(f)); }
     }
@@ -86,7 +86,8 @@ export class BlackScript extends ChapterScript {
     const floor = w.bvh.ray(d.p.x, d.p.y + 0.3, d.p.z, 0, -1, 0, 8) ? d.p.y + 0.3 - w.bvh.hitT : -10; this.feet += v.len() * dt;
     const eye = floor + 0.45 + 1.25 * e + Math.sin(this.feet * 4) * 0.035 * Math.min(1, v.len() / 3); d.p.y += (eye - d.p.y) * damp(this.rise < 1 ? 30 : 12, dt);
     if (v.len() > 0.8 && Math.floor(this.feet / 0.78) !== Math.floor((this.feet - v.len() * dt) / 0.78)) w.use('step', v3(d.p.x, floor, d.p.z));
-    if (this.rise >= 1 && far < 4.6) { if (this.sheetT < 0) { this.sheetT = 0; w.say('black.darter'); w.use('cloth', ship.p); } if (this.sheetT > 1.9) { this.climb = 0; this.from.p.copy(d.p); this.from.q.copy(d.q); w.use('hatch', ship.p); } }
+    if (this.rise >= 1) this.once('darter', this.free('darter', far < 13, 5) || far < 4.6, () => w.say('black.darter'));
+    if (this.rise >= 1 && far < 4.6) { if (this.sheetT < 0) { this.sheetT = 0; w.use('cloth', ship.p); } if (this.sheetT > 1.9) { this.climb = 0; this.from.p.copy(d.p); this.from.q.copy(d.q); w.use('hatch', ship.p); } }
   }
   /** In the ship, whatever happened before. */
   private land() {
@@ -110,18 +111,23 @@ export class BlackScript extends ChapterScript {
   /** After the sequence: the gate is up, and it is quiet. */
   private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.lamp('lever').on = false; w.power(LOCK, 0.24, 0.05); w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
+  /** True once `now` has come and nobody is talking any more, so that no line arrives when its moment is over. Waits `max` seconds at most. */
+  private due: Record<string, number> = {};
+  private free(name: string, now: boolean, max = 14) { if (now) this.due[name] ??= this.t; const d = this.due[name]; return d !== undefined && (!this.w.talking || this.t - d > max); }
+
   step(dt: number) {
     const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
     if (this.stage > 0) this.night.step(dt); if (!pl.alive) this.night.calm(); w.seen = this.stage > 0 && this.stage < 6 ? this.night.meter : 0;
     switch (this.stage) {
       case 0:
-        w.goal('black.goal.wake'); this.once('wake', this.t > 1.6, () => { w.power(0, 0.75, 7); w.say('black.wake'); }); this.once('red', this.t > 3, () => { w.lamp('beaconH').on = true; });
+        w.goal('black.goal.wake'); this.once('wake', this.t > 0.6, () => { w.power(0, 0.75, 7); w.say('black.wake'); }); this.once('red', this.t > 3, () => { w.lamp('beaconH').on = true; });
         break;
       case 1:
-        w.goal('black.goal.hide'); this.once('gallery', w.zone === 1, () => w.say('black.patrol')); if (w.zone !== 1 && !this.did('gallery')) w.lamp('old2').on = true;
+        w.goal('black.goal.hide'); this.patrol(); if (w.zone === 0) w.lamp('old2').on = true;
         if (w.zone === 2) { this.to(2); w.saveCheck('pumps'); }
         break;
       case 2: {
+        this.patrol();
         const guards = this.night.men.slice(1, 3), gate = w.door('pumps'), seesGate = p.dist(gate.c) < 62 && w.bvh.clear(p, v3(16, -14, -104));
         this.once('gate', seesGate || this.stageT > 25, () => w.goal('black.goal.lamps')); if (this.did('gate')) this.hintT += dt;
         if (gate.open < 0.2) { const free = guards.every((g) => !g.home || g.mode === 'blind'); if (free) this.openGate(); else gate.mode = 'locked'; } else gate.want = true;
@@ -133,7 +139,7 @@ export class BlackScript extends ChapterScript {
       }
       case 3:
         if (w.zone === 4) this.once('mess', this.near('mess'), () => w.say('black.mess'));
-        this.once('lab', this.near('lab', 0.95), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5 && (!w.talking || t > 30), () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
+        this.once('lab', this.free('lab', this.near('lab', 0.95)), () => { w.say('black.lab'); this.lines = this.stageT; }); if (this.did('lab')) { const t = this.stageT - this.lines; for (let i = 0; i < 5; i++) this.once('fl' + i, t > 0.8 + i * 1.7, () => this.floor(i, true)); this.once('model', t > 9.5 && (!w.talking || t > 30), () => { w.goal('black.goal.well'); w.door('shaft').mode = 'auto'; w.use('unlock', w.door('shaft').c); }); }
         if (w.zone === 6) { this.to(4); w.goal('black.goal.well'); w.saveCheck('well'); w.say('black.well'); }
         break;
       case 4:
@@ -141,7 +147,7 @@ export class BlackScript extends ChapterScript {
         if (w.zone === 7) { this.to(5); w.goal('black.goal.door'); w.saveCheck('lock'); const a = w.water('shaft'); a.speed = 0.5; a.to = -79; }
         break;
       case 5:
-        this.once('door', this.near('lock'), () => { w.say('black.door'); this.lines = this.stageT; });
+        this.once('door', this.free('door', this.near('lock')), () => { w.say('black.door'); this.lines = this.stageT; });
         if (this.did('door') && this.once('scene', this.stageT - this.lines > (w.talking === undefined ? 12.5 : 3) && (!w.talking || this.stageT - this.lines > 30), () => { pl.v.set(0, 0, 0); w.scene('black.biscuit'); this.quiet = this.stageT; })) break;
         if (this.did('scene') && this.stageT > this.quiet) this.after();
         break;
@@ -149,6 +155,8 @@ export class BlackScript extends ChapterScript {
     }
     void pl;
   }
+
+  private patrol() { this.once('gallery', this.free('patrol', this.w.zone > 0 && !this.w.drone), () => this.w.say('black.patrol')); }
 
   /** Behind the door. Nobody comments, nobody helps. */
   private alone(dt: number) {
