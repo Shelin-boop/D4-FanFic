@@ -9,10 +9,11 @@ import { type VoicePlace, Voices } from './voices';
 
 /** Distance in m at which a sound has lost half of its strength. */
 const FAR: Record<string, number> = { boom: 30, bigboom: 60, smallboom: 20, gausshit: 30, head: 40, porter: 24, gardener: 22, servo: 11, warn: 26, bolt: 22, thorn: 22, parcel: 26, hound: 24, metal: 20, bell: 30, door: 24, mirror: 22, clank: 60, groan: 60, ice: 60, drip: 30, hum_porter: 7, hum_gardener: 6, hum_head: 14, bellhop: 26, lifeguard: 34, manager: 34, warn_bellhop: 34, warn_lifeguard: 45, lockon: 45, warn_keys: 40, warn_circle: 40, warn_dash: 40, warn_dark: 40, ward: 40, unward: 40, lights_on: 80, lights_off: 80, vanish: 50, duty_on: 26, duty_off: 20, tip: 20, buoy: 40, key: 34, hit_coin: 12, hit_buoy: 28, hit_key: 20, sparkle: 18, bounce: 22, arc: 26, hum_bellhop: 6, hum_lifeguard: 9, hum_manager: 14,
-  hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12 };
+  warn_throw: 30, warn_room: 50, lift: 22, toss: 24, hum_beam: 10, hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12 };
 /** In the cold everything carries, and the machines are heard long before they are seen. */
 const CARRY: Record<string, number> = { cold: 2.6 };
-const SPREAD: Record<Mood, number> = { calm: 0.85, dark: 0.85, fight: 0.8, hotel: 0.55, end: 1, none: 0 };
+/** Volume of the music by mood. */
+const SPREAD: Record<Mood, number> = { calm: 0.85, dark: 0.85, fight: 0.8, hotel: 0.55, end: 0.8, theme: 1, quiet: 0.7, boss: 0.95, escape: 0.95, home: 1, none: 0 };
 // Loops have a little more at both ends than they need, for the encoder.
 const LEAD = 0.1, TAIL = 0.3;
 interface Tone { s: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; pan: StereoPannerNode; send: GainNode; open: number; look: number; d: number }
@@ -20,11 +21,13 @@ interface Tone { s: AudioBufferSourceNode; g: GainNode; f: BiquadFilterNode; pan
 /** Sound effects, engine, rooms and music of the game. Recordings, see docs/sounds.md. */
 export class Sound {
   ctx: AudioContext | null = null; volume = 0.8; music = 0.6; speech = 0.8; effects = 0.8;
+  /** Music of the sequence that is running, '' for the music of the room, null when no sequence is running. */
+  film: Mood | '' | null = null;
   /** Spoken lines. Null until the first click. */
   voices: Voices | null = null;
   private c!: BaseAudioContext; private bank = new Bank(); private master!: GainNode; private field!: GainNode; private sfx!: GainNode; private talk!: GainNode; private wet!: GainNode; private mus!: GainNode; private duck!: GainNode; private echoes: Record<string, GainNode> = {}; private player: Music | null = null;
   private loops: Record<string, { g: GainNode; s: AudioBufferSourceNode; idle: number }> = {}; private take: Record<string, number> = {}; private last: Record<string, number> = {}; private playing = 0; private hums = new Map<object, Tone>();
-  private fight = 0; private calm = 0; private busy = 0; private echo = ''; private chapter = ''; private boosting = false; private hooked = false; private odd = 6; private want: Partial<Record<Mood, number>> = {}; private over = false; private seen = new WeakMap<Enemy, { sees: boolean; next: number }>();
+  private fight = 0; private calm = 0; private busy = 0; private echo = ''; private chapter = ''; private boosting = false; private hooked = false; private odd = 6; private was: Mood = 'calm'; private big = 0; private begun = false; private over = false; private seen = new WeakMap<Enemy, { sees: boolean; next: number }>();
 
   prepare() { return load(); }
 
@@ -38,7 +41,7 @@ export class Sound {
   rest() { const c = this.ctx; if (!c) return; this.master.gain.setTargetAtTime(0, c.currentTime, 0.03); setTimeout(() => { if (this.master.gain.value < 0.02) { this.player?.hold(); void c.suspend(); } }, 250); }
   levels() { if (!this.c) return; const t = this.c.currentTime; this.master.gain.setTargetAtTime(this.volume, t, 0.05); this.mus.gain.setTargetAtTime(this.music / 0.6, t, 0.05); this.talk.gain.setTargetAtTime(this.speech / 0.8, t, 0.05); }
   /** A new game: the music starts over. */
-  again() { this.over = false; this.fight = this.calm = 0; this.player?.rewind(); }
+  again() { this.over = this.begun = false; this.fight = this.calm = this.big = 0; this.was = 'calm'; this.film = null; this.player?.rewind(); }
 
   mixer(c: BaseAudioContext) {
     this.c = c; const gain = (v: number, to: AudioNode) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -100,6 +103,7 @@ export class Sound {
       for (const e of w.enemies) if (e.hp > 0) all.push({ o: e, n: 'hum_' + e.kind, p: e.p, v: 0.75 + Math.min(0.5, e.v.len() / 24), go: e.v.len(), k: CARRY[this.chapter] ?? 1 });
       for (const h of (w.level as { hums?: { what: string; p: V3; off?: boolean }[] }).hums ?? []) if (!h.off) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
     }
+    if (on) for (const o of w.squad.toss.list) if (!o.fly) all.push({ o, n: 'hum_beam', p: o.p.p, v: 1, go: 0, k: 1 });
     const near = all.map((h) => ({ ...h, d: h.p.dist(w.player.p) })).filter((h) => h.d < 5 * h.k * (FAR[h.n] ?? 8) && this.has(h.n)).sort((a, b) => a.d - b.d).slice(0, 8), keep = new Set(near.map((h) => h.o));
     for (const [o, v] of this.hums) if (!keep.has(o)) { v.g.gain.setTargetAtTime(0, t, 0.06); v.s.stop(t + 0.4); this.hums.delete(o); }
     for (const h of near) {
@@ -115,6 +119,7 @@ export class Sound {
 
   handle(e: Ev, w: World) {
     if (!this.c) return; const v = (n: string, x = 1, r = 1) => this.play(n, x, r), thing = e as { t: string; what?: string; p?: V3; size?: number; v?: number };
+    if (thing.p && (thing.t === 'lift' || thing.t === 'toss')) { const big = Math.min(1.2, 0.6 + (thing.size ?? 1) * 0.25); if (thing.t === 'lift') this.at('lift', thing.p, w, big); else this.at('toss', thing.p, w, big, 1.15 - Math.min(0.3, (thing.size ?? 1) * 0.1)); return; }
     if (thing.what && thing.p) { this.thing(thing.t, thing.what, thing.p, w, thing.t === 'break' ? (thing.size ?? 1) : (thing.v ?? 4)); return; }
     switch (e.t) {
       case 'fire':
@@ -184,22 +189,25 @@ export class Sound {
     if (!!tow?.hooked !== this.hooked) { this.hooked = !!tow?.hooked; if (on) this.play(this.hooked ? 'hook_on' : 'hook_off'); }
     if (boost && !this.boosting && this.once('boost', 0.6)) this.play('boost'); this.boosting = boost;
     // the room around the ship
-    const live = playing ? 1 : 0, air: Record<string, number> = {}; if (echo.ir !== this.echo) { this.echo = echo.ir; const ir = this.echoes[echo.ir] ? echo.ir : 'ir_hall'; for (const n in this.echoes) this.echoes[n].gain.setTargetAtTime(n === ir && echo.wet ? echo.wet : 0, t, 0.3); }
+    const film = !playing && !!w && this.film !== null, live = playing ? 1 : film ? 0.6 : 0, air: Record<string, number> = {}; if (echo.ir !== this.echo) { this.echo = echo.ir; const ir = this.echoes[echo.ir] ? echo.ir : 'ir_hall'; for (const n in this.echoes) this.echoes[n].gain.setTargetAtTime(n === ir && echo.wet ? echo.wet : 0, t, 0.3); }
     for (const n in place.air) { const k = this.has('air_' + n) ? n : NEAREST[n]; if (!k) continue; air[k] = Math.max(air[k] ?? 0, place.air[n]); }
     for (const n in this.loops) if (n.startsWith('air_') && !((n.slice(4)) in air)) this.loop(n, 0, 0.5); for (const n in air) this.loop('air_' + n, live * air[n], 0.5);
     if (w && playing && place.odd.length && (this.odd -= dt) < 0) { this.odd = 6 + Math.random() * 13; const a = Math.random() * 6.28, d = 14 + Math.random() * 30, q = w.player.p.clone(); q.x += Math.cos(a) * d; q.y += Math.random() * 14 - 4; q.z += Math.sin(a) * d; this.somewhere(place.odd[Math.floor(Math.random() * place.odd.length)], q, w, d); }
     // machines call out when they notice the ship, and now and then during the fight
-    let foes = 0;
+    let foes = 0; if (playing) this.begun = true;
     if (w && playing) for (const e of w.enemies) {
       if (e.hp <= 0) continue; if (e.sees) foes++; let s = this.seen.get(e); if (!s) this.seen.set(e, (s = { sees: false, next: 0 }));
       if (e.sees && (!s.sees ? t > s.next - 6 : t > s.next)) { if (this.once('call', 0.7)) { this.at(e.kind, e.p, w, s.sees ? 0.7 : 1); s.next = t + 8 + Math.random() * 8; s.sees = true; } } else if (!e.sees) s.sees = false;
       if (e.p.dist(w.player.p) < 30 && Math.random() < dt * 0.2) this.at('servo', e.p, w);
     }
-    if (w) this.hum(w, dt, playing);
+    if (w) this.hum(w, dt, playing || film);
     // music: a fight brings in the band at once, and it stays for a while after the last machine has lost sight. Everything steps back a little while the guns are busy.
     this.fight = foes ? this.fight + dt : 0; this.calm = foes ? 0 : this.calm + dt; this.busy = Math.min(4, this.busy * Math.exp(-dt / 0.6));
-    if (!w || !playing) { const keep: typeof this.want = {}; if (this.over) keep.end = SPREAD.end; else if (!w || !Object.keys(this.want).length) keep.calm = 0.6; else for (const m in this.want) keep[m as Mood] = SPREAD[m as Mood] * 0.45; this.player?.frame(dt, keep); }
-    else { const war = this.fight > 0.25 || (!!this.want.fight && this.calm < 7), m: Mood = this.over ? 'end' : war ? 'fight' : (here?.mood ?? place.mood); this.want = { [m]: SPREAD[m] }; this.player?.frame(dt, this.want); }
+    const boss = !!w && w.enemies.some((e) => e.kind === 'manager' && e.hp > 0 && e.sees), over: Mood = this.chapter === 'haul' ? 'home' : 'end'; this.big = boss ? 6 : this.big - dt; let m: Mood = 'theme', much = 1;
+    if (film && this.film) m = this.film; else if (this.over) m = over; else if (film) m = 'quiet';
+    else if (w && playing) { const war = this.fight > 0.25 || (this.was === 'fight' && this.calm < 7), own = here?.mood ?? place.mood; m = own === 'escape' || own === 'home' ? own : this.big > 0 ? 'boss' : war ? 'fight' : own; this.was = m; }
+    else if (this.begun) { m = this.was; much = 0.45; }
+    this.player?.frame(dt, { [m]: SPREAD[m] * much });
     // music and noises step back while somebody speaks
     const talking = this.voices?.talking; this.duck.gain.setTargetAtTime((talking ? 0.5 : 1) / (1 + this.busy * 0.22), t, talking ? 0.12 : 0.35); this.field.gain.setTargetAtTime((this.effects / 0.8) * (talking ? 0.68 : 1), t, talking ? 0.1 : 0.4);
   }
