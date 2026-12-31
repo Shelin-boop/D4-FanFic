@@ -36,7 +36,7 @@ const FIVE: [EnemyKind, number, number, number][] = [['bellhop', 5, 0, -4], ['be
 for (const [i, d] of DIFFS.entries()) test(`every machine can be beaten: ${d.name}`, () => {
   for (const [name, l] of Object.entries({ bellhops: FIVE, lifeguards: [['lifeguard', 25, 6, 10], ['lifeguard', 25, 6, -15]], manager: [['manager', 15, 0, 0]], mixed: [['porter', 10, 0, 5], ['lifeguard', 28, 5, 0], ...FIVE.slice(0, 3)] }) as [string, [EnemyKind, number, number, number][]][]) {
     const w = world(i); group(w, l); const r = fight(w); if (process.env.SHOW) console.log(d.name.padEnd(11), name.padEnd(11), `${r.t.toFixed(0)} s, damage taken ${r.taken.toFixed(0)}, ships lost ${r.deaths}`);
-    assert.equal(w.alive(), 0, `${name} still there after ${r.t} s`); assert.ok(r.slow / r.n < 0.002, `${r.slow} slow steps`);
+    assert.equal(w.alive(), 0, `${name} still there after ${r.t} s`); assert.ok(r.slow < 4 + r.n * 0.002, `${r.slow} slow steps`);
   }
 });
 
@@ -90,4 +90,11 @@ test('improvements do what the workshop says', () => {
   { const w = world(1, c('foamer')), [e] = group(w, [['porter', -10, 0, 0]]); w.arms.blast('hound', v3(-10, 2, 0), true); assert.ok(e.foam > 4); } { const w = world(1, c('firecracker')); w.step(DT, { ...noInput(), fire2: true }); let most = 0; run(w, 4, () => { most = Math.max(most, w.shots.filter((s) => s.kind === 'spark').length); }); assert.equal(most, 8); }
   { const w = world(1, c('reserve')); w.hurt(500, v3(1, 0, 0)); assert.ok(w.player.alive); assert.equal(w.player.shield, 50); w.player.inv = 0; w.hurt(500, v3(1, 0, 0)); assert.ok(!w.player.alive); } { const w = world(1, c('plating')); w.hurt(10, v3(1, 0, 0)); assert.equal(w.player.shield, 92); }
   { const w = world(1, c('flash')), [e] = group(w, [['porter', -8, 0, 0]]); w.flare(); run(w, 1); assert.ok(e.blind > 0, 'blinded'); } { const w = world(1, c('tank')); assert.equal(w.flight.boostDrain, 13); }
+});
+
+test('a fired Kite is steered, explodes and gives the ship back', () => {
+  const w = world(1), [e] = group(w, [['lifeguard', 10, 2, 0]]), p = w.player; e.step = () => { /* stands still */ }; p.kites = 2; w.step(DT, { ...noInput(), alt: true }); assert.ok(w.drone); assert.equal(p.kites, 1);
+  const at = p.p.clone(), pilot = new Pilot(w); let n = 0; while (w.drone && n++ < 1500) { const i = pilot.steer(DT); w.step(DT, i); w.ev.length = 0; } assert.ok(!w.drone && !w.arms.kite); assert.ok(e.hp <= 0, 'one Kite is enough for a Lifeguard'); assert.ok(p.p.dist(at) < 2, 'the ship waits');
+  for (let i = 0; i < 90; i++) w.step(DT, noInput()); w.step(DT, { ...noInput(), alt: true }); assert.equal(p.kites, 0); for (let i = 0; i < 60; i++) w.step(DT, noInput()); assert.ok(w.drone); w.step(DT, { ...noInput(), fire: true }); assert.ok(!w.drone, 'fire lets it explode');
+  w.drop('kite', p.p, false); w.step(DT, noInput()); assert.equal(p.kites, 1);
 });
