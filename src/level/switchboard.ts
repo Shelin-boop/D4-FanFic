@@ -13,17 +13,17 @@ import { things } from './switchboard-things';
 /** Chapter 6, "The Switchboard": a telephone exchange like a cathedral, three power puzzles, the door log and the flight from the flood. */
 function build(): LevelDef {
   const b = new LevelBuilder(), R = buildRooms(b), zones: LevelDef['zones'] = [], P = R.paths;
-  zones[Z.lift] = { name: 'Lift lobby', probe: v3(0, -13, 64), exposure: 1.1, gain: 1.3, sees: [Z.hall], air: 'lift', echo: 'room', dust: 0.012 };
-  zones[Z.hall] = { name: 'Telephone exchange', probe: v3(0, 0, 8), exposure: 1.1, gain: 1, sees: [Z.lift, Z.battery, Z.long, Z.calls, Z.log, Z.riser], air: 'relays', echo: 'dome', dust: 0.024 };
-  zones[Z.battery] = { name: 'Battery room', probe: v3(BAT.x + 9, -8, BAT.z + 7), exposure: 1.15, gain: 1.7, sees: [Z.hall, Z.calls], air: 'relays', echo: 'hall', dust: 0.02 };
-  zones[Z.long] = { name: 'Long Distance', probe: v3(70, 3, -14), exposure: 1.2, gain: 2.6, sees: [Z.hall, Z.calls], air: 'relays', echo: 'tube', dust: 0.02 };
-  zones[Z.calls] = { name: 'Unanswered calls', probe: v3(50, -13, 21), exposure: 1.2, gain: 1.4, sees: [Z.hall, Z.long, Z.battery], air: 'none', mood: 'none', echo: 'room', dust: 0.015 };
-  zones[Z.log] = { name: 'Door log', probe: v3(0, -11, -64), exposure: 1.2, gain: 1.6, sees: [Z.hall, Z.lift], air: 'none', mood: 'none', echo: 'room', dust: 0.015 };
-  zones[Z.riser] = { name: 'Cable riser', probe: P.riser.at(P.riser.len * 0.5).p, exposure: 1.3, gain: 1, sees: [Z.hall, Z.floor], air: 'flood', echo: 'tube', dust: 0.02 };
-  zones[Z.floor] = { name: 'Guest floor 4', probe: P.floor.at(P.floor.len * 0.5).p, exposure: 1.2, gain: 1, sees: [Z.riser, Z.stairs], air: 'flood', echo: 'tube', dust: 0.015 };
-  zones[Z.stairs] = { name: 'Grand staircase', probe: v3(WELL.x, 185, WELL.z), exposure: 1.2, gain: 1, sees: [Z.floor, Z.main], air: 'flood', echo: 'hall', dust: 0.02 };
-  zones[Z.main] = { name: 'Water main', probe: P.main.at(P.main.len * 0.5).p, exposure: 1.3, gain: 1, sees: [Z.stairs, Z.lock], air: 'flood', echo: 'tube', dust: 0.015 };
-  zones[Z.lock] = { name: 'Lock 2', probe: v3(LOCK.x, LOCK.y, LOCK.z), exposure: 1.3, gain: 1, sees: [Z.main], air: 'flood', echo: 'hall', dust: 0.02 };
+  zones[Z.lift] = { name: 'Lift lobby', probe: v3(0, -13, 64), exposure: 1.1, gain: 2, sees: [Z.hall], air: 'lift', echo: 'room', dust: 0.012 };
+  zones[Z.hall] = { name: 'Telephone exchange', probe: v3(0, 0, 8), exposure: 1.1, gain: 2.4, sees: [Z.lift, Z.battery, Z.long, Z.calls, Z.log, Z.riser], air: 'relays', echo: 'dome', dust: 0.024 };
+  zones[Z.battery] = { name: 'Battery room', probe: v3(BAT.x + 9, -8, BAT.z + 7), exposure: 1.15, gain: 2.8, sees: [Z.hall, Z.calls], air: 'relays', echo: 'hall', dust: 0.02 };
+  zones[Z.long] = { name: 'Long Distance', probe: v3(70, 3, -14), exposure: 1.2, gain: 4, sees: [Z.hall, Z.calls], air: 'relays', echo: 'tube', dust: 0.02 };
+  zones[Z.calls] = { name: 'Unanswered calls', probe: v3(50, -13, 21), exposure: 1.2, gain: 2.6, sees: [Z.hall, Z.long, Z.battery], air: 'none', mood: 'none', echo: 'room', dust: 0.015 };
+  zones[Z.log] = { name: 'Door log', probe: v3(0, -11, -64), exposure: 1.2, gain: 2.7, sees: [Z.hall, Z.lift], air: 'none', mood: 'none', echo: 'room', dust: 0.015 };
+  zones[Z.riser] = { name: 'Cable riser', probe: P.riser.at(P.riser.len * 0.5).p, exposure: 1.3, gain: 1.6, sees: [Z.hall, Z.floor], air: 'flood', echo: 'tube', dust: 0.02 };
+  zones[Z.floor] = { name: 'Guest floor 4', probe: P.floor.at(P.floor.len * 0.5).p, exposure: 1.2, gain: 1.6, sees: [Z.riser, Z.stairs], air: 'flood', echo: 'tube', dust: 0.015 };
+  zones[Z.stairs] = { name: 'Grand staircase', probe: v3(WELL.x, 185, WELL.z), exposure: 1.2, gain: 1.7, sees: [Z.floor, Z.main], air: 'flood', echo: 'hall', dust: 0.02 };
+  zones[Z.main] = { name: 'Water main', probe: P.main.at(P.main.len * 0.5).p, exposure: 1.3, gain: 1.8, sees: [Z.stairs, Z.lock], air: 'flood', echo: 'tube', dust: 0.015 };
+  zones[Z.lock] = { name: 'Lock 2', probe: v3(LOCK.x, LOCK.y, LOCK.z), exposure: 1.3, gain: 2.4, sees: [Z.main], air: 'flood', echo: 'hall', dust: 0.02 };
   b.pack();
   const door = (id: string, name: string, c: V3, axis: V3, hw: number, hh: number, mode: 'staff' | 'locked' | 'auto') => ({ id, name, c, q: Quat.look(axis), hw, hh, mode });
   const X = v3(1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
@@ -46,14 +46,14 @@ function build(): LevelDef {
     ],
     things: things(), screens: [WALL], props: props(R), lamps: lamps(R), emitters: emitters(R), hums: hums(), tags: TAGS,
     workshop: { p: v3(-SIDE - 4.8, 3, -28), q: Quat.look(v3(-1, 0, 0)) },
-    waters: [{ id: 'flood', y: -90, box: { c: v3(30, 140, 60), h: v3(170, 220, 170) } }],
+    waters: [{ id: 'flood', y: -90, box: { c: v3(30, 140, 60), h: v3(170, 220, 170) }, light: { zones: [Z.hall, Z.log, Z.riser, Z.floor, Z.stairs, Z.main, Z.lock], color: [0.35, 0.9, 0.85], power: 0.8, size: 6, reach: 8, above: 0.5 } }],
     currents: [{ path: 'main', r: 7, speed: 7, zone: Z.main }],
     boosts: onMain.map((t) => { const a = main.at(t * main.len); return { c: a.p, d: a.t, r: 4.6 }; }),
     obstacles: [
       { kind: 'bar', path: 'riser', s: 0.52, speed: 1.1, h: v3(6.6, 0.5, 0.4) }, { kind: 'lift', path: 'riser', s: 0.78, speed: 1, h: v3(6, 1.9, 0.8), phase: 1 },
       { kind: 'gate', path: 'main', s: 0.27, speed: 1, h: v3(2.6, 4.6, 0.5) }, { kind: 'bar', path: 'main', s: 0.66, speed: 1.4, h: v3(4.8, 0.55, 0.4) }, { kind: 'gate', path: 'main', s: 0.88, speed: 1.2, h: v3(2.6, 4.6, 0.5), phase: 2 },
     ],
-    crates: ([[-21, -18.9, 40, 'ammo'], [-22.5, -18.9, 38, 'shield'], [21, -18.9, 30, 'hound'], [22.6, -18.9, -30, 'ammo'], [-21, -18.9, -33, 'ammo'], [-20.6, -2.5, 30, 'hound'], [21, -2.5, 34, 'ammo'], [21, -2.5, -38, 'shield'], [-49, -18.9, 25, 'ammo'], [-78, -18.9, 6, 'shield'], [-74, -18.9, 27, 'hound'], [122, -2.9, -20, 'ammo'], [124, -2.9, -9, 'shield']] as [number, number, number, PickupKind][]).map(([x, y, z, drop], i) => ({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, i * 0.83), drop })),
+    crates: ([[-21, -18.9, 40, 'ammo'], [-22.5, -18.9, 38, 'shield'], [21, -18.9, 30, 'hound'], [24.6, -18.9, -47.4, 'ammo'], [-24.6, -18.9, -47.4, 'ammo'], [-24.2, -2.5, 41, 'hound'], [21, -2.5, 34, 'ammo'], [21, -2.5, -38, 'shield'], [-49, -18.9, 25, 'ammo'], [-78, -18.9, 6, 'shield'], [-74, -18.9, 27, 'hound'], [122, -2.9, -20, 'ammo'], [124, -2.9, -9, 'shield']] as [number, number, number, PickupKind][]).map(([x, y, z, drop], i) => ({ c: v3(x, y, z), h: v3(1.05, 1.05, 1.05), q: Quat.axis(0, 1, 0, i * 0.83), drop })),
     pickups: [
       ...pick('ammo', [0, -14, 58], [-20, -14, -7], [20, -14, -22], [-20, 2, -20], [20, 3, 7], [0, 24, 0], [-64, -17, 26], [-52, -14, 4], [44, 3, -14], [104, 1, -14], [0, -16, -58], [78, -13, 21]),
       ...pick('shield', [20, -14, 34], [-20, 3, 20], [0, 2, -34], [-76, -14, 14], [118, 6, -14], [50, -17, 25], [0, 20, 28], [7, -16, -66]),
