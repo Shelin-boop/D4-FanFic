@@ -18,7 +18,7 @@ export function lamps(R: Rooms): LampDef[] {
   put('boardG', v3(-9.5, 0, -42.5), GOLDEN, 16, 12, { on: false }); put('boardA', v3(9.5, 0, -42.5), SKY, 16, 12, { on: false }); put('master', v3(0, 17.5, -42.5), WARM, 34, 12, { on: false });
   // battery room and barrel: they get brighter with every part that carries light
   put('column', add(BAT, v3(7.5, 0, 0)), GOLDEN, 20, 12); put('column2', add(BAT, v3(-4, 5, 6.4)), GOLDEN, 14, 12);
-  put('barrel0', v3(BAR.x0 + 4, BAR.y + 4, BAR.z), SKY, 14, 12); DRUMS.forEach((_, i) => put('barrel' + (i + 1), v3(drumX(i), BAR.y, BAR.z), SKY, 13, 12, { on: false })); put('station', v3(117, 7, -14), SKY, 16, 12, { on: false });
+  put('barrel0', v3(BAR.x0 + 4, BAR.y + 4, BAR.z), SKY, 14, 12); DRUMS.forEach((_, i) => put('barrel' + (i + 1), v3(drumX(i), BAR.y, BAR.z), SKY, 13, 12, { on: false })); put('lounge', v3(112.6, 1.4, -14), WARM, 13, 10); put('station', v3(117, 7, -14), SKY, 16, 12, { on: false });
   // recorded calls: red, and never quite still
   put('calls', v3(50, -11, 21), RED, 7, 10); put('chair', v3(50.9, -17.9, 22.2), WARM, 4, 6);
   // two lamps on the wall of the door log

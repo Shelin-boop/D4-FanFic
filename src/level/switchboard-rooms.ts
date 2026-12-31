@@ -129,6 +129,12 @@ export function buildRooms(b: LevelBuilder): Rooms {
   }
   b.frame(ENTRY, nZ, big.hw, big.hh, big.c, 0.8, 0.8, M.brass); b.frame(ROSE, nZ, rose.hw, rose.hh, rose.c, 1.5, 1.1, M.brass);
   for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; b.box(add(ROSE, v3(Math.cos(a) * 10.3, Math.sin(a) * 10.3, -0.25)), v3(0.75, 0.22, 0.25), i % 2 ? M.brass : M.marbleB, { q: Quat.axis(0, 0, 1, a), collide: false }); }
+  // a sun of brass around it, every ray as long as the vault allows
+  for (let i = 0; i < 48; i++) {
+    const a = ((i + 0.5) / 48) * TAU, cx = Math.cos(a), cy = Math.sin(a), full = i % 4 === 1 ? 0.98 : i % 2 ? 0.8 : 0.62; let r = 11.5;
+    for (; r < 26; r += 0.2) { const x = Math.abs(cx * r), y = ROSE.y + cy * r; if (x > 14.5 || y < GAL + 1 || (y > SPRING && (x / 14.4) ** 2 + ((y - SPRING) / (APEX - SPRING - 1.2)) ** 2 > 1)) break; }
+    const r1 = 11.5 + (r - 11.5) * full; if (r1 < 12.4) continue; b.box(add(ROSE, v3(cx * (11.5 + r1) / 2, cy * (11.5 + r1) / 2, -0.12)), v3((r1 - 11.5) / 2, i % 4 === 1 ? 0.2 : 0.11, 0.12), i % 4 === 1 ? M.brass : i % 2 ? M.marbleB : M.brass, { q: Quat.axis(0, 0, 1, a), collide: false, faces: 'xXyYz' });
+  }
   slot(v3(-9.5, -10.5, HZ), nZ, 1.2, 9, M.warm); slot(v3(9.5, -10.5, HZ), nZ, 1.2, 9, M.warm);
 
   /* ---------------------------------------------------------------- the board */
@@ -297,7 +303,7 @@ export function buildRooms(b: LevelBuilder): Rooms {
   const top = hp[hp.length - 1]; paths.floor = new Path(hp, v3(0, climb, 1).norm(), v3(0, climb, -1).norm(), 2.4);
   // the corridor is lower than the riser: a collar joins both
   const cor = { hw: 5, hh: 4.4, c: 1.1 };
-  { const f = v3(0, climb, 1).norm(), r = cross(f, Y).norm(), u = cross(r, f); annulus(b, hp[0], r, u, oct(rose.hw, rose.hh, rose.c), oct(cor.hw, cor.hh, cor.c), M.concrete); }
+  { const f = v3(0, climb, 1).norm(), r = cross(f, Y).norm(), u = cross(r, f); annulus(b, hp[0], r, u, oct(rose.hw + 0.03, rose.hh + 0.03, rose.c), oct(cor.hw, cor.hh, cor.c), M.concrete); }
   tunnel(b, paths.floor, { ...cor, floor: M.carpet, low: M.wood, side: M.wallpaper, high: M.plaster, ceil: M.plaster, strip: { mat: M.warm, every: 5, on: 1, phase: 2 }, rib: { mat: M.wood, every: 5, depth: 0.22, width: 0.4 } });
   b.zone = Z.stairs;
   // stairwell: eight walls, steps along them, open in the middle

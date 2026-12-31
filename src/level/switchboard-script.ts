@@ -4,7 +4,7 @@ import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
 import { type Page, WALL, page } from './switchboard-log';
 import { LOG, LOGDOOR, WELL, Z } from './switchboard-rooms';
-import { AQUA, BARQ, CALLS63, CABIN, DIAL, GOLD, HALOS, IDLE, JACKS, STARS, TINY } from './switchboard-things';
+import { AQUA, BARQ, CALLS63, CABIN, DIAL, GOLD, HALOS, IDLE, JACKS, STARS, TINY, tones } from './switchboard-things';
 import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, deadEnds, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
 
 /** Stages: way in, power, Night Manager, door log, quiet before the flood, climb, lock. */
@@ -93,7 +93,7 @@ export class SwitchboardScript extends ChapterScript {
     for (const r of [...RINGS, ...DRUMS, ...DISCS]) r.wires.forEach((_, k) => { w.thing(`${r.id}w${k}`).q = w.thing(r.id).q; });
   }
   private show(dt: number) {
-    const w = this.w; let turned = false;
+    const w = this.w; let turned = false; tones();
     for (const r of [...RINGS, ...DRUMS, ...DISCS]) {
       const to = this.turns[r.id], d = ((to - this.ang[r.id] + STEPS * 1.5) % STEPS) - STEPS / 2; if (d === 0) { this.moving[r.id] = false; continue; }
       const m = Math.max(0.3, Math.abs(d)) * dt * 6.5; turned = true; this.moving[r.id] = Math.abs(d) > 0.08; this.ang[r.id] = Math.abs(d) <= m ? to : (this.ang[r.id] + Math.sign(d) * m + STEPS) % STEPS;
@@ -151,7 +151,7 @@ export class SwitchboardScript extends ChapterScript {
     const waits = this.held >= 0, gap = p.p.y - a.y, room = z === Z.hall || z === Z.log ? 13 : waits ? 6 : 9;
     let v = clamp((gap - room) * 1.1, waits ? 1 : 1.5, 16); if (this.drop > 0) { this.drop -= dt; v = 0; if (this.drop <= 0) { w.shake(0.6); w.use('burst', add(p.p, v3(0, -8, 0))); w.fx('splash', v3(p.p.x, a.y + 1, p.p.z), { size: 3 }); } }
     // a new try starts dry, nobody drowns deeper than a few meters, and the log room keeps its door in the air
-    if (!p.alive) { this.dead = true; v = 0; } else if (this.dead) { this.dead = false; this.held = -1; this.drop = -1; a.y = Math.min(a.y, p.p.y - 13); }
+    if (!p.alive) { this.dead = true; v = 0; } else if (this.dead) { this.dead = false; if (this.held >= 0) { this.fired.delete('bulk' + this.held + 'o'); w.door('bulk' + this.held).want = false; } this.held = -1; this.drop = -1; a.y = Math.min(a.y, p.p.y - 13); }
     const y0 = a.y; a.y = Math.min(a.y + v * dt, Math.max(y0, z === Z.log ? -14.5 : p.p.y + 3)); if (a.y > p.p.y + 6) a.y = p.p.y + 6; a.to = a.y; a.v = (a.y - y0) / dt;
     const c = z === Z.floor ? P.floor : z === Z.riser ? P.riser : z === Z.main ? P.main : null;
     const d = a.y - p.p.y; if (d > 0 && p.alive) { p.shield -= dt * 7 * (0.5 + 0.5 * w.diff.damage) * (d > 3 ? 1.6 : 1); w.stats.taken += dt * 7; if (p.shield <= 0) w.hurt(1, Y); const out = c ? c.at(c.closest(p.p).s).t : z === Z.log ? sub(LOGDOOR, p.p).norm() : Y; p.push.lerp(scale(out, 9), damp(2, dt)); }
@@ -227,7 +227,7 @@ export class SwitchboardScript extends ChapterScript {
     for (const id of ['battery', 'long', 'calls']) { w.door(id).mode = 'locked'; w.door(id).want = true; }
     w.power(Z.hall, 0.12, 0.5); w.power(Z.log, 0.14, 0.4); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
     for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 40, s: 3 }); for (const [x, y] of [[0, -11], [-5.5, -8], [5, -14], [3, -7.5]]) { this.jets.push({ p: v3(x, y, -77.4), d: v3(-x * 0.03, 0.15, 1), t: 16, s: 2.2 }); w.fx('shatter', v3(x, y, -77), { d: v3(0, 0, 1), size: 4 }); }
-    for (const l of w.lamps) { if (/^(alarm|out)/.test(l.id)) l.on = true; if (/^(desk|door|logdesk|chair|calls)/.test(l.id)) l.on = false; if (/^log\d/.test(l.id)) { l.color = [1, 0.07, 0.03]; l.flicker = 1; } }
+    for (const l of w.lamps) { if (/^(alarm|out)/.test(l.id)) l.on = true; if (/^(desk|door|logdesk|chair|calls|shelf)/.test(l.id)) l.on = false; if (/^log\d/.test(l.id)) { l.color = [1, 0.07, 0.03]; l.flicker = 1; } }
     for (const e of w.emitters) if (e.id?.startsWith('spray')) e.on = true;
     w.player.push.add(v3(0, 0, 9)); w.say('switchboard.breach');
   }

@@ -7,7 +7,8 @@ import { DISCS, DRUMS, DRUM_IN, DRUM_OUT, RINGS, RING_IN, RING_OUT, SOCKETS, STE
 import { DIFFS, withSpeed } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
 import { noInput, type World } from '../src/sim/world';
-import { chapterTests, finish, load } from './play';
+import { Pilot } from '../src/sim/pilot';
+import { chapterTests, finish, load, settle } from './play';
 
 const ID = 'switchboard', DT = 1 / 120;
 chapterTests(ID);
@@ -65,4 +66,12 @@ test('switchboard: the wall shows the doors of this player, and first what stood
   const w = newWorld(load(ID), 1); w.campaign.doors.push({ chapter: 'baths', id: 'x', name: 'Baths, main hall', time: 3725, clock: 0 }, { chapter: 'switchboard', id: 'y', name: 'Telephone exchange, main door', time: 5000, clock: 0 });
   const a = page(w, 'doors'), b = page(w, 'first'); for (const l of [...a, ...b]) assert.ok(l.length <= WALL.cols, l); assert.equal(a.length, WALL.rows);
   assert.ok(a[1].startsWith('01:02:05  BATHS, MAIN HALL') && a[2].includes('TELEPHONE EXCHANGE, MAIN DOOR')); assert.ok(b[1].startsWith('DAY 1') && b[2].includes('63 GUESTS'));
+});
+
+test('switchboard: a ship that is lost in front of an opening bulkhead can still finish', () => {
+  for (let i = 0; i < 3; i++) for (const at of [0.001, 0.15, 0.6]) {
+    const w = newWorld(load(ID), 1, 5); w.script.jump(['riser', 'floor', 'stairs'][i]); const b = w.door('bulk' + i), p = new Pilot(w); w.player.p.copy(w.player.p.clone().set(b.c.x, b.c.y, b.c.z)).addS(b.q.fwd(), -14); w.check.p.copy(w.player.p); w.check.q.copy(b.q);
+    let lost = 0; for (let n = 0; n < 120 * 90 && !w.done; n++) { w.step(DT, p.steer(DT)); if (!lost && (at < 0.01 ? (w.script as any).fired.has('bulk' + i + 'o') : b.open > at)) { lost = w.time; w.player.inv = 0; w.player.shield = 0; w.hurt(500, v3(0, 1, 0), true); assert.ok(!w.player.alive); } settle(w); }
+    assert.ok(lost > 0, 'bulkhead ' + i + ' never opened'); assert.ok(w.done, `stuck behind bulkhead ${i} at ${w.player.p.x.toFixed(0)}, ${w.player.p.y.toFixed(0)}, ${w.player.p.z.toFixed(0)}`);
+  }
 });
