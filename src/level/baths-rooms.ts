@@ -288,7 +288,7 @@ export function rooms() {
   { const y = -0.6, z = 1.4; pipe(v3(TUBES[2].x, y, 6.2), v3(TUBES[2].x, y, z)); pipe(v3(TUBES[2].x, y, z), v3(TUBES[0].x, y, z)); pipe(v3(TUBES[0].x, y, z), v3(TUBES[0].x, y, 6.2)); for (const k of [0, 2]) sphere(b, v3(TUBES[k].x, y, z), 0.62, gold); const v = VALVES[2]; pipe(v3(v.x, y, z), v3(v.x, 1.2, z), 0.4); pipe(v3(v.x, 1.2, z), v3(v.x, 2.4, z - 0.8), 0.3); sphere(b, v3(v.x, y, z), 0.75, gold); }
   b.frame(v3(-113, 4.5, C.z0), Z, low.hw, low.hh, low.c, 0.55, 0.5, gold); b.frame(v3(-113, 4.5, C.z1), nZ, low.hw, low.hh, low.c, 0.8, 0.7, gold); b.frame(v3(-143, 4.5, C.z0), Z, small.hw, small.hh, small.c, 0.4, 0.4, M.brass);
   b.sign(v3(-113, 9.55, C.z1 - 0.3), nZ, 5, 0.6, sgn(16), gold);
-  zones[zn.cistern] = { name: 'Cistern', probe: v3(-113, 3, 3), exposure: 1.3, gain: 2.2, air: 'vault', echo: 'dome' };
+  zones[zn.cistern] = { name: 'Cistern', probe: v3(-113, 3, 3), exposure: 1.3, gain: 2.7, air: 'vault', echo: 'dome' };
 
   /* ============================================================ overflow: back to the hall with the water */
   b.zone = zn.overflow;
@@ -343,7 +343,7 @@ export function rooms() {
   b.zone = zn.slide;
   skin(b, slide, 0, iN, tube.hw, tube.hh, tube.c, (k, i) => (k === 0 ? mosaic : k === 1 || k === 7 ? gold : stripes[Math.floor(i / 5) % 6]), false);
   for (let i = 4; i < iN - 1; i += 5) hoop(b, slide, i, tube.hw, tube.hh, tube.c, 0.07, 0, 0.55, i % 2 ? M.warm : M.aqua, { collide: false });
-  zones[zn.slide] = { name: 'Water slide', probe: slide.at(slide.len * 0.5).p, exposure: 1.05, gain: 1.6, air: 'duct', echo: 'tube' };
+  zones[zn.slide] = { name: 'Water slide', probe: slide.at(slide.len * 0.5).p, exposure: 1.05, gain: 1.2, air: 'duct', echo: 'tube' };
 
   /* ============================================================ quiet room */
   b.zone = zn.quiet;
