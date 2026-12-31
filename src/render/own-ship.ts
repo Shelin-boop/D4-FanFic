@@ -18,6 +18,7 @@ export function buildShips(put: (n: string, k: Kit) => void) {
   put('tern', Mod.tern()); put('tern-pod', Mod.ternPod()); put('tern-cockpit', Mod.cockpit());
   put('darter', S.darter()); put('darter-pod', S.darterPod()); put('darter-cockpit', S.darterCockpit());
   put('drayhorse', S.drayhorse()); put('drayhorse-pod', S.drayPod()); put('drayhorse-cockpit', S.drayCockpit());
+  put('kite', S.kite()); put('p-kite', S.kiteBox());
 }
 /** Separate parts of a model at rest, for sequences: thrusters, fans, gloves. */
 export function partsOf(name: string): [string, V3][] {

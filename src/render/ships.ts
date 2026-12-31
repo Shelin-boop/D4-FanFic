@@ -127,3 +127,23 @@ export function drayCockpit() {
   hazard(k, v3(0, -1.08, -2.42), v3(1.0, 0.13, 0.06), 10);
   return k;
 }
+
+/* ---------------------------------------------------------------- Kite */
+/** The missile you steer: cloth fins like a real kite, a camera in the nose, a tail with bows. Nose along -Z, 1.3 m without the tail. */
+export function kite() {
+  const k = new Kit(); k.uvs = 0.8; const RED: Rgb = [0.78, 0.09, 0.07], YEL: Rgb = [0.95, 0.68, 0.12];
+  k.at(v3(), rx(-P / 2), () => { k.use('paint', CREAM).lathe([[0.07, -0.55], [0.11, -0.45], [0.125, 0.1], [0.12, 0.36]], 18); k.use('paint', RED).lathe([[0.1265, -0.1], [0.1275, -0.09], [0.1275, 0.05], [0.1265, 0.06]], 18); k.use('metal', GUN).lathe([[0.12, 0.36], [0.135, 0.38], [0.135, 0.52], [0.11, 0.56], [0.085, 0.54]], 18); k.use('metal', STEEL).lathe([[0.05, -0.62], [0.085, -0.6], [0.07, -0.55]], 14); });
+  // the camera: lens, small red light
+  k.use('metal', GOLD).at(v3(0, 0, -0.55), rx(P / 2), () => k.torus(0.092, 0.012, 20, 6)); k.use('glow', [0.35, 0.8, 1]).ball(v3(0, 0, -0.515), v3(0.05, 0.05, 0.02), 12, 5); k.use('glass', [0.05, 0.12, 0.17]).ball(v3(0, 0, -0.52), v3(0.085, 0.085, 0.05), 16, 7); k.use('glow', [1, 0.12, 0.05]).ball(v3(0, 0.135, -0.44), v3(0.014, 0.014, 0.014), 7, 5);
+  // cloth on two sticks, front and back side
+  for (let i = 0; i < 4; i++) k.at(v3(0, 0, 0.12), rz((i * P) / 2 + P / 4), () => { const a = v3(0.1, 0, -0.42), b = v3(0.4, 0, 0.0), c = v3(0.1, 0, 0.42), n = v3(0, 1, 0), m = v3(0, -1, 0); k.use('paint', i % 2 ? YEL : RED).tri(a, c, b, n, n, n); k.tri(a, b, c, m, m, m); k.use('paint', [0.45, 0.3, 0.16]).cyl(v3(0.08, 0, 0), v3(0.41, 0, 0), 0.009, 0.007, 6); k.use('metal', GOLD).ball(v3(0.41, 0, 0), v3(0.014, 0.014, 0.014), 7, 4); });
+  // tail with four bows
+  const t = Array.from({ length: 9 }, (_, i) => v3(Math.sin(i * 0.9) * 0.045, Math.cos(i * 1.1) * 0.04 - 0.02, 0.62 + i * 0.11)); k.use('paint', [0.72, 0.62, 0.42]); tube(k, t, 0.006, 5);
+  for (const [j, i] of [2, 4, 6, 8].entries()) k.at(t[i], rz(j * 0.7), () => { k.use('paint', [RED, YEL, BOTTLE, RED][j]); for (const s of [-1, 1]) { const a = v3(0, 0, 0), b = v3(s * 0.085, 0.045, 0.01), c = v3(s * 0.085, -0.045, -0.01), n = v3(0, 0, 1), m = v3(0, 0, -1); k.tri(a, b, c, n, n, n); k.tri(a, c, b, m, m, m); } k.ball(v3(), v3(0.016, 0.016, 0.016), 7, 4); });
+  return k;
+}
+/** One Kite in a wooden crate frame. */
+export function kiteBox() {
+  const k = kite(); k.uvs = 0.6; for (const s of [-1, 1]) for (const u of [-1, 1]) { k.use('paint', [0.5, 0.33, 0.17]).box(v3(s * 0.46, u * 0.46, 0), v3(0.035, 0.035, 0.7), 0.01).box(v3(s * 0.46, 0, u * 0.66), v3(0.035, 0.48, 0.035), 0.01).box(v3(0, s * 0.46, u * 0.66), v3(0.48, 0.035, 0.035), 0.01); k.use('metal', BRASS); for (const z of [-0.66, 0.66]) k.box(v3(s * 0.46, u * 0.46, z), v3(0.045, 0.045, 0.045), 0.012); }
+  k.use('glow', [1, 0.7, 0.25]).box(v3(0, -0.47, 0), v3(0.42, 0.012, 0.03), 0.006).box(v3(0, 0.47, 0), v3(0.42, 0.012, 0.03), 0.006); return k;
+}

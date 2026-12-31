@@ -1,6 +1,7 @@
 import { V3, clamp, cross, raySphere, sub, v3 } from '../core/math';
-import { GUNS, SHOTS, ShotKind, pace } from './config';
+import { GUNS, KITE, SHOTS, ShotKind, pace } from './config';
 import type { Enemy } from './enemy';
+import { Kite, launchKite } from './kite';
 import { SHIPS } from './ships';
 import type { Input, World } from './world';
 
@@ -11,7 +12,7 @@ export interface Shot {
 
 /** Everything that is fired: the ship's weapons, flying shots, hits and explosions. */
 export class Arms {
-  shots: Shot[] = []; private id = 1; private a = v3();
+  shots: Shot[] = []; /** the Kite the player has fired and steers right now */ kite: Kite | null = null; private id = 1; private a = v3();
   constructor(private w: World) {}
 
   /** The ship's weapons, once per step. */
@@ -32,6 +33,7 @@ export class Arms {
         } else { p.ammo--; w.stats.gauss++; w.stats.shots++; p.side = -p.side; shoot(S.guns.gauss[p.side > 0 ? 0 : S.guns.gauss.length - 1], 'gauss'); p.recoil = 1; }
       }
     }
+    if (i.alt) this.launch();
     if (i.fire2 && p.cool2 <= 0 && S.hounds) {
       if (p.hounds < 1) { w.ev.push({ t: 'empty', gun: 'hound' }); p.cool2 = 0.5; } else {
         p.hounds--; p.cool2 = GUNS.hound.interval; w.stats.hounds++; w.stats.shots++; used.hound = (used.hound ?? 0) + GUNS.hound.interval * 2;
@@ -39,6 +41,17 @@ export class Arms {
         for (const x of twin ? [-0.45, 0.45] : [0]) { const o = muzzle(S.guns.hound.clone().add(v3(x, 0, 0))), s = this.fire('hound', o, sub(hit, o).norm().addS(r, x * 0.12).norm(), true); s.target = p.lock; s.speed += Math.max(0, p.v.dot(f)); } p.recoil = 0.7;
       }
     }
+  }
+  /** Fires a Kite. The ship waits until it is gone. */
+  private launch() {
+    const w = this.w, p = w.player, S = SHIPS[w.ship]; if (p.cool2 > 0 || w.drone || !S.hounds) return; if (p.kites < 1) { w.ev.push({ t: 'empty', gun: 'kite' }); p.cool2 = 0.4; return; }
+    p.kites--; p.cool2 = 0.6; p.recoil = 0.8; w.stats.shots++; w.stats.kites++; w.campaign.used.hound = (w.campaign.used.hound ?? 0) + 1; const f = p.q.fwd(), room = w.bvh.cast(p.p, f, 3.2) ? Math.max(0, w.bvh.hitT - 0.6) : 2.4; this.kite = launchKite(w, p.p.clone().addS(f, room), p.q, { fuel: KITE.fuel, speed: KITE.speed });
+  }
+  /** One step of the fired Kite. Fire lets it explode where it is. */
+  fly(dt: number, i: Input) {
+    const w = this.w, k = this.kite!; let end = k.step(dt, i); if (!end && k.age > 0.35 && (i.fire || i.fire2 || i.alt)) { end = { why: 'wall', p: k.p.clone() }; w.drone = null; }
+    if (!end && w.player.alive) return; if (!end) { w.drone = null; end = { why: 'wall', p: k.p.clone() }; }
+    this.kite = null; w.player.cool = w.player.cool2 = 0.35; this.blast('kite', end.p, true); if (end.thing) { const s = this.fire('kite', end.p, k.q.fwd(), true); this.shots.pop(); w.hitThing(end.thing, s); }
   }
   flare() { const w = this.w, p = w.player; if (!p.alive || p.coolF > 0) return; if (p.flares < 1) { w.ev.push({ t: 'empty', gun: 'flare' }); p.coolF = 0.35; return; } p.flares--; p.coolF = 0.35; const f = p.q.fwd(); this.fire('flare', p.p.clone().addS(f, 1).addS(p.q.up(), -0.5), f, true); }
   select(g: 'cutter' | 'gauss') { const w = this.w, p = w.player; if (p.gun === g || (g === 'gauss' && !SHIPS[w.ship].gauss)) return; p.gun = g; p.cool = Math.max(p.cool, 0.08); w.ev.push({ t: 'select', gun: g }); }
@@ -122,7 +135,7 @@ export class Arms {
   /** An explosion of this kind at c. Scripts may use it too. */
   blast(kind: ShotKind, c: V3, mine: boolean) {
     const w = this.w, def = SHOTS[kind], r = def.splash!, heavy = kind === 'hound' || kind === 'kite';
-    if (kind !== 'gauss') w.ev.push({ t: 'boom', p: c, size: kind === 'kite' ? 2 : kind === 'hound' ? 1.5 : kind === 'spark' ? 0.45 : kind === 'buoy' ? 0.8 : 1.2, kind: 'shot' });
+    if (kind !== 'gauss') w.ev.push({ t: 'boom', p: c, size: kind === 'kite' ? 2.4 : kind === 'hound' ? 1.5 : kind === 'spark' ? 0.45 : kind === 'buoy' ? 0.8 : 1.2, kind: 'shot' });
     if (mine) {
       const foam = heavy && w.has('foamer');
       for (const e of w.enemies) if (e.hp > 0) { const d = e.p.dist(c) - e.def.r; if (d < r && w.bvh.clear(c, e.p)) { if (foam) e.foam = 5; e.damage(def.splashDmg! * (1 - Math.max(0, d) / r), w.player.p, true, kind); e.v.addS(sub(e.p, c).norm(), heavy ? 9 : 2.5); } }
