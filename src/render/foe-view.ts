@@ -145,7 +145,7 @@ export class FoeView {
         for (let i = 1; i <= 5; i++) { const q = h.clone().addS(d, i / 5).addS(side, Math.sin((i / 5) * Math.PI) * (g * 0.35 + Math.sin(t * 13 + i * 2 + g) * 0.12)); b.streak(FX.beam, from, q, 0.07 + k * 0.05, c[0] * a, c[1] * a, c[2] * a); b.streak(FX.beam, from, q, 0.34, c[0] * a * 0.16, c[1] * a * 0.16, c[2] * a * 0.16); from = q; }
         b.sprite(FX.flare, h, (0.5 + k * 0.4) * late, t * 3, c[0] * a, c[1] * a, c[2] * a);
       }
-      b.sprite(FX.glow, p, s * 1.7, 0, c[0] * 0.22 * a, c[1] * 0.22 * a, c[2] * 0.22 * a); if (k > 0.55) b.sprite(FX.ring, p, s * (2.6 - k * 1.2), 0, c[0] * 0.5 * a, c[1] * 0.5 * a, c[2] * 0.5 * a);
+      b.sprite(FX.glow, p, s * 1.7, 0, c[0] * 0.22 * a, c[1] * 0.22 * a, c[2] * 0.22 * a); if (k > 0.6) b.sprite(FX.ring, p, s * (2.1 - k * 1.1), 0, c[0] * 0.28 * a, c[1] * 0.28 * a, c[2] * 0.28 * a);
       if (l.slot === 0) v.req.push({ p, r: c[0] / 4, g: c[1] / 4, b: c[2] / 4, i: 3 + k * 5, range: 11 }); if (emit && R.next() < 0.4) v.fx.add({ cell: FX.dot, p: p.clone().addS(R.dir(), s), v: v3(0, 1.2, 0), life: 0.5, s0: 0.05, s1: 0.01, r: c[0], g: c[1], b: c[2] });
     }
   }
