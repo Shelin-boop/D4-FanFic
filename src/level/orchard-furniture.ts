@@ -1,5 +1,5 @@
 import { Quat, Rng, V3, v3 } from '../core/math';
-import { CREST } from './orchard-crest';
+import { CREST, SHIRT } from './orchard-crest';
 import { KINDS, isProp } from './props';
 import type { EmitterDef, LampDef, PropDef } from './types';
 
@@ -56,7 +56,20 @@ export function furniture(): PropDef[] {
   for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU; for (const q of [-0.9, 0, 0.9]) put('vine', 38 + Math.sin(a) * 25.9 + Math.cos(a) * q, -16, -200 + Math.cos(a) * 25.9 - Math.sin(a) * q, a + P, 1.9 + (q ? 0 : 0.8), { fixed: true, tint: [1.5, 1.5, 1.35] }); }
 
   /* ------------------------------------------------ nursery */
-  for (const s of [-1, 1]) [-11.6, -6.9, -2.2].forEach((y, l) => { const z1 = s > 0 ? -253.4 : -240; for (let z = z1, i = 0; z > -296.4; z -= 1.95, i++) { const m = (Math.floor(i / 4) + l) % 3; put(m === 0 ? 'seedlings' : m === 1 ? 'lettuce' : 'marigolds', 38 + s * 14.4, y + 0.32, z, m === 0 ? P / 2 : undefined, m === 0 ? 1.45 : 1.35); if (m && l < 2) put(m === 1 ? 'lettuce' : 'marigolds', 38 + s * 15.4, y + 0.32, z - 0.9, undefined, 1.1); } });
+  put('gardenbench', SHIRT.eye.x, -10.9, SHIRT.eye.z + 1.6, P, 1.5); put('gnome', SHIRT.eye.x - 1.9, -10.9, SHIRT.eye.z + 1.2, P, 1.5); put('wateringcan', SHIRT.eye.x + 1.9, -10.9, SHIRT.eye.z + 1.3, 1, 1.5);
+  // shelves: one kind of plant per bay of 8 m, every level starts with another one, pots and cans at the posts
+  for (const s of [-1, 1]) [-11.6, -6.9, -2.2].forEach((y, l) => {
+    const Y = y + 0.32, z0 = s > 0 ? -253.2 : -239.8; for (let bay = 0; z0 - bay * 8 > -294; bay++) {
+      const a = z0 - bay * 8, len = Math.min(7.2, a + 296.6), kind = (bay * 2 + l * 3 + (s > 0 ? 1 : 0)) % 6, row = (m: string, x: number, step: number, k: number, yaw?: number) => { const n = Math.max(1, Math.floor(len / step)); for (let e = 0; e < n; e++) put(m, 38 + s * x, Y, a - 0.4 - (len * (e + 0.5)) / n, yaw === undefined ? undefined : yaw + r.range(-0.05, 0.05), k * r.range(0.92, 1.08)); };
+      if (kind === 0) { row('tomatoes', 14.9, 3.5, 1.12, P / 2); row('marigolds', 13.4, 1.4, 1.5); }
+      else if (kind === 1) { row('lettuce', 13.6, 1.75, 1.7); row('lettuce', 15.1, 1.75, 1.7); }
+      else if (kind === 2) { row('lavender', 14.9, 1.45, 1.55); row('lavender', 13.5, 1.8, 1.2); }
+      else if (kind === 3) { row('seedlings', 13.4, 2.3, 1.6, P / 2); row('seedlings', 15, 2.3, 1.6, P / 2); }
+      else if (kind === 4) { row('roses', 14.8, 1.6, 1.6); row('marigolds', 13.4, 1.4, 1.5); }
+      else { row('cabbage', 13.6, 1.75, 1.65); row('cabbage', 15.1, 1.75, 1.65); }
+      put(['claypots', 'wateringcan', 'beanbox'][(bay + l) % 3], 38 + s * 13.1, Y, a, s > 0 ? -P / 2 : P / 2, 1.7);
+    }
+  });
   [[-6.5, -250], [6.5, -254], [-6.5, -278], [6.5, -276], [-6.5, -291], [6.5, -290]].forEach(([x, z], i) => { const m = ['cabbage', 'tomatoes', 'sunflowers', 'cabbage', 'tomatoes', 'lettuce'][i]; if (m === 'tomatoes') for (const q of [-1, 1]) for (const e of [-1.5, 1.5]) put(m, 38 + x + q, -11.86, z + e, P / 2, 1.15); else for (let k = 0; k < 6; k++) put(m, 38 + x + (k % 2 ? 0.95 : -0.95), -11.86, z - 2 + Math.floor(k / 2) * 2, undefined, 1.5); });
   put('wateringcan', 42.8, -13, -243, undefined, 1.6); put('wheelbarrow', 33, -13, -270.6, 0.4, 1.5); put('hosereel', 43.6, -13, -268, 2.6, 1.5); put('gnome', 33.6, -12.4, -262, 1.9, 1.8); put('extinguisher', 45.2, -10.6, -299.8, 0, 1.6); put('claypots', 50.4, -13, -243, undefined, 2); put('claypots', 49, -13, -241, undefined, 1.7); put('applebasket', 51.6, -13, -240, undefined, 1.6);
 

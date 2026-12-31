@@ -10,6 +10,8 @@ export interface Beacon { lamp: string; lens: string; turn: number; a: number }
 
 type Mode = 'round' | 'glim' | 'chase' | 'search' | 'back' | 'blind';
 const PALE = [1, 0.93, 0.76], AMBER = [1, 0.6, 0.18], RED = [1, 0.2, 0.08];
+/** How strong the visible beam may be: whoever looks straight into a lamp from close by sees the lamp, not a white picture. */
+const glare = (L: Lamp, p: V3) => { const to = sub(p, L.p), l = to.len(), c = Math.cos(((L.angle ?? 20) * Math.PI) / 180), k = clamp((to.dot(L.spot!) / (l || 1) - (c - 0.05)) / 0.05, 0, 1); return 1 - k * (1 - clamp((l - 4) / 40, 0.06, 0.8)); };
 const inside = (b: Box, p: V3) => p.x > b.lo.x && p.x < b.hi.x && p.y > b.lo.y && p.y < b.hi.y && p.z > b.lo.z && p.z < b.hi.z;
 
 /**
@@ -104,8 +106,8 @@ export class Lighter {
   private show(dt: number) {
     const L = this.lamp, hot = this.mode === 'chase' ? (this.warn > 0 ? 1.35 : 1) : 0, c = hot ? RED : this.notice > 0.12 ? AMBER : PALE, k = damp(hot ? 14 : 6, dt);
     for (let i = 0; i < 3; i++) L.color[i] += (c[i] - L.color[i]) * k;
-    L.p.copy(this.p).addS(this.d, 0.9); L.spot!.copy(this.d); L.on = this.mode !== 'blind'; L.dim += ((hot > 1 ? 1.6 : 1) - L.dim) * k;
-    this.thing.p.copy(this.p); this.thing.q.copy(Quat.look(this.d)); const e = this.eye; e.p.copy(this.p).addS(this.d, 0.52); e.q.copy(this.thing.q); e.glow = L.on ? 0.9 + hot * 0.6 : 0.05; e.tint = [L.color[0], L.color[1], L.color[2]];
+    L.p.copy(this.p).addS(this.d, 0.9); L.spot!.copy(this.d); L.on = this.mode !== 'blind'; L.dim += ((hot > 1 ? 1.6 : 1) - L.dim) * k; const gl = glare(L, this.w.player.p); L.beam = 0.8 * gl;
+    this.thing.p.copy(this.p); this.thing.q.copy(Quat.look(this.d)); const e = this.eye; e.p.copy(this.p).addS(this.d, 0.52); e.q.copy(this.thing.q); e.glow = L.on ? (0.9 + hot * 0.6) * (0.5 + 0.5 * gl) : 0.05; e.tint = [L.color[0], L.color[1], L.color[2]];
   }
 }
 
@@ -138,7 +140,7 @@ export class Night {
   step(dt: number) {
     const w = this.w, pl = w.player, st = w.stats; if (st.shots !== this.shots) { this.shots = st.shots; this.shotT = 0.7; } this.shotT -= dt;
     this.inBeam = -1; this.beacons.forEach((b, i) => {
-      b.a += b.turn * dt; const L = w.lamp(b.lamp), d = L.spot!; d.set(Math.sin(b.a), 0, Math.cos(b.a)); w.thing(b.lens).q.copy(Quat.look(d));
+      b.a += b.turn * dt; const L = w.lamp(b.lamp), d = L.spot!; d.set(Math.sin(b.a), 0, Math.cos(b.a)); w.thing(b.lens).q.copy(Quat.look(d)); L.beam = glare(L, pl.p);
       const to = sub(pl.p, L.p), l = to.len(); if (l < 34 && l > 4.5 && to.dot(d) / l > 0.972) { to.mul(1 / l); if (w.bvh.clear(L.p.clone().addS(to, 4.4), pl.p)) this.inBeam = i; }
     });
     let near = 0; for (const s of w.shots) if (s.kind === 'flare' && s.mine) { const d = s.p.dist(pl.p); if (s.life < 15.2 && d < 9 && w.bvh.clear(s.p, pl.p)) near = 1; if (this.flash && s.life < 15.6 && !this.seenFlares.has(s.id)) for (const m of this.men) if (m.mode !== 'blind' && m.p.dist(s.p) < 14) { m.blind(4); this.seenFlares.add(s.id); } }

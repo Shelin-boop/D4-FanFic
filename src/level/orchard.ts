@@ -5,7 +5,7 @@ import { M, SIGNS } from './materials';
 import { Decor } from './orchard-decor';
 import { HUMS, TAGS, WORKSHOP, emitters, furniture, lamps } from './orchard-furniture';
 import { CLAY, COPPER, DAY, DRAWERS, DUSK, BRIGHT, EVE, EVE2, GRAVEL, GROW, HEDGE, HEDGE2, IRON, LANTERN, LAWN, LAWN2, LEAF, MINT, PALE, SOIL, SUN, VISTA, WET, WHITE } from './orchard-mats';
-import { CREST, crestPieces } from './orchard-crest';
+import { CREST, RAIL, SHIRT, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-crest';
 import { POND, fruit } from './orchard-fruit';
 import { OrchardScript } from './orchard-script';
 import type { DoorDef, LevelDef, SpawnDef, ThingDef } from './types';
@@ -254,7 +254,10 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
   b.lathe(v3(D.x, N.y0, -264), [[4.6, 0], [4.6, 0.5], [4.3, 0.6], [4.3, 0.9], [0.05, 0.9]], 32, [WHITE, M.brass, WHITE, SOIL], { dens: 2 }); deco.pumpkin(v3(D.x, N.y0 + 0.9, -264), 3.1);
   for (const [x, z] of [[-6.5, -250], [6.5, -254], [-6.5, -278], [6.5, -276], [-6.5, -291], [6.5, -290]]) { b.box(v3(D.x + x, N.y0 + 0.6, z), v3(2.2, 0.6, 3.2), WHITE, { faces: 'xXzZ', dens: 2 }); b.box(v3(D.x + x, N.y0 + 1.1, z), v3(2.05, 0.03, 3.05), SOIL, { faces: 'Y' }); for (const [q, w, d] of [[2.12, 0.08, 3.2], [-2.12, 0.08, 3.2]]) b.box(v3(D.x + x + q, N.y0 + 1.22, z), v3(w, 0.04, d), M.brass, { collide: false, dens: 1 }); }
   sign(v3(D.x, -0.7, N.z0 + 0.4), pZ, 6, 0.9, 7); sign(v3(N.x1 - 0.4, 5.1, -247), nX, 5, 0.7, 8);
-  door('laundry', 'Laundry, north door', v3(D.x, GY, N.z0 - 1.6), nZ, 5, 5, 'auto');
+  door('laundry', 'Laundry, north door', v3(D.x, GY, N.z0 - 1.6), nZ, 5, 5, 'locked');
+  // the place to look at the second picture from: a round step with a bench, and the brass rail the shirt hangs on afterwards
+  b.lathe(v3(SHIRT.eye.x, 0, SHIRT.eye.z + 1), [[3.4, N.y0], [3.4, -12.6], [3.1, -12.5], [3.1, -11.05], [2.95, -10.9], [2.7, -10.9], [0.05, -10.9]], 28, [WHITE, M.brass, WHITE, M.brass, WHITE, LAWN], { dens: 2 });
+  b.cyl(v3(N.x0 + 0.1, RAIL.y, RAIL.c.z), v3(N.x1 - 0.1, RAIL.y, RAIL.c.z), 0.08, 8, M.brass, { collide: false, dens: 1 }); for (const x of [30, 46]) b.cyl(v3(x, RAIL.y, RAIL.c.z), v3(x, N.y1 - 0.05, RAIL.c.z), 0.05, 6, M.brass, { collide: false, dens: 1 });
 
   /* ------------------------------------------------------------ way out, and the duct around the door */
   tun('out', Z.sluice, [v3(D.x, GY, N.z0), v3(D.x, GY, -324)], nZ, nZ, { ...G5, floor: WET, low: M.dark, side: M.teal, high: M.teal, ceil: M.dark, strip: { mat: M.cool, every: 5, on: 1 }, rib: { mat: M.dark, every: 4, depth: 0.3, width: 0.5 } });
@@ -294,6 +297,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
   b.pack();
 
   for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, tint: q.i > 6 ? [4.6, 4.2, 3.4] : [3, 3.6, 2.6], glow: 0.05, data: q });
+  for (const q of shirtPieces()) things.push({ id: 'shirt' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'shirt' + q.i, scale: q.s, tint: q.i >= SHIRT_GOLD ? [4.2, 3.9, 3.2] : [2.8, 2.8, 2.8], glow: 0.05, data: q });
   things.push({ id: 'plugA', p: paths.loop.at(26).p, q: Quat.look(paths.loop.at(26).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' }, { id: 'plugB', p: paths.loop.at(92).p, q: Quat.look(paths.loop.at(92).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' });
   things.push({ id: 'grille', p: v3(N.x1 + 0.6, 1.4, -247), q: Quat.look(X), shape: { h: v3(2.9, 2.9, 0.15) }, solid: true, hp: 20, model: 'grille' });
 

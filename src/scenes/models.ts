@@ -151,7 +151,10 @@ function biscuit() {
   const k = new Kit(); k.uvs = 0.9;
   k.use('metal', BRASS).box(v3(0, 0, 0), v3(0.27, 0.24, 0.16), 0.06); k.use('paint', [0.86, 0.42, 0.14]).box(v3(0, -0.26, 0), v3(0.2, 0.04, 0.12), 0.02); k.at(v3(0, 0.02, 0.15), rx(Math.PI / 2), () => { k.use('metal', STEEL).torus(0.18, 0.03, 40, 10); k.use('paint', [0.015, 0.025, 0.03]).lathe([[0.18, 0.012], [0.001, 0.02]], 32); k.lathe([[0.001, 0.021], [0.18, 0.012]], 32); });
   k.use('metal', GUN); for (const x of [-0.21, 0.21]) for (const y of [-0.18, 0.18]) k.ball(v3(x, y, 0.16), v3(0.018, 0.018, 0.012), 8, 5); k.cyl(v3(0.18, 0.24, 0), v3(0.22, 0.46, -0.03), 0.012, 0.007, 6).ball(v3(0.22, 0.47, -0.03), v3(0.025, 0.025, 0.025), 8, 6);
-  k.use('metal', STEEL).cyl(v3(-0.1, 0, -0.16), v3(-0.1, 0, -0.26), 0.035, 0.035, 10).cyl(v3(0.1, 0, -0.16), v3(0.1, 0, -0.26), 0.035, 0.035, 10); return k;
+  k.use('metal', STEEL).cyl(v3(-0.1, 0, -0.16), v3(-0.1, 0, -0.26), 0.035, 0.035, 10).cyl(v3(0.1, 0, -0.16), v3(0.1, 0, -0.26), 0.035, 0.035, 10);
+  // a cookie as a badge: the face Biscuit uses on the ship's display
+  k.at(v3(0.2, -0.168, 0.158), rx(Math.PI / 2), () => { k.use('paint', [0.72, 0.42, 0.16]).lathe([[0.058, 0], [0.056, 0.01], [0.044, 0.016], [0.001, 0.018]], 28); k.use('paint', [0.11, 0.045, 0.02]); for (const [x, z] of [[0.018, 0.012], [-0.022, 0.02], [-0.008, -0.022], [0.028, -0.018], [-0.034, -0.006], [0.004, 0.036]]) k.ball(v3(x, 0.0165, z), v3(0.0085, 0.0045, 0.0085), 8, 5); });
+  return k;
 }
 const face = (mood: 'calm' | 'happy' | 'brave', open = false) => () => {
   const k = new Kit(); k.use('glow', [0.35, 1, 0.8]); const z = 0.176; for (const x of [-0.062, 0.062]) { if (mood === 'happy') for (let i = 0; i < 6; i++) { const a = Math.PI * (i / 6), b = Math.PI * ((i + 1) / 6); k.cyl(v3(x + Math.cos(a) * 0.026, 0.045 + Math.sin(a) * 0.026, z), v3(x + Math.cos(b) * 0.026, 0.045 + Math.sin(b) * 0.026, z), 0.008, 0.008, 6); } else k.ball(v3(x, 0.055, z), v3(0.02, mood === 'brave' ? 0.013 : 0.03, 0.008), 12, 8); }

@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS } from '../level/materials';
-import type { V3 } from '../core/math';
+import { type V3, v3 } from '../core/math';
 import type { Gfx } from './gfx';
 import type { Pool } from './level-view';
 
@@ -95,11 +95,12 @@ uniform material_emissive: vec3f;
 uniform material_emissiveIntensity: f32;
 uniform uMirrorVP: mat4x4f;
 uniform uMirrorGain: f32;
+uniform uDry: f32;
 var uMirror: texture_2d<f32>;
 var uMirrorSampler: sampler;
 fn getEmission() {
 	// no water inside the cockpit
-	if (distance(uniform.view_position, vPositionW) < 1.7) { discard; }
+	if (distance(uniform.view_position, vPositionW) < uniform.uDry) { discard; }
 	dEmission = uniform.material_emissive * uniform.material_emissiveIntensity;
 	if (uniform.uMirrorGain > 0.0) {
 		let p: vec4f = uniform.uMirrorVP * vec4f(vPositionW, 1.0);
@@ -118,9 +119,10 @@ uniform vec3 material_emissive;
 uniform float material_emissiveIntensity;
 uniform mat4 uMirrorVP;
 uniform float uMirrorGain;
+uniform float uDry;
 uniform sampler2D uMirror;
 void getEmission() {
-	if (distance(view_position, vPositionW) < 1.7) discard;
+	if (distance(view_position, vPositionW) < uDry) discard;
 	dEmission = material_emissive * material_emissiveIntensity;
 	if (uMirrorGain > 0.0) {
 		vec4 p = uMirrorVP * vec4(vPositionW, 1.0);
@@ -139,6 +141,10 @@ export class Daylight {
   sun = new pc.Entity('sun'); private room = -1; private box = new pc.BoundingBox();
   private mirror = new pc.Entity('mirror'); private tex!: pc.Texture; private rt: pc.RenderTarget | null = null; private vp = new pc.Mat4(); private wet: Pool[] = []; private now: Pool | null = null; private node: pc.Entity | null = null; private solid: pc.MeshInstance[] = []; private has: boolean;
   private whole: Record<number, { mi: pc.MeshInstance; n: number }> = {};
+  /** no water closer to the eye than this */ private dry = 1.7;
+  /** A place above the first mirroring water, if there is one. */ get above(): V3 | null { const w = this.wet[0]; return w ? v3((w.lo.x + w.hi.x) / 2, w.y + 3, (w.lo.z + w.hi.z) / 2) : null; }
+  /** The cockpit reaches 2.7 m forward. Seen from outside, the water may come close. */
+  inside(on: boolean) { const d = on ? 2.7 : 0.4; if (d === this.dry) return; this.dry = d; for (const w of this.wet) w.mat.setParameter('uDry', d); }
   private stale = true; private lo = new Float32Array(3); private hi = new Float32Array(3);
 
   constructor(private g: Gfx, private level: LevelDef) {
@@ -187,7 +193,7 @@ export class Daylight {
     this.wet = list; if (!list.length) return; this.tex = this.texture(4, 4);
     for (const { mat: m } of list) {
       m.getShaderChunks(pc.SHADERLANGUAGE_GLSL).set('emissivePS', WATER_G); m.getShaderChunks(pc.SHADERLANGUAGE_WGSL).set('emissivePS', WATER_W); m.shaderChunksVersion = '2.25';
-      m.setParameter('uMirror', this.tex); m.setParameter('uMirrorGain', 0); m.setParameter('uMirrorVP', this.vp.data); m.update();
+      m.setParameter('uMirror', this.tex); m.setParameter('uMirrorGain', 0); m.setParameter('uMirrorVP', this.vp.data); m.setParameter('uDry', this.dry); m.update();
     }
   }
   private texture(w: number, h: number) { const d = this.g.device; return new pc.Texture(d, { name: 'mirror', width: w, height: h, format: d.getRenderableHdrFormat([pc.PIXELFORMAT_RG11B10F, pc.PIXELFORMAT_RGBA16F], true, 1) ?? pc.PIXELFORMAT_RGBA8, mipmaps: false, minFilter: pc.FILTER_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE }); }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { V3, clamp, sub } from '../src/core/math';
-import { crestAt, crestPieces, CREST } from '../src/level/orchard-crest';
+import { Quat, V3, clamp, sub } from '../src/core/math';
+import { CREST, SHIRT, crestPieces, pieceAt, shirtPieces } from '../src/level/orchard-crest';
 import type { OrchardScript } from '../src/level/orchard-script';
 import { DIFFS } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
@@ -27,10 +27,21 @@ function sneak(w: World, limit = 400) {
   return said;
 }
 
-test('orchard: seen from the bench the pieces of the hedge form one picture, from anywhere else they don\'t', () => {
-  const spread = (from: V3) => { let e = 0; for (const c of crestPieces()) { const d = sub(c.p, from), z = d.dot(CREST.F); e = Math.max(e, Math.hypot(d.dot(CREST.R) / z / CREST.K - c.u, d.dot(CREST.U) / z / CREST.K - c.v)); } return e; };
-  assert.ok(spread(CREST.eye) < 1e-9); for (const o of [[6, 0, 0], [0, 4, 0], [-5, 0, 3]]) assert.ok(spread(CREST.eye.clone().add(new V3(o[0], o[1], o[2]))) > 0.3);
-  for (const c of crestPieces()) assert.ok(crestAt(CREST.eye, c.u, c.v, c.d).dist(c.p) < 1e-9);
+for (const [name, P, pieces] of [['bell', CREST, crestPieces()], ['shirt', SHIRT, shirtPieces()]] as const) test(`orchard: seen from the bench the pieces of the ${name} form one picture, from anywhere else they don't`, () => {
+  const spread = (from: V3) => { let e = 0; for (const c of pieces) { const d = sub(c.p, from), z = d.dot(P.F); e = Math.max(e, Math.hypot(d.dot(P.R) / z / P.K - c.u, d.dot(P.U) / z / P.K - c.v)); } return e; };
+  assert.ok(spread(P.eye) < 1e-9); for (const o of [[6, 0, 0], [0, 4, 0], [-5, 0, 3]]) assert.ok(spread(P.eye.clone().add(new V3(o[0], o[1], o[2]))) > 0.3);
+  for (const c of pieces) assert.ok(pieceAt(P, P.eye, c.u, c.v, c.d).dist(c.p) < 1e-9);
+});
+
+test('orchard: the shirt opens the Laundry door, by itself after four minutes, and stays solved in a saved game', () => {
+  const L = load('orchard'), start = (solved = 0) => { const w = newWorld(L, 0, 5); w.campaign.facts.shirt = solved; w.script.jump('nursery'); w.enemies.length = 0; w.player.p.set(38, -5, -243); return w; };
+  const run = (w: World, s: number, hold?: () => void) => { for (let i = 0; i < s * 120; i++) { hold?.(); w.step(DT, noInput()); w.ev.length = 0; } }, shut = (w: World) => w.door('laundry').mode === 'locked';
+  const w = start(); run(w, 5); assert.ok(shut(w), 'open without the picture'); const sit = () => { w.player.p.copy(SHIRT.eye); w.player.v.set(0, 0, 0); };
+  run(w, 4, () => { sit(); w.player.q.copy(Quat.look(new V3(1, 0, 0))); }); assert.ok(shut(w), 'open while looking away');
+  run(w, 5, () => { sit(); w.player.q.copy(SHIRT.q); }); assert.ok(!shut(w), 'still locked'); assert.equal(w.campaign.facts.shirt, 1);
+  run(w, 5); const low = Math.min(...w.things.filter((t) => t.id.startsWith('shirt')).map((t) => t.p.x)); assert.ok(low > 44, 'the shirt hangs in the way');
+  const again = start(1); run(again, 1); assert.ok(!shut(again), 'a saved game forgets the picture');
+  const late = start(); run(late, 238); assert.ok(shut(late)); run(late, 8); assert.ok(!shut(late), 'no way out for somebody who does not see it');
 });
 
 test('orchard: every room can be reached', () => {
