@@ -122,6 +122,7 @@ export class Sound {
   handle(e: Ev, w: World) {
     if (!this.c) return; const v = (n: string, x = 1, r = 1) => this.play(n, x, r), thing = e as { t: string; what?: string; p?: V3; size?: number; v?: number };
     if (thing.p && (thing.t === 'lift' || thing.t === 'toss')) { const big = Math.min(1.2, 0.6 + (thing.size ?? 1) * 0.25); if (thing.t === 'lift') this.at('lift', thing.p, w, big); else this.at('toss', thing.p, w, big, 1.15 - Math.min(0.3, (thing.size ?? 1) * 0.1)); return; }
+    if (thing.t === 'hat' && thing.p) { const n = 'hat_' + (e as { kind?: string }).kind; this.at(this.has(n) ? n : 'hat_manager', thing.p, w, 1.2); return; }
     if (thing.what && thing.p) { this.thing(thing.t, thing.what, thing.p, w, thing.t === 'break' ? (thing.size ?? 1) : (thing.v ?? 4)); return; }
     switch (e.t) {
       case 'fire':
