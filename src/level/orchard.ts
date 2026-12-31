@@ -91,7 +91,7 @@ function build(): LevelDef {
   /* ------------------------------------------------------------ terraces */
   const H = { x: 32, z0: -50, z1: 46, y: 8, top: 28 }, POOL = v3(0, 0, -14), GZ = { z0: -19, z1: -9 };
   b.zone = Z.terraces;
-  zones[Z.terraces] = { name: 'Terraces', air: 'garden', echo: 'hall', dust: 0.002, probe: v3(10, 2, 14), exposure: 0.95, gain: 0.6, sun: { c: v3(0, 5, -2), h: v3(34, 24, 50) }, mood: 'calm', sees: [Z.shed, Z.terraces, Z.library, Z.pumps, Z.walk] };
+  zones[Z.terraces] = { name: 'Terraces', air: 'garden', echo: 'hall', dust: 0.0012, probe: v3(10, 2, 14), exposure: 0.95, gain: 0.42, sun: { c: v3(0, 5, -2), h: v3(34, 24, 50) }, mood: 'calm', sees: [Z.shed, Z.terraces, Z.library, Z.pumps, Z.walk] };
   for (const s of [-1, 1]) {
     const pair = (a: number, c: number): [number, number] => (s > 0 ? [a, c] : [-c, -a]);
     for (const [z0, z1] of [[-2, 46], [-50, -26]]) {
@@ -201,7 +201,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ hedge walk */
   const hedge: TunnelStyle = { ...G5, floor: GRAVEL, low: HEDGE, side: HEDGE, high: HEDGE, ceil: EVE, rib: { mat: IRON, every: 4, depth: 0.22, width: 0.22 } }, C1 = v3(0, 0, -90), C2 = v3(0, 0, -172), CR = 13;
-  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.02, probe: v3(4, -5, -90), exposure: 1.15, gain: 2.6, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps] };
+  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.02, probe: v3(4, -5, -90), exposure: 1.15, gain: 3, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps] };
   /** leaves on the sides of a hedge tunnel, and lanterns under its top */
   const grow = (p: Path, every: number, lamp: number) => { b.zone = Z.walk; for (let s = 1; s < p.len - 1; s += every) { const a = p.at(s), r = cross(a.t, Y).norm(); for (const k of [-1, 1]) for (let i = 0; i < 5; i++) { const y = rng.range(-3.4, 4.4), x = Math.abs(y) > 3 ? 5 - (Math.abs(y) - 3) : 5; leaf(add(a.p, scale(r, k * x)).addS(Y, y), scale(r, -k).addS(Y, rng.range(-0.3, 0.7)).addS(a.t, rng.range(-0.6, 0.6)).norm(), rng.range(0.45, 0.9), scale(r, -k).addS(Y, 0.6)); } }
     for (let s = lamp / 2; s < p.len; s += lamp) { const a = p.at(s); b.cyl(add(a.p, v3(0, 5, 0)), add(a.p, v3(0, 4.3, 0)), 0.04, 4, M.brass, { collide: false, dens: 0.5 }); lantern(add(a.p, v3(0, 4, 0))); } };

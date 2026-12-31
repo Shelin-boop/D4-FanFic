@@ -13,7 +13,7 @@ const shades = (name: string, stops: C3[], n: number) => Array.from({ length: n 
 /** painted sky: from the horizon up */
 export const DAY = shades('day', [[1.45, 1.5, 1.35], [0.85, 1.3, 1.6], [0.36, 0.85, 1.6], [0.2, 0.58, 1.35]], 8);
 export const DUSK = shades('dusk', [[3, 1.75, 0.95], [2.4, 1.05, 0.85], [0.95, 0.38, 0.8], [0.3, 0.22, 0.7], [0.12, 0.12, 0.42]], 18);
-export const SUN = addMat('warm', 'sundisc', { emit: [60, 50, 32] }), GROW = addMat('warm', 'grow', { emit: [9, 2.2, 8.4] }), BRIGHT = addMat('cool', 'bright', { emit: [11, 11.6, 10.4] }), PALE = addMat('warm', 'palelight', { emit: [4.4, 4.6, 4] }), LANTERN = addMat('warm', 'lantern', { emit: [16, 8.2, 2.7] });
+export const SUN = addMat('warm', 'sundisc', { emit: [60, 50, 32] }), GROW = addMat('warm', 'grow', { emit: [8, 4.2, 7.6] }), BRIGHT = addMat('cool', 'bright', { emit: [11, 11.6, 10.4] }), PALE = addMat('warm', 'palelight', { emit: [4.4, 4.6, 4] }), LANTERN = addMat('warm', 'lantern', { emit: [16, 8.2, 2.7] });
 
 /** evening sky over the hedge walk, daylight behind the panes of the shed */
 export const EVE = addMat('cool', 'evening', { emit: [0.22, 0.5, 1.35] }), EVE2 = addMat('cool', 'evening2', { emit: [0.4, 0.85, 2.1] }), PANE = addMat('cool', 'pane', { emit: [2.3, 2.5, 2] }), DIAL = addMat('warm', 'dial', { emit: [1.6, 1.4, 1] });
