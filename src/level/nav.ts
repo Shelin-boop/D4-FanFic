@@ -102,7 +102,7 @@ export class Nav {
   }
 
   /** A* search. cost(node) adds a penalty, pass(door) tells if a door can be used. Returns node indices or null. */
-  path(a: number, b: number, need: number, pass: (door: number) => boolean, cost?: (n: number) => number, limit = 4000): number[] | null {
+  path(a: number, b: number, need: number, pass: (door: number) => boolean, cost?: (n: number) => number, limit = Math.max(4000, this.p.length)): number[] | null {
     if (a < 0 || b < 0) return null;
     const run = ++this.run, { g, f, from, mark, closed, heap, p } = this, goal = p[b];
     heap.length = 0;

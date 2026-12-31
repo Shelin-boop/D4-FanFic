@@ -35,6 +35,8 @@ export interface WaterDef { id: string; y: number; box: { c: V3; h: V3 } }
 export interface CurrentDef { path: string; r: number; speed: number; zone?: number }
 export interface SpawnDef { kind: EnemyKind; p: V3; /** door it defends */ guard?: string; patrol?: V3[]; /** goes away at this part of its health */ leaves?: number }
 
+/** A display on a wall with rows of letters. q looks out of the wall. */
+export interface ScreenDef { id: string; p: V3; q: Quat; w: number; h: number; cols: number; rows: number; style?: 'flap' | 'crt' }
 export interface LevelDef {
   name: string;
   b: LevelBuilder;
@@ -48,7 +50,7 @@ export interface LevelDef {
   navSeeds: V3[]; navPaths: Path[];
   ship?: ShipKind;
   doors?: DoorDef[];
-  things?: ThingDef[]; props?: PropDef[]; lamps?: LampDef[]; emitters?: EmitterDef[]; waters?: WaterDef[]; currents?: CurrentDef[];
+  things?: ThingDef[]; props?: PropDef[]; lamps?: LampDef[]; emitters?: EmitterDef[]; waters?: WaterDef[]; currents?: CurrentDef[]; screens?: ScreenDef[];
   puzzle?: { src: V3; dir: V3; mirrors: MirrorDef[]; fixed: { c: V3; n: V3; r: number }[]; target: V3; targetR: number; door: string };
   boosts?: { c: V3; d: V3; r: number }[];
   obstacles?: ObstacleDef[];

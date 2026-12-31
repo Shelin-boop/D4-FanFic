@@ -10,8 +10,8 @@ mkdirSync('dist/data', { recursive: true });
 const dir = (d, keep = () => true) => (existsSync(d) ? readdirSync(d).filter(keep).map((f) => [f, `${d}/${f}`]) : []);
 const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'];
 const packs = {
-  base: [...dir('assets/surfaces'), ...dir('assets/props'), ...(existsSync('assets/props.bin.gz') ? [['props.bin.gz', 'assets/props.bin.gz']] : []), ...dir('assets/extra')],
-  ...Object.fromEntries(CHAPTERS.map((c) => ['level-' + c, [...dir('assets/light', (f) => f === c + '.light.gz'), ...dir('assets/level/' + c)]])),
+  base: [...dir('assets/surfaces', (f) => f.endsWith('.avif')), ...dir('assets/props'), ...(existsSync('assets/props.bin.gz') ? [['props.bin.gz', 'assets/props.bin.gz']] : []), ...dir('assets/extra')],
+  ...Object.fromEntries(CHAPTERS.map((c) => ['level-' + c, [...dir('assets/light', (f) => f === c + '.light.gz'), ...dir('assets/surfaces/' + c), ...dir('assets/level/' + c)]])),
   ...Object.fromEntries(dir('assets/sounds').map(([d, p]) => [d, dir(p)])),
   ...Object.fromEntries(dir('assets/voice').map(([d, p]) => ['voice-' + d, dir(p)])),
 };

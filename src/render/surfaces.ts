@@ -1,5 +1,5 @@
 import * as pc from 'playcanvas';
-import { file } from '../core/data';
+import { file, hasFile } from '../core/data';
 import { TexSet, leafTexture, paint } from './textures';
 
 /** Surfaces made from material scans. Sources: docs/surfaces.md, recipe: tools/surfaces/make.py. */
@@ -19,7 +19,7 @@ export class Library {
   async need(names: string[], step: (t: number) => Promise<void>) {
     const device = this.device, half = this.half, list = [...new Set(names)].filter((n) => !this.tex[n]); let done = 0;
     if (list.includes('water')) { await step(0); this.tex.water = paint(device, 'water', half); }
-    const jobs = list.filter((n) => SCANS.includes(n)).flatMap((n) => (['c', 'n', 'o'] as const).map(async (k) => {
+    const jobs = list.filter((n) => hasFile(n + '.c.avif')).flatMap((n) => (['c', 'n', 'o'] as const).map(async (k) => {
       const im = await picture(`${n}.${k}.avif`, half);
       const t = new pc.Texture(device, { name: n + '-' + k, width: im.width, height: im.height, format: k === 'c' ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8, mipmaps: true, anisotropy: half ? 2 : 16, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT });
       t.setSource(im as any); (this.tex[n] ??= {} as TexSet)[({ c: 'color', n: 'normal', o: 'orm' } as const)[k]] = t; done++;

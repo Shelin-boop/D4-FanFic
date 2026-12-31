@@ -46,7 +46,11 @@ export class Actor {
     }
   }
   /** Color and glow of one object, on top of its model. */
-  tint(c?: [number, number, number], glow = 0) { for (const m of this.mis) { if (c) m.setParameter('material_diffuse', c); if (glow) m.setParameter('material_emissiveIntensity', 3.2 * glow); } }
+  tint(c?: [number, number, number], glow = 1) {
+    if (glow !== this.glows) { this.glows = glow; for (const m of this.mis) m.setParameter('material_emissiveIntensity', 3.2 * glow); } const o = this.tone; if (!c || (o && o[0] === c[0] && o[1] === c[1] && o[2] === c[2])) return;
+    this.tone = [c[0], c[1], c[2]]; for (const m of this.mis) m.setParameter('material_diffuse', this.tone);
+  }
+  private glows = 1; private tone: [number, number, number] | null = null;
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
   destroy() { this.cast(false); this.e.destroy(); }
 }
@@ -113,7 +117,8 @@ export class View {
     for (const n of this.own) { for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
   }
-  private put(n: string, k: Kit) { const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
+  /** Adds a model that belongs to the chapter. It goes away with it. */
+  put(n: string, k: Kit) { const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
   /** Before a chapter is removed: nothing of it may stay in the scene. */
   leave() { this.clear(); }
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }
@@ -346,7 +351,7 @@ export class View {
     w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
     for (const t of w.things) {
       if (!t.model) continue; let a = this.things.get(t); const near = t.visible && t.p.dist(this.camP) < 260;
-      if (!a) { if (!near) continue; a = new Actor(this, this.model(t.model), root); a.tint(t.tint, t.glow); this.things.set(t, a); }
+      if (!a) { if (!near) continue; a = new Actor(this, this.model(t.model), root); this.things.set(t, a); } a.tint(t.tint, t.glow);
       a.show(near); if (near) { const moved = a.fresh || a.at.dist(t.p) > 0.4; a.place(t.p, t.q); if (t.scale !== 1) a.e.setLocalScale(t.scale, t.scale, t.scale); if (moved) { a.light(t.p, dt); a.at.copy(t.p); } }
     }
     let h = 0; for (const s of w.shots) if (s.kind === 'hound' && h < this.houndPool.length) { const a = this.houndPool[h++]; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d)); a.light(s.p, dt); } for (; h < this.houndPool.length; h++) this.houndPool[h].show(false);

@@ -17,7 +17,7 @@ export function along(keys: Key[], t: number, get: (k: Key) => V3): V3 {
 }
 const num = (keys: Key[], t: number, get: (k: Key) => number) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++; const a = keys[i], b = keys[i + 1] ?? a; return get(a) + (get(b) - get(a)) * smooth(a.t, b.t || a.t + 1e-3, t); };
 
-export interface CineOut { fade(v: number): void; title(text: string | null, sub?: string): void; bars(on: boolean): void }
+export interface CineOut { fade(v: number): void; title(text: string | null, sub?: string): void; bars(on: boolean): void; /** a question on the screen, the sequence waits */ ask(id: string, done: (i: number) => void): void }
 
 /** Plays a sequence in the running engine. The world stands still meanwhile. */
 export class Cine {

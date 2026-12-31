@@ -41,3 +41,10 @@ export function fromHalf(h: number) {
   const s = h & 0x8000 ? -1 : 1, e = (h >>> 10) & 31, m = h & 1023;
   return e === 0 ? s * m * 5.960464477539063e-8 : e === 31 ? s * 65504 : s * (1 + m / 1024) * Math.pow(2, e - 15);
 }
+
+/** Even gray light for a chapter that has not been baked yet, so that it can be looked at. */
+export function flatBake(hash: number, w: number, h: number, probes: number, zones: number): Bake {
+  const light = new Uint32Array(w * h).fill((150 | (140 << 9) | (125 << 18) | (15 << 27)) >>> 0), dir = new Uint8Array(w * h * 4).fill(255), sh = new Uint16Array(probes * 27), cubes = new Uint16Array(zones * 6 * PROBE_CUBE * PROBE_CUBE * 3).fill(toHalf(0.25));
+  for (let i = 0; i < w * h; i++) { dir[i * 4] = dir[i * 4 + 2] = 128; dir[i * 4 + 1] = 40; } for (let i = 0; i < probes; i++) { const d = toHalf(0.28); sh[i * 27] = sh[i * 27 + 1] = sh[i * 27 + 2] = d; }
+  return { hash, w, h, light, dir, probes: sh, cubes };
+}
