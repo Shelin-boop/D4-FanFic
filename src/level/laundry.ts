@@ -357,6 +357,18 @@ function build(): LevelDef {
   for (const m of WASHERS) if (m.open) lamp('drum_' + m.id, atDrum(m, 9), m.id === 'R3' ? fire : warm, 5, 12);
   for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + 0.4; lamp('fire' + k, v3(BOIL.x + Math.sin(a) * 11.5, -19.5, BOIL.z + Math.cos(a) * 11.5), fire, 7, 12, { flicker: 0.45 }); }
   lamp('st_hatch', v3(BOIL.x, 0.6, NODES.in.z + 3), warm, 4, 9, { on: true }); PRESSES.forEach((p, i) => lamp('st_press' + i, v3(p.x, p.table + 3, p.z), fire, 4, 11, { on: false }));
+  // lamps with a visible cone of light: they hang where the baked shades are
+  const cone = (id: string, p: V3, color: RGB, power: number, range: number, angle: number, beam: number, o: object = {}) => lamp(id, p, color, power, range, { spot: v3(0, -1, 0), angle, beam, ...o });
+  ([[-10, 20], [12, 6], [-4, -20], [14, -22]] as const).forEach(([x, z], i) => cone('hang' + i, v3(x, 5.6, z), pale, 16, 23, 40, 0.42, { cast: i < 2 }));
+  for (let k = 0; k < 4; k++) for (const s of [-1, 1]) cone(`shelf${k}${s}`, v3(s * 24, 15.1, WASH.z1 - 13.5 - 27 * k), warm, 7, 11, 46, 0.3);
+  for (const z of [-116.6, -157]) cone('aisle' + z, v3(0, 18.8, z), pale, 26, 43, 26, 0.34, { cast: true });
+  cone('press0', v3(3.5, 11.9, -217.5), pale, 18, 33, 32, 0.4, { cast: true }); cone('press1', v3(-3.5, 11.9, -234.5), pale, 18, 33, 32, 0.4, { cast: true });
+  cone('basket', v3(ROBES.x, 14.2, ROBES.z), pale, 34, 33, 17, 0.6, { cast: true }); for (const s of [-1, 1]) lamp('read' + s, v3(s * 9.5, -14.5, ROBES.z + 7), warm, 4, 9);
+  [2.5, 12, 21.5].forEach((z, i) => cone('shade' + i, v3(-50, -5.3, z), warm, 9, 11, 50, 0.5, { cast: i === 1 }));
+  cone('bench', v3(-51, -0.9, -143.5), pale, 10, 15, 42, 0.4, { cast: true }); cone('stoker', v3(BOIL.x + Math.sin(5.5) * 19, -10, BOIL.z + Math.cos(5.5) * 19), warm, 11, 13, 40, 0.5, { cast: true });
+  for (const z of [-13, 13]) cone('yard' + z, v3(END.x - 26, 21, END.z + z), [0.8, 0.92, 1], 24, 36, 28, 0.4, { cast: true });
+  for (const [i, z] of [-89.5, -116.5, -143.5, -170.5].entries()) steam('cap' + i, v3((i % 2 ? 1 : -1) * 21, WASH.top + 3.5, z - 5), v3(0, 1, 0), { rate: 2.4, size: 0.9 });
+  steam('board0', v3(-1, SORT.y0 + 1.8, 13), v3(0, 1, 0), { rate: 2, size: 0.5 }); steam('board1', v3(4, SORT.y0 + 1.8, 17), v3(0, 1, 0), { rate: 2, size: 0.5 }); steam('hop', v3(5, 0.3, -3), v3(0, -1, 0), { rate: 3, size: 0.8 });
   steam('leak1', v3(46, -5, -145.5), v3(0.2, -0.4, 1), { rate: 5, size: 0.8 }); steam('leak2', v3(BOIL.x - 12, 4, BOIL.z + 14), v3(0, -1, 0.3), { rate: 5, size: 1.1 });
   steam('vent0', v3(BOIL.x + 3.6, -1, BOIL.z), v3(0.3, 1, 0), { rate: 6, size: 1.6 });
   for (const s of [-1, 1]) for (const k of [0, 2]) steam(`st${s}${k}`, v3(s * 21, -8 + 17.6, WASHERS[k * 2].c.z - 5), v3(-s * 0.5, 1, 0), { rate: 7, size: 1.4, on: false });
