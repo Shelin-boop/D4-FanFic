@@ -64,7 +64,16 @@ export class Hud {
     near.forEach((x, i) => { const e = box.children[i] as HTMLElement, at = see(x.p); e.hidden = !at; if (at) { e.className = SHAPE[x.tint]; e.style.setProperty('--c', css(x.tint)); e.style.transform = `translate(${at.x}px,${at.y}px)`; } });
   }
 
+  private told = ''; private pull: HTMLElement | null = null;
+  /** What one key does right now: tow line in reach, tow line under load, or whatever the player steers instead of the ship. */
+  private prompt(w: World) {
+    const t = (w as any).tow as { near?: unknown; hooked?: boolean; lock?: boolean; strain?: number } | null | undefined, label = w.drone?.label, on = w.player.alive, key = !on ? '' : label ? 'drone:' + label : t?.hooked ? (t.lock ? 'tow' : 'tow:go') : t?.near ? 'tow:hook' : '', now = key && key + this.keyName('tow');
+    if (now !== this.told) { this.told = now; const e = $('prompt'); e.className = now ? 'on' : ''; if (now) { const line = key === 'tow:hook' ? 'Tow line' : key === 'tow:go' ? 'Let go' : ''; this.pull = key.startsWith('tow') && t?.hooked ? h('i') : null; e.replaceChildren(...[this.pull, line ? h('span', {}, h('kbd', {}, this.keyName('tow')), line) : label ? h('span', {}, this.fill(label)) : null].filter((x): x is HTMLElement => !!x)); } }
+    if (this.pull && t?.hooked) { const v = Math.min(1, t.strain ?? 0); this.pull.style.setProperty('--v', v.toFixed(2)); this.pull.className = v > 0.85 ? 'hot' : v > 0.6 ? 'mid' : ''; }
+  }
+
   frame(dt: number, w: World, third: boolean, help: boolean) {
+    this.prompt(w);
     if (this.goalT > 0 && (this.goalT -= dt) <= 0) $('goal').classList.remove('new'); if (this.noteT > 0 && (this.noteT -= dt) <= 0) $('note').classList.remove('on'); if (this.foundT > 0 && (this.foundT -= dt) <= 0) $('found').className = '';
     this.speak(dt); for (const c of this.caps) c.t -= dt; while (this.caps.length && this.caps[0].t <= 0) this.caps.shift()!.e.remove();
     for (const k of ['l', 'r', 't', 'b'] as const) { this.dmg[k] = Math.max(0, this.dmg[k] - dt * 1.7); const e = $('d' + k), v = this.dmg[k].toFixed(2); if (e.style.opacity !== v) e.style.opacity = v; }
