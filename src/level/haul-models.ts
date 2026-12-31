@@ -85,7 +85,7 @@ function card() {
   k.at(v3(0.052, 0.13, 0), ry(0.5), () => { k.use('paint', [0.78, 0.13, 0.1]); for (const s of [-1, 1]) k.ball(v3(s * 0.018, 0.035, 0.004), v3(0.026, 0.026, 0.003), 12, 6); k.at(v3(0, 0.012, 0.004), rz(P / 4), () => k.box(v3(), v3(0.026, 0.026, 0.002), 0.001)); k.use('paint', [0.2, 0.16, 0.3]); for (let i = 0; i < 3; i++) k.box(v3(0, -0.045 - i * 0.022, 0.004), v3(0.05 - i * 0.01, 0.003, 0.001), 0.001); }); return k;
 }
 /** The lit windows of the drowned hotel, seen from the dome through 190 m of shaft. */
-function hotelglow() { const k = new Kit(); for (let q = 0; q < 5; q++) { const r = 11 - q * 2.1; k.use('glow', [1 - q * 0.1, 0.66 - q * 0.05, 0.3]); for (let i = 0; i < 16; i++) k.at(v3(0, -q * 1.5, 0), ry((i / 16) * P * 2), () => k.box(v3(0, 0, r), v3(r * 0.13, 0.05, 0.32), 0.02)); } return k; }
+function hotelglow() { const k = new Kit(); for (let q = 0; q < 5; q++) { const r = 11 - q * 2.1; k.use('glow', [1 - q * 0.1, 0.66 - q * 0.05, 0.3]); for (let i = 0; i < 16; i++) k.at(v3(0, -q * 3.4, 0), ry((i / 16) * P * 2), () => k.box(v3(0, 0, r), v3(r * 0.13, 0.05, 0.32), 0.02)); } return k; }
 /** Head of one of the four arms, holds the vault. Origin at the pivot, reaches 3 m along -Z. */
 function jaw() {
   const k = new Kit(); k.use('metal', GUN).box(v3(0, 0, -0.9), v3(0.55, 0.6, 1.1), 0.1); k.use('metal', BRASS).cyl(v3(-0.8, 0, 0), v3(0.8, 0, 0), 0.42, 0.42, 18);

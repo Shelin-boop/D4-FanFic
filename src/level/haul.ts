@@ -1,10 +1,12 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Opt, Path, oct, tunnel } from './builder';
-import { M, SIGNS } from './materials';
+import { M, SIGNS, addMat } from './materials';
 import type { LevelDef, PickupKind, ThingDef } from './types';
 import type { Chapter } from './chapter';
 import { HaulScript } from './haul-script';
 import { furnish } from './haul-furnish';
+/** The ice on the surface: drifts of clean snow */
+const SNOW = addMat('plaster', 'haul-snow', { tint: [1, 1.12, 1.32], gloss: 0.4, tile: 5, albedo: [0.7, 0.78, 0.86] });
 
 /** Chapter 8, "The Long Haul": the wine cellar with the vault, the hotel's tug, and 1,700 m of shaft up to the sun. */
 const TAU = Math.PI * 2, D16 = TAU / 16, IN = 1 / Math.cos(Math.PI / 16);
@@ -194,13 +196,13 @@ function build(): LevelDef {
   for (const z of [117, 126, 135]) { b.push(v3(91.9, 0.4, z), Quat.axis(0, 0, 1, Math.PI / 2)); b.lathe(v3(0, 0, 0), [[2.3, 0], [2.3, 0.35], [1.9, 0.5], [1.7, 0.2]], 24, M.brass, { collide: false }); b.lathe(v3(0, 0, 0), [[1.75, 0.12], [0.03, 0.12]], 24, M.aqua, { collide: false, flat: true }); for (const a of [0, 1]) b.box(v3(0, 0.3, 0), a ? v3(1.8, 0.1, 0.1) : v3(0.1, 0.1, 1.8), M.brass, { collide: false }); b.pop(); }
   for (const [y, z] of [[4.6, 107.2], [3.5, 107], [4.6, 144.8]] as const) b.cyl(v3(52, y, z), v3(92, y, z), 0.32, 8, y > 4 ? M.brass : M.dark, { collide: false });
   // workbench, tyres, shelves
-  b.box(v3(88.6, -16.4, 128), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, 128), v3(0.6, 3, 9), M.panel, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, 128), Quat.look(X), 7, 0.25, M.cool, M.dark);
+  b.box(v3(88.6, -16.4, 128), v3(1.8, 1.6, 9), M.wood, { top: M.dark }); b.box(v3(90.6, -11, 128), v3(0.6, 3, 9), M.wood, { faces: 'xyYzZ' }); plate(v3(89.9, -7.4, 128), Quat.look(X), 7, 0.25, M.cool, M.dark);
   for (const [x, z, n] of [[56, 142.5, 5], [59.4, 142.8, 3], [55.5, 113, 4], [84, 143, 4]] as const) for (let i = 0; i < n; i++) b.lathe(v3(x, S.lo.y + 0.1 + i * 0.85, z), [[1.5, 0], [1.6, 0.4], [1.5, 0.8], [0.8, 0.8], [0.7, 0.4]], 18, M.rubber, {});
   b.box(v3(64, -15.8, 107.5), v3(3.4, 2.2, 1.4), M.teal, { faces: 'xXZY' }); b.box(v3(58, -16.6, 107.8), v3(1.8, 1.4, 1.6), M.case, { faces: 'xXZY' });
 
   /* ------------------------------------------------------------ staff room of the porters, and the duct behind it */
   b.zone = Z.rest;
-  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 2, air: 'hall', echo: 'room', mood: 'hotel' };
+  zones[Z.rest] = { name: 'Staff room', probe: v3(72, -11, 93), exposure: 1.05, gain: 4.5, air: 'hall', echo: 'room', mood: 'hotel' };
   const T = { lo: v3(60, -18, 84), hi: v3(84, -8, 101) };
   tunnel(b, new Path([v3(74, -13, 106), v3(74, -13, 101)], nZ, nZ, 2.5), { hw: 3, hh: 3, c: 1, floor: M.parquet, low: M.wood, side: M.wood, high: M.wood, ceil: M.wood });
   box(T.lo, T.hi, { wall: M.wallpaper, floor: M.carpet, ceil: M.plaster }, { Z: [hole(74, -13, T.lo.y, 3, 3, 1)], x: [hole(92, -12.6, T.lo.y, 3, 3, 1)] });
@@ -346,7 +348,7 @@ function build(): LevelDef {
     return TOP - 1.2 + k * (5 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.052) + 9 * Math.sin(x * 0.017 + z * 0.011) * Math.cos(z * 0.019) + 3 * Math.sin(x * 0.11 - z * 0.07)) - k * 5 * Math.max(0, 1 - Math.abs(r - 150) / 60) + far * (62 + 26 * Math.sin(a * 7 + 1) + 16 * Math.sin(a * 17) + 9 * Math.sin(a * 31 + 2));
   };
   const rr = [38.5, 46, 54, 64, 76, 90, 106, 125, 148, 175, 205, 240, 280, 330, 390, 460, 560]; const ice = (r: number, q: number) => { const a = (q / 72) * TAU, x = Math.cos(a) * r, z = -Math.sin(a) * r; return v3(x, H(x, z), z); }, up = (p: V3) => v3(H(p.x - 1.5, p.z) - H(p.x + 1.5, p.z), 3, H(p.x, p.z - 1.5) - H(p.x, p.z + 1.5)).norm();
-  for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 72; k++) { const c = [ice(rr[i], k), ice(rr[i + 1], k), ice(rr[i + 1], k + 1), ice(rr[i], k + 1)] as const; b.quad(c[0], c[1], c[2], c[3], { mat: M.plaster, collide: false, uvScale: 0.3, n: c.map(up) as [V3, V3, V3, V3], dens: rr[i] < 100 ? 0.3 : 0.12 }); }
+  for (let i = 0; i < rr.length - 1; i++) for (let k = 0; k < 72; k++) { const c = [ice(rr[i], k), ice(rr[i + 1], k), ice(rr[i + 1], k + 1), ice(rr[i], k + 1)] as const; b.quad(c[0], c[1], c[2], c[3], { mat: SNOW, collide: false, uvScale: 0.3, n: c.map(up) as [V3, V3, V3, V3], dens: rr[i] < 100 ? 0.3 : 0.12 }); }
   // a lit lane across the ice for ships that take guests home
   for (let i = 0; i < 9; i++) for (const e of [-1, 1]) { const x = 50 + i * 13, z = e * 9, y = H(x, z); b.box(v3(x, y + 0.5, z), v3(0.25, 0.9, 0.25), M.dark, { faces: 'xXzZ', collide: false }); b.box(v3(x, y + 1.6, z), v3(0.4, 0.25, 0.4), M.aqua, { collide: false }); }
   b.density = 3.4;
@@ -382,7 +384,7 @@ function build(): LevelDef {
   const deco = furnish({ dir, shaft, landings, top: TOP, bell, phone, levers }); things.push(...deco.things);
   const G = (kind: string, c: V3, h = 1.05, q = 0) => ({ c, h: v3(h, h, h), q: Quat.axis(0, 1, 0, q), drop: kind as PickupKind });
   return {
-    name: 'The Long Haul', b, zones, sun, sky: [0.5, 0.66, 1] as [number, number, number],
+    name: 'The Long Haul', b, zones, sun, haze: 0.2, sky: [0.5, 0.66, 1] as [number, number, number],
     ship: 'drayhorse' as const,
     paths: { pipe, entry, loft, duct, shaft } as Record<string, Path>,
     start: { p: v3(74, -8.6, 126), q: Quat.look(nX) },
