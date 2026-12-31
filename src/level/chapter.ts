@@ -54,6 +54,11 @@ export abstract class ChapterScript {
   past(group: string): void { void group; }
   hit(t: Thing, s: Shot): void { void t; void s; }
   broke(p: { id?: string; m: string; p: V3 }): void { void p; }
+  /** The tow line was hooked to the load or to a fixed point, and the load bumped into something at p. */
+  towed(id: string): void { void id; }
+  loadHit(speed: number, p: V3): void { void speed; void p; }
+  /** What the small screen in the corner shows, for example the load on the line. */
+  monitor(): { p: V3; look: V3; up?: V3; fov?: number; label: string } | null { return null; }
   /** Steering of w.drone, while there is one. */
   drive(dt: number, i: import('../sim/world').Input): void { void dt; void i; }
 

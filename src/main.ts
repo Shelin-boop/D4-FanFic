@@ -255,7 +255,7 @@ class Game {
   private frame(dt: number) {
     if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) document.body.dataset.mode = this.shown = this.mode; this.view.fx.calm = this.s.calm; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
-    if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') this.speech.frame(dt);
+    if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') { this.speech.frame(dt); if (this.world) this.world.talking = this.speech.busy; }
     if (m === 'title' || m === 'gate') this.view.title(dt, 52);
     else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, true, false); }
     else if (m === 'bench') {
@@ -290,6 +290,6 @@ class Game {
   }
 }
 
-const game = new Game(); void LADDER;
+export const game = new Game(); void LADDER;
 if (DEV) hooks(game);
 game.boot().catch((e) => { console.error(e); game.menus.fail(String(e?.message ?? e)); });

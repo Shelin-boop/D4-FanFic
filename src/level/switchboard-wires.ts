@@ -114,3 +114,20 @@ export const SOCKETS: [number, number][] = (() => {
   for (let j = 0; j < 27; j++) for (let i = 0; i < 26; i++) { const x = -12.5 + i, y = -6.2 + j; if (DISCS.every((d) => Math.hypot(x - d.x, y - d.y) > DISC_R + 0.85) && Math.hypot(x, y - 18.4) > 2) l.push([x, y]); }
   while (l.length > 412) l.splice(rng.int(l.length), 1); return l;
 })();
+
+/* ---------------------------------------------------------------- where the light stops */
+/** Place where the current jumps into nothing, and the direction out of the wall. null: it arrives where it should. */
+export function deadEnds(p: 'battery' | 'long' | 'board', turns: Record<string, number>, gold: boolean, aqua: boolean): { p: V3; d: V3 }[] {
+  if (p !== 'board') {
+    const l = p === 'battery' ? RINGS : DRUMS, t = l.map((r) => turns[r.id]), r = chain(l, t, p === 'battery' ? RING_IN : DRUM_IN, p === 'battery' ? RING_OUT : DRUM_OUT); if (r.ok) return [];
+    const i = r.lit.length, x = r.lit[i - 1], c = x ? mod(l[i - 1].wires[x.wire][1] + t[i - 1]) : p === 'battery' ? RING_IN : DRUM_IN, a = (c * Math.PI * 2) / STEPS;
+    if (p === 'battery') { const d = v3(Math.sin(a), 0, Math.cos(a)); return [{ p: v3(BAT.x + d.x * (RING.r + 0.25), i < 3 ? ringY(i) + RING.h + 0.2 : ringY(2) - RING.h - 0.25, BAT.z + d.z * (RING.r + 0.25)), d }]; }
+    const d = v3(0, Math.cos(a), Math.sin(a)); return [{ p: v3(i < 4 ? drumX(i) - BAR.half - 0.6 : drumX(3) + BAR.half + 0.4, BAR.y - d.y * (BAR.r - 0.8), BAR.z - d.z * (BAR.r - 0.8)), d }];
+  }
+  const o: { p: V3; d: V3 }[] = [], out = v3(0, 0, 1), onDisc = (id: string, k: number) => { const d = DISCS.find((x) => x.id === id)!, [x, y] = contact(k, DISC_R); return v3(d.x + x, d.y + y, BOARD_Z + 0.75); };
+  for (const run of board(turns, gold, aqua).lit) {
+    const x = run[run.length - 1]; if (x.wire >= 0) { const w = DISCS.find((d) => d.id === x.id)!.wires[x.wire]; o.push({ p: onDisc(x.id, mod(w[x.flip ? 0 : 1] + turns[x.id])), d: out }); continue; }
+    const f = FIXED.find((k) => k.id === x.id)!, e = x.flip ? f.from : f.to; if (typeof e !== 'string') o.push({ p: onDisc(e[0], e[1]), d: out }); else if (e[0] === 'x' && f.way) { const [a, b] = f.way[f.way.length - 1]; o.push({ p: v3(a, b, BOARD_Z + 0.75), d: out }); }
+  }
+  return o;
+}

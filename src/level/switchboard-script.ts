@@ -2,13 +2,15 @@ import { Quat, V3, add, clamp, damp, scale, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
+import { type Page, WALL, page } from './switchboard-log';
 import { LOG, LOGDOOR, WELL, Z } from './switchboard-rooms';
 import { AQUA, BARQ, CALLS63, CABIN, DIAL, GOLD, HALOS, IDLE, JACKS, STARS, TINY } from './switchboard-things';
-import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
+import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, deadEnds, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
 
 /** Stages: way in, power, Night Manager, door log, quiet before the flood, climb, lock. */
 export const ST = { in: 0, power: 1, night: 2, log: 3, quiet: 4, climb: 5, end: 6 } as const;
 type Puzzle = 'battery' | 'long' | 'board';
+/** light in the hall before the power is back */ const DARK = 0.1;
 const STEP = (Math.PI * 2) / STEPS, Y = v3(0, 1, 0);
 
 /** Story, goals and own rules of chapter 6. */
@@ -18,15 +20,15 @@ export class SwitchboardScript extends ChapterScript {
   ok: Record<Puzzle, boolean> = { battery: false, long: false, board: false };
   private think: Record<Puzzle, number> = { battery: 0, long: 0, board: 0 };
   private glow: Record<string, number> = {}; private want: Record<string, { g: number; c: 0 | 1 | 2; o: number }> = {};
-  private wave = -1; private ring = 0; private fall: { v: number; done: boolean }[] = HALOS.map(() => ({ v: 0, done: false }));
+  private wave = -1; private ring = 0; private fall: { v: number; done: boolean; hit: Set<Enemy> }[] = HALOS.map(() => ({ v: 0, done: false, hit: new Set() }));
   private dial = { a: 0, v: 0, go: 0, quiet: 0 }; private boss: Enemy | null = null;
-  private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false;
+  private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
 
   constructor(w: World) {
     super(w);
     for (const r of [...RINGS, ...DRUMS, ...DISCS]) { this.turns[r.id] = r.start; this.ang[r.id] = r.start; }
-    w.dim[Z.hall].v = w.dim[Z.hall].to = 0.2;
-    this.place();
+    w.dim[Z.hall].v = w.dim[Z.hall].to = DARK;
+    this.place(); this.wall('off'); this.busyHum(false);
   }
 
   /* ---------------------------------------------------------------- puzzles */
@@ -46,12 +48,14 @@ export class SwitchboardScript extends ChapterScript {
   hit(t: Thing, s: Shot) {
     if (!s.mine || s.kind === 'flare') return; const w = this.w;
     if (t.data.part && !this.busy()) this.turn(t.data.part);
+    if (t.data.halo !== undefined) { const h = w.thing('halo' + t.data.halo); if (h.hp > 0) { h.hp = Math.max(0, h.hp - s.dmg); w.fx('sparks', s.p, { size: 0.5 }); } }
     if (t.id === 'rose' && this.stage < ST.climb && this.dial.go <= 0) { this.dial.go = 1; this.dial.v = 0; w.use('dial', t.p); }
   }
   /** machines around: parts don't turn by accident in a fight */
-  private busy() { const p = this.w.player.p; return this.w.enemies.some((e) => e.hp > 0 && e.mode === 'fight' && e.p.dist(p) < 60); }
+  private busy() { const p = this.w.player.p; return this.w.enemies.some((e) => e.hp > 0 && e.mode === 'fight' && e.p.dist(p) < 24); }
 
   /** Which cables carry light. Order: the light needs a moment from one to the next. */
+  private busyHum(on: boolean) { for (const h of (this.w.level.hums ?? []) as { what: string; off?: boolean }[]) { if (h.what === 'relays') h.off = on; if (h.what === 'relaysBusy') h.off = !on; } }
   private light() {
     const w = this.w, want = this.want; for (const k of Object.keys(want)) want[k].g = -1;
     const on = (id: string, c: 0 | 1, o: number) => { want[id] = { g: 1, c, o }; };
@@ -69,7 +73,15 @@ export class SwitchboardScript extends ChapterScript {
   private done(p: Puzzle) {
     const w = this.w; this.ok[p] = true; w.ev.push({ t: 'solved', p: w.thing(p === 'battery' ? 'batLamp' : p === 'long' ? 'longLamp' : 'lampL').p.clone() });
     if (p !== 'board') { w.say(p === 'battery' ? 'switchboard.power.one' : 'switchboard.power.two'); w.saveCheck(p + (this.ok.battery && this.ok.long ? '2' : '')); return; }
-    this.wave = 0; w.use('power', v3(0, 6, -46)); w.power(Z.hall, 1, 2.6); this.to(ST.night); w.saveCheck('board');
+    this.wave = 0; this.busyHum(true); w.use('power', v3(0, 6, -46)); w.power(Z.hall, 1, 2.6); w.lamp('doorG').on = w.lamp('doorA').on = false; this.to(ST.night); w.saveCheck('board');
+  }
+
+  /** Where the light stops, it sparks: that is the place to look at. */
+  private short = { t: 0, n: 0 };
+  private arcs(dt: number) {
+    if ((this.short.t -= dt) > 0) return; const w = this.w; this.short.t = 1.1 + (this.short.n++ % 3) * 0.35; if (this.stage > ST.power) return; const z = w.zone;
+    const p: Puzzle | null = z === Z.battery ? 'battery' : z === Z.long ? 'long' : z === Z.hall && w.player.p.z < 24 && (this.ok.battery || this.ok.long) ? 'board' : null; if (!p || this.ok[p] || this.list(p).some((r) => this.moving[r.id])) return;
+    for (const e of deadEnds(p, this.turns, this.ok.battery, this.ok.long)) { w.fx('sparks', e.p, { d: e.d, size: 0.45 }); w.use('short', e.p); }
   }
 
   /* ---------------------------------------------------------------- picture */
@@ -88,11 +100,12 @@ export class SwitchboardScript extends ChapterScript {
     }
     if (turned) this.place();
     this.light();
+    if (this.stage >= ST.climb) for (const k of Object.keys(this.want)) this.want[k].g = -1; // everything goes dark again
     const chains: number[] = [1, 1]; // how far the light has come: a cable starts when the one before it is bright
     for (const id of Object.keys(this.want).sort((a, b) => this.want[a].o - this.want[b].o)) {
-      const x = this.want[id], t = w.thing(id), base = id.startsWith('fix') || id.length < 4 ? 0.12 : 0.2; let g = this.glow[id] ?? 0;
+      const x = this.want[id], t = w.thing(id), base = 0.02; let g = this.glow[id] ?? 0;
       if (x.g > 0 && x.c < 2) { if (chains[x.c] > 0.75) g = Math.min(1, g + dt * 7); chains[x.c] = g; t.tint = x.c ? AQUA : GOLD; } else { g = Math.max(0, g - dt * 9); if (g === 0 && !/^(bat|long|hall)/.test(id)) t.tint = IDLE; }
-      this.glow[id] = g; t.glow = base + (1 - base) * g;
+      this.glow[id] = g; t.glow = base + ((/amp/.test(id) ? 0.9 : 0.5) - base) * g;
     }
     // the great board: a wave of lamps, later every lamp has a life of its own
     const T = this.t, alive = this.wave >= 0 && this.stage < ST.climb; if (this.wave >= 0) this.wave += dt;
@@ -101,6 +114,13 @@ export class SwitchboardScript extends ChapterScript {
     for (let i = 0; i < STARS; i++) w.thing('star' + i).glow = alive ? clamp((this.wave - 1.6 - i * 0.2) * 1.5, 0, 1) * (0.7 + 0.3 * Math.sin(T * 0.6 + i * 1.1)) : 0;
     for (let i = 0; i < HALOS.length; i++) if (!this.fall[i].done) w.thing('halo' + i).glow = alive ? clamp((this.wave - 0.9 - i * 0.35) * 3, 0, 1) : 0.05;
     for (let i = 0; i < CALLS63; i++) w.thing('call' + i).glow = Math.sin(T * 2.1 + i * 0.9) > 0 ? 1 : 0.06;
+    // live lamps follow what is lit
+    const lit = (id: string) => this.glow[id] ?? 0, on = (id: string, k: number) => { const l = w.lamp(id); l.on = k > 0.02; l.dim = k; }, off = this.stage >= ST.climb;
+    HALOS.forEach((_, i) => { const l = w.lamp('halo' + i), t = w.thing('halo' + i); l.p.copy(t.p); l.p.y -= 1.4; on('halo' + i, this.fall[i].done ? 0 : t.glow); });
+    on('boardG', off ? 0 : lit('inG')); on('boardA', off ? 0 : lit('inA')); on('master', off ? 0 : (lit('lampL') + lit('lampR')) / 2);
+    const part = (l: { id: string }[], tail: string) => (l.reduce((n, r) => n + Math.max(lit(r.id + 'w0'), lit(r.id + 'w1'), lit(r.id + 'w2'), lit(r.id + 'w3')), 0) + lit(tail)) / (l.length + 1);
+    const col = part(RINGS, 'batOut'); on('column', off ? 0 : 0.2 + 0.8 * col); on('column2', off ? 0 : 0.2 + 0.8 * col); on('barrel0', off ? 0 : 1); DRUMS.forEach((r, i) => on('barrel' + (i + 1), off ? 0 : Math.max(lit(r.id + 'w0'), lit(r.id + 'w1'), lit(r.id + 'w2'), lit(r.id + 'w3')))); on('station', off ? 0 : lit('longLamp'));
+    w.lamp('calls').dim = 0.55 + 0.45 * Math.sin(T * 2.1);
     w.thing('plate').glow = this.stage >= ST.climb ? 0 : alive ? 1 : 0.3;
   }
 
@@ -112,12 +132,14 @@ export class SwitchboardScript extends ChapterScript {
     if (this.stage < ST.climb) w.thing('rose').q = Quat.axis(0, 0, 1, D.a);
     // chandeliers fall when their chain is shot
     this.fall.forEach((f, i) => {
-      const t = w.thing('halo' + i); if (f.done || t.hp > 0) return; const c = w.thing('chain' + i); if (c.visible) { c.visible = false; w.use('chain', t.p); }
+      const t = w.thing('halo' + i); if (f.done || t.hp > 0) return; const c = w.thing('chain' + i); if (c.visible) { c.visible = w.thing('link' + i).visible = false; w.use('chain', t.p); if (this.stage < ST.climb) this.once('crash', true, () => w.say('switchboard.crash')); }
       f.v += 14 * dt; t.p.y -= f.v * dt; t.q = Quat.axis(1, 0, 0.3, Math.min(0.28, f.v * 0.02)).norm(); t.glow = 0.9;
       if (t.p.y < -18.4) {
         f.done = true; t.p.y = -18.4; t.glow = 0.12; w.shake(0.5); w.fx('sparks', t.p, { size: 3 }); w.fx('dust', t.p, { size: 3 }); w.ev.push({ t: 'break', what: 'glass', p: t.p.clone(), size: 3 });
         for (const e of w.enemies) if (e.hp > 0 && e.p.dist(t.p) < 9) e.damage(260, w.player.p, false);
       }
+      // half a ton of brass, also for the Night Manager
+      for (const e of w.enemies) if (e.hp > 0 && !f.hit.has(e) && Math.abs(e.p.y - t.p.y) < 2.6 && Math.hypot(e.p.x - t.p.x, e.p.z - t.p.z) < 5.4) { f.hit.add(e); e.damage(950, w.player.p, false); w.fx('sparks', e.p, { size: 2 }); w.shake(0.4); }
       const pl = w.player; if (!f.done && pl.alive && Math.abs(pl.p.y - t.p.y) < 1.6 && Math.hypot(pl.p.x - t.p.x, pl.p.z - t.p.z) < 5) w.hurt(12, v3(0, -1, 0), true);
     });
   }
@@ -150,10 +172,10 @@ export class SwitchboardScript extends ChapterScript {
 
   /* ---------------------------------------------------------------- the story */
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); if (this.ring > 0) this.ring -= dt;
+    const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); this.arcs(dt); if (this.ring > 0) this.ring -= dt;
     switch (this.stage) {
       case ST.in:
-        w.goal('switchboard.goal.power');
+        this.once('intro', true, () => w.scene('switchboard.intro')); w.goal('switchboard.goal.power');
         if (w.zone === Z.hall && p.z < 47) { this.to(ST.power); w.saveCheck('hall'); w.spawnGroup('duster'); w.spawnGroup('nave'); w.spawnGroup('east'); w.say('switchboard.in'); }
         break;
       case ST.power: {
@@ -174,18 +196,19 @@ export class SwitchboardScript extends ChapterScript {
         w.goal('switchboard.goal.night');
         this.once('ringing', this.stageT > 1.6, () => { this.ring = 4.2; w.use('phones', v3(0, 6, -46)); w.say('switchboard.power.three'); });
         this.once('night', this.stageT > 10.5, () => { w.spawnGroup('night'); this.boss = w.enemies.find((e) => e.group === 'night') ?? null; w.say('switchboard.night'); w.say('switchboard.night.' + w.campaign.usedMost()); });
-        const b = this.boss; this.once('half', !!b && b.hp > 0 && b.hp < b.max * 0.5, () => { w.say('switchboard.half'); w.spawnGroup('night2', true); });
+        const b = this.boss; this.once('halo', !!b && b.hp > 0 && this.stageT > 26 && this.fall.every((f) => f.v === 0), () => w.say('switchboard.halo'));
         this.once('down', this.did('night') && (!b || b.hp <= 0) && w.alive('night') === 0, () => { w.say('switchboard.nightdown'); w.power(Z.hall, 0.75, 2); });
-        if (this.did('down') && w.alive('night2') === 0) { this.to(ST.log); w.door('log').mode = 'auto'; w.saveCheck('log'); }
+        if (this.did('down') && w.alive('night2', 'night3') === 0) { this.to(ST.log); w.door('log').mode = 'auto'; w.saveCheck('log'); }
         break;
       }
       case ST.log:
         w.goal('switchboard.goal.log');
-        if (w.zone === Z.log && p.z < LOG.c.z + 7) { this.to(ST.quiet); w.scene('switchboard.log'); w.saveCheck('breach'); }
+        if (w.zone === Z.log && p.z < LOG.c.z + 7) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); }
         break;
       case ST.quiet: if (this.stageT > 3) this.breach(); break;
       case ST.climb: {
         w.goal('switchboard.goal.climb'); this.flood(dt);
+        if (w.zone === Z.hall) for (const [i, t] of [[0, 1.2], [2, 2.6], [1, 4.2]]) this.once('drop' + i, p.z > [-44, -34, -12][[0, 1, 2].indexOf(i)] - (i === 0 ? 4 : 0) || this.stageT > 12 + t, () => { const h = w.thing('halo' + i); h.hp = Math.min(h.hp, 0); });
         this.once('c1', w.zone === Z.riser, () => { w.say('switchboard.climb1'); w.saveCheck('riser'); });
         this.once('c2', w.zone === Z.floor && this.did('bulk0s'), () => { w.say('switchboard.climb2'); });
         this.once('c3', w.zone === Z.main, () => { w.say('switchboard.climb3'); });
@@ -196,12 +219,16 @@ export class SwitchboardScript extends ChapterScript {
     }
     const cr = L.rooms!.calls; this.once('calls', this.stage === ST.power && p.dist(cr.c) < 7 && !this.busy(), () => w.say('switchboard.calls'));
   }
+  /** Turns the flaps of the big wall in the door log. The sequence 'switchboard.log' calls it too. */
+  wall(p: Page) { const s = this.w.screens[WALL.id]; s.lines = page(this.w, p); s.rev++; if (p !== 'off') this.w.use('flap', WALL.p); }
   /** The wall gives way: dark, red, and water through every door we opened. */
   private breach() {
-    const w = this.w, a = w.water('flood'); this.to(ST.climb); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
+    const w = this.w, a = w.water('flood'); this.to(ST.climb); this.wall('mad'); a.y = a.to = -21; w.door('rose').want = true; w.thing('rose').visible = false; w.thing('plate').visible = false; w.door('log').mode = 'locked'; w.door('log').want = true;
     for (const id of ['battery', 'long', 'calls']) { w.door(id).mode = 'locked'; w.door(id).want = true; }
-    w.power(Z.hall, 0.3, 0.4); w.power(Z.log, 0.35, 0.3); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
-    for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 14 }); this.jets.push({ p: v3(0, -9, -78), d: v3(0, 0, 1), t: 5 });
+    w.power(Z.hall, 0.12, 0.5); w.power(Z.log, 0.3, 0.3); w.shake(1); w.use('breach', v3(0, -12, -77)); w.fx('splash', v3(0, -12, -77), { d: v3(0, 0, 1), size: 4 }); w.fx('shatter', DIAL, { d: v3(0, 0, -1), size: 5 });
+    for (const [x, y, z, dx] of [[-27, -13, 14, 1], [27, 3, -14, -1], [27, -13, 14, -1]]) this.jets.push({ p: v3(x, y, z), d: v3(dx, 0.1, 0), t: 14 }); for (const [x, y] of [[0, -11], [-5.5, -8], [5, -14], [3, -7.5]]) { this.jets.push({ p: v3(x, y, -77.4), d: v3(-x * 0.03, 0.15, 1), t: 16 }); w.fx('shatter', v3(x, y, -77), { d: v3(0, 0, 1), size: 4 }); }
+    for (const l of w.lamps) { if (/^(alarm|out)/.test(l.id)) l.on = true; if (/^(desk|door|logdesk|chair|calls)/.test(l.id)) l.on = false; if (/^log\d/.test(l.id)) { l.color = [1, 0.07, 0.03]; l.flicker = 1; } }
+    for (const e of w.emitters) if (e.id?.startsWith('spray')) e.on = true;
     w.player.push.add(v3(0, 0, 9)); w.say('switchboard.breach');
   }
 
@@ -213,7 +240,7 @@ export class SwitchboardScript extends ChapterScript {
     if (at === 'hall' || n < 0) { w.spawnGroup('duster'); w.spawnGroup('nave'); w.spawnGroup('east'); this.fired.delete('explain'); this.fired.delete('past'); return; }
     if (at !== 'long') { set('battery'); seen('gb'); } if (at !== 'battery') { set('long'); seen('gl', 'gs'); }
     if (n < 2) { w.spawnGroup(at === 'battery' ? 'east' : 'nave'); this.place(); return; }
-    if (n >= 4) { set('board'); this.wave = 9; w.dim[Z.hall].v = w.dim[Z.hall].to = 1; seen('calls'); this.to(ST.night); }
+    if (n >= 4) { set('board'); this.wave = 9; w.lamp('doorG').on = w.lamp('doorA').on = false; this.busyHum(true); w.dim[Z.hall].v = w.dim[Z.hall].to = 1; seen('calls'); this.to(ST.night); }
     this.place();
     if (n >= 5) { seen('ringing', 'night', 'half', 'down'); w.door('log').mode = 'auto'; this.to(ST.log); }
     if (n >= 6) this.breach();
@@ -249,6 +276,8 @@ export class SwitchboardScript extends ChapterScript {
     else { at = discAt(s); if (p.z > 6) return null; }
     return { shoot: at, wait: !!this.moving[s] };
   }
-  killed(e: Enemy) { void e; }
+  /** The Night Manager calls for help, and it changes what it protects itself against. */
+  phase(e: Enemy, n: number) { if (e !== this.boss) return; if (n === 1) this.w.say('switchboard.half'); this.w.spawnGroup(n === 1 ? 'night2' : 'night3', true); }
+  shifted(e: Enemy, weapon: 'cutter' | 'gauss' | 'hound') { if (e === this.boss && this.w.time - this.shiftAt > 14) { this.shiftAt = this.w.time; this.w.say('switchboard.shift.' + weapon); } }
 }
 void CABIN;

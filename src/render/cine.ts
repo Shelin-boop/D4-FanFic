@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { OUTER } from './props';
 import { Quat, V3, clamp, smooth, v3 } from '../core/math';
 import type { World } from '../sim/world';
 import { Backdrop } from '../scenes/backdrop';
@@ -46,7 +47,7 @@ export class Cine {
   private set(stage: Stage) {
     this.anchor(stage); if (stage === this.stage) return; const root = this.view.g.app.root; this.stage = stage;
     for (const n of this.hidden) if (n.parent) n.enabled = true; this.hidden.length = 0; const away = stage !== 'level';
-    if (away) { this.back = this.view.back ??= new Backdrop(this.view.g); for (const n of root.children as pc.GraphNode[]) if (n.enabled && n !== this.view.g.rig && n !== this.back.root) { this.hidden.push(n); } for (const n of this.hidden) n.enabled = false; this.hold = 4; }
+    if (away) { this.back = this.view.back ??= new Backdrop(this.view.g); for (const n of root.children as pc.GraphNode[]) if (n.enabled && n !== this.view.g.rig && n !== this.back.root && n.name !== OUTER) { this.hidden.push(n); } for (const n of this.hidden) n.enabled = false; this.hold = 4; }
     this.back?.set(stage, this.scene.sun); this.view.setAway(away);
   }
   private clearShot() { for (const x of this.acts) { x.a.destroy(); x.talk?.destroy(); } this.acts.length = 0; for (const l of this.lamps) l.e.destroy(); this.lamps.length = 0; }
