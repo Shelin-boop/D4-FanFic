@@ -198,7 +198,7 @@ export class ColdScript extends ChapterScript {
       case 4:
         w.goal('cold.goal.in');
         this.once('shelves', w.zone === 5 && this.near('store') && !w.enemies.some((e) => e.mode === 'fight' && e.p.dist(p) < 40), () => w.say('cold.shelves'));
-        if (w.zone === 6 && this.near('camp', 1.4)) { const left = w.alive('store'); this.to(5); w.saveCheck('camp'); w.player.lamp = false; w.say('cold.camp'); if (left > 3) this.once('past', true, () => w.say('common.past')); }
+        if (w.zone === 6 && this.near('camp', 1.4)) { const left = w.alive('store'); this.to(5); w.saveCheck('camp'); w.player.lamp = false; w.scene('cold.camp'); if (left > 3) this.once('past', true, () => w.say('common.past')); }
         break;
       case 5:
         w.goal('cold.goal.camp');
