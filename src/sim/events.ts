@@ -44,7 +44,7 @@ export type Ev =
   | { t: 'check'; name: string }
   | { t: 'fx'; kind: FxKind; p: V3; d: V3; size: number }
   | { t: 'shake'; v: number }
-  | { t: 'break'; what: string; p: V3; size: number; m?: string }
+  | { t: 'break'; what: string; p: V3; size: number; /** model, number in w.props.list and speed */ m?: string; i?: number; v?: V3 }
   | { t: 'knock'; what: string; p: V3; v: number }
   | { t: 'use'; what: string; p: V3 }
   | { t: 'tag'; id: string; p: V3 }
