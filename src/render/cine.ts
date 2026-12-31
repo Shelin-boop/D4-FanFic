@@ -1,59 +1,124 @@
+import * as pc from 'playcanvas';
 import { Quat, V3, clamp, smooth, v3 } from '../core/math';
-import type { Key, P3, Scene, Shot } from '../scenes/types';
-import type { Speech } from '../story/speech';
 import type { World } from '../sim/world';
+import { Backdrop } from '../scenes/backdrop';
+import { models } from '../scenes/models';
+import { place, pose, shown, tube } from '../scenes/path';
+import type { Actor as Def, Lamp, P3, Scene, Shot, Stage } from '../scenes/types';
+import { beat, line } from '../story/index';
+import { reading, type Speech } from '../story/speech';
+import { FX } from './textures';
+import type { QuadBatch } from './fx';
 import type { View } from './view';
 
 const vec = (p: P3) => v3(p[0], p[1], p[2]);
-/** Smooth way through keys with uneven times (cubic Hermite, tangents from the neighbors). */
-export function along(keys: Key[], t: number, get: (k: Key) => V3): V3 {
-  if (keys.length === 1) return get(keys[0]); let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++;
-  const a = keys[i], b = keys[i + 1], h = Math.max(1e-3, b.t - a.t), u = clamp((t - a.t) / h, 0, 1), A = get(a), B = get(b);
-  const slope = (k: number) => { const l = keys[Math.max(0, k - 1)], r = keys[Math.min(keys.length - 1, k + 1)]; return k === 0 || k === keys.length - 1 ? v3() : get(r).sub(get(l)).mul(1 / Math.max(1e-3, r.t - l.t)); };
-  const two = keys.length === 2; // only two keys: constant speed with soft ends
-  if (two) { const s = u * u * (3 - 2 * u) * 0.5 + u * 0.5; return A.lerp(B, s); }
-  const m0 = slope(i), m1 = slope(i + 1), u2 = u * u, u3 = u2 * u;
-  return A.mul(2 * u3 - 3 * u2 + 1).addS(m0, (u3 - 2 * u2 + u) * h).addS(B, -2 * u3 + 3 * u2).addS(m1, (u3 - u2) * h);
+/** Scenes outside the level are built far away from it, so that nothing of the hotel gets into the picture or throws a shadow. */
+const FAR = v3(-1500, 0, 0);
+const DARK = new Float32Array(27);
+type Obj = ReturnType<View['actor']>;
+interface Act { d: Def; a: Obj; talk: Obj | null; open: number }
+
+export interface CineOut {
+  fade(v: number): void; title(text: string | null, sub?: string): void; bars(on: boolean): void;
+  /** a question on the screen, the sequence waits */ ask(id: string, done: (i: number) => void): void;
+  sound?(name: string): void; /** how far the speaker's mouth is open, 0 to 1 */ mouth?(): number;
+  /** length of a recording in seconds, null without one */ secs?(id: string): number | null;
 }
-const num = (keys: Key[], t: number, get: (k: Key) => number) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++; const a = keys[i], b = keys[i + 1] ?? a; return get(a) + (get(b) - get(a)) * smooth(a.t, b.t || a.t + 1e-3, t); };
 
-export interface CineOut { fade(v: number): void; title(text: string | null, sub?: string): void; bars(on: boolean): void; /** a question on the screen, the sequence waits */ ask(id: string, done: (i: number) => void): void }
-
-/** Plays a sequence in the running engine. The world stands still meanwhile. */
+/** Plays a sequence in the running engine. The world stands still meanwhile, only what the script moves in idle() goes on. */
 export class Cine {
-  private i = -1; private t = 0; private ran = 0; private said = 0; private acts: { a: ReturnType<View['actor']>; way: Key[] }[] = []; done = false; private steps: [number, (w: World) => void][] = [];
-  constructor(private scene: Scene, private view: View, private world: World, private speech: Speech, private out: CineOut, private onEnd: () => void) { speech.clear(); out.bars(true); view.cineOn(true); this.next(); }
+  private i = -1; private t = 0; private k = 1; private ran = 0; private said = 0; private heard = 0; private asked = false; private acts: Act[] = []; private lamps: { d: Lamp; e: pc.Entity }[] = [];
+  private steps: [number, (w: World) => void][] = []; private hidden: pc.GraphNode[] = []; private back: Backdrop | null = null; private stage: Stage = 'level'; private o = v3(); private q = new Quat(); private hold = 0; private zone = 0; private zoneT = 0; done = false;
+
+  constructor(private scene: Scene, private view: View, private world: World, private speech: Speech, private out: CineOut, private onEnd: () => void) {
+    speech.clear(); out.bars(true); view.cineOn(true); view.extra = (b) => this.draw(b);
+    for (const s of scene.shots) for (const d of s.actors ?? []) for (const n of d.talks ? [d.model, 'face-talk'] : [d.model]) if (!view.models[n] && models[n]) view.put(n, models[n]());
+    this.next();
+  }
   private get shot(): Shot { return this.scene.shots[this.i]; }
 
-  private next() {
-    for (const x of this.acts) x.a.destroy(); this.acts.length = 0; this.i++; this.t = 0; this.ran = 0; this.said = 0; this.out.title(null);
-    if (this.i >= this.scene.shots.length) { this.finish(); return; }
-    const s = this.shot; this.steps = [...(s.do ?? [])].sort((a, b) => a[0] - b[0]); this.out.fade(s.fadeIn ? 1 : 0);
-    for (const d of s.actors ?? []) { const a = this.view.actor(d.model); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); this.acts.push({ a, way: d.way }); }
+  /** Where the origin of the sequence is. */
+  private anchor(stage: Stage) {
+    this.o = v3(); this.q = new Quat(); const a = this.scene.anchor, w = this.world; if (stage !== 'level') { this.o.copy(FAR); return; } if (!a) return;
+    if (typeof a === 'function') { const r = a(w); this.o.copy(r.p); this.q.copy(r.q); return; }
+    const [kind, name] = a.split(':'); if (kind === 'thing') { const t = w.thing(name); this.o.copy(t.p); this.q.copy(t.q); } else this.o.copy(w.level.rooms![name].c);
   }
-  private finish() { if (this.done) return; this.done = true; for (const x of this.acts) x.a.destroy(); this.acts.length = 0; this.out.fade(0); this.out.title(null); this.out.bars(false); this.view.cineOn(false); this.onEnd(); }
+  private set(stage: Stage) {
+    this.anchor(stage); if (stage === this.stage) return; const root = this.view.g.app.root; this.stage = stage;
+    for (const n of this.hidden) if (n.parent) n.enabled = true; this.hidden.length = 0; const away = stage !== 'level';
+    if (away) { this.back = this.view.back ??= new Backdrop(this.view.g); for (const n of root.children as pc.GraphNode[]) if (n.enabled && n !== this.view.g.rig && n !== this.back.root) { this.hidden.push(n); } for (const n of this.hidden) n.enabled = false; this.hold = 4; }
+    this.back?.set(stage, this.scene.sun); this.view.setAway(away);
+  }
+  private clearShot() { for (const x of this.acts) { x.a.destroy(); x.talk?.destroy(); } this.acts.length = 0; for (const l of this.lamps) l.e.destroy(); this.lamps.length = 0; }
 
-  /** Everything the sequence changes in the world happens at once, in order. */
+  private next() {
+    this.clearShot(); this.i++; this.t = 0; this.ran = 0; this.said = 0; this.heard = 0; this.asked = false; this.out.title(null); if (this.i >= this.scene.shots.length) { this.finish(); return; }
+    const s = this.shot, stage = s.stage ?? this.scene.stage ?? 'level'; this.set(stage); this.zoneT = 0; this.k = this.stretch(s);
+    this.steps = [...(s.do ?? [])].sort((a, b) => a[0] - b[0]); this.out.fade(s.fadeIn || this.hold ? 1 : 0);
+    const look = stage === 'level' ? null : this.back!.light(stage);
+    const make = (d: Def, name: string) => { const a = this.view.actor(name); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); if (look) { a.fixed(name === 'planet' ? DARK : look.sh, look.env); }
+      const M = this.view.mat, B = (this.view.back ??= new Backdrop(this.view.g)); for (const x of a.mis) if (x.material === M.paint || x.material === M.metal) { const m = B.skin(name, x.material === M.metal, x.material as pc.StandardMaterial); if (m) x.material = m; } if (/planet|rings|bubbles/.test(name)) a.cast(false); return a; };
+    for (const d of s.actors ?? []) this.acts.push({ d, a: make(d, d.model), talk: d.talks ? make(d, 'face-talk') : null, open: 0 });
+    for (const d of s.lamps ?? []) { const e = new pc.Entity('cine-lamp'); e.addComponent('light', { type: 'omni', color: new pc.Color(...d.color.map((c) => Math.pow(c, 1 / 2.2)) as P3), intensity: d.power, range: d.range, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.view.g.lightLayers }); this.view.g.app.root.addChild(e); this.lamps.push({ d, e }); }
+    this.pictures(0);
+  }
+  /** How much slower the shot has to run so that its lines fit in. Then nothing stands still while somebody finishes a sentence. */
+  private stretch(s: Shot) {
+    const L = s.lines ?? []; if (!L.length) return 1; const len = (id: string) => this.out.secs?.(id) ?? reading(line(id)?.text ?? '');
+    for (let k = 1; k < 4; k += 0.02) { let end = 0; for (const [t, id] of L) { end = Math.max(end, t * k) + 0.15; for (const x of beat(id)) end += len(x) + 0.3; } if (end <= s.dur * k - 0.2) return k; } return 4;
+  }
+
+  private finish() {
+    if (this.done) return; this.done = true; this.clearShot(); this.set('level'); this.view.extra = null; this.out.fade(0); this.out.title(null); this.out.bars(false); this.view.cineOn(false); this.onEnd();
+  }
+
+  /** Everything the sequence changes in the world happens at once, in order. A question is still asked. */
   skip() {
-    if (this.done) return; this.speech.clear();
+    if (this.done) return; this.speech.clear(); let ask: Shot | null = !this.asked && this.shot.ask ? this.shot : null;
     for (let k = this.ran; k < this.steps.length; k++) this.steps[k][1](this.world);
-    for (let i = this.i + 1; i < this.scene.shots.length; i++) for (const [, f] of [...(this.scene.shots[i].do ?? [])].sort((a, b) => a[0] - b[0])) f(this.world);
-    this.finish();
+    for (let i = this.i + 1; i < this.scene.shots.length; i++) { const s = this.scene.shots[i]; if (s.ask) ask ??= s; for (const [, f] of [...(s.do ?? [])].sort((a, b) => a[0] - b[0])) f(this.world); }
+    this.steps = []; this.ran = 0; if (!ask) { this.finish(); return; }
+    const a = ask; this.asked = true; this.out.ask(a.ask!, (n) => { this.finish(); if (a.answer?.[n]) this.speech.say(a.answer[n], 'cutscene'); });
   }
 
   frame(dt: number) {
-    if (this.done) return; const s = this.shot, lines = s.lines ?? []; this.t += dt; const t = this.t;
+    if (this.done) return; const s = this.shot, lines = s.lines ?? [];
+    // the first pictures of a new place may take long, because the graphics card prepares it. They stay black.
+    if (this.hold > 0) { this.hold--; this.pictures(0); this.out.fade(1); return; }
+    this.world.idle(dt); this.t += Math.min(dt, 0.1) / this.k; const t = this.t;
     while (this.ran < this.steps.length && this.steps[this.ran][0] <= t) this.steps[this.ran++][1](this.world);
     while (this.said < lines.length && lines[this.said][0] <= t) this.speech.say(lines[this.said++][1], 'cutscene');
-    const waiting = this.said < lines.length || this.speech.busy, end = t >= s.dur && !waiting && this.ran >= this.steps.length;
-    // the camera reaches its last point with the end of the shot, a late line only holds it there
-    const p = v3(), look = v3(); let fov = s.fov ?? 50, roll = 0;
-    if (s.follow) { const pl = this.world.player; p.copy(pl.q.rot(vec(s.follow.p)).add(pl.p)); look.copy(pl.q.rot(vec(s.follow.look)).add(pl.p)); } else { p.copy(along(s.cam, t, (k) => vec(k.p))); look.copy(along(s.cam, t, (k) => vec(k.look))); if (s.cam.some((k) => k.roll)) roll = num(s.cam, t, (k) => k.roll ?? 0); if (s.cam.some((k) => k.fov)) fov = num(s.cam, t, (k) => k.fov ?? fov); }
-    const q = Quat.look(look.sub(p).norm()); if (roll) q.mul(Quat.axis(0, 0, 1, roll));
-    this.view.eye = { p, q, fov };
-    for (const { a, way } of this.acts) { const at = along(way, t, (k) => vec(k.p)), to = along(way, t, (k) => vec(k.look)), aq = Quat.look(to.sub(at).norm()), r = way.some((k) => k.roll) ? num(way, t, (k) => k.roll ?? 0) : 0; if (r) aq.mul(Quat.axis(0, 0, 1, r)); a.place(at, aq); a.light(at, dt); }
-    const left = Math.max(0, s.dur - t), dark = Math.max(s.fadeIn ? 1 - t / s.fadeIn : 0, s.fadeOut && !waiting ? 1 - left / s.fadeOut : 0); this.out.fade(clamp(dark, 0, 1));
+    const sounds = s.sounds ?? []; while (this.heard < sounds.length && sounds[this.heard][0] <= t) this.out.sound?.(sounds[this.heard++][1]);
+    let waiting = this.said < lines.length || this.speech.busy; const over = t >= s.dur && !waiting && this.ran >= this.steps.length;
+    if (over && s.ask && !this.asked) { this.asked = waiting = true; this.out.ask(s.ask, (n) => { if (s.answer?.[n]) this.speech.say(s.answer[n], 'cutscene'); }); }
+    this.pictures(dt);
+    const dark = Math.max(s.fadeIn ? 1 - t / s.fadeIn : 0, s.fadeOut && !waiting ? 1 - Math.max(0, s.dur - t) / s.fadeOut : 0); this.out.fade(clamp(dark, 0, 1));
     if (s.title) { const on = t >= s.title.t && t < s.title.t + s.title.dur; this.out.title(on ? s.title.text : null, s.title.sub); }
-    if (end) this.next();
+    if (over && !waiting) this.next();
+  }
+
+  private pictures(dt: number) {
+    const s = this.shot, t = Math.min(this.t, s.dur), V = this.view, w = this.world; let p: V3, q: Quat, fov = s.fov ?? 50;
+    if (s.follow) { const pl = w.player; p = pl.q.rot(vec(s.follow.p)).add(pl.p); q = Quat.look(pl.q.rot(vec(s.follow.look)).add(pl.p).sub(p)); }
+    else { const c = pose(s.cam, t, !s.steady); p = this.q.rot(c.p).add(this.o); q = this.q.clone().mul(c.q); fov = c.fov ?? fov; }
+    if (s.shake) { const a = s.shake * 0.02, x = this.t * 34; q.mul(new Quat(Math.sin(x) * a, Math.sin(x * 1.27 + 2) * a, Math.sin(x * 0.83 + 4) * a, 1)).norm(); }
+    // a wide picture stays wide on every monitor: fov is meant for 16 to 9
+    const c = V.g.canvas, asp = c.width / Math.max(1, c.height); if (asp < 1.7) fov = 2 * Math.atan((Math.tan((fov * Math.PI) / 360) * 1.778) / asp) * (180 / Math.PI);
+    if (this.stage === 'level' && (this.zoneT -= dt) <= 0) { this.zoneT = 0.25; const n = w.nav.nearest(p, w.bvh); this.zone = w.nav.zone[n] ?? w.zone; }
+    V.eye = { p, q, fov, exp: s.exposure !== undefined || this.stage !== 'level' ? (s.exposure ?? 1) : undefined, zone: this.zone }; this.back?.frame(p);
+    for (const x of this.acts) {
+      const at = place(x.d, t), ap = this.q.rot(at.p).add(this.o), aq = this.q.clone().mul(at.q), on = shown(x.d.show, t), k = x.d.flicker ? tube(t - (x.d.show?.[0] ?? 0), x.d.way[0].p[0]) : 1;
+      let talk = false; if (x.talk) { const m = this.speech.speaking === x.d.talks ? Math.max(this.out.mouth?.() ?? 0, 0) || (Math.sin(this.t * 21) + Math.sin(this.t * 13.7) > 0.2 ? 0.6 : 0) : 0; x.open += (m - x.open) * Math.min(1, dt * 30); talk = x.open > 0.3; x.talk.show(on && talk); x.talk.place(ap, aq); }
+      x.a.show(on && !talk && (!x.d.flicker || k > 0)); if (x.d.flicker) x.a.tint(undefined, Math.max(0.02, k)); x.a.place(ap, aq); if (this.stage === 'level') { x.a.light(ap, dt); x.talk?.light(ap, dt); }
+    }
+    for (const { d, e } of this.lamps) { const u = d.to ? clamp(t / s.dur, 0, 1) : 0, l = this.q.rot(vec(d.p).lerp(vec(d.to ?? d.p), u)).add(this.o), on = shown(d.show, t); e.enabled = on; e.setPosition(l.x, l.y, l.z); if (on && (d.flicker || d.show)) e.light!.intensity = d.power * (d.flicker ? tube(t - (d.show?.[0] ?? 0), d.p[0]) : smooth(0, 0.8, t - d.show![0])); }
+  }
+  /** Glowing engines of the ships in the picture. */
+  private draw(b: QuadBatch) {
+    // air around the planet, on the side of the sun
+    const pl = this.acts.find((x) => x.d.model === 'planet'), sun = this.scene.sun?.d; if (pl && sun) { const p = place(pl.d, 0).p, R = pl.d.scale ?? 1; b.sprite(FX.glow, p.add(this.o).addS(vec(sun).norm(), -R * 0.22), R * 1.75, 0, 0.1, 0.07, 0.045); }
+    const f = 0.88 + Math.sin(this.t * 50) * 0.1; for (const x of this.acts) if (x.d.model === 'tern' && x.a.e.enabled) {
+      const m = x.a.e.getWorldTransform().data, z = v3(m[8], m[9], m[10]).norm(); for (const [px, py, pz] of [[-1.5, 0, 0.6], [1.5, 0, 0.6], [0, 0.12, 2.05]]) { const c = v3(m[0] * px + m[4] * py + m[8] * pz + m[12], m[1] * px + m[5] * py + m[9] * pz + m[13], m[2] * px + m[6] * py + m[10] * pz + m[14]); b.sprite(FX.glow, c, 0.5, 0, 0.8 * f, 2 * f, 4 * f); b.streak(FX.streak, c.clone().addS(z, 1.3), c, 0.2, 0.7 * f, 1.7 * f, 3.6 * f); }
+    }
   }
 }
