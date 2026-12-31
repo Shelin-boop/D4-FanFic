@@ -65,6 +65,7 @@ export class PropLibrary {
   look(m: Model): Look { return m.glass ? 'glass' : m.cut ? 'cut' : 'solid'; }
 }
 
+const OUT = -2; /** name of the node that stays visible when a sequence hides the level */ export const OUTER = 'props-outside';
 /** One visible copy of a model. */
 export class PropItem {
   data = new Float32Array(INST); c = v3(); r: number; on = true; zone = -1; group: Group | null = null; stamp = 0; private t = 0; tone: RGB = [1, 1, 1];
@@ -73,7 +74,12 @@ export class PropItem {
   /** Same calls as an Actor of the view, so that sequences and things can use furniture too. */
   light(p: V3, dt: number) { this.t -= dt; if (this.t > 0) return; this.t = 0.08; void p; this.set.relight(this); }
   tint(c?: RGB, glow = 1) { const d = this.data, t = c ?? this.tone; if (d[20] === t[0] && d[21] === t[1] && d[22] === t[2] && d[23] === glow) return; d[20] = t[0]; d[21] = t[1]; d[22] = t[2]; d[23] = glow; this.stamp++; }
-  /** sequences set the size like this */ e = { setLocalScale: (x: number, y = x, z = x) => { this.data[3] = Math.max(x, y, z); this.stamp++; } };
+  // sequences use furniture and models of the view alike
+  private node: pc.Entity | null = null; mis: pc.MeshInstance[] = [];
+  get e(): pc.Entity { if (!this.node) { this.node = new pc.Entity('prop'); const me = this; this.node.setLocalScale = function (x: any, y = x, z = x) { me.data[3] = Math.max(+x, +y, +z); me.stamp++; return me.node; } as any; } return this.node; }
+  cast(on: boolean) { void on; }
+  /** Light that does not come from a room, for sequences outside the level. */
+  fixed(sh: Float32Array, env: pc.Texture) { const d = this.data; for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) d[8 + c * 4 + k] = sh[k * 3 + c]; this.stamp++; this.set.outside(this, env); }
   show(on: boolean) { this.on = on; }
   destroy() { this.set.drop(this); }
 }
@@ -81,7 +87,7 @@ export class PropItem {
 /** All copies of one model in one room. */
 class Group {
   items: PropItem[] = []; mis: (pc.MeshInstance | null)[] = [null, null]; bufs: (pc.VertexBuffer | null)[] = [null, null]; sums = [0, 0]; node = new pc.Entity('prop');
-  constructor(private set: PropSet, public m: Model, public zone: number) { set.root.addChild(this.node); }
+  constructor(private set: PropSet, public m: Model, public zone: number) { (zone === OUT ? set.outer : set.root).addChild(this.node); }
   /** Copies what is visible into the buffer of this level of detail. Nothing happens while the same things stay in view. */
   fill(lod: number, list: PropItem[], n: number) {
     let mi = this.mis[lod]; if (!n) { if (mi) mi.visible = false; return; }
@@ -100,15 +106,18 @@ interface Wreck { mi: pc.MeshInstance; node: pc.Entity; vb: pc.VertexBuffer; pie
 /** Everything drawn of the furniture of one chapter. */
 export class PropSet {
   root = new pc.Entity('props'); private groups = new Map<string, Group>(); private items: PropItem[] = []; private of: PropItem[] = []; private revs: number[] = []; private wrecks: Wreck[] = []; private w: World | null = null; private sh = new Float32Array(12); private rng = new Rng(9); private blocks: Block[] = []; private blockOf: (Block | null)[] = []; private slot: number[] = []; private moving = new Set<number>(); drawn = 0;
-  constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); }
+  constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); g.app.root.addChild(this.outer); }
 
   instance(m: Model, lod: number, zone: number, node: pc.Entity, mat: pc.StandardMaterial) {
     const mi = new pc.MeshInstance(m.lod[lod], mat); mi.castShadows = false; const e = new pc.Entity(); node.addChild(e); e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: this.lv.wet.has(zone) ? [pc.LAYERID_WORLD, this.g.mirrorLayer.id] : [pc.LAYERID_WORLD] });
     mi.mask = LIT | (this.lv.level.zones[zone]?.sun ? SUNLIT : 0); mi.cull = false; if (m.glass) mi.drawBucket = 110;
-    mi.setParameter('texture_envAtlas', this.lv.env[zone] ?? this.lv.env[0]); return mi;
+    mi.setParameter('texture_envAtlas', zone === OUT ? this.outEnv! : this.lv.env[zone] ?? this.lv.env[0]); return mi;
   }
   /** Light at the place of the item, from the probes around it. */
   relight(it: PropItem) { const z = this.lv.probe(it.c, this.sh); it.data.set(this.sh, 8); it.stamp++; if (z !== it.zone) this.move(it, z); }
+  /** Objects of sequences outside the level hang below their own node, because the level is hidden meanwhile. */
+  outer = new pc.Entity(OUTER); private outEnv: pc.Texture | null = null;
+  outside(it: PropItem, env: pc.Texture) { this.outEnv = env; if (it.zone !== OUT) this.move(it, OUT); for (const [k, g] of this.groups) if (g.zone === OUT && k) for (const mi of g.mis) mi?.setParameter('texture_envAtlas', env); }
   private move(it: PropItem, zone: number) { this.leave(it); it.zone = zone; const k = it.m.name + ':' + zone; let g = this.groups.get(k); if (!g) this.groups.set(k, (g = new Group(this, it.m, zone))); g.items.push(it); it.group = g; }
   private leave(it: PropItem) { const g = it.group; if (!g) return; g.items.splice(g.items.indexOf(it), 1); g.sums = [0, 0]; it.group = null; }
   drop(it: PropItem) { this.leave(it); const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1); }
@@ -159,15 +168,15 @@ export class PropSet {
     for (let k = 0; k < 6; k++) { const s = k & 1 ? -1 : 1, a = k >> 1, x = vp[3] + s * vp[a], y = vp[7] + s * vp[4 + a], z = vp[11] + s * vp[8 + a], d = vp[15] + s * vp[12 + a], l = 1 / (Math.hypot(x, y, z) || 1); P[k * 4] = x * l; P[k * 4 + 1] = y * l; P[k * 4 + 2] = z * l; P[k * 4 + 3] = d * l; }
     const sees = w.level.zones[w.zone]?.sees; let drawn = 0; const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
     for (const g of this.groups.values()) {
-      let a = 0, b = 0; const hid = sees && g.zone !== w.zone && !sees.includes(g.zone); if (!hid) for (const it of g.items) {
+      let a = 0, b = 0; const hid = sees && g.zone !== OUT && g.zone !== w.zone && !sees.includes(g.zone); if (!hid) for (const it of g.items) {
         if (!it.on) continue; const c = it.c, d = c.dist(cam), r = it.r; if (d > r) { const size = (r * px) / d; if (size < GONE * detail) continue; let out = false; for (let k = 0; k < 24 && !out; k += 4) if (P[k] * c.x + P[k + 1] * c.y + P[k + 2] * c.z + P[k + 3] < -r) out = true; if (out) continue; if (size < NEAR * detail) { this.far[b++] = it; continue; } }
         this.near[a++] = it;
       }
-      g.fill(0, this.near, a); g.fill(1, this.far, b); drawn += a + b; const power = this.lv.dim[g.zone] ?? 1; for (const mi of g.mis) if (mi?.visible) { mi.setParameter('uPower', power); mi.setParameter('material_reflectivity', power); }
+      g.fill(0, this.near, a); g.fill(1, this.far, b); drawn += a + b; const power = g.zone === OUT ? 1 : this.lv.dim[g.zone] ?? 1; for (const mi of g.mis) if (mi?.visible) { mi.setParameter('uPower', power); mi.setParameter('material_reflectivity', power); }
     }
     this.drawn = drawn; for (const x of this.wrecks) x.mi.visible = x.at.dist(cam) < 90;
   }
-  destroy() { for (const g of this.groups.values()) g.destroy(); this.groups.clear(); for (const x of this.wrecks) this.junk(x); for (const b of this.blocks) b.destroy(); this.root.destroy(); }
+  destroy() { for (const g of this.groups.values()) g.destroy(); this.groups.clear(); for (const x of this.wrecks) this.junk(x); for (const b of this.blocks) b.destroy(); this.root.destroy(); this.outer.destroy(); }
 }
 
 /** Shadows of the furniture in a part of the level: one mesh that throws them, and dark soft spots on the floor below everything that stands. */

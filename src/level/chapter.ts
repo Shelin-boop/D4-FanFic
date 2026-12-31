@@ -37,6 +37,8 @@ export abstract class ChapterScript {
   abstract target(): V3 | null;
   /** The world is new, bring it to this checkpoint: stage, doors, puzzles, water. The position is restored by the saved game. */
   jump(checkpoint: string): void { void checkpoint; }
+  /** Runs instead of step() while a sequence plays: only movement of objects, no rules and no lines. */
+  still(dt: number): void { void dt; }
   /** What the computer pilot has to do for a puzzle. */
   aid(): Aid | null { return null; }
   killed(e: Enemy): void { void e; }
