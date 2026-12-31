@@ -9,7 +9,8 @@ import { beat, line } from '../story/index';
 import { reading, type Speech } from '../story/speech';
 import { FX } from './textures';
 import type { QuadBatch } from './fx';
-import type { View } from './view';
+import { PropItem } from './props';
+import { Actor, type View } from './view';
 
 const vec = (p: P3) => v3(p[0], p[1], p[2]);
 /** Scenes outside the level are built far away from it, so that nothing of the hotel gets into the picture or throws a shadow. */
@@ -56,7 +57,7 @@ export class Cine {
     const s = this.shot, stage = s.stage ?? this.scene.stage ?? 'level'; this.set(stage); this.zoneT = 0; this.k = this.stretch(s);
     this.steps = [...(s.do ?? [])].sort((a, b) => a[0] - b[0]); this.out.fade(s.fadeIn || this.hold ? 1 : 0);
     const look = stage === 'level' ? null : this.back!.light(stage);
-    const make = (d: Def, name: string) => { const a = this.view.actor(name); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); if (look) { a.fixed(name === 'planet' ? DARK : look.sh, look.env); }
+    const make = (d: Def, name: string) => { const a = this.view.actor(name); if (d.scale) a.e.setLocalScale(d.scale, d.scale, d.scale); if (a instanceof PropItem) return a; if (look) { a.fixed(name === 'planet' ? DARK : look.sh, look.env); }
       const M = this.view.mat, B = (this.view.back ??= new Backdrop(this.view.g)); for (const x of a.mis) if (x.material === M.paint || x.material === M.metal) { const m = B.skin(name, x.material === M.metal, x.material as pc.StandardMaterial); if (m) x.material = m; } if (/planet|rings|bubbles/.test(name)) a.cast(false); return a; };
     for (const d of s.actors ?? []) this.acts.push({ d, a: make(d, d.model), talk: d.talks ? make(d, 'face-talk') : null, open: 0 });
     for (const d of s.lamps ?? []) { const e = new pc.Entity('cine-lamp'); e.addComponent('light', { type: 'omni', color: new pc.Color(...d.color.map((c) => Math.pow(c, 1 / 2.2)) as P3), intensity: d.power, range: d.range, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.view.g.lightLayers }); this.view.g.app.root.addChild(e); this.lamps.push({ d, e }); }
@@ -117,7 +118,7 @@ export class Cine {
   private draw(b: QuadBatch) {
     // air around the planet, on the side of the sun
     const pl = this.acts.find((x) => x.d.model === 'planet'), sun = this.scene.sun?.d; if (pl && sun) { const p = place(pl.d, 0).p, R = pl.d.scale ?? 1; b.sprite(FX.glow, p.add(this.o).addS(vec(sun).norm(), -R * 0.22), R * 1.75, 0, 0.1, 0.07, 0.045); }
-    const f = 0.88 + Math.sin(this.t * 50) * 0.1; for (const x of this.acts) if (x.d.model === 'tern' && x.a.e.enabled) {
+    const f = 0.88 + Math.sin(this.t * 50) * 0.1; for (const x of this.acts) if (x.d.model === 'tern' && x.a instanceof Actor && x.a.e.enabled) {
       const m = x.a.e.getWorldTransform().data, z = v3(m[8], m[9], m[10]).norm(); for (const [px, py, pz] of [[-1.5, 0, 0.6], [1.5, 0, 0.6], [0, 0.12, 2.05]]) { const c = v3(m[0] * px + m[4] * py + m[8] * pz + m[12], m[1] * px + m[5] * py + m[9] * pz + m[13], m[2] * px + m[6] * py + m[10] * pz + m[14]); b.sprite(FX.glow, c, 0.5, 0, 0.8 * f, 2 * f, 4 * f); b.streak(FX.streak, c.clone().addS(z, 1.3), c, 0.2, 0.7 * f, 1.7 * f, 3.6 * f); }
     }
   }
