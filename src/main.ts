@@ -23,6 +23,7 @@ import { Campaign } from './sim/campaign';
 import { Loaded, loadLevel, newWorld } from './sim/create';
 import { Finds } from './sim/finds';
 import { Kite } from './sim/kite';
+import type { Speaker } from './sim/events';
 import { SHIPS } from './sim/ships';
 import { World, noInput } from './sim/world';
 import { ASKS, TAGS, beat, line } from './story/index';
@@ -41,6 +42,7 @@ import { hooks } from './dev-hooks';
 import { loadSettings, saveSettings } from './ui/settings';
 
 declare const DEV: boolean;
+const BISCUIT: Speaker = 'biscuit';
 const DT = 1 / 120;
 type Mode = 'load' | 'gate' | 'title' | 'play' | 'pause' | 'scene' | 'end' | 'bench' | 'flight';
 type Step = (t: number, m: string) => Promise<void>;
@@ -246,7 +248,7 @@ class Game {
   /** Key list and instruments only name what this ship has. */
   private keyList() {
     const w = this.world, D = this.view.dash, S = SHIPS[w.ship], hide: Fn[] = []; if (!S.gauss) hide.push('gun2', 'cycle'); if (!S.hounds) hide.push('fire2'); if (!w.player.kites) hide.push('kite'); if (!(w as any).tow) hide.push('tow');
-    const d = w.drone, steer = !d ? null : d instanceof Kite ? (d.free ? 'pipe' : 'kite') : 'walk', now = [w.ship, steer, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); D.aboard = !this.hud.coffee && !w.muted.has('biscuit'); if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.steer = steer; this.menus.help();
+    const d = w.drone, steer = !d ? null : d instanceof Kite ? (d.free ? 'pipe' : 'kite') : 'walk', now = [w.ship, steer, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); D.aboard = !this.hud.coffee && !w.muted.has(BISCUIT); if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.steer = steer; this.menus.help();
     const pad = this.ctl.device === 'pad', gun = (f: Fn) => (pad && !this.s.binds[f][2] ? this.key('cycle') : this.key(f)); D.keys = { gun1: gun('gun1'), gun2: gun('gun2'), fire2: this.key('fire2'), kite: this.key('kite'), tow: this.key('tow'), flare: this.key('flare') };
   }
   /** Place in the picture in CSS pixels, null behind the camera or the instruments. */
