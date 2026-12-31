@@ -307,6 +307,15 @@ export class View {
     const e = (this.lv.dim[c[3]] ?? 1) * this.exp * 2; for (let k = 0; k < 3; k++) o[k] = Math.min(1.5, 0.05 + Math.max(0, c[k]) * e); return o;
   }
   private hazes = new Map<number, [number, number, number, number]>(); private hazeC = new Float32Array(3); private hazeP = new Float32Array(12);
+  /** For the loading screen: every material is drawn once, in every kind of light, so that no shader has to be made during a fight. */
+  all(on: boolean) {
+    this.lv.all(on); this.props.all(on); for (const a of this.samples) a.destroy(); this.samples.length = 0; for (const m of this.forced) m.cull = true; this.forced.length = 0; if (!on) return;
+    const parts = new Map<string, Model>(); for (const m of Object.values(this.models)) for (const x of m) if (!parts.has(x.part)) parts.set(x.part, [x]);
+    for (const mask of [LIT, LIT | SUNLIT]) for (const m of parts.values()) { const a = new Actor(this, m, this.root); a.place(this.camP, new Quat()); for (const x of a.mis) { x.mask = mask; x.setParameter('texture_envAtlas', this.lv.env[0]); } this.samples.push(a); }
+  }
+  /** Before the picture is drawn: things behind the camera count too. */
+  force() { for (const l of this.g.app.scene.layers.layerList) for (const m of l.meshInstances ?? []) if (m.cull) { m.cull = false; this.forced.push(m); } }
+  private samples: Actor[] = []; private forced: pc.MeshInstance[] = [];
   /** A lamp right next to the ship is turned down, as an eye would do it. Otherwise the cockpit burns out white. */
   private shy(l: World['lamps'][0], pos: V3) {
     const d2 = (l.p.x - pos.x) ** 2 + (l.p.y - pos.y) ** 2 + (l.p.z - pos.z) ** 2; if (d2 > 900) return 1;
