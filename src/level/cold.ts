@@ -17,7 +17,7 @@ const C = {
   ice: addMat('marbleT', 'ice', { own: true, albedo: [0.085, 0.21, 0.27], tile: 7, gloss: 0.88 }),
   snow: addMat('plaster', 'snow', { own: true, albedo: [0.65, 0.73, 0.8], tile: 4, gloss: 0.33 }),
   brick: addMat('plaster', 'brick', { own: true, albedo: [0.16, 0.1, 0.066], tile: 3.2, gloss: 0.16 }),
-  insul: addMat('panel', 'insul', { tint: [0.72, 0.95, 1.2], tile: 5 }),
+  insul: addMat('panel', 'insul', { tint: [0.4, 0.55, 0.72], tile: 5 }),
   frost: addMat('concrete', 'frostfloor', { tint: [1.9, 2.4, 3], tile: 5 }),
   tiles: addMat('tile', 'coldtile', { tint: [1.25, 1.7, 2.6], tile: 4 }), dado: addMat('tile', 'dado', { tint: [0.16, 0.62, 0.95], tile: 2.4 }),
   steel: addMat('dark', 'steel', { tint: [4.6, 5.3, 6.1], gloss: 0.62 }),
@@ -156,7 +156,7 @@ function build(): LevelDef {
     for (const s of [-1, 1]) if (i < 6) { b.box(v3(s * 21.75, -5.6, z - 5.6), v3(0.25, 0.14, 5.1), C.copper, { faces: 'yYxX', dens: 1.4 }); b.box(v3(s * 21.85, -7.35, z - 5.6), v3(0.15, 1.65, 5.1), C.dado, { faces: s > 0 ? 'x' : 'X' }); }
   }
   // the hall is bright for a moment: these panels exist only for the baked light, the tubes themselves can go out
-  ROWS.forEach((z, i) => { for (const s of [-1, 1]) { b.lights.push({ kind: 'rect', c: v3(s * 10, 11.6, z), u: v3(3, 0, 0), v: v3(0, 0, 0.35), n: v3(0, -1, 0), col: [34, 43, 50] }); things.push({ id: `tube${i}${s > 0 ? 'b' : 'a'}`, p: v3(s * 10, 11.45, z), shape: { h: v3(3.1, 0.2, 0.4) }, solid: false, model: 'tube', tint: [0.8, 0.95, 1], glow: 1 }); lamp(`row${i}${s > 0 ? 'b' : 'a'}`, v3(s * 10, 9.4, z), [0.75, 0.9, 1], 2, 12); } });
+  ROWS.forEach((z, i) => { for (const s of [-1, 1]) { b.lights.push({ kind: 'rect', c: v3(s * 10, 11.6, z), u: v3(3, 0, 0), v: v3(0, 0, 0.35), n: v3(0, -1, 0), col: [52, 65, 76] }); things.push({ id: `tube${i}${s > 0 ? 'b' : 'a'}`, p: v3(s * 10, 11.45, z), shape: { h: v3(3.1, 0.2, 0.4) }, solid: false, model: 'tube', tint: [0.8, 0.95, 1], glow: 1 }); lamp(`row${i}${s > 0 ? 'b' : 'a'}`, v3(s * 10, 9.4, z), [0.75, 0.9, 1], 2, 12); } });
   // coolers under the ceiling, with ice hanging from them
   for (const [x, z] of [[-18.5, 4], [18.5, -8], [-18.5, -30], [18.5, -36]]) {
     b.box(v3(x, 8.6, z), v3(2.6, 1.5, 3.4), C.steel, { dens: 2 }); for (const k of [-1.7, 1.7]) { b.push(v3(x - Math.sign(x) * 2.62, 8.6, z + k), Quat.basis(pZ.clone(), v3(-Math.sign(x), 0, 0), cross(pZ, v3(-Math.sign(x), 0, 0)))); b.lathe(v3(), [[1.35, 0], [1.35, 0.35], [1.15, 0.35], [1.05, 0.05], [0.02, 0.05]], 20, [C.steel, C.steel, M.dark, M.rubber], { dens: 2 }); for (let q = 0; q < 5; q++) b.box(v3(Math.cos(q * 1.257) * 0.55, 0.16, Math.sin(q * 1.257) * 0.55), v3(0.5, 0.03, 0.2), C.steel, { q: Quat.axis(0, 1, 0, -q * 1.257).mul(Quat.axis(1, 0, 0, 0.5)), collide: false, dens: 1 }); b.pop(); }
@@ -248,14 +248,14 @@ function build(): LevelDef {
   for (let k = 0; k < 8; k++) {
     const { d, u } = side(k, 8), P = ({ 0: { v: 10, ...bellHole }, 2: { v: 11, ...crackHole }, 4: { v: 11, ...vaultHole } } as Record<number, Hole & { v: number }>)[k], o = add(B, scale(d, BR)).addS(u, -bs / 2);
     b.wall(add(o, v3(0, By, 0)), u, Y, bs, 22.5, P ? { u: bs / 2, ...P } : null, { mat: M.marbleB });
-    const a = ((k + 0.5) / 8) * TAU, cd = v3(Math.sin(a), 0, Math.cos(a)); b.push(add(B, scale(cd, cr - 0.5)), Quat.look(cd)); b.box(v3(0, -27, 0), v3(0.9, 11, 0.9), M.brass, { faces: 'xXZ' }); b.box(v3(0, -37.2, 0.1), v3(1.2, 0.8, 1.2), C.steel); lit(v3(-0.9, -36.36, 1.25), v3(1.8, 0, 0), v3(0, 0, -0.3), M.amber); b.lights.push({ kind: 'rect', c: b.w(v3(0, -35.6, 1.9)), u: b.q.rot(v3(0.7, 0, 0)), v: v3(0, 0.3, 0), n: b.q.rot(v3(0, 0.55, -1).norm()), col: [26, 13, 3.4] }); b.pop();
+    const a = ((k + 0.5) / 8) * TAU, cd = v3(Math.sin(a), 0, Math.cos(a)); b.push(add(B, scale(cd, cr - 0.5)), Quat.look(cd)); b.box(v3(0, -27, 0), v3(0.9, 11, 0.9), M.marbleB, { faces: 'xXZ' }); for (const y of [-33.6, -27, -20.4]) b.box(v3(0, y, 0.05), v3(1.02, 0.16, 1), M.brass, { faces: 'xXyYZ', collide: false }); b.box(v3(0, -37.2, 0.1), v3(1.2, 0.8, 1.2), C.steel); lit(v3(-0.9, -36.36, 1.25), v3(1.8, 0, 0), v3(0, 0, -0.3), M.amber); b.lights.push({ kind: 'rect', c: b.w(v3(0, -35.6, 1.9)), u: b.q.rot(v3(0.7, 0, 0)), v: v3(0, 0.3, 0), n: b.q.rot(v3(0, 0.55, -1).norm()), col: [26, 13, 3.4] }); b.pop();
     if (!P) { b.push(add(B, scale(d, BR)), Quat.look(d)); b.box(v3(0, -27.5, 0.15), v3(4.6, 7.6, 0.16), M.marbleT, { faces: 'xXyYZ' }); b.box(v3(0, -35.6, 0.4), v3(4.9, 0.25, 0.4), M.brass); lit(v3(-4.4, -35.3, 0.7), v3(8.8, 0, 0), v3(0, 0, -0.4), C.glow); b.quad(v3(-3.4, -34, 0.33), v3(3.4, -34, 0.33), v3(3.4, -21.2, 0.33), v3(-3.4, -21.2, 0.33), { mat: INNER[2] }); for (const s of [-1, 0, 1]) b.box(v3(s * 3.4, -27.6, 0.4), v3(0.12, 6.5, 0.12), M.brass, { collide: false }); for (const y of [-34, -27.6, -21.2]) b.box(v3(0, y, 0.4), v3(3.5, 0.12, 0.12), M.brass, { collide: false }); cluster(v3(k % 2 ? -2.6 : 2.4, -35.2, 0.5), v3(k % 2 ? 0.3 : -0.3, 1, 0.3), 0.5, 3.2, 4); b.pop(); }
   }
   b.lathe(add(B, v3(0, By, 0)), [[cr + 0.1, 0], [12, 0]], 32, C.ice, { flat: true }); b.lathe(add(B, v3(0, By, 0)), [[12, 0], [11.6, 0.35], [9.8, 0.35], [9.5, 0.02], [0.02, 0.02]], 32, [M.brass, M.brass, M.brass, C.ice], { flat: true });
-  b.lathe(add(B, v3(0, 0, 0)), ([[0.02, -8.5], [5, -9], [10, -10.6], [14.5, -13.2], [cr + 0.1, -16]] as [number, number][]), 32, [M.marbleB, M.marbleB, M.marbleB, M.brass], {});
+  b.lathe(add(B, v3(0, 0, 0)), ([[0.02, -8.5], [5, -9], [10, -10.6], [14.5, -13.2], [cr + 0.1, -16]] as [number, number][]), 32, [M.marbleB, M.marbleB, M.marbleB, M.marbleB], {});
   b.lathe(add(B, v3(0, 0, 0)), [[10.6, -11.7], [10.6, -11.2], [9.4, -11.2], [9.4, -11.7], [10.6, -11.7]], 40, M.brass, { dens: 2 }); for (let k = 0; k < 24; k++) { const a = (k / 24) * TAU + 0.13; b.lathe(around(B, a, 10, -12.08), [[0.02, 0], [0.17, 0.07], [0.2, 0.2], [0.08, 0.38]], 8, C.candle, { collide: false, dens: 0.6 }); }
   b.frame(v3(0, -28, -118), nZ, 5, 5, 1.6, 0.8, 0.6, M.brass); b.frame(v3(17, -27, -135), nX, 3.4, 3.4, 1, 0.5, 0.5, C.ice); b.frame(v3(0, -27, -152), pZ, 6.5, 6.5, 2.4, 1.4, 1, M.brass);
-  b.sign(v3(0, -17.2, -151.7), pZ, 9, 0.9, SN.tones);
+  b.sign(v3(0, -16.75, -150.9), pZ, 8, 0.8, SN.tones);
   for (const [a, big] of [[0.45, 1], [1.95, 0], [3.6, 1], [5.2, 0]]) loose(B.x + Math.sin(a) * 12.4, -14.6, B.z + Math.cos(a) * 12.4, !!big, 3.4);
   // the lock: a brass beam over the door with four windows, and three bolts in front of the door
   b.box(v3(0, -18.9, -151.2), v3(6.4, 1, 0.5), M.brass, { dens: 3 }); for (let k = 0; k < 4; k++) b.box(v3(-4.5 + k * 3, -18.9, -150.72), v3(1.05, 0.8, 0.06), M.rubber, { faces: 'Z', dens: 3, collide: false });

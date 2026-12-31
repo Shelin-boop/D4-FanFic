@@ -1,11 +1,13 @@
 import { Quat, V3, clamp, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
 import type { Lamp, Shot, Thing, World } from '../sim/world';
+import { TINT, type TintName } from '../ui/tints';
 import { ChapterScript } from './chapter';
 
 /** Order of the bells: gold circle, aqua square, coral triangle, violet cross. The colors are shared with the menus. */
-export const TONE_TINT: [number, number, number][] = [[1, 0.72, 0.2], [0.15, 0.95, 1], [1, 0.35, 0.3], [0.72, 0.45, 1]];
-const TINT_NAME = ['gold', 'aqua', 'coral', 'violet'], ROUNDS = [2, 3, 4], ROPE = 6, ROWS = 7;
+const TINT_NAME: TintName[] = ['gold', 'aqua', 'coral', 'violet'];
+export const TONE_TINT = TINT_NAME.map((n) => TINT[n]);
+const ROUNDS = [2, 3, 4], ROPE = 6, ROWS = 7;
 const Q = Quat.axis;
 
 interface Hang { t: Thing; top: V3; x: number; z: number; vx: number; vz: number; quiet: number }
