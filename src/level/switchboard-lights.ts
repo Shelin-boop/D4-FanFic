@@ -47,6 +47,8 @@ export function emitters(R: Rooms): EmitterDef[] {
   // battery acid is warm
   for (const a of [0.8, 2.9, 5.2]) l.push({ kind: 'steam', p: v3(BAT.x + Math.sin(a) * 6.4, -19.8, BAT.z + Math.cos(a) * 6.4), rate: 0.35, size: 0.8 });
   for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + 0.3; l.push({ kind: 'bubbles', p: v3(BAT.x + Math.sin(a) * 14.4, -17.5, BAT.z + Math.cos(a) * 14.4), rate: 0.5, size: 1.6 }); }
+  // the breach: water dust at every opening of the hall
+  for (const [i, [x, y, z, dx, dz]] of ([[-26, -13, 14, 1, 0], [26, 3, -14, -1, 0], [26, -13, 14, -1, 0], [0, -14, -48, 0, 1], [0, -11, -77, 0, 1.3], [-5, -14, -77, 0.2, 1], [5.5, -8, -77, -0.2, 1]] as const).entries()) l.push({ id: 'spray' + i, kind: 'steam', p: v3(x, y, z), d: v3(dx * 2.4, 0.5, dz * 2.4), rate: 2.2, size: 3, on: false });
   // on the way up
   for (const [n, step] of [['riser', 24], ['main', 30], ['floor', 40]] as const) { const c = R.paths[n]; for (let s = 16; s < c.len - 6; s += step) { const a = c.at(s), side = scale(v3(-a.t.z, 0, a.t.x).norm(), rng.next() < 0.5 ? -1 : 1); l.push(n === 'riser' ? { kind: 'steam', p: add(a.p, scale(side, 6)), d: add(scale(side, -1), v3(0, 0.4, 0)), rate: 0.7, size: 1.1 } : { kind: 'drip', p: add(a.p, v3(side.x * 2, 4, side.z * 2)), rate: 5, size: 1.6 }); } }
   for (const s of [-1, 1]) l.push({ kind: 'steam', p: v3(66 + s * 11.5, 314, -9), d: v3(-s, 0.6, 0), rate: 0.8, size: 1.3 });

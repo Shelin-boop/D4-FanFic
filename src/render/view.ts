@@ -30,7 +30,7 @@ export type Model = { part: Part; mesh: pc.Mesh }[];
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lit = '';
+  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
     for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
@@ -62,7 +62,7 @@ export class Actor {
   private neonC: [number, number, number] | null = null;
   private glows = 1; private tone: [number, number, number] | null = null;
   /** Factor on the color of its lamps. */
-  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lit) return; this.lit = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
+  lamp(c: [number, number, number]) { const k = c.map((x) => x.toFixed(2)).join(); if (k === this.lampK) return; this.lampK = k; for (const m of this.bulbs) m.setParameter('material_emissive', c); }
   /** Light that does not come from a room: objects of a sequence outside the level. */
   fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
@@ -213,7 +213,7 @@ export class View {
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
   /** A sequence plays outside the level: only its own objects are in the picture. */
   setAway(on: boolean) { this.away = on; this.lv.day.away(on); const m = (this.g.app.scene as any).sky?.skyMesh?.meshInstance; if (m) m.visible = !on; }
-  private furnish(dt: number) { this.props.frame(dt, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
+  private furnish(dt: number, zone = this.w.zone) { this.props.frame(dt, zone, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
   private outsideFrame(dt: number) {
     const e = this.eye!; this.t += dt; this.camP.copy(e.p); this.camQ.copy(e.q); this.exp = e.exp ?? 1; this.g.app.scene.exposure = this.exp;
     this.g.rig.setPosition(e.p.x, e.p.y, e.p.z); this.g.rig.setRotation(e.q.x, e.q.y, e.q.z, e.q.w); this.g.cam.camera!.fov = e.fov; this.furnish(dt);
@@ -331,10 +331,10 @@ export class View {
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
-    this.furnish(dt);
+    this.furnish(dt, zone);
     this.fx.step(dt); this.fx.draw(b); this.festive?.draw(b, this.t, this.g.q.particles, this.req); this.extra?.(b); b.end();
     const beams = this.foe.searchLights(near, ahead) || this.beamed; if (eye) { this.over.begin(this.camP, R, U); this.over.end(); } else this.reticle(dt, F, R, U); this.assignLights(near); this.lv.day.frame(this.camP, zone, beams || this.lampL.enabled, w.sun.v); void root;
-    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
+    this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP, zone); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
   private outside(on: boolean) {

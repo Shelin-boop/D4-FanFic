@@ -5,12 +5,14 @@ import { ChapterScript } from './chapter';
 
 const Y = v3(0, 1, 0), P = { lo: v3(-34, -24, -106), hi: v3(30, 4, -46) }, well = (lo: number, hi: number) => ({ lo: v3(-12, lo, -228), hi: v3(44, hi, -172) });
 const ring = (y: number, r: number, dir: number, a0 = y) => Array.from({ length: 10 }, (_, i) => { const a = a0 + (dir * i * Math.PI) / 5; return v3(16 + Math.sin(a) * r, y, -200 + Math.cos(a) * r); });
+/** The way along the wall, through the holes in the ribs: dark, but it is patrolled against the direction one comes from. */
+const outer = (y: number, start: number) => Array.from({ length: 20 }, (_, i) => { const a = ((start - 9 - i * 18) * Math.PI) / 180, R = i % 2 ? 23.8 : 24.4; return v3(16 + Math.sin(a) * R, y, -200 + Math.cos(a) * R); });
 export const WATCH: WatchDef[] = [
   { id: 'watch0', area: P, route: [v3(-4, -13, -56), v3(-4, -13, -94), v3(-26, -13, -98), v3(-27, -13, -72), v3(-27, -4, -54), v3(-4, -3.5, -60)] },
   { id: 'watch1', area: P, post: { p: v3(11.5, -15, -99), look: v3(-0.45, -0.1, 1).norm() } },
   { id: 'watch2', area: P, post: { p: v3(20.5, -15, -99), look: v3(0.3, -0.12, 1).norm() } },
-  { id: 'watch3', area: well(-55, -41), route: ring(-48, 13.5, 1) },
-  { id: 'watch4', area: well(-92, -69), route: ring(-79, 13, -1) },
+  { id: 'watch3', area: well(-55, -41), route: outer(-48, 180) },
+  { id: 'watch4', area: well(-92, -69), route: outer(-79, 216) },
   { id: 'watch5', area: well(-41, -27), route: ring(-32, 11, -1) },
   { id: 'watch6', area: well(-69, -55), route: ring(-64, 12, 1) },
 ];
@@ -19,7 +21,6 @@ const LAMPS = ['old0', 'old1', 'old2'];
 /** Story, goals and own rules of chapter 7. */
 export class BlackScript extends ChapterScript {
   night: Night;
-  /** flares left, and seconds until the next one */ flares = 3; private flareT = 0; private flareIds = new Set<number>();
   /** Juno on foot */ private roll = 1.25; private rise = 0; private idle = 0; private feet = 0; private climb = -1; private from = { p: v3(), q: new Quat() };
   private hintT = 0; private quiet = 0; private lines = 0; private fell = false; private sheetT = -1; private s = 0;
   constructor(w: World) {
@@ -32,7 +33,7 @@ export class BlackScript extends ChapterScript {
     const L = w.level; w.drone = { p: v3(-9, -10.15, 10.4), q: Quat.look(v3(0.35, 0.25, -1).norm()).mul(Quat.axis(0, 0, 1, this.roll)), fov: 78, label: '' }; void L;
   }
   /** For the instruments: how visible the ship is, and the flares. */
-  get meter() { return this.stage < 1 || this.stage > 5 ? null : { v: this.night.meter, alarm: this.night.chased, flares: this.flares }; }
+  get meter() { return this.stage < 1 || this.stage > 5 ? null : { v: this.night.meter, alarm: this.night.chased, flares: this.w.player.flares }; }
 
   target(): V3 | null {
     const R = this.w.level.rooms!, w = this.w, p = w.player.p;
@@ -105,8 +106,8 @@ export class BlackScript extends ChapterScript {
   private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.thing('face').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   step(dt: number) {
-    const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.gear(dt); this.things(dt);
-    if (this.stage > 0) this.night.step(dt);
+    const w = this.w, p = w.player.p, pl = w.player; this.pressT -= dt; this.things(dt);
+    if (this.stage > 0) this.night.step(dt); if (!pl.alive) this.night.calm();
     switch (this.stage) {
       case 0:
         w.goal('black.goal.wake'); this.once('wake', this.t > 1.6, () => { w.power(0, 0.75, 7); w.say('black.wake'); }); this.once('red', this.t > 3, () => { w.lamp('beaconH').on = true; });
@@ -154,21 +155,21 @@ export class BlackScript extends ChapterScript {
     if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish(); void dt;
   }
 
-  /** The Darter: three flares that come back one by one. */
-  private gear(dt: number) {
-    const w = this.w, p = w.player; for (const s of w.shots) if (s.kind === 'flare' && s.mine && !this.flareIds.has(s.id)) { this.flareIds.add(s.id); this.flares = Math.max(0, this.flares - 1); }
-    if (this.flares < 3) { this.flareT += dt; if (this.flareT > 12) { this.flareT = 0; this.flares++; } } if (this.flares === 0) p.coolF = Math.max(p.coolF, 0.1);
-    p.cool2 = 1; p.gun = 'cutter';
-  }
-
   private things(dt: number) {
     const w = this.w, t = w.time;
     if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
     for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }
     for (let i = 0; i < 5; i++) { const f = w.thing('floor' + i), to = f.data.lit ? (i === 4 ? 0.65 + 0.35 * Math.sin(t * 4) : 1) : 0.06; f.glow += (to - f.glow) * damp(5, dt); if (this.stage > 0 && w.touching(f, 0.2)) this.floor(i, true); }
     for (const x of w.things) if (x.id.startsWith('core')) x.q.copy(Quat.axis(0, 1, 0, t * 0.12 + x.p.x));
+    this.gate(dt);
+  }
+  /** The vault gate and its lever. */
+  private gate(dt: number) {
+    const w = this.w;
     const g = w.thing('gate'), closed = w.level.things!.find((x) => x.id === 'gate')!.p.y;
     if (g.data.open) { g.data.y = Math.min(10.6, (g.data.y ?? 0) + dt * 2.4); if (g.data.y < 10.5) w.shake(0.06); } else if (g.data.y > 0) { g.data.fall = (g.data.fall ?? 0) + 26 * dt; g.data.y -= g.data.fall * dt; if (g.data.y <= 0) { g.data.y = 0; w.shake(0.8); w.use('gate.slam', g.p); w.fx('dust', v3(g.p.x, closed - 5, g.p.z), { size: 3 }); w.lamp('biscuit').on = false; } }
     g.p.y = closed + (g.data.y ?? 0); const lv = w.thing('lever'); lv.data.a = (lv.data.a ?? 0) + ((g.data.open ? 1 : 0) - (lv.data.a ?? 0)) * damp(5, dt); lv.q.copy(Quat.look(v3(-1, 0, 0))).mul(Quat.axis(1, 0, 0, -0.9 * lv.data.a)); void Y;
   }
+  /** During a sequence only the gate moves. */
+  still(dt: number) { this.gate(dt); }
 }
