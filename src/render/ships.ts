@@ -1,4 +1,5 @@
 import { Quat, V3, v3 } from '../core/math';
+import { dial } from './cockpit-parts';
 import { Kit, Rgb } from './kit';
 import { circle, rivets, tube } from './foe-models';
 
@@ -86,41 +87,52 @@ export function darterPod() {
 /** Bent frames of a glass canopy that somebody has repaired with tape, and the flat nose in front of it. */
 export function darterCockpit() {
   const k = new Kit(); k.uvs = 1.1; const hull: Rgb = [0.16, 0.19, 0.22];
-  k.use('paint', hull).box(v3(0, -0.7, -0.86), v3(1.1, 0.09, 0.24), 0.03, rx(0.25)); k.box(v3(0, -0.52, -1.1), v3(0.86, 0.1, 0.04), 0.03, rx(-0.35)); k.box(v3(0, -0.4, -0.98), v3(0.28, 0.12, 0.03), 0.02, rx(-0.5));
+  k.use('enamel', hull).box(v3(0, -0.7, -0.86), v3(1.1, 0.09, 0.24), 0.03, rx(0.25)); k.box(v3(0, -0.52, -1.1), v3(0.86, 0.1, 0.04), 0.03, rx(-0.35)); k.box(v3(0, -0.4, -0.98), v3(0.28, 0.12, 0.03), 0.02, rx(-0.5));
   for (const s of [-1, 1]) {
-    k.use('paint', hull).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.12, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
+    k.use('enamel', hull).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.12, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
     // two thin frames close to the head, one far in front
     k.use('metal', GUN); tube(k, [v3(s * 1.02, -0.45, -0.95), v3(s * 0.98, 0.05, -1.0), v3(s * 0.78, 0.42, -1.05), v3(s * 0.42, 0.66, -1.08), v3(0, 0.74, -1.1)], 0.017, 7); tube(k, [v3(s * 0.62, -0.86, -1.7), v3(s * 0.63, -0.42, -1.75), v3(s * 0.6, -0.12, -1.78), v3(s * 0.44, 0.16, -1.82), v3(s * 0.2, 0.3, -1.85), v3(0, 0.34, -1.86)], 0.015, 7);
     k.use('metal', STEEL); rivets(k, [v3(s * 1.0, -0.2, -0.965), v3(s * 0.99, -0.02, -0.98), v3(s * 0.88, 0.24, -1.01), v3(s * 0.6, 0.55, -1.05)], 0.008);
     // toggles with a bit of paint left
     for (let i = 0; i < 5; i++) { k.use('metal', STEEL).cyl(v3(s * (0.36 + i * 0.05), -0.575, -0.87), v3(s * (0.36 + i * 0.05), -0.545, -0.86 + (i % 2) * 0.02), 0.006, 0.008, 7); k.use('glow', i === 1 ? [1, 0.55, 0.1] : [0.12, 0.3, 0.22]).ball(v3(s * (0.36 + i * 0.05), -0.572, -0.9), v3(0.007, 0.007, 0.007), 6, 4); }
     // the front edge of the wings
-    k.use('paint', ICE); const w = [v3(s * 0.62, -0.78, -1.35), v3(s * 1.45, -0.82, -0.55), v3(s * 1.45, -0.86, -0.3), v3(s * 0.62, -0.84, -0.5)]; if (s > 0) k.quad(w[3], w[2], w[1], w[0]); else k.quad(w[0], w[1], w[2], w[3]); k.use('paint', RUST); const r = [v3(s * 1.15, -0.8, -0.85), v3(s * 1.45, -0.815, -0.555), v3(s * 1.45, -0.83, -0.42), v3(s * 1.15, -0.82, -0.7)]; if (s > 0) k.quad(r[3], r[2], r[1], r[0]); else k.quad(r[0], r[1], r[2], r[3]);
+    k.use('enamel', ICE); const w = [v3(s * 0.62, -0.78, -1.35), v3(s * 1.45, -0.82, -0.55), v3(s * 1.45, -0.86, -0.3), v3(s * 0.62, -0.84, -0.5)]; if (s > 0) k.quad(w[3], w[2], w[1], w[0]); else k.quad(w[0], w[1], w[2], w[3]); k.use('enamel', RUST); const r = [v3(s * 1.15, -0.8, -0.85), v3(s * 1.45, -0.815, -0.555), v3(s * 1.45, -0.83, -0.42), v3(s * 1.15, -0.82, -0.7)]; if (s > 0) k.quad(r[3], r[2], r[1], r[0]); else k.quad(r[0], r[1], r[2], r[3]);
   }
+  // one instrument from another ship, held with tape, and a strip of leather to rest the hand on
+  k.at(v3(0.905, -0.44, -0.99), ry(-0.42).mul(rx(1.08)), () => { k.use('metal', GUN).box(v3(0, -0.03, 0.005), v3(0.075, 0.02, 0.075), 0.012); dial(k, [1.2, 3]); k.use('cloth', [0.72, 0.7, 0.62]); for (const [x, z, a] of [[-0.062, -0.04, 0.5], [0.06, 0.045, 0.6], [0.058, -0.05, -0.7]]) k.at(v3(x, 0.013, z), ry(a), () => k.box(v3(), v3(0.026, 0.006, 0.009), 0.002)); });
   // long spar between the frames, tape around it
-  k.use('metal', GUN).cyl(v3(0, 0.74, -1.1), v3(0, 0.34, -1.86), 0.013, 0.013, 7); k.use('paint', [0.72, 0.7, 0.62]).cyl(v3(0, 0.6, -1.365), v3(0, 0.56, -1.44), 0.021, 0.021, 9); k.at(v3(0.93, 0.15, -1.012), rz(0.5), () => k.box(v3(0, 0, 0), v3(0.026, 0.05, 0.024), 0.01)); k.at(v3(-0.985, -0.03, -0.99), rz(-0.1), () => k.box(v3(0, 0, 0), v3(0.025, 0.035, 0.024), 0.01));
+  k.use('metal', GUN).cyl(v3(0, 0.74, -1.1), v3(0, 0.34, -1.86), 0.013, 0.013, 7); k.use('cloth', [0.72, 0.7, 0.62]).cyl(v3(0, 0.6, -1.365), v3(0, 0.56, -1.44), 0.021, 0.021, 9); k.at(v3(0.93, 0.15, -1.012), rz(0.5), () => k.box(v3(0, 0, 0), v3(0.026, 0.05, 0.024), 0.01)); k.at(v3(-0.985, -0.03, -0.99), rz(-0.1), () => k.box(v3(0, 0, 0), v3(0.025, 0.035, 0.024), 0.01));
   // nose
-  k.use('paint', ICE); const n = [[0.42, -0.74, -1.15], [0.3, -0.76, -1.75], [0.12, -0.8, -2.25], [0.01, -0.84, -2.5]]; for (let i = 0; i < 3; i++) { const [a, b, c] = n[i], [d, e, f] = n[i + 1]; k.use('paint', i === 1 ? RUST : ICE); k.quad(v3(-a, b, c), v3(a, b, c), v3(d, e, f), v3(-d, e, f)); for (const s of [-1, 1]) { const q = [v3(s * a, b, c), v3(s * (a + 0.12), b - 0.14, c), v3(s * (d + 0.1), e - 0.12, f), v3(s * d, e, f)]; if (s > 0) k.quad(q[0], q[1], q[2], q[3]); else k.quad(q[3], q[2], q[1], q[0]); } }
+  k.use('enamel', ICE); const n = [[0.42, -0.74, -1.15], [0.3, -0.76, -1.75], [0.12, -0.8, -2.25], [0.01, -0.84, -2.5]]; for (let i = 0; i < 3; i++) { const [a, b, c] = n[i], [d, e, f] = n[i + 1]; k.use('enamel', i === 1 ? RUST : ICE); k.quad(v3(-a, b, c), v3(a, b, c), v3(d, e, f), v3(-d, e, f)); for (const s of [-1, 1]) { const q = [v3(s * a, b, c), v3(s * (a + 0.12), b - 0.14, c), v3(s * (d + 0.1), e - 0.12, f), v3(s * d, e, f)]; if (s > 0) k.quad(q[0], q[1], q[2], q[3]); else k.quad(q[3], q[2], q[1], q[0]); } }
   return k;
 }
 /** A wheelhouse: thick posts, wooden dashboard, brass, a small bell under the roof and the yellow bumper far below. */
+/** where the mug stands */
+export const MUG = v3(-0.34, -0.33, -1.16);
+/** Coffee for a long tow. */
+export function mug() {
+  const k = new Kit(); k.uvs = 2; k.use('enamel', [0.88, 0.87, 0.82]).lathe([[0.0001, -0.055], [0.045, -0.055], [0.05, -0.05], [0.052, 0.045], [0.0545, 0.05], [0.049, 0.05], [0.047, 0.044], [0.046, -0.03], [0.0001, -0.03]], 30); k.use('enamel', BOTTLE).at(v3(0, 0.0495, 0), undefined, () => k.torus(0.0517, 0.0036, 30, 6)); k.use('enamel', [0.88, 0.87, 0.82]); tube(k, [v3(0.05, 0.03, 0), v3(0.082, 0.03, 0), v3(0.09, 0, 0), v3(0.075, -0.03, 0), v3(0.05, -0.034, 0)], 0.0065, 8); k.use('metal', GUN).box(v3(0.035, -0.02, 0.039), v3(0.009, 0.006, 0.004), 0.002, ry(0.7)); return k;
+}
 export function drayCockpit() {
   const k = new Kit(); k.uvs = 0.9; const wood: Rgb = [0.34, 0.17, 0.08];
-  k.use('paint', wood).box(v3(0, -0.72, -0.86), v3(1.45, 0.11, 0.3), 0.04, rx(0.22)); k.use('metal', BRASS).box(v3(0, -0.6, -1.13), v3(1.4, 0.016, 0.016), 0.007);
-  k.use('paint', BOTTLE).box(v3(0, -0.52, -1.14), v3(1.12, 0.09, 0.05), 0.03, rx(-0.3)); k.box(v3(0, -0.4, -0.98), v3(0.29, 0.13, 0.03), 0.02, rx(-0.5)); k.use('metal', BRASS); for (const s of [-1, 1]) for (const y of [-0.5, -0.3]) k.ball(v3(s * 0.275, y, -0.955 + (y + 0.3) * 0.5), v3(0.01, 0.01, 0.006), 8, 4);
+  k.use('hide', wood).box(v3(0, -0.72, -0.86), v3(1.45, 0.11, 0.3), 0.04, rx(0.22)); k.use('metal', BRASS).box(v3(0, -0.6, -1.13), v3(1.4, 0.016, 0.016), 0.007);
+  k.use('enamel', BOTTLE).box(v3(0, -0.52, -1.14), v3(1.12, 0.09, 0.05), 0.03, rx(-0.3)); k.box(v3(0, -0.4, -0.98), v3(0.29, 0.13, 0.03), 0.02, rx(-0.5)); k.use('metal', BRASS); for (const s of [-1, 1]) for (const y of [-0.5, -0.3]) k.ball(v3(s * 0.275, y, -0.955 + (y + 0.3) * 0.5), v3(0.01, 0.01, 0.006), 8, 4);
   // roof beam with a rail of rivets, bell and lamp cord
-  k.use('paint', BOTTLE).box(v3(0, 0.74, -1.18), v3(1.4, 0.07, 0.07), 0.03); k.use('paint', CREAM).box(v3(0, 0.665, -1.17), v3(1.3, 0.012, 0.06), 0.005); k.use('metal', BRASS); rivets(k, Array.from({ length: 15 }, (_, i) => v3(-1.12 + i * 0.16, 0.725, -1.107)), 0.01);
+  k.use('enamel', BOTTLE).box(v3(0, 0.74, -1.18), v3(1.4, 0.07, 0.07), 0.03); k.use('enamel', CREAM).box(v3(0, 0.665, -1.17), v3(1.3, 0.012, 0.06), 0.005); k.use('metal', BRASS); rivets(k, Array.from({ length: 15 }, (_, i) => v3(-1.12 + i * 0.16, 0.725, -1.107)), 0.01);
   for (const s of [-1, 1]) {
-    k.use('paint', BOTTLE).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.13, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
+    k.use('enamel', BOTTLE).box(v3(s * 0.56, -0.44, -0.98), v3(0.23, 0.13, 0.03), 0.02, ry(-s * 0.32).mul(rx(-0.42)));
     // corner posts and one slim bar, straight like in a real wheelhouse
-    k.use('paint', BOTTLE).box(v3(s * 1.16, 0.05, -1.14), v3(0.055, 0.72, 0.055), 0.022, rz(s * 0.05)); k.use('paint', CREAM).box(v3(s * 1.1, 0.05, -1.12), v3(0.008, 0.68, 0.05), 0.003, rz(s * 0.05)); k.use('metal', BRASS); rivets(k, Array.from({ length: 7 }, (_, i) => v3(s * (1.165 - (-0.38 + i * 0.16) * 0.05), -0.38 + i * 0.16, -1.082)), 0.009);
+    k.use('enamel', BOTTLE).box(v3(s * 1.16, 0.05, -1.14), v3(0.055, 0.72, 0.055), 0.022, rz(s * 0.05)); k.use('enamel', CREAM).box(v3(s * 1.1, 0.05, -1.12), v3(0.008, 0.68, 0.05), 0.003, rz(s * 0.05)); k.use('metal', BRASS); rivets(k, Array.from({ length: 7 }, (_, i) => v3(s * (1.165 - (-0.38 + i * 0.16) * 0.05), -0.38 + i * 0.16, -1.082)), 0.009);
     // speaking tube, gauge and valve wheels
-    k.use('metal', GOLD).at(v3(s * 0.9, -0.47, -0.96), rx(0.95), () => { k.lathe([[0.052, 0], [0.056, 0.012], [0.048, 0.018]], 20); k.use('paint', [0.92, 0.9, 0.84]).lathe([[0.048, 0.008], [0.001, 0.008]], 20); k.use('paint', [0.6, 0.05, 0.04]).box(v3(0.008, 0.012, -0.014), v3(0.003, 0.002, 0.024), 0.001, ry(-0.5)); });
-    k.use('metal', GUN).cyl(v3(s * 1.02, -0.6, -0.9), v3(s * 1.02, -0.5, -0.92), 0.008, 0.008, 6); k.use('paint', RUST).at(v3(s * 1.02, -0.5, -0.92), undefined, () => { k.torus(0.05, 0.009, 20, 6); for (let i = 0; i < 3; i++) k.at(v3(), ry((i / 3) * P), () => k.box(v3(), v3(0.046, 0.004, 0.005), 0.002)); });
+    k.at(v3(s * 0.9, -0.47, -0.96), rx(0.95), () => { k.use('hide', wood).box(v3(0, -0.04, 0), v3(0.09, 0.024, 0.09), 0.02); dial(k, s < 0 ? [1.2, 3] : [0.7, 3]); });
+    k.use('metal', GUN).cyl(v3(s * 1.02, -0.6, -0.9), v3(s * 1.02, -0.5, -0.92), 0.008, 0.008, 6); k.use('enamel', RUST).at(v3(s * 1.02, -0.5, -0.92), undefined, () => { k.torus(0.05, 0.009, 20, 6); for (let i = 0; i < 3; i++) k.at(v3(), ry((i / 3) * P), () => k.box(v3(), v3(0.046, 0.004, 0.005), 0.002)); });
     for (let i = 0; i < 4; i++) k.use(i % 2 ? 'metal' : 'glow', i % 2 ? BRASS : i ? [0.2, 1, 0.5] : [1, 0.6, 0.1]).box(v3(s * (0.31 + i * 0.012), -0.52 - i * 0.03, -0.93), v3(0.01, 0.01, 0.012), 0.003);
   }
+  // a rag over the rail behind the screens, a shelf with a lip
+  k.use('hide', wood).box(v3(0, -0.43, -1.24), v3(1.2, 0.02, 0.12), 0.012); k.use('metal', BRASS); tube(k, [v3(-1.18, -0.385, -1.34), v3(1.18, -0.385, -1.34)], 0.007, 8); for (const x of [-1.1, -0.55, 0, 0.55, 1.1]) k.cyl(v3(x, -0.415, -1.34), v3(x, -0.385, -1.34), 0.005, 0.005, 7);
+  k.use('cloth', [0.55, 0.12, 0.08]); for (let i = 0; i < 7; i++) k.box(v3(0.72 + i * 0.021, -0.405 - (i % 2) * 0.004, -1.33 + (i % 3) * 0.003), v3(0.0115, 0.034 + (i % 3) * 0.005, 0.006), 0.004, rz((i - 3) * 0.02));
   // deck, railing and bumper
-  k.use('paint', CREAM).box(v3(0, -1.12, -1.75), v3(1.15, 0.035, 0.62), 0.02); k.use('paint', BOTTLE).box(v3(0, -1.2, -1.75), v3(1.2, 0.06, 0.66), 0.03); k.use('metal', BRASS); tube(k, [v3(-1.05, -1.08, -1.4), v3(-1.05, -0.86, -1.45), v3(-0.62, -0.86, -2.2), v3(0.62, -0.86, -2.2), v3(1.05, -0.86, -1.45), v3(1.05, -1.08, -1.4)], 0.018, 8); for (const x of [-0.62, 0, 0.62]) k.cyl(v3(x, -0.86, -2.2), v3(x, -1.1, -2.2), 0.014, 0.014, 6);
+  k.use('enamel', CREAM).box(v3(0, -1.12, -1.75), v3(1.15, 0.035, 0.62), 0.02); k.use('enamel', BOTTLE).box(v3(0, -1.2, -1.75), v3(1.2, 0.06, 0.66), 0.03); k.use('metal', BRASS); tube(k, [v3(-1.05, -1.08, -1.4), v3(-1.05, -0.86, -1.45), v3(-0.62, -0.86, -2.2), v3(0.62, -0.86, -2.2), v3(1.05, -0.86, -1.45), v3(1.05, -1.08, -1.4)], 0.018, 8); for (const x of [-0.62, 0, 0.62]) k.cyl(v3(x, -0.86, -2.2), v3(x, -1.1, -2.2), 0.014, 0.014, 6);
   hazard(k, v3(0, -1.08, -2.42), v3(1.0, 0.13, 0.06), 10);
   return k;
 }
