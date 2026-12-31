@@ -98,7 +98,7 @@ export class Menus {
     this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are resting. It has also ordered a tug, and that is you.'),
       h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
         this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.p.ended ? this.item('Luggage tags', () => this.tagWall(me), `${n} of 63`) : null,
-        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), this.full())), h('div.hints', { 'data-only': '1' })), null);
+        this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), 'xr' in navigator && !location.pathname.endsWith('vr.html') ? this.item('Headset version', () => { location.href = 'vr.html'; }, 'Quest or SteamVR, standing') : null, this.full())), h('div.hints', { 'data-only': '1' })), null);
   }
   /** Difficulty before a new story. */
   private fresh() {
@@ -225,6 +225,6 @@ export class Menus {
   }
 }
 const PAGE: Record<Tab, (keyof Settings)[]> = {
-  game: ['diff', 'aim', 'speed', 'boost', 'level', 'third', 'help', 'boostToggle', 'fireToggle'], picture: ['quality', 'target', 'fov', 'fullscreen', 'fps', 'api'], sound: ['volume', 'music', 'voice', 'captions'],
+  game: ['diff', 'aim', 'speed', 'boost', 'level', 'third', 'help', 'boostToggle', 'fireToggle'], picture: ['quality', 'target', 'fov', 'fullscreen', 'fps', 'api'], sound: ['volume', 'music', 'voice', 'effects', 'mono', 'captions'],
   reading: ['text', 'subs', 'subSize', 'subBack', 'faces', 'colors', 'shapes', 'calm', 'shake', 'sway'], controls: SENS,
 };
