@@ -6,7 +6,7 @@ import type { PropDef } from './types';
 // Tools shared by the rooms of chapter 1. A room builds its walls and places its furniture in one go, so both stay together.
 export const TAU = Math.PI * 2;
 export const X = v3(1, 0, 0), Y = v3(0, 1, 0), pZ = v3(0, 0, 1), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1);
-export const Z = { dock: 0, atrium: 1, chute: 2, solarium: 3, staff: 4, duct: 5, hall: 6, exit: 7 } as const;
+export const Z = { dock: 0, atrium: 1, chute: 2, solarium: 3, staff: 4, duct: 5, hall: 6, exit: 7, /** the rooms around the atrium */ rooms: 8 } as const;
 /** Own signs, texts from the planning thread. */
 export const SIGN = { lift: 16, reception: 17, cafe: 18, shop: 19, bar: 20, reading: 21, cloak: 22, fish: 23, water: 24, water2: 25, beach: 26, chute: 27, staff: 28, cases: 29, declare0: 30, declare1: 31, trips: 32 } as const;
 export const SIGN_TEXT = ['THE LIFT IS RESTING. PLEASE DO THE SAME', 'RECEPTION', 'BREAKFAST UNTIL YOU WAKE UP', 'SOUVENIRS', 'THE DRY DOCK', 'READING ROOM', 'HATS FIRST', 'OUR NEIGHBORS', 'WATER FEATURE', 'WATER FEATURE (NEW)', 'THE BEACH. SUNSET AT 19:00', 'SUITCASES ONLY', 'EMPLOYEE OF THE MONTH', '63 PIECES. NONE MISSING', 'NOTHING TO DECLARE', 'SOMETHING TO DECLARE', 'DAY TRIPS'];
@@ -15,7 +15,7 @@ export const SIGN_TEXT = ['THE LIFT IS RESTING. PLEASE DO THE SAME', 'RECEPTION'
 export const PRINT = addMat('panel', 'arr-print', { own: true, tile: 4, gloss: 0.35, albedo: [0.3, 0.26, 0.2] });
 export const MURAL = addMat('panel', 'arr-mural', { own: true, tile: 8, gloss: 0.3, albedo: [0.31, 0.26, 0.19] });
 export const SAND = addMat('plaster', 'arr-sand', { own: true, tile: 5, gloss: 0.15, albedo: [0.57, 0.37, 0.16] });
-export const SEA = addMat('plaster', 'arr-sea', { own: true, tile: 62, gloss: 0.1, albedo: [0.013, 0.11, 0.17] });
+export const SEA = addMat('plaster', 'arr-sea', { own: true, tile: 73, gloss: 0.1, albedo: [0.013, 0.11, 0.17], inner: true, emit: [0.1, 0.3, 0.42] });
 export const DECK = addMat('parquet', 'arr-deck', { tint: [1.5, 1.55, 1.45] });
 export const ICE = addMat('concrete', 'arr-ice', { tint: [3.2, 5, 6], gloss: 0.7 });
 export const TOWER = addMat('concrete', 'arr-tower', { tint: [0.5, 1.1, 1.3] });

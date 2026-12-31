@@ -1,11 +1,13 @@
-import { ICE, PRINT, Room, SEA, SIGN, TAU, TOWER, WALNUT, X, Y, Z, add, dirOf, nX, nZ, pZ, scale, v3, Quat, V3 } from './arrivals-kit';
+import { ICE, PRINT, Room, SEA, SIGN, TAU, TOWER, WALNUT, X, Y, Z, add, dirOf, nX, nZ, pZ, scale, sub, v3, Quat, V3 } from './arrivals-kit';
 import { Path, oct, tunnel } from './builder';
 import { M } from './materials';
-import type { EmitterDef, LampDef, ThingDef } from './types';
+import type { EmitterDef, LampDef, ScreenDef, ThingDef } from './types';
 import { AR, portalsA } from './arrivals-atrium';
 
 /** Dock 3: a hall with quays on both sides, a gate behind the ship and a window onto the hotel under the ice. */
 export const HALL = { x: 13, z0: 46, z1: 76, y0: -11, q: -8.5, y1: 6 };
+/** the split-flap board above the way into the atrium */
+export const BOARD: ScreenDef = { id: 'board', p: v3(0, 4.55, HALL.z0 + 0.53), q: Quat.look(pZ), w: 11, h: 1.72, cols: 28, rows: 6, style: 'flap' };
 const WIN = { z0: 51, z1: 71, y0: -6.2, y1: 4.2 };
 export function dock(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[]; lamps: LampDef[] }) {
   const { b, rng } = r, H = HALL, hy = H.y1 - H.y0, len = H.z1 - H.z0, P = portalsA[0]; b.zone = Z.dock;
@@ -32,8 +34,8 @@ export function dock(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[];
   for (const x of [-3.2, 3.2]) b.cyl(v3(x, H.y0 + 0.25, H.z0), v3(x, H.y0 + 0.25, H.z1), 0.22, 8, M.brass, { dens: 1, collide: false });
   /* ---------------------------------------------------------------- ceiling: beams, crane, lamps */
   for (let i = 0; i < 6; i++) { const z = H.z0 + 2.4 + i * 5.05; b.box(v3(0, H.y1 - 0.45, z), v3(H.x, 0.45, 0.35), M.dark, { faces: 'yzZ' }); b.box(v3(0, H.y1 - 0.95, z), v3(H.x, 0.06, 0.45), M.brass, { faces: 'yYzZ' }); if (i < 5) for (const x of [-7.5, 0, 7.5]) { b.push(v3(x, H.y1 - 0.2, z + 2.5)); r.downlight(0, 0, 0, 1.5, 0.3); b.pop(); } }
-  for (const x of [-4.4, 4.4]) b.box(v3(x, H.y1 - 1.35, (H.z0 + H.z1) / 2), v3(0.16, 0.34, len / 2), M.hazard, { faces: 'xXyY' });
-  b.box(v3(0, H.y1 - 1.9, 60.5), v3(5, 0.3, 0.6), M.hazard); b.box(v3(2.2, H.y1 - 2.4, 60.5), v3(0.7, 0.45, 0.75), M.dark); b.cyl(v3(2.2, H.y1 - 5.1, 60.5), v3(2.2, H.y1 - 2.8, 60.5), 0.05, 5, M.brass, { collide: false }); b.box(v3(2.2, H.y1 - 5.3, 60.5), v3(0.28, 0.24, 0.18), M.hazard);
+  for (const x of [-6.2, 6.2]) b.box(v3(x, H.y1 - 1.35, (H.z0 + H.z1) / 2), v3(0.16, 0.34, len / 2), M.hazard, { faces: 'xXyY' });
+  b.box(v3(0, H.y1 - 1.9, 60.5), v3(6.8, 0.3, 0.6), M.hazard); b.box(v3(2.2, H.y1 - 2.4, 60.5), v3(0.7, 0.45, 0.75), M.dark); b.cyl(v3(2.2, H.y1 - 5.1, 60.5), v3(2.2, H.y1 - 2.8, 60.5), 0.05, 5, M.brass, { collide: false }); b.box(v3(2.2, H.y1 - 5.3, 60.5), v3(0.28, 0.24, 0.18), M.hazard);
   b.lathe(v3(2.2, H.y1 - 5.9, 60.5), [[0.05, -0.05], [0.12, 0.05], [0.12, 0.35], [0.05, 0.4]], 10, M.brass, { dens: 2, collide: false });
   /* ---------------------------------------------------------------- gate behind the ship */
   r.at(v3(0, -3, H.z1), nZ, () => {
@@ -45,7 +47,7 @@ export function dock(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[];
   /* ---------------------------------------------------------------- front: the split-flap board above the way in */
   r.at(v3(0, 0, H.z0), pZ, () => {
     b.frame(v3(0, -3, 0), pZ, P.hw, P.hh, P.c, 0.8, 0.6, M.brass); b.frame(v3(0, -3, 0), pZ, P.hw + 0.8, P.hh + 0.8, P.c + 0.33, 0.6, 0.3, M.marbleB);
-    b.box(v3(0, 4.55, 0.25), v3(5.7, 0.95, 0.25), M.marbleB); b.box(v3(0, 5.55, 0.3), v3(5.8, 0.06, 0.34), M.brass); b.box(v3(0, 3.55, 0.3), v3(5.8, 0.06, 0.34), M.brass);
+    b.box(v3(0, 4.55, 0.25), v3(5.7, 0.95, 0.25), M.marbleB); b.box(v3(0, 5.55, 0.3), v3(5.8, 0.06, 0.34), M.brass); b.box(v3(0, 3.55, 0.3), v3(5.8, 0.06, 0.34), M.brass); b.box(v3(0, 5.6, 0.95), v3(5.5, 0.07, 0.12), M.brass); b.quad(v3(-5.4, 5.51, 0.86), v3(-5.4, 5.51, 1.04), v3(5.4, 5.51, 1.04), v3(5.4, 5.51, 0.86), { mat: M.warm, collide: false }); for (const s of [-5, 0, 5]) b.box(v3(s, 5.6, 0.75), v3(0.05, 0.05, 0.25), M.brass, { collide: false });
     for (const s of [-1, 1]) { b.sign(v3(s * 10.3, -1.6, 0.05), pZ, 4.4, 0.5, s < 0 ? SIGN.declare0 : SIGN.declare1); b.box(v3(s * 10.3, 2, 0.14), v3(0.34, 2.4, 0.14), M.brass, { faces: 'xXyYZ' }); r.strip(s * 10.3, 2, 0.3, 0.2, 2.15); }
     b.sign(v3(0, 1.72, -13), pZ, 8, 0.9, 1);
   });
@@ -59,7 +61,9 @@ export function dock(r: Room, out: { things: ThingDef[]; emitters: EmitterDef[];
     for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const x = -w + ((i * 2 + 1) * 2 * w) / 6, a = s < 0 ? 0 : 1; b.box(v3(x + s * 0.0, y1 - 1.2, 0), v3(0.05, 1.2, 0.1), M.brass, { dens: 1 }); void a; }
     b.quad(v3(-w, y0, -0.06), v3(w, y0, -0.06), v3(w, y1, -0.06), v3(-w, y1, -0.06), { mat: M.glass, occlude: false });
     // box of deep water
-    const D = 42, W0 = -15.4, W1 = 46, lo = -30, hi = 26, z = -0.4, L = W1 - W0, f = { ...k, occlude: true, dens: 0.6 }; b.wall(v3(W0, lo, -D), X, Y, L, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W0, lo, z), nZ, Y, D, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W1, lo, -D), pZ, Y, D, hi - lo, null, { mat: SEA, ...f }); b.wall(v3(W0, hi, -D), X, pZ, L, D, null, { mat: SEA, ...f }); b.wall(v3(W0, lo, z), X, nZ, L, D, null, { mat: SEA, ...f });
+    const D = 42, W0 = -15.4, W1 = 46, lo = -46, hi = 26, z = -0.4, L = W1 - W0, f = { ...k, occlude: true, dens: 0.6 }; b.wall(v3(W0, hi, -D), X, pZ, L, D, null, { mat: SEA, ...f }); b.wall(v3(W0, lo, z), X, nZ, L, D, null, { mat: SEA, ...f });
+    // round corners, so that nobody sees where the sea ends
+    { const R = 18, S = 5, pts: V3[] = [v3(W0, lo, z)]; for (let i = 0; i <= S; i++) { const a = (i / S) * Math.PI / 2; pts.push(v3(W0 + R - R * Math.cos(a), lo, -D + R - R * Math.sin(a))); } for (let i = 0; i <= S; i++) { const a = (i / S) * Math.PI / 2; pts.push(v3(W1 - R + R * Math.sin(a), lo, -D + R - R * Math.cos(a))); } pts.push(v3(W1, lo, z)); let U = 0; for (let i = 1; i < pts.length; i++) { const d = sub(pts[i], pts[i - 1]), l = d.len(); d.norm(); b.flat(add(pts[i - 1], scale(d, -U)), d, Y, [[U, 0], [U + l, 0], [U + l, hi - lo], [U, hi - lo]], [0, 1, 2, 0, 2, 3], { mat: SEA, ...f }); U += l; } }
     b.wall(v3(W0, lo, z), Y, X, hi - lo, -w - 0.1 - W0, null, { mat: M.dark, ...f }); b.wall(v3(w + 0.1, lo, z), Y, X, hi - lo, W1 - w - 0.1, null, { mat: M.dark, ...f }); b.wall(v3(-w - 0.1, lo, z), Y, X, y0 - lo, 2 * w + 0.2, null, { mat: M.dark, ...f }); b.wall(v3(-w - 0.1, y1, z), Y, X, hi - y1, 2 * w + 0.2, null, { mat: M.dark, ...f });
     // ice above, light that comes through it
     for (let i = 0; i < 60; i++) { const x = rng.range(W0 + 2, W1 - 2), zz = -rng.range(1, D), s = rng.range(2, 6), h = rng.range(1, 5) * (0.4 + Math.abs(zz) / D); b.lathe(v3(x, hi - 4, zz), [[0.05, -h], [s * 0.45, -h * 0.35], [s, 4.2]], 6, ICE, { ...f, flat: true, a0: i, a1: i + TAU }); }
