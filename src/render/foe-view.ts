@@ -34,7 +34,7 @@ export class FoeView {
 
   build(put: (n: string, k: Kit) => void) { put('bellhop', F.bellhop()); put('fan', F.fan()); put('lifeguard', F.lifeguard()); put('manager', F.manager()); put('manager-worn', F.manager(true)); put('glove-l', F.glove(-1)); put('glove-r', F.glove(1)); put('key', F.key()); }
   private drop(e: Enemy, f: Foe) { f.a.destroy(); for (const x of [...f.cases, ...f.keys]) x.destroy(); this.foes.delete(e); }
-  start() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
+  clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
 
   private make(e: Enemy): Foe {
     const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[worn ? 'manager-worn' : e.kind], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], waves: 0, swing: 0, kick: 0 };
@@ -57,7 +57,7 @@ export class FoeView {
       f.a.place(ep, e.q.clone().mul(Quat.axis(0, 0, 1, clamp(-lv.x * sway, -0.6, 0.6) + dizzy)).mul(Quat.axis(1, 0, 0, clamp(lv.z * sway * 0.65, -0.35, 0.35))));
       f.a.light(ep, dt, [...f.cases, ...f.kids, ...f.keys]);
       // lamp: eases between white and red, blinks fast while an attack is coming, flickers when blinded
-      f.hot += ((e.hot ? 1 : 0) - f.hot) * damp(9, dt); const k = (e.warnT > 0 ? 1.15 + Math.sin(t * 40) * 0.55 : 1) * (e.blind > 0 ? 0.25 + 0.5 * Math.abs(Math.sin(t * 31 + e.phase)) : 1), h = f.hot; f.a.tint([(L.calm[0] + (L.hot[0] - L.calm[0]) * h) * k, (L.calm[1] + (L.hot[1] - L.calm[1]) * h) * k, (L.calm[2] + (L.hot[2] - L.calm[2]) * h) * k]);
+      f.hot += ((e.hot ? 1 : 0) - f.hot) * damp(9, dt); const k = (e.warnT > 0 ? 1.15 + Math.sin(t * 40) * 0.55 : 1) * (e.blind > 0 ? 0.25 + 0.5 * Math.abs(Math.sin(t * 31 + e.phase)) : 1), h = f.hot; f.a.lamp([(L.calm[0] + (L.hot[0] - L.calm[0]) * h) * k, (L.calm[1] + (L.hot[1] - L.calm[1]) * h) * k, (L.calm[2] + (L.hot[2] - L.calm[2]) * h) * k]);
       e.cases.forEach((c, i) => { f.cases[i].show(c.hp > 0); if (c.hp > 0) { f.cases[i].place(c.box.c.clone().addS(e.v, ahead), c.box.q); f.cases[i].e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.35, c.box.h.z / 0.4); } });
       if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(t * (e.warnT > 0 ? 24 : e.hot ? 5 : 1.6))) * 0.35; f.kids.slice(0, 2).forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
       if (e.kind === 'bellhop') { const r = t * (26 + e.v.len()) + e.phase; f.kids.slice(0, 2).forEach((x, i) => x.place(v3((i ? 1 : -1) * 0.62, -0.05, 0.05), Quat.axis(0, 0, 1, (i ? -1 : 1) * 0.12).mul(Quat.axis(0, 1, 0, (i ? 1 : -1) * r)))); }

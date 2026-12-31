@@ -1,4 +1,4 @@
-import { Quat, V3, v3 } from '../core/math';
+import { V3, v3 } from '../core/math';
 import type { ShipKind } from '../level/types';
 import * as Mod from './models';
 import type { Kit } from './kit';
@@ -19,4 +19,11 @@ export function buildShips(put: (n: string, k: Kit) => void) {
   put('darter', S.darter()); put('darter-pod', S.darterPod()); put('darter-cockpit', S.darterCockpit());
   put('drayhorse', S.drayhorse()); put('drayhorse-pod', S.drayPod()); put('drayhorse-cockpit', S.drayCockpit());
 }
-void Quat;
+/** Separate parts of a model at rest, for sequences: thrusters, fans, gloves. */
+export function partsOf(name: string): [string, V3][] {
+  if ((KINDS as string[]).includes(name)) return PODS[name as ShipKind].at.map((p) => [name + '-pod', p]);
+  if (name === 'bellhop') return [['fan', v3(-0.62, -0.05, 0.05)], ['fan', v3(0.62, -0.05, 0.05)]];
+  if (name === 'manager' || name === 'manager-worn') return [['glove-l', v3(-1.15, -0.25, -0.95)], ['glove-r', v3(1.15, -0.25, -0.95)]];
+  if (name === 'gardener') return [['shears', v3(0, -0.12, -0.92)]];
+  return [];
+}

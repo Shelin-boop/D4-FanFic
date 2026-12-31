@@ -1,6 +1,8 @@
 // Only in development builds: lets a test drive the finished page. The normal build leaves this out.
+import { SCENES } from './scenes/index';
 import { Pilot } from './sim/pilot';
 export function hooks(game: any) {
+  (window as any).SCENES = SCENES;
   const w = window as any; w.game = game;
   /** The computer pilot plays the real page: rules, picture, sound and texts. One picture every `skip` steps. */
   w.autoplay = async (seconds: number, skip: number, until: () => boolean = () => false) => {
