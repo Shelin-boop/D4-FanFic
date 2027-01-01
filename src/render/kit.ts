@@ -3,7 +3,7 @@ import { Quat, V3, cross, scale, sub, v3 } from '../core/math';
 import { shade } from './shade';
 
 /** paint: hull with panel lines. enamel: smooth paint. cloth: felt and canvas. hide: leather and wood. */
-export type Part = 'paint' | 'enamel' | 'cloth' | 'hide' | 'metal' | 'glow' | 'glass' | 'ice';
+export type Part = 'paint' | 'enamel' | 'cloth' | 'hide' | 'metal' | 'glow' | 'glass' | 'ice' | 'foam';
 /** how fine the pattern is compared to paint */ const FINE: Partial<Record<Part, number>> = { cloth: 2.6, hide: 1.6 };
 type Buf = { pos: number[]; nrm: number[]; uv: number[]; col: number[]; idx: number[] };
 export type Rgb = [number, number, number];
@@ -96,9 +96,8 @@ export class Kit {
     return this;
   }
 
-  private shaded = false;
-  /** dark: 0..1, how much corners and gaps are darkened */
-  meshes(device: pc.GraphicsDevice, dark = 0.72) {
+  private shaded = false; /** 0..1, how much corners and gaps are darkened */ dark = 0.72;
+  meshes(device: pc.GraphicsDevice, dark = this.dark) {
     if (dark && !this.shaded) { this.shaded = true; shade(Object.entries(this.bufs).map(([p, b]) => ({ b: b as Buf, solid: p !== 'glow' && p !== 'glass' })), dark); }
     const out: { part: Part; mesh: pc.Mesh }[] = [];
     for (const [part, b] of Object.entries(this.bufs) as [Part, Buf][]) {

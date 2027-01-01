@@ -61,7 +61,7 @@ export class Player {
   shield = 100; /** full shield of this ship. Pickups go up to one and a half times */ max = 100; energy = 100; boost = 100;
   ammo = GUNS.gauss.start; hounds = GUNS.hound.start; kites = 0; /** Infinity, or what is left on the Darter. flareT: 0..1 until the next one is back */ flares = Infinity; flareT = 0;
   gun: 'cutter' | 'gauss' = 'cutter'; cool = 0; cool2 = 0; coolF = 0; side = 1;
-  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99;
+  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99; /** flakes of foam that have hit the window so far */ soap = 0;
 }
 
 export class World {

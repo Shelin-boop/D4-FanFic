@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
+import { Soap, putSoap } from './cockpit-soap';
 import type { ShipKind } from '../level/types';
 import type { World } from '../sim/world';
 import { rivets, tube } from './foe-models';
@@ -94,14 +95,14 @@ class Spring { x = 0; v = 0; constructor(private k: number, private d: number) {
 
 /** Everything in the cockpit that moves by itself: needles, warning lamps, what hangs and what nods, cracks in the glass. */
 export class CockpitLife {
-  private sets = {} as Record<ShipKind, { all: Actor[]; charm: Actor; more: Actor | null; coffee: Actor | null; needles: Actor[]; lamps: Actor[]; still: Actor[]; head: Actor | null; cracks: Actor[]; gifts: Record<string, Actor>; snow: Actor; stand: Actor }>;
+  private sets = {} as Record<ShipKind, { all: Actor[]; charm: Actor; more: Actor | null; coffee: Actor | null; needles: Actor[]; lamps: Actor[]; still: Actor[]; head: Actor | null; cracks: Actor[]; gifts: Record<string, Actor>; snow: Actor; stand: Actor; soap: Actor[] }>; private soap = new Soap();
   /** thing on the shelf, a name from gifts.ts */ gift = ''; private jolt = new Spring(190, 4.5); private whirl = 0; private fall = 0; private spun = 0;
   private hang = v3(0, -1, 0); private spin = v3(); private last = v3(); private acc = v3(); private n = [new Spring(70, 9), new Spring(24, 6)]; private nod = new Spring(150, 3.2); private roll = new Spring(130, 3); private turn = 0; private broken = 0; private t = 0;
   constructor(private v: View) {}
-  build(put: (n: string, k: Kit) => void) { put('c-needle', needle()); put('c-lamp', warnLamp()); put('c-head', dogHead()); put('c-coffee', coffee()); put('c-mug', mug()); put('c-dog', dog()); for (const k of ['tern', 'darter', 'drayhorse', 'dice'] as const) put('c-charm-' + k, charm(k)); [0.3, 0.36, 0.42].forEach((r, i) => put('c-crack' + i, crack(i + 3, r))); for (const [n, f] of Object.entries(GIFTS)) put('c-gift-' + n, f()); put('c-flakes', flakes()); put('c-stand', stand()); }
+  build(put: (n: string, k: Kit) => void) { putSoap(put); put('c-needle', needle()); put('c-lamp', warnLamp()); put('c-head', dogHead()); put('c-coffee', coffee()); put('c-mug', mug()); put('c-dog', dog()); for (const k of ['tern', 'darter', 'drayhorse', 'dice'] as const) put('c-charm-' + k, charm(k)); [0.3, 0.36, 0.42].forEach((r, i) => put('c-crack' + i, crack(i + 3, r))); for (const [n, f] of Object.entries(GIFTS)) put('c-gift-' + n, f()); put('c-flakes', flakes()); put('c-stand', stand()); }
   attach(kind: ShipKind, cockpit: Actor) {
     const v = this.v, M = v.models, all: Actor[] = [], add = (m: string, p: V3, q = new Quat()) => { const a = new Actor(v, M[m], cockpit.e, false).snug(); a.place(p, q); all.push(a); return a; }, L = PLACES[kind];
-    this.sets[kind] = { all, charm: add('c-charm-' + kind, L.charm), more: L.more ? add('c-charm-' + L.more[0], L.more[1]) : null, coffee: L.mug ? add('c-coffee', L.mug) : null, needles: L.dials.map(([p, q]) => add('c-needle', p, q)), lamps: L.lamps.map((p) => add('c-lamp', p)), still: [...(L.dog ? [big(add('c-dog', L.dog[0], L.dog[1]))] : []), ...(L.mug ? [add('c-mug', L.mug)] : [])], head: L.dog ? big(add('c-head', L.dog[0], L.dog[1])) : null, cracks: L.cracks.map((p, i) => { const a = add('c-crack' + i, p, Quat.look(p.clone().norm())); a.show(false); return a; }), gifts: Object.fromEntries(Object.keys(GIFTS).map((n) => { const a = large(add('c-gift-' + n, L.gift)); a.show(false); return [n, a]; })), snow: large(add('c-flakes', L.gift)), stand: add('c-stand', L.gift) }; this.sets[kind].snow.show(false); this.sets[kind].stand.show(false); const clear = (v.mat.glass as pc.StandardMaterial).clone(); clear.opacity = 0.14; clear.update(); for (const m of this.sets[kind].gifts.globe.mis) if (m.material === v.mat.glass) m.material = clear;
+    this.sets[kind] = { all, charm: add('c-charm-' + kind, L.charm), more: L.more ? add('c-charm-' + L.more[0], L.more[1]) : null, coffee: L.mug ? add('c-coffee', L.mug) : null, needles: L.dials.map(([p, q]) => add('c-needle', p, q)), lamps: L.lamps.map((p) => add('c-lamp', p)), still: [...(L.dog ? [big(add('c-dog', L.dog[0], L.dog[1]))] : []), ...(L.mug ? [add('c-mug', L.mug)] : [])], head: L.dog ? big(add('c-head', L.dog[0], L.dog[1])) : null, cracks: L.cracks.map((p, i) => { const a = add('c-crack' + i, p, Quat.look(p.clone().norm())); a.show(false); return a; }), gifts: Object.fromEntries(Object.keys(GIFTS).map((n) => { const a = large(add('c-gift-' + n, L.gift)); a.show(false); return [n, a]; })), snow: large(add('c-flakes', L.gift)), stand: add('c-stand', L.gift), soap: Soap.make((m) => add(m, v3())) }; this.sets[kind].snow.show(false); this.sets[kind].stand.show(false); const clear = (v.mat.glass as pc.StandardMaterial).clone(); clear.opacity = 0.14; clear.update(); for (const m of this.sets[kind].gifts.globe.mis) if (m.material === v.mat.glass) m.material = clear;
   }
   /** Actors of this ship, so that they get the same light. */
   parts(kind: ShipKind) { return this.sets[kind].all; }
@@ -127,6 +128,6 @@ export class CockpitLife {
     // left: a machine is about to attack. Right: the shield is low
     const aimed = w.enemies.some((e) => e.hp > 0 && (e.warnT > 0 || w.squad.toss.loads(e) > 0) && e.p.dist(p.p) < 90), low = p.shield < p.max * 0.28, on = Math.sin(this.t * 22) > -0.2; s.lamps[0].lamp(aimed && on ? [1.4, 0.72, 0.1] : [0.05, 0.03, 0.01]); s.lamps[1].lamp(low && Math.sin(this.t * 9) > 0 ? [1.5, 0.12, 0.06] : [0.05, 0.01, 0.01]);
     // the glass: every third of the shield that is lost leaves a mark, repairs take it away again
-    const f = p.shield / p.max, n = f < 0.18 ? 3 : f < 0.38 ? 2 : f < 0.6 ? 1 : 0; if (n > this.broken) this.broken = n; else if (f > [0.72, 0.72, 0.5, 0.3][this.broken]) this.broken = n; s.cracks.forEach((x, i) => x.show(i < this.broken));
+    const f = p.shield / p.max, n = f < 0.18 ? 3 : f < 0.38 ? 2 : f < 0.6 ? 1 : 0; if (n > this.broken) this.broken = n; else if (f > [0.72, 0.72, 0.5, 0.3][this.broken]) this.broken = n; s.cracks.forEach((x, i) => x.show(i < this.broken)); this.soap.step(s.soap, p.soap, now.len(), dt);
   }
 }
