@@ -26,6 +26,6 @@ export class Library {
     }));
     const all = Promise.all(jobs); let over = jobs.length === 0; void all.then(() => { over = true; }, () => { over = true; });
     while (!over) { await step(done / jobs.length); await new Promise((r) => setTimeout(r, 30)); }
-    await all; for (const n of list) if (!this.tex[n]) console.warn('no pictures for the surface ' + n);
+    await all; for (const n of list) if (!this.tex[n] && n !== 'leaf') console.warn('no pictures for the surface ' + n);
   }
 }

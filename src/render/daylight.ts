@@ -2,7 +2,7 @@ import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS } from '../level/materials';
 import { type V3, v3 } from '../core/math';
-import type { Gfx } from './gfx';
+import { type Gfx, fresh } from './gfx';
 import type { Pool } from './level-view';
 
 /**
@@ -235,7 +235,7 @@ export class Daylight {
     const src = this.g.cam, pos = src.getPosition(), fwd = src.forward, up = src.up, y = 2 * best.y - pos.y, M = this.mirror, cam = M.camera!, sc = src.camera!;
     M.setPosition(pos.x, y, pos.z); M.lookAt(pos.x + fwd.x, y - fwd.y, pos.z + fwd.z, up.x, -up.y, up.z);
     cam.fov = sc.fov; cam.aspectRatioMode = pc.ASPECT_MANUAL; cam.aspectRatio = c.width / c.height;
-    this.vp.mul2(cam.projectionMatrix, cam.viewMatrix); m.setParameter('uMirrorVP', this.vp.data); m.setParameter('uMirrorGain', 1 / this.g.app.scene.exposure);
+    this.vp.mul2(cam.projectionMatrix, fresh(cam).viewMatrix); m.setParameter('uMirrorVP', this.vp.data); m.setParameter('uMirrorGain', 1 / this.g.app.scene.exposure);
   }
 
   /** Applies a new quality level. */

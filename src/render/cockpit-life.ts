@@ -96,7 +96,7 @@ export class CockpitLife {
   constructor(private v: View) {}
   build(put: (n: string, k: Kit) => void) { put('c-needle', needle()); put('c-lamp', warnLamp()); put('c-head', dogHead()); put('c-coffee', coffee()); put('c-mug', mug()); put('c-dog', dog()); for (const k of ['tern', 'darter', 'drayhorse', 'dice'] as const) put('c-charm-' + k, charm(k)); [0.3, 0.36, 0.42].forEach((r, i) => put('c-crack' + i, crack(i + 3, r))); }
   attach(kind: ShipKind, cockpit: Actor) {
-    const v = this.v, M = v.models, all: Actor[] = [], add = (m: string, p: V3, q = new Quat()) => { const a = new Actor(v, M[m], cockpit.e, false); a.place(p, q); all.push(a); return a; }, L = PLACES[kind];
+    const v = this.v, M = v.models, all: Actor[] = [], add = (m: string, p: V3, q = new Quat()) => { const a = new Actor(v, M[m], cockpit.e, false).snug(); a.place(p, q); all.push(a); return a; }, L = PLACES[kind];
     this.sets[kind] = { all, charm: add('c-charm-' + kind, L.charm), more: L.more ? add('c-charm-' + L.more[0], L.more[1]) : null, coffee: L.mug ? add('c-coffee', L.mug) : null, needles: L.dials.map(([p, q]) => add('c-needle', p, q)), lamps: L.lamps.map((p) => add('c-lamp', p)), still: [...(L.dog ? [big(add('c-dog', L.dog[0], L.dog[1]))] : []), ...(L.mug ? [add('c-mug', L.mug)] : [])], head: L.dog ? big(add('c-head', L.dog[0], L.dog[1])) : null, cracks: L.cracks.map((p, i) => { const a = add('c-crack' + i, p, Quat.look(p.clone().norm())); a.show(false); return a; }) };
   }
   /** Actors of this ship, so that they get the same light. */

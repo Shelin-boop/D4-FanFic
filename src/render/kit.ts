@@ -33,7 +33,7 @@ export class Kit {
     for (let i = 0; i < 3; i++) {
       const p = P[i]; B.idx.push(B.pos.length / 3); B.pos.push(p.x, p.y, p.z); B.nrm.push(ns[i].x, ns[i].y, ns[i].z);
       const [u, v] = ax > ay && ax > az ? [p.z, p.y] : ay > az ? [p.x, p.z] : [p.x, p.y]; B.uv.push(u * this.uvs * fine, v * this.uvs * fine);
-      B.col.push(this.c[0] * 255, this.c[1] * 255, this.c[2] * 255, 255);
+      for (let q = 0; q < 3; q++) B.col.push(Math.min(255, this.c[q] * 255)); B.col.push(255);
     }
   }
   quad(a: V3, b: V3, c: V3, d: V3, n?: [V3, V3, V3, V3]) { this.tri(a, b, c, n?.[0], n?.[1], n?.[2]); this.tri(a, c, d, n?.[0], n?.[2], n?.[3]); }

@@ -11,3 +11,7 @@ export const TITLE: Scene = {
     cam: [{ t: 0, p: [17, 11, 126], look: [-52, 22, 20] }, { t: T / 3, p: [15.8, 11.5, 124.8], look: [-52.5, 22.6, 19] }, { t: (T * 2) / 3, p: [15.4, 10.9, 126.2], look: [-54, 21.8, 20] }, { t: T, p: [16.8, 10.6, 127.4], look: [-52.5, 21.5, 21] }],
     actors: [...OUTSIDE, { model: 'tern', way: hover([12.4, 12.2, 114.5], [40, 9, 120]) }] }],
 };
+/** Behind the credits: the same moon, with the ship that has brought everybody up. The names run through the middle. */
+export const CREDITS: Scene = {
+  ...TITLE, id: 'credits', shots: [{ ...TITLE.shots[0], actors: [...OUTSIDE, { model: 'drayhorse', way: hover([4.4, 12.3, 118.6], [31, 10.5, 109]) }] }],
+};

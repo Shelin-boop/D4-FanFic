@@ -101,7 +101,7 @@ export class ArrivalsScript extends ChapterScript {
   }
 
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level, st = w.stats; this.board(); this.mixUp(dt); this.swim(); this.aside();
+    const w = this.w, p = w.player.p, L = w.level, st = w.stats; w.padding = w.zone === 2 && w.diff.id !== 'norefunds' ? 0.5 : 1; this.board(); this.mixUp(dt); this.swim(); this.aside();
     switch (this.stage) {
       case 0:
         w.goal('arrivals.goal.dock'); this.once('a', this.t > 1, () => w.say('arrivals.dock'));
