@@ -25,7 +25,7 @@ export class Overtime extends ChapterScript {
     const at = N.p[from.reduce((a, b) => (N.p[b].dist(mid) < N.p[a].dist(mid) ? b : a))]; let look = mid, far = 0;
     for (const p of this.spots) { const d = p.dist(at); if (Math.abs(p.y - at.y) < 3 && d > far && w.bvh.clear(at, p)) { far = d; look = p; } }
     const p = w.player; p.p.copy(at); p.q.copy(Quat.look(sub(look, at).norm())); w.check.p.copy(p.p); w.check.q.copy(p.q); p.ammo = 400; p.hounds = 16; p.inv = 3;
-    for (const d of w.doors) { d.mode = 'locked'; d.want = false; } for (const z of zones) w.dim[z] = { v: 1, to: 1, rate: 1 };
+    for (const d of w.doors) { d.mode = 'locked'; d.want = false; } for (const z of zones) w.dim[z] = { v: 1, to: 1, rate: 1 }; w.goal('They are on their way');
   }
   private get alive() { let n = 0; for (const e of this.w.enemies) if (e.hp > 0) n++; return n; }
   step(dt: number) {

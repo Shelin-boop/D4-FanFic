@@ -54,6 +54,10 @@ The game aims for 120 fps at QHD and 90 fps at 4K. If the graphics card can't ke
 
 "Christmas flight" uses the same route with lights and snow, and nothing gets measured.
 
+## Overtime
+
+Under Extras. One room, locked doors, one ship, and the machines come round after round. Your hotel bill is the score, and the game keeps the highest one for each room. The Atrium is open from the start, the Terraces, the Wash Hall, the Grand Bath and the Telephone Exchange open with their chapters. The rules are in `src/sim/overtime.ts`.
+
 ## Development
 
 | Command | |
