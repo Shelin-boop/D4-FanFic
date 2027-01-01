@@ -3,6 +3,7 @@ import type { Enemy } from '../sim/enemy';
 import type { Prop } from '../sim/props';
 import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
+import { Shoal } from './baths-fish';
 import { CISTERN_WATER, HALL_WATER, TUBES, TUBE_GOAL, TUBE_START, TUBE_Y, VALVES, WELL_E, WELL_N, ZONE } from './baths-rooms';
 
 const FULL = 4;
@@ -14,12 +15,12 @@ export class BathsScript extends ChapterScript {
   /** measures of water in the three glass columns, and the height shown right now */
   level: number[] = [...TUBE_START]; private shown = TUBE_START.map((k) => TUBE_Y[k] as number); private busy = 0; private tried = 0; private quiet = 0; private puzzleT = 0; solved = false; private okT = 0;
   private spin = [0, 0, 0]; private rng = new Rng(55); private n = v3(); private tick2 = 0; private under = 0; private wet = false; private splashT = 0; private crushT = 0;
-  goals = 0; private ballOut = 0; private relax = 0; private bell = new Set<string>(); private floats: Thing[] = []; private fish: Thing[] = [];
+  goals = 0; private slideT = 0; private ballOut = 0; private relax = 0; private bell = new Set<string>(); private floats: Thing[] = []; shoal: Shoal;
   private boss: Enemy | null = null; private bossT = 0;
 
   constructor(w: World) {
-    super(w); this.floats = w.things.filter((t) => t.data.float); this.fish = w.things.filter((t) => t.data.swim);
-    for (const t of this.floats) t.data.v = v3(); this.swim(0); this.columns(1); this.buoys(1 / 30, true);
+    super(w); this.floats = w.things.filter((t) => t.data.float); this.shoal = new Shoal(w);
+    for (const t of this.floats) t.data.v = v3(); this.columns(1); this.buoys(1 / 30, true);
   }
 
   /* -------------------------------------------------- where to go */
@@ -106,8 +107,8 @@ export class BathsScript extends ChapterScript {
         break;
       case S.tower:
         w.goal('baths.goal.slide'); this.once('slide', this.stageT > 1 && (p.y > 40 || this.stageT > 25), () => w.say('baths.slide'));
-        this.once('go', z === ZONE.slide, () => { w.use('slide', p); });
-        if (this.did('go') && z === ZONE.bath) { this.to(S.third); w.shake(0.5); this.splash(p, 2.2); }
+        this.once('go', z === ZONE.slide, () => { w.use('slide', p); }); this.slideT = z === ZONE.tower ? 0 : this.slideT + dt;
+        if (this.did('go') && z === ZONE.bath) { (w.stats as any).slide = this.slideT; this.to(S.third); w.shake(0.5); this.splash(p, 2.2); }
         break;
       case S.third:
         w.goal('baths.goal.out'); this.once('third', this.stageT > 1.2, () => { w.saveCheck('third'); w.say('baths.third'); });
@@ -131,7 +132,8 @@ export class BathsScript extends ChapterScript {
     // machines in the great hall stay above the water
     if (this.tick2 % 30 === 0 && z === ZONE.bath) for (const e of w.enemies) if (e.hp > 0 && e.spec) (e.spec as { floor?: number }).floor = Math.abs(e.p.x) < 27 && Math.abs(e.p.z) < 60 ? hall.y + 2 : undefined;
     this.columns(dt); this.depth(dt); this.extras(dt);
-    if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } if (z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower) this.swim(this.t); }
+    if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } }
+    this.shoal.step(dt, z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower);
   }
 
   /** The lights go to night: only the lamps under water and on the gallery stay on. */
@@ -237,15 +239,6 @@ export class BathsScript extends ChapterScript {
     }
   }
 
-  /** Fish go around the glass tunnel on their own tracks. */
-  private swim(t: number) {
-    for (const f of this.fish) {
-      const d = f.data.swim as { a: number; b: number; y: number; h: number; s: number; o: number; c: V3; w: number; off: V3 }, at = (k: number) => { const c = Math.cos(k); return v3(d.c.x + c * d.a + d.off.x, d.y + d.h * (c * c) + Math.sin(k * 3 + d.o) * d.w + d.off.y, d.c.z + Math.sin(k) * d.b + d.off.z); };
-      const k = d.o + t * d.s, p = at(k), q = at(k + Math.sign(d.s) * 0.02), dir = sub(q, p).norm(); f.p.copy(p); const wag = Math.sin(t * (6 / f.scale) + d.o * 9) * 0.07;
-      f.q = Quat.look(dir).mul(Quat.axis(0, 1, 0, Math.PI / 2 + wag)); if (f.data.flat) f.q.mul(Quat.axis(1, 0, 0, Math.PI / 2 + Math.sin(t * 0.7 + d.o) * 0.16)); // their heads are at +x, the manta lies flat
-    }
-  }
-
   private extras(dt: number) {
     const w = this.w, pl = w.player, p = pl.p; if (w.zone !== ZONE.quiet) { this.relax = 0; return; }
     this.once('quiet', p.x > 36, () => w.say('baths.quiet'));
@@ -259,6 +252,7 @@ export class BathsScript extends ChapterScript {
     if (!s.mine) return; const k = { cutter: 2.2, gauss: 6.5, hound: 13, flare: 0.5 }[s.kind as string] ?? 1, d = t.data;
     if (t.id.startsWith('valve') && s.kind !== 'flare') { if (this.stage === S.cistern && this.busy <= 0.35) this.pump(Number(t.id[5])); return; }
     if (d.float && d.v) { const v = d.v as V3; v.addS(s.d, k * (d.float === 'ball' ? 1 : 0.55)); if (d.float === 'ball') v.y += k * 0.25; d.turn = (d.turn ?? 0) + (this.rng.next() - 0.5) * k * 0.5; }
+    if (t.id === 'feeder' || t.id === 'feedring') this.shoal.pull(2.5);
     if (t.id === 'duck') { this.w.use('duck', t.p); this.once('duck', true, () => this.w.say('baths.duck')); }
     if (t.id === 'grille' && t.hp <= 0 && t.visible) { t.visible = false; t.solid = false; this.w.fx('shatter', t.p, { size: 1.5 }); }
   }
