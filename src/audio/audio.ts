@@ -11,7 +11,8 @@ import { type VoicePlace, Voices } from './voices';
 /** Shortest time between two of the same, in seconds, in case a script reports something again and again. */
 const GAP: Record<string, number> = { goal: 1.5, energy: 0.08, pickup: 0.06, ring: 0.12, dead: 2, respawn: 2, reserve: 2, empty: 0.12, select: 0.06, hurt: 0.05, bump: 0.08 };
 const FAR: Record<string, number> = { boom: 30, bigboom: 60, smallboom: 20, gausshit: 30, head: 40, porter: 24, gardener: 22, servo: 11, warn: 26, bolt: 22, thorn: 22, parcel: 26, hound: 24, metal: 20, bell: 30, door: 24, mirror: 22, clank: 60, groan: 60, ice: 60, drip: 30, hum_porter: 7, hum_gardener: 6, hum_head: 14, bellhop: 26, lifeguard: 34, manager: 34, warn_bellhop: 34, warn_lifeguard: 45, lockon: 45, warn_keys: 40, warn_circle: 40, warn_dash: 40, warn_dark: 40, ward: 40, unward: 40, lights_on: 80, lights_off: 80, vanish: 50, duty_on: 26, duty_off: 20, tip: 20, buoy: 40, key: 34, hit_coin: 12, hit_buoy: 28, hit_key: 20, sparkle: 18, bounce: 22, arc: 26, hum_bellhop: 6, hum_lifeguard: 9, hum_manager: 14,
-  warn_throw: 30, warn_room: 50, lift: 22, toss: 24, hum_beam: 10, hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12 };
+  warn_throw: 30, warn_room: 50, lift: 22, toss: 24, hum_beam: 10, hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12,
+  use_phonering: 24, use_extinguisher: 26, hum_extinguisher: 18, hum_gramophone2: 12, hum_gramophone3: 12, hum_radio1: 10, hum_radio2: 10, hum_radio3: 10 };
 /** Music of the sequences, by the names in src/scenes. */
 const SCENE: Record<string, Mood> = { title: 'theme', log: 'quiet', farewell: 'farewell', ending: 'home', black: 'none' };
 /** In the cold everything carries, and the machines are heard long before they are seen. */
@@ -111,6 +112,7 @@ export class Sound {
     if (on) {
       for (const e of w.enemies) if (e.hp > 0) all.push({ o: e, n: 'hum_' + e.kind, p: e.p, v: 0.75 + Math.min(0.5, e.v.len() / 24), go: e.v.len(), k: CARRY[this.chapter] ?? 1 });
       for (const h of (w.level as { hums?: { what: string; p: V3; off?: boolean }[] }).hums ?? []) if (!h.off) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
+      for (const h of w.props.gadgets.hums) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
     }
     // one machine repairs another one
     if (on) for (const e of w.enemies as (typeof w.enemies[number] & { mend?: object | null; mending?: boolean })[]) if (e.hp > 0 && e.mend && e.mending) { let o = this.beams.get(e); if (!o) this.beams.set(e, (o = {})); all.push({ o, n: 'hum_mend', p: e.p, v: 1, go: 0, k: 1 }); }

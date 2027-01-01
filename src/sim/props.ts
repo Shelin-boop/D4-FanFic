@@ -1,6 +1,7 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import { KINDS, sizeOf, type PropKind } from '../level/props';
 import type { PropDef, RGB } from '../level/types';
+import { Gadgets } from './gadgets';
 import type { World } from './world';
 
 const CELL = 4, G = 9.8, key = (x: number, y: number, z: number) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512, at = (v: number) => Math.floor(v / CELL);
@@ -25,7 +26,7 @@ export class Prop {
 
 /** All furniture of a chapter: stands around, is pushed over, falls and breaks. Only what moves costs time. */
 export class Props {
-  list: Prop[] = []; awake: Prop[] = []; private grid = new Map<number, Prop[]>(); private stamp = 0; private byId = new Map<string, Prop>(); private n = v3(); private n2 = v3(); private a = v3(); private knocks = 0; private tick = 0;
+  list: Prop[] = []; awake: Prop[] = []; private grid = new Map<number, Prop[]>(); private stamp = 0; private byId = new Map<string, Prop>(); private n = v3(); private n2 = v3(); private a = v3(); private knocks = 0; private tick = 0; /** what furniture does after it was hit */ gadgets: Gadgets;
   constructor(private w: World, defs: PropDef[]) {
     for (const d of defs) this.add(d);
     // what stands on something falls when that is gone
@@ -34,6 +35,7 @@ export class Props {
       let best: Prop | null = null, bd = 0.06; this.around(v3(p.p.x, p.p.y - 0.1, p.p.z), 0.3, (o) => { if (o === p || o.soft || o.r < p.r * 0.7) return; const l = o.q.unrot(sub(p.p, o.c)); if (Math.abs(l.x) > o.box.h.x || Math.abs(l.z) > o.box.h.z || l.y > o.box.h.y + 0.06 || l.y < -o.box.h.y + 0.05) return; const e = Math.abs(l.y - o.box.h.y); if (e < bd || !best) { bd = Math.min(bd, e); best = o; } });
       if (best) { p.on = best; (best as Prop).riders.push(p); }
     }
+    this.gadgets = new Gadgets(w, this);
   }
   add(d: PropDef) { const p = new Prop(d); this.list.push(p); if (p.id) this.byId.set(p.id, p); this.enter(p); return p; }
   get(id: string) { return this.byId.get(id); }
@@ -62,7 +64,7 @@ export class Props {
   private knock(p: Prop, v: number, what = p.kind.knock ?? p.kind.what) { if (v < 0.9 || this.knocks > 5) return; this.knocks++; this.w.ev.push({ t: 'knock', what, p: p.c.clone(), v }); }
   /** Things that answer. */
   use(p: Prop) {
-    const w = this.w, k = p.kind.use; if (!k || w.time < p.nextUse || p.broken) return; p.nextUse = w.time + (k === 'vending' ? 0.5 : 0.35); w.use(k, p.c); if (k === 'bell') w.stats.bell++;
+    const w = this.w, k = p.kind.use; if (!k || w.time < p.nextUse || p.broken) return; p.nextUse = w.time + (k === 'vending' ? 0.5 : 0.35); if (this.gadgets.use(p)) return; w.use(k, p.c); if (k === 'bell') w.stats.bell++;
     if (k === 'vending' && this.cans < 24) { this.cans++; const f = p.q.rot(v3(0, 0, 1), v3()), c = this.add({ m: ['bottle1', 'bottle2', 'bottle3', 'bottle4'][this.cans % 4], p: p.p.clone().addS(f, p.box.h.z * 1.4).add(v3(0, 0.5, 0)) }); this.wake(c); c.hp = 4; c.v.copy(f).mul(3.5).add(v3(0, 1.5, 0)); c.av.copy(w.rng.dir()).mul(6); }
   }
   private cans = 0;
@@ -82,7 +84,7 @@ export class Props {
   smash(p: Prop, v: V3) {
     if (p.broken) return; p.broken = true; p.rev++; const w = this.w, size = Math.min(3, p.r * 1.1); w.stats.broken++;
     w.ev.push({ t: 'break', what: p.kind.what, p: p.c.clone(), size, m: p.m, i: this.list.indexOf(p), v: v.clone() }); this.release(p, v.clone().mul(0.3));
-    if (p.id) { const l = w.lamps.find((x) => x.id === p.id); if (l) l.on = false; } if (p.kind.use === 'coins') w.use('coins', p.c); w.script.broke(p);
+    if (p.id) { const l = w.lamps.find((x) => x.id === p.id); if (l) l.on = false; } if (p.kind.use === 'coins') w.use('coins', p.c); this.gadgets.broke(p); w.script.broke(p);
   }
   blast(c: V3, r: number, dmg: number) {
     const hit: [Prop, number][] = []; this.around(c, r, (p) => { const d = Math.max(0, p.c.dist(c) - p.r * 0.5); if (d < r) hit.push([p, 1 - d / r]); });
@@ -103,7 +105,7 @@ export class Props {
   brush(p: V3, v: V3, r: number) { this.around(p, r, (x) => { if (x.soft || x.fixed || x.held || x.mass > 60) return; const n = this.n, e = x.box.sphere(p, r * 0.8, n); if (e <= 0) return; if (!x.awake) this.knock(x, 2); this.wake(x); this.release(x); x.v.addS(n, -Math.max(0, 1.5 + v.len() * 0.4 + x.v.dot(n))); }); }
 
   step(dt: number) {
-    this.knocks = Math.max(0, this.knocks - dt * 14); if (!this.awake.length) return; const odd = ++this.tick & 1; let out = false;
+    this.gadgets.step(dt); this.knocks = Math.max(0, this.knocks - dt * 14); if (!this.awake.length) return; const odd = ++this.tick & 1; let out = false;
     // every other step is enough for things that tumble around
     for (let i = 0; i < this.awake.length; i++) { const p = this.awake[i]; if ((i & 1) === odd && this.awake.length > 6) continue; const h = this.awake.length > 6 ? dt * 2 : dt; this.move(p, h); if (!p.awake || p.gone) out = true; }
     if (out) this.awake = this.awake.filter((p) => { if (p.awake && !p.gone) return true; p.awake = false; this.enter(p); return false; });
