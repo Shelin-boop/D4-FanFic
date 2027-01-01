@@ -10,7 +10,7 @@ import type { World } from '../src/sim/world';
 import { Store, restore, type SavedGame } from '../src/ui/save';
 import { load, settle } from './play';
 
-const DT = 1 / 120, copy = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+const DT = 1 / 120;
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as any; };
 function play(w: World, each?: (w: World) => void, limit = 900) { const p = new Pilot(w), end = w.time + limit; while (!w.done && w.time < end) { w.step(DT, p.steer(DT)); each?.(w); settle(w); } return w.done; }
 
@@ -18,7 +18,7 @@ function play(w: World, each?: (w: World) => void, limit = 900) { const p = new 
 export function savedGames(id: ChapterId) {
   test(`${id}: every saved game can be continued to the end`, () => {
     (globalThis as any).localStorage = memory(); const store = new Store(), games: SavedGame[] = [], w = newWorld(load(id), 1, 7, undefined, new Campaign()); applyScene(id + '.intro', w);
-    const done = play(w, (w) => { for (const e of w.ev) if (e.t === 'check') { store.check(w, id, e.name); games.push(copy(store.game!)); } }); assert.ok(done, `${id} cannot be finished at all, stage ${w.script.stage}`);
+    const done = play(w, (w) => { for (const e of w.ev) if (e.t === 'check') { store.check(w, id, e.name); games.push(new Store().game!); /* read back like the page does after it was closed */ } }); assert.ok(done, `${id} cannot be finished at all, stage ${w.script.stage}`);
     const bad: string[] = [];
     for (const g of games) {
       const v = newWorld(load(id), 1, 11, undefined, Campaign.from(g.campaign)); applyScene(id + '.intro', v); restore(v, g); v.ev.length = 0; new Finds(v, id); 
