@@ -106,7 +106,7 @@ export class Scars {
   start(w: World, mats: number[]) { this.w = w; this.mats = mats; this.count = 0; for (const c of this.chunks) { c.n = 0; c.mi.visible = false; } this.cur = this.chunks[0]; }
 
   private chunk() {
-    const vb = new pc.VertexBuffer(this.dev, this.fmt, VERTS, { usage: pc.BUFFER_DYNAMIC }), mesh = new pc.Mesh(this.dev); mesh.vertexBuffer = vb; mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 3, indexed: false } as any; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(1, 1, 1));
+    const vb = new pc.VertexBuffer(this.dev, this.fmt, VERTS, { usage: pc.BUFFER_DYNAMIC }), mesh = new pc.Mesh(this.dev); vb.unlock(); /* WebGPU has no buffer before the first upload, and a picture that draws it is thrown away */ mesh.vertexBuffer = vb; mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 3, indexed: false } as any; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(1, 1, 1));
     const mi = new pc.MeshInstance(mesh, this.mat); mi.castShadows = false; mi.visible = false; mi.drawBucket = 125; const e = new pc.Entity(); this.node.addChild(e); e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: [pc.LAYERID_WORLD] }); mi.visible = false; /* its own entity: setting the list of an entity again destroys what was in it */ const c: Chunk = { data: new Float32Array(VERTS * W), n: 0, vb, mi, lo: v3(), hi: v3(), dirty: false }; this.chunks.push(c); return (this.cur = c);
   }
   /** A part with room for n corners. When all are full, the one farthest away starts again. */
