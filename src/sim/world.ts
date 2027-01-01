@@ -61,7 +61,7 @@ export class Player {
   p = v3(); q = new Quat(); v = v3(); push = v3(); av = v3();
   shield = 100; /** full shield of this ship. Pickups go up to one and a half times */ max = 100; energy = 100; boost = 100;
   ammo = GUNS.gauss.start; hounds = GUNS.hound.start; kites = 0; /** Infinity, or what is left on the Darter. flareT: 0..1 until the next one is back */ flares = Infinity; flareT = 0;
-  gun: 'cutter' | 'gauss' = 'cutter'; cool = 0; cool2 = 0; coolF = 0; side = 1;
+  gun: Gun = 'cutter'; /** ammunition of the Magnum */ corks = 0; /** how hard the bottle has been shaken, 0 to 1, and for how long */ shake = 0; shakeT = 0; cool = 0; cool2 = 0; coolF = 0; side = 1;
   lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99; /** flakes of foam that have hit the window so far */ soap = 0;
 }
 
@@ -294,7 +294,7 @@ export class World {
   camOff = v3();
   aim(from: V3, dir: V3, max = 260) { return this.arms.aim(from, dir, max); }
   flare() { this.arms.flare(); }
-  select(g: 'cutter' | 'gauss') { this.arms.select(g); }
+  select(g: Gun) { this.arms.select(g); }
   fire(kind: ShotKind, p: V3, d: V3, mine: boolean, owner: Enemy | null = null) { return this.arms.fire(kind, p, d, mine, owner); }
   get shots() { return this.arms.shots; } set shots(l: Shot[]) { this.arms.shots = l; }
   hitCrate(c: Crate, d: number) {
@@ -313,12 +313,12 @@ export class World {
       if (k.taken) continue; k.age += dt;
       if (k.v.len2() > 0.01) { k.p.addS(k.v, dt); k.v.mul(1 - damp(1.6, dt)); this.bvh.pushOut(k.p, 0.8, this.n) && k.v.addS(this.n, -k.v.dot(this.n) * 1.5); }
       if (!p.alive) continue;
-      const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : k.kind === 'kite' ? p.kites >= KITE.max : p.hounds >= GUNS.hound.max;
+      const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : k.kind === 'magnum' ? false : k.kind === 'kite' ? p.kites >= KITE.max : p.hounds >= GUNS.hound.max;
       if (full) continue;
       if (d < 8 || (d < 24 && this.has('magnet') && this.bvh.clear(k.p, p.p))) k.p.addS(sub(p.p, k.p), damp(d < 5 ? 6 : 2, dt));
       if (d < 2.6) {
         k.taken = true; if (k.kind === 'kite' && this.chapter.no !== 3) this.learn('kites'); this.ev.push({ t: 'pickup', kind: k.kind, p: k.p.clone() });
-        if (k.kind === 'ammo') p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box); else if (k.kind === 'kite') p.kites = Math.min(KITE.max, p.kites + 1);
+        if (k.kind === 'magnum') this.arms.magnum.found(); else if (k.kind === 'ammo') { p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); this.arms.magnum.fill(MAGNUM.box); } else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box); else if (k.kind === 'kite') p.kites = Math.min(KITE.max, p.kites + 1);
         else if (k.kind === 'shield') p.shield = Math.min(p.max * 1.5, p.shield + p.max * 0.25); else { p.energy = 100; p.boost = 100; }
       }
     }

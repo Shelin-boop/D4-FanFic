@@ -2,7 +2,7 @@ import type { Quat, V3 } from '../core/math';
 import type { LevelBuilder, Path } from './builder';
 
 export type ChapterId = 'arrivals' | 'orchard' | 'laundry' | 'cold' | 'baths' | 'switchboard' | 'black' | 'haul';
-export type PickupKind = 'ammo' | 'hound' | 'shield' | 'energy' | 'kite';
+export type PickupKind = 'ammo' | 'hound' | 'shield' | 'energy' | 'kite' | 'magnum';
 export type EnemyKind = 'porter' | 'gardener' | 'head' | 'bellhop' | 'lifeguard' | 'manager' | 'finder' | 'keeper';
 export type ShipKind = 'tern' | 'darter' | 'drayhorse';
 export type RGB = [number, number, number];
