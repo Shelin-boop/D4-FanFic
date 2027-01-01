@@ -1,5 +1,7 @@
 import { DIFFS } from '../sim/config';
 import { type WishId, isWish } from '../sim/requests';
+import { Campaign } from '../sim/campaign';
+import { TUNES } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
 import { RANKS, type StampId, type StampRow, type Stamps, type Total, addUp, backdate, judge, rankOf } from './stamps';
 import { ride } from './bill';
@@ -17,15 +19,19 @@ export interface SavedGame {
 export interface Best { time: number; bill: number; hits: number; diff: number }
 export interface Night { bill: number; round: number; diff: number }
 export interface Said { c: Chapter; who: string; text: string; id?: string }
+export interface Garage { parts: number; tuned: Record<string, number> }
+/** Only what is true of a real ship. Older games get what Campaign.from gives them for their improvements. */
+const garageOf = (x: any): Garage => { const c = Campaign.from(x && typeof x === 'object' ? x : null), tuned: Record<string, number> = {}; for (const t of TUNES) { const n = Math.min(t.steps.length, Math.floor(+c.tuned[t.id]) || 0); if (n > 0) tuned[t.id] = n; } return { parts: c.parts, tuned }; };
 interface Profile {
   v: 1; game: SavedGame | null; /** state on entering a chapter, for playing it again later */ entry: Partial<Record<Chapter, any>>;
   open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** the best time in the fast passage of a chapter */ rides: Partial<Record<Chapter, number>>; /** seconds in flight, all games together */ flown: number;
+  /** spare parts and steps of tuning of the player's ship. Chapters played again and overtime use it and add to it */ garage: Garage;
   /** special requests that were granted and survived */ wishes: Partial<Record<Chapter, WishId[]>>;
   stamps: Partial<Record<Chapter, Stamps>>; total: Total; /** thing on the dashboard, '' for none, null for the newest one */ gift: string | null;
 }
 const STAMPS: StampId[] = ['time', 'ship', 'small', 'big', 'tags', 'own', 'five', 'ten'];
 const KEY = 'tolliver-deep-save', SAID = 900;
-const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, wishes: {}, stamps: {}, total: { kills: {} }, gift: null });
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, garage: { parts: 0, tuned: {} }, wishes: {}, stamps: {}, total: { kills: {} }, gift: null });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
@@ -50,6 +56,7 @@ export class Store {
     for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; const r = d.rides?.[c]; if (Number.isFinite(r) && r > 0) p.rides[c] = r; }
     for (const c of CHAPTERS) { const s = d.stamps ? d.stamps[c] : backdate(c, p.best[c], p.tags), o: Stamps = {}; if (s && typeof s === 'object') for (const k of STAMPS) if (Number.isFinite(s[k])) o[k] = Math.min(3, Math.max(0, Math.round(s[k]))); if (Object.keys(o).length) p.stamps[c] = o; }
     if (d.total && typeof d.total === 'object') { for (const [k, v] of Object.entries(d.total)) if (Number.isFinite(v)) p.total[k] = v as number; for (const [k, v] of Object.entries(d.total.kills ?? {})) if (Number.isFinite(v)) p.total.kills[k] = v as number; }
+    p.garage = garageOf(d.garage ?? p.game?.campaign ?? Object.values(p.entry).pop());
     if (typeof d.gift === 'string') p.gift = d.gift; for (const c of CHAPTERS) { const l = d.wishes?.[c]; if (Array.isArray(l)) { const k = [...new Set(l.filter(isWish))]; if (k.length) p.wishes[c] = k; } }
     if (Array.isArray(d.said)) p.said = d.said.filter((x: any) => x && isChapter(x.c) && typeof x.text === 'string').slice(-SAID); return p;
   }
@@ -61,16 +68,21 @@ export class Store {
   watch(seen: () => string) { this.seenNow = seen; }
 
   /** A new story. Results, stars and tags of earlier games stay. */
-  fresh() { this.p.game = null; this.p.entry = {}; this.p.said = []; this.visit = false; this.write(); }
+  fresh() { this.p.game = null; this.p.entry = {}; this.p.garage = { parts: 0, tuned: {} }; this.p.said = []; this.visit = false; this.write(); }
   /** On entering a chapter: keeps the campaign as it was at the door. */
   enter(c: Chapter, campaign: any) { if (!this.p.open.includes(c)) this.p.open.push(c); if (!this.visit) this.p.entry[c] = plain(campaign); this.write(); }
 
   /** At every checkpoint. `w` is the running world. */
   check(w: any, c: Chapter, name: string) {
-    this.collect(w); if (this.visit) { this.write(); return; }
+    this.collect(w); this.park(w.campaign); if (this.visit) { this.write(); return; }
     const p = w.player, k = w.check ?? { p, q: { x: 0, y: 0, z: 0, w: 1 } }; this.p.game = { chapter: c, check: name, goal: w.goalId || undefined, diff: level(w), campaign: plain(w.campaign), hold: { shield: Math.round(p.shield), energy: Math.round(p.energy), ammo: p.ammo, hounds: p.hounds, kites: p.kites, gun: p.gun, lamp: !!p.lamp, p: [k.p.x, k.p.y, k.p.z].map((v) => +v.toFixed(2)), q: [k.q.x, k.q.y, k.q.z, k.q.w].map((v) => +v.toFixed(4)) }, stats: plain(w.stats), time: w.time, seen: this.seenNow?.() ?? '', at: new Date().toISOString() };
     this.write();
   }
+  /** The player's own ship for a chapter that is played again or for overtime. */
+  equip(c: Campaign) { Object.assign(c, plain(this.p.garage)); return c; }
+  /** After tuning, and whenever parts were collected. Away from the story the running story gets them as well, so that an old floor is worth a visit. */
+  park(c: any) { if (!c || !Number.isFinite(c.parts)) return; this.p.garage = garageOf(c); if (this.visit) for (const k of [this.p.game?.campaign, this.p.game && this.p.entry[this.p.game.chapter]]) if (k) Object.assign(k, plain(this.p.garage)); }
+  keep(c: any) { this.park(c); const g = this.p.game; if (!this.visit && g?.campaign) Object.assign(g.campaign, plain(this.p.garage)); this.write(); }
   private collect(w: any) { for (const t of w.campaign?.tags ?? []) if (!this.p.tags.includes(t)) this.p.tags.push(t); }
 
   /** Number of stamps on the whole card. */
@@ -87,14 +99,14 @@ export class Store {
   private stamp(c: Chapter, rows: StampRow[], d: number) { const s = (this.p.stamps[c] ??= {}), before = this.stamped, had = rankOf(before), fresh: StampId[] = []; for (const r of rows) if (r.ok && (s[r.id] === undefined || s[r.id]! < d)) { s[r.id] = d; fresh.push(r.id); } if (rankOf(this.stamped) > had && this.p.gift !== '') this.p.gift = null; this.news = { rows, fresh, before }; }
   /** A chapter is finished. Returns true when this was the best time on this difficulty or a higher one. */
   done(w: any, c: Chapter, bill = 0): boolean {
-    this.collect(w); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = level(w); if (!this.p.done.includes(c)) this.p.done.push(c);
+    this.collect(w); this.park(w.campaign); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = level(w); if (!this.p.done.includes(c)) this.p.done.push(c);
     const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
     const r = ride(st), old = this.p.rides[c]; if (r) { st.rideBest = old ?? 0; if (!old || r < old) this.p.rides[c] = r; }
     this.stamp(c, judge(w, c, this.p.tags), d); addUp(this.p.total, w, bill, time, 'stays');
     const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
   }
   /** An overtime is over. Returns true when the bill is the highest so far in this room. */
-  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.stamp(c, ([['five', 5], ['ten', 10]] as const).map(([id, n]) => ({ id, name: id === 'five' ? 'Five rounds' : 'Ten rounds', what: `Get through round ${n}.`, got: `round ${round}`, ok: round > n })), level(w)); addUp(this.p.total, w, bill, w.time, 'nights'); this.write(); return better; }
+  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); this.park(w.campaign); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.stamp(c, ([['five', 5], ['ten', 10]] as const).map(([id, n]) => ({ id, name: id === 'five' ? 'Five rounds' : 'Ten rounds', what: `Get through round ${n}.`, got: `round ${round}`, ok: round > n })), level(w)); addUp(this.p.total, w, bill, w.time, 'nights'); this.write(); return better; }
   /** Improvements built in during the running story, they come along into overtime. */
   built(): string[] { const known = Object.values(UPGRADES).flat().map((u) => u.id as string); const all = [...Object.values(this.p.entry), this.p.game?.campaign].flatMap((c: any) => (Array.isArray(c?.upgrades) ? c.upgrades : [])); return [...new Set<string>(all.filter((u) => known.includes(u)))]; }
   rate(c: Chapter, stars: number) { this.p.stars[c] = stars; this.write(); }

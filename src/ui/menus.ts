@@ -1,10 +1,12 @@
 import { DIFFS } from '../sim/config';
 import { HALLS } from '../sim/overtime';
-import type { DoorRecord } from '../sim/campaign';
+import type { Campaign, DoorRecord } from '../sim/campaign';
 import type { World } from '../sim/world';
 import type { BenchResult } from '../bench';
 import { fob, icon, rule, stampArt, star, wishArt } from './art';
 import { type WishId, wishesFor } from '../sim/requests';
+import { TUNES, type TuneId, canTune, levelOf } from '../sim/tuning';
+import { UPGRADES } from '../sim/upgrades';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn, type Steered } from './binds';
 import { ABOUT, voiceOf } from './chapters';
@@ -27,7 +29,7 @@ export interface Choice { id: string; name: string; what: string; icon?: string 
 export interface Stay { wishes: WishId[]; race: boolean }
 export interface MenuActions {
   /** new story from chapter 1, saved story, one chapter from the key board */
-  play(): void; continueSaved(): void; start(c: Chapter, o?: Stay): void; /** seconds of the recorded best flight, null without one */ flown(c: Chapter): number | null;
+  play(): void; continueSaved(): void; /** the ship on the bill, and a step of tuning for it */ campaign(): Campaign; tune(id: TuneId): boolean; /** the camera walks around the ship */ parade(on: boolean): void; start(c: Chapter, o?: Stay): void; /** seconds of the recorded best flight, null without one */ flown(c: Chapter): number | null;
   resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void; night(c: Chapter): void; /** the room of a running overtime */ hall(): string | null;
   changed(k: keyof Settings): void; click(): void; tick(): void; /** another present of the house for the dashboard */ gift(name: string): void; /** one of the recorded sounds */ sound(name: string, vol?: number, rate?: number): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
   /** speaks a line of the log again, false when it has no recording */
@@ -77,10 +79,10 @@ export class Menus {
     e.replaceChildren(...parts);
   }
   /** Title, scrolling middle part and a footer that always stays visible. */
-  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number; only?: boolean } = {}) {
+  private page(title: string, body: (El | null)[], o: { back?: () => void; foot?: El[]; cls?: string; tabs?: string; keys?: string; pad?: string; head?: El; focus?: boolean | number; only?: boolean; /** like back, when the page has its own button for it */ esc?: () => void } = {}) {
     const hints = h('div.hints'); if (o.tabs) hints.dataset.tabs = o.tabs; if (o.keys) hints.dataset.keys = o.keys; if (o.pad) hints.dataset.pad = o.pad; if (o.only) hints.dataset.only = '1';
     const foot = h('footer', {}, h('div.row', {}, ...(o.foot ?? []), o.back ? this.btn('Back', o.back) : null), hints), e = h('div.page' + (o.cls ?? ''), {}, h('header', {}, h('h2', {}, title), rule(), o.head ?? null), h('div.scroll', {}, ...body), foot);
-    this.show(h('div.veil', {}, e), o.back ?? null, o.focus ?? true); return e;
+    this.show(h('div.veil', {}, e), o.back ?? o.esc ?? null, o.focus ?? true); return e;
   }
 
   /** With a chapter: its key, its name and where it is. */
@@ -200,7 +202,7 @@ export class Menus {
   private account(back: () => void) {
     const t = this.store.p.total, n = (k: string) => (t[k] as number) || 0, rows = account(t), tb = h('table'), plural = (k: number, one: string, many: string) => `${k.toLocaleString('en-US')} ${k === 1 ? one : many}`;
     for (const [a, b, c] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b && Number(b).toLocaleString('en-US')), h('td', {}, credits(c)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing on this account yet'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Open balance'), h('td'), h('td', {}, credits(n('bill')))));
-    const best = CHAPTERS.filter((c) => this.store.p.best[c]), info: [string, string][] = [['Chapters finished', String(n('stays'))], ['Overtime', plural(n('nights'), 'night', 'nights')], ['Time in flight', clock(n('time'))], ['Shots on target', n('shots') ? Math.round((100 * n('hits')) / n('shots')) + '%' : 'none fired'], ['Luggage tags', `${this.store.p.tags.length} of 63`]];
+    const best = CHAPTERS.filter((c) => this.store.p.best[c]), info: [string, string][] = [['Chapters finished', String(n('stays'))], ['Overtime', plural(n('nights'), 'night', 'nights')], ['Time in flight', clock(n('time'))], ['Shots on target', n('shots') ? Math.round((100 * n('hits')) / n('shots')) + '%' : 'none fired'], ['Luggage tags', `${this.store.p.tags.length} of 63`], ['Spare parts', String(this.store.p.garage.parts)]];
     this.stayPage('account', 'Account', [h('div.paper.flat', { tabIndex: 0, 'data-first': '1' }, h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, 'All stays together')), tb, h('p.pay', {}, 'Payable on departure.')), h('div.slip', {}, h('p.no', {}, 'Guest file'), h('h3', {}, 'J. Marr'), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), best.length ? h('dl.times', {}, ...best.flatMap((c) => { const b = this.store.p.best[c]!; return [h('dt', {}, ABOUT[c].title), h('dd', {}, `${clock(b.time)}, ${diffName(b.diff)}`)]; })) : null)], back);
   }
   /** A chapter from the key board or the stamp card. */
@@ -256,23 +258,34 @@ export class Menus {
   }
 
   /* ------------------------------------------------ workshop and bill */
-  workshop(c: Chapter, two: Choice[], done: (id: string) => void) {
-    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true }); void c;
+  /** The bench. The first time on a floor there are two things to choose from, and only one is for the guest. After that, tuning for spare parts. The camera walks around the ship meanwhile. */
+  workshop(o: { two: Choice[] | null; c: Campaign; take(id: string): void; tune(id: TuneId): boolean; done(): void }) {
+    const more = () => this.tuning(o.c, o.tune, done, 'Back to the ship'), done = () => { this.a.parade(false); o.done(); }; this.a.parade(true); if (!o.two) { more(); return; }
+    this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards', {}, ...o.two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); o.take(u.id); more(); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true });
+  }
+  /** Small jobs for spare parts: three steps for each of six systems. The Gauss gun is not on the list, on purpose. */
+  private tuning(c: Campaign, build: (id: TuneId) => boolean, done: () => void, back: string, at: TuneId | null = null) {
+    const ok = TUNES.filter((t) => canTune(c, t.id) === 'ok'), first = at ?? ok[0]?.id ?? null, mine = Object.values(UPGRADES).flat().filter((u) => c.upgrades.includes(u.id));
+    const rows = TUNES.map((t) => { const l = levelOf(c, t.id), can = canTune(c, t.id), s = t.steps[l]; return h('button.tune' + (can === 'ok' ? '' : '.' + can) + (t.id === first ? '.main' : ''), { 'aria-disabled': String(can !== 'ok'), onclick: () => { if (!build(t.id)) { this.a.tick(); return; } this.a.sound('use_workshop', 0.8); this.tuning(c, build, done, back, t.id); } },
+      icon(t.id), h('span', {}, h('b', {}, t.name, h('i.steps', { 'aria-label': `step ${l} of ${t.steps.length}` }, ...t.steps.map((_, i) => h('i' + (i < l ? '.on' : ''))))), h('small', {}, s ? s.what : 'Nothing left to do here.')), h('em', {}, s ? `${s.cost} parts` : 'done')); });
+    const go = this.btn(back, done, first ? '' : '.main');
+    this.page('Workshop', [h('div.form', {}, h('h3', {}, 'Small jobs', h('em', {}, `${c.parts} ${c.parts === 1 ? 'part' : 'parts'} in the crate`)), h('p', {}, 'Machines leave spare parts behind, and more of them if different weapons have hit them.'), h('div.tunes', {}, ...rows),
+      h('p.fine', {}, `${mine.length ? `Built in: ${mine.map((u) => u.name).join(', ')}. ` : ''}The Gauss gun is finished. Nothing to improve.`))], { cls: '.shop', foot: [go], esc: done });
   }
   /** The end of a chapter: the hotel bill, then the stars. */
-  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean; /** false when somebody else has already asked */ stars?: boolean; /** overtime instead of a chapter */ hall?: { name: string; round: number } } = {}) {
+  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean; /** false when somebody else has already asked */ stars?: boolean; /** overtime instead of a chapter */ hall?: { name: string; round: number }; /** back from another page, the stamps are dry */ again?: boolean } = {}) {
     const st = w.stats as any, rows = billRows(w), sum = billSum(w), best = o.hall ? this.store.p.nights[c] : undefined, t = Math.max(0, (st.end || w.time) - (st.start || 0)), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0, tb = h('table');
     for (const [a, b, n] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b), h('td', {}, credits(n)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing broken, nobody hurt'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Total'), h('td'), h('td', {}, credits(sum))));
     const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = o.hall ? this.btn('Once more', this.a.restart, '.go.main') : this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, o.stars === false ? '.go.main' : '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
     const mark = (n: number) => [...stars.children].forEach((x, i) => x.classList.toggle('on', i < n)); let given = this.store.p.stars[c] ?? 0;
     for (let n = 1; n <= 5; n++) { const b = h('button.st' + (n === (given || 5) ? '.main' : ''), { 'aria-label': n + (n > 1 ? ' stars' : ' star'), onfocus: () => mark(n), onblur: () => mark(given), onclick: () => { this.a.click(); given = n; mark(n); this.store.rate(c, n); said.textContent = o.answer?.(n) ?? ''; this.nav.focus(next); } }, star()); stars.append(b); }
     mark(given); const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${o.hall ? 'Overtime, ' + o.hall.name : ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, o.hall ? `Round ${o.hall.round}, length of stay ${clock(t)}` : `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
-    this.show(h('div.veil', {}, h('div.desk', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, o.hall ? (o.record ? 'The highest bill this room has ever seen.' : best ? `The highest bill in this room is ${credits(best.bill)}, round ${best.round}.` : 'Please pay at reception before you leave.') : 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, o.hall ? null : this.btn('Play this chapter again', this.a.restart), o.next || o.hall ? this.btn('Back to the title', this.a.title) : null)), this.card(c))), null); this.press();
+    this.show(h('div.veil', {}, h('div.desk', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, o.hall ? (o.record ? 'The highest bill this room has ever seen.' : best ? `The highest bill in this room is ${credits(best.bill)}, round ${best.round}.` : 'Please pay at reception before you leave.') : 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, o.hall ? null : this.btn(this.a.campaign().parts ? `Workshop, ${this.a.campaign().parts} parts` : 'Workshop', () => { this.a.parade(true); this.tuning(this.a.campaign(), this.a.tune, () => { this.a.parade(false); this.bill(w, c, { ...o, again: true }); }, 'Back to the bill'); }), o.hall ? null : this.btn('Play this chapter again', this.a.restart), o.next || o.hall ? this.btn('Back to the title', this.a.title) : null)), this.card(c, o.again))), null); this.press();
   }
   /** Beside the bill: what this stay has brought for the stamp card. */
-  private card(c: Chapter) {
-    const { rows, fresh, before } = this.store.news, n = this.store.stamped, was = rankOf(before), now = rankOf(n), up = now > was ? RANKS[now] : null; if (!rows.length) return null; let k = 0;
-    return h('div.stampslip', {}, h('h2', {}, 'Stamp card'), h('div.lines', {}, ...rows.map((r) => { const d = this.store.p.stamps[c]?.[r.id], isNew = fresh.includes(r.id), e = d === undefined ? h('i.hole') : stampArt(r.id, r.name, diffName(d), d, ABOUT[c].no * 11 + ORDER.indexOf(r.id)); if (isNew) { e.classList.add('fresh'); e.style.animationDelay = `${0.9 + k++ * 0.42}s`; }
+  private card(c: Chapter, dry = false) {
+    const { rows, fresh, before } = this.store.news, n = this.store.stamped, was = rankOf(before), now = rankOf(n), up = now > was && !dry ? RANKS[now] : null; if (!rows.length) return null; let k = 0;
+    return h('div.stampslip', {}, h('h2', {}, 'Stamp card'), h('div.lines', {}, ...rows.map((r) => { const d = this.store.p.stamps[c]?.[r.id], isNew = !dry && fresh.includes(r.id), e = d === undefined ? h('i.hole') : stampArt(r.id, r.name, diffName(d), d, ABOUT[c].no * 11 + ORDER.indexOf(r.id)); if (isNew) { e.classList.add('fresh'); e.style.animationDelay = `${0.9 + k++ * 0.42}s`; }
       return h('div.aim' + (d === undefined ? '' : '.on'), {}, e, h('p', {}, h('b', {}, r.name), h('span', {}, r.ok || d === undefined ? r.got : `${r.got}, done before`), d === undefined ? h('small', {}, r.what) : null)); })),
       h('p.sum' + (up ? '.up' : ''), up ? { style: `animation-delay:${1.2 + k * 0.42}s` } : {}, up ? `You are now ${up.as}. The house has put ${up.gift} on your dashboard.` : ahead(n)));
   }
