@@ -8,7 +8,7 @@ uniform mat4 matrix_viewProjection; varying vec2 vUv; varying vec4 vCol; varying
 void main(void) { gl_Position = matrix_viewProjection * vec4(aPos, 1.0); vUv = aUv; vCol = aCol; vPos = aPos; }`;
 const FG = `
 varying vec2 vUv; varying vec4 vCol; varying vec3 vPos; uniform sampler2D fxMap; uniform vec4 uEye;
-void main(void) { vec4 t = texture2D(fxMap, vUv); float d = distance(vPos, uEye.xyz), k = uEye.w <= 0.0 ? 1.0 : vCol.a > 0.001 ? smoothstep(uEye.w * 0.6, uEye.w, d) : smoothstep(0.35, 1.25, d); gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * vCol.a) * k; }`;
+void main(void) { vec4 t = texture2D(fxMap, vUv); float d = distance(vPos, uEye.xyz), k = uEye.w <= 0.0 || vCol.a >= 1.9 ? 1.0 : vCol.a > 0.001 ? smoothstep(uEye.w * 0.6, uEye.w, d) : smoothstep(0.35, 1.25, d); gl_FragColor = vec4(t.rgb * vCol.rgb, t.a * (vCol.a >= 1.9 ? vCol.a - 2.0 : vCol.a)) * k; }`;
 // the engine reads these declarations line by line: exactly one per line
 const VW = `
 attribute aPos: vec3f;
@@ -26,7 +26,7 @@ varying vPos: vec3f;
 uniform uEye: vec4f;
 var fxMap: texture_2d<f32>;
 var fxMapSampler: sampler;
-@fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput { var output: FragmentOutput; let t: vec4f = textureSample(fxMap, fxMapSampler, input.vUv); let d: f32 = distance(input.vPos, uniform.uEye.xyz); let k: f32 = select(1.0, select(smoothstep(0.35, 1.25, d), smoothstep(uniform.uEye.w * 0.6, uniform.uEye.w, d), input.vCol.a > 0.001), uniform.uEye.w > 0.0); output.color = vec4f(t.rgb * input.vCol.rgb, t.a * input.vCol.a) * k; return output; }`;
+@fragment fn fragmentMain(input: FragmentInput) -> FragmentOutput { var output: FragmentOutput; let t: vec4f = textureSample(fxMap, fxMapSampler, input.vUv); let d: f32 = distance(input.vPos, uniform.uEye.xyz); let k: f32 = select(1.0, select(smoothstep(0.35, 1.25, d), smoothstep(uniform.uEye.w * 0.6, uniform.uEye.w, d), input.vCol.a > 0.001), uniform.uEye.w > 0.0 && input.vCol.a < 1.9); output.color = vec4f(t.rgb * input.vCol.rgb, t.a * select(input.vCol.a, input.vCol.a - 2.0, input.vCol.a >= 1.9)) * k; return output; }`;
 
 /** Draws any number of glowing or smoky quads in one draw call. */
 export class QuadBatch {
@@ -54,7 +54,7 @@ export class QuadBatch {
   }
   begin(cam: V3, r: V3, u: V3) { this.eye[0] = cam.x; this.eye[1] = cam.y; this.eye[2] = cam.z; this.eye[3] = this.near; this.mat.setParameter('uEye', this.eye); this.n = 0; this.cam.copy(cam); this.camR.copy(r); this.camU.copy(u); }
 
-  /** Quad from centre and two half axes. a = 0 is additive, a = 1 covers what is behind. */
+  /** Quad from centre and two half axes. a = 0 is additive, a = 1 covers what is behind. 2 more: a mark on something, which does not fade when the camera comes close. */
   quad(cell: number, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, g: number, b: number, a: number) {
     const o0 = this.n * 36, d = this.data; if (o0 + 36 > d.length) { this.dropped++; return; } this.n++;
     const u0 = (cell % 4) * 0.25 + 0.002, v0 = (cell >> 2) * 0.25 + 0.002, u1 = u0 + 0.246, v1 = v0 + 0.246;
@@ -94,7 +94,7 @@ export class QuadBatch {
 interface Pt { cell: number; p: V3; v: V3; life: number; max: number; s0: number; s1: number; rot: number; vr: number; r: number; g: number; b: number; a: number; drag: number; grav: number; streak: number; fire: boolean }
 export interface LightReq { p: V3; r: number; g: number; b: number; i: number; range: number; cast?: boolean }
 interface Flash extends LightReq { life: number; max: number }
-interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number; g: number; b: number; /** how fast it cools down */ cool: number; /** lines around it: angle, length, brightness */ cracks?: [number, number, number][] }
+interface Decal { p: V3; n: V3; s: number; rot: number; heat: number; r: number; g: number; b: number; /** how fast it cools down */ cool: number; /** lines around it: angle, length, brightness */ cracks?: [number, number, number][]; /** soot around it, gone when it is cold */ soot: boolean }
 
 /** Particles, flashes and scorch marks. */
 export class Effects {
@@ -106,7 +106,7 @@ export class Effects {
     const q = this.pts[this.pts.length - 1]; q.max = q.life; if (q.a > 0 && !q.fire && this.light) { const l = this.light(q.p); q.r *= l[0]; q.g *= l[1]; q.b *= l[2]; }
   }
   flash(p: V3, r: number, g: number, b: number, i: number, range: number, life: number, cast = false) { if (this.calm) { i *= 0.22; life = Math.max(life, 0.35); } this.flashes.push({ p: p.clone(), r, g, b, i, range, life, max: life, cast }); }
-  mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b, cool: 1.4 }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; return d; }
+  mark(p: V3, n: V3, s: number, r = 1, g = 0.4, b = 0.1) { const d: Decal = { p: p.clone().addS(n, 0.025 + (this.di % 7) * 0.002), n: n.clone(), s, rot: this.rng.range(0, 6.3), heat: 1, r, g, b, cool: 1.4, soot: true }; if (this.decals.length < 160) this.decals.push(d); else this.decals[this.di % 160] = d; this.di++; return d; }
 
   sparks(p: V3, n: V3 | null, count: number, speed: number, r: number, g: number, b: number, size = 0.035, life = 0.5) {
     for (let i = 0; i < count * this.amount; i++) { const d = this.rng.dir(); if (n && d.dot(n) < 0) d.mul(-1); if (n) d.addS(n, 0.5); this.add({ cell: FX.spark, p, v: d.mul(speed * this.rng.range(0.25, 1)), life: life * this.rng.range(0.4, 1.2), s0: size, s1: size * 0.3, r, g, b, drag: 2.2, grav: 7, streak: 0.045 }); }
@@ -141,8 +141,8 @@ export class Effects {
       t.set(0, 1, 0); if (Math.abs(d.n.y) > 0.9) t.set(1, 0, 0); u.copy(t).cross(d.n).norm(); w.copy(d.n).cross(u);
       const c = Math.cos(d.rot) * d.s, s = Math.sin(d.rot) * d.s;
       const ax = u.x * c + w.x * s, ay = u.y * c + w.y * s, az = u.z * c + w.z * s, bx = w.x * c - u.x * s, by = w.y * c - u.y * s, bz = w.z * c - u.z * s;
-      b.quad(FX.scorch, d.p.x, d.p.y, d.p.z, ax, ay, az, bx, by, bz, 1, 1, 1, 1);
-      if (d.cracks) for (const [q, l, m] of d.cracks) { const C = Math.cos(q) * l * d.s * 0.5, S = Math.sin(q) * l * d.s * 0.5, x = u.x * C + w.x * S, y = u.y * C + w.y * S, z = u.z * C + w.z * S, h = 0.007 / (l * d.s * 0.5); b.quad(FX.solid, d.p.x + x, d.p.y + y, d.p.z + z, x, y, z, (w.x * C - u.x * S) * h, (w.y * C - u.y * S) * h, (w.z * C - u.z * S) * h, m * 0.82, m * 0.98, m * 1.12, 0.55); }
+      if (d.soot && d.heat > 0) b.quad(FX.scorch, d.p.x, d.p.y, d.p.z, ax, ay, az, bx, by, bz, 1, 1, 1, 2 + Math.min(0.99, d.heat * 2));
+      if (d.cracks) for (const [q, l, m] of d.cracks) { const C = Math.cos(q) * l * d.s * 0.5, S = Math.sin(q) * l * d.s * 0.5, x = u.x * C + w.x * S, y = u.y * C + w.y * S, z = u.z * C + w.z * S, h = 0.007 / (l * d.s * 0.5); b.quad(FX.solid, d.p.x + x, d.p.y + y, d.p.z + z, x, y, z, (w.x * C - u.x * S) * h, (w.y * C - u.y * S) * h, (w.z * C - u.z * S) * h, m * 0.82, m * 0.98, m * 1.12, 2.55); }
       // the hot spot shrinks and turns from the color of the shot to the red of cooling metal
       if (d.heat > 0) { const h = d.heat, z = 0.26 + 0.3 * h, e = Math.min(1, (1 - h) * 2.2), i = 1.7 * h * h; b.quad(FX.glow, d.p.x, d.p.y, d.p.z, ax * z, ay * z, az * z, bx * z, by * z, bz * z, (d.r + (1 - d.r) * e) * i, (d.g + (0.3 - d.g) * e) * i, (d.b + (0.06 - d.b) * e) * i, 0); }
     }
