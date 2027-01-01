@@ -6,12 +6,17 @@ import { ChapterScript } from './chapter';
 import { type Page, WALL, page } from './switchboard-log';
 import { LOG, LOGDOOR, WELL, Z } from './switchboard-rooms';
 import { AQUA, BARQ, CALLS63, CABIN, DIAL, GOLD, HALOS, IDLE, JACKS, STARS, TINY, tones } from './switchboard-things';
-import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, deadEnds, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
+import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, LINES, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, deadEnds, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
 
 /** Stages: way in, power, Night Manager, door log, quiet before the flood, climb, lock. */
 export const ST = { in: 0, power: 1, night: 2, log: 3, quiet: 4, climb: 5, end: 6 } as const;
 type Puzzle = 'battery' | 'long' | 'board';
 /** light in the hall before the power is back */ const DARK = 0.4;
+/** Calls that come in on the great board, in this order. Only lines with a recording: a call nobody hears must not blink. */
+export const CALLS = ['switchboard.dial.1', 'switchboard.dial.2', 'switchboard.dial.3'];
+/** Lines around them, as soon as they are recorded: when the first lamp blinks, and after the last call. */
+export const AROUND: { hint?: string; done?: string } = {};
+const DIALS = ['switchboard.dial.1', 'switchboard.dial.2', 'switchboard.dial.3'];
 const STEP = (Math.PI * 2) / STEPS, Y = v3(0, 1, 0);
 
 /** Story, goals and own rules of chapter 6. */
@@ -21,7 +26,7 @@ export class SwitchboardScript extends ChapterScript {
   ok: Record<Puzzle, boolean> = { battery: false, long: false, board: false };
   private think: Record<Puzzle, number> = { battery: 0, long: 0, board: 0 };
   private glow: Record<string, number> = {}; private want: Record<string, { g: number; c: 0 | 1 | 2; o: number }> = {};
-  private wave = -1; private ring = 0; private fall: { v: number; done: boolean; hit: Set<Enemy> }[] = HALOS.map(() => ({ v: 0, done: false, hit: new Set() }));
+  private calm = 1; private wave = -1; private ring = 0; private fall: { v: number; done: boolean; hit: Set<Enemy> }[] = HALOS.map(() => ({ v: 0, done: false, hit: new Set() }));
   private dial = { a: 0, v: 0, go: 0, quiet: 0 }; private boss: Enemy | null = null;
   private logT = 0; private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number; s?: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
 
@@ -50,6 +55,7 @@ export class SwitchboardScript extends ChapterScript {
     if (!s.mine || s.kind === 'flare') return; const w = this.w;
     if (t.data.part && !this.busy()) this.turn(t.data.part);
     if (t.data.halo !== undefined) { const h = w.thing('halo' + t.data.halo); if (h.hp > 0) { h.hp = Math.max(0, h.hp - s.dmg); w.fx('sparks', s.p, { size: 0.5 }); } }
+    if (t.data.line !== undefined) this.connect(t.data.line);
     if (t.id === 'rose' && this.stage < ST.climb && this.dial.go <= 0) { this.dial.go = 1; this.dial.v = 0; w.use('dial', t.p); }
   }
   /** machines around: parts don't turn by accident in a fight */
@@ -110,11 +116,12 @@ export class SwitchboardScript extends ChapterScript {
     }
     // the great board: a wave of lamps, later every lamp has a life of its own
     const T = this.t, alive = this.wave >= 0 && this.stage < ST.climb; if (this.wave >= 0) this.wave += dt;
-    for (let i = 0; i < JACKS; i++) { const k = alive ? clamp((this.wave - 0.3 - i * 0.13) * 5, 0, 1) : 0, r = this.ring > 0 ? 0.55 + 0.45 * Math.sign(Math.sin(T * 22 + i)) : 0.55 + 0.4 * Math.sin(T * (0.7 + (i % 5) * 0.23) + i * 1.7); w.thing('jack' + i).glow = k * r + (this.wave < 0 && i % 7 === 3 ? 0.1 : 0); }
+    this.calm += ((this.op.state === 'ring' ? 0.3 : 1) - this.calm) * damp(3, dt); // one line rings: the others step back
+    for (let i = 0; i < JACKS; i++) { const k = alive ? clamp((this.wave - 0.3 - i * 0.13) * 5, 0, 1) : 0, r = this.ring > 0 ? 0.55 + 0.45 * Math.sign(Math.sin(T * 22 + i)) : 0.55 + 0.4 * Math.sin(T * (0.7 + (i % 5) * 0.23) + i * 1.7); w.thing('jack' + i).glow = k * r * this.calm + (this.wave < 0 && i % 7 === 3 ? 0.1 : 0); }
     for (let i = 0; i < TINY; i++) w.thing('tiny' + i).glow = this.stage >= ST.climb ? 0 : alive ? clamp((this.wave - 1.2) * 2, 0, 1) * (Math.sin(T * (2.3 + i * 0.7) + i) > -0.35 ? 0.9 : 0.15) : i < 3 ? (Math.sin(T * (0.9 + i * 0.4) + i * 2) > 0.2 ? 0.5 : 0.08) : 0;
     for (let i = 0; i < STARS; i++) w.thing('star' + i).glow = alive ? clamp((this.wave - 1.6 - i * 0.2) * 1.5, 0, 1) * (0.7 + 0.3 * Math.sin(T * 0.6 + i * 1.1)) : 0;
     for (let i = 0; i < HALOS.length; i++) if (!this.fall[i].done) w.thing('halo' + i).glow = alive ? clamp((this.wave - 0.9 - i * 0.35) * 3, 0, 1) : 0.05;
-    for (let i = 0; i < CALLS63; i++) w.thing('call' + i).glow = Math.sin(T * 2.1 + i * 0.9) > 0 ? 1 : 0.06;
+    for (let i = 0; i < CALLS63; i++) w.thing('call' + i).glow = Math.sin(T * (w.props.gadgets.ringing ? 15 : 2.1) + i * 0.9) > 0 ? 1 : 0.06;
     // live lamps follow what is lit
     const lit = (id: string) => this.glow[id] ?? 0, on = (id: string, k: number) => { const l = w.lamp(id); l.on = k > 0.02; l.dim = k; }, off = this.stage >= ST.climb;
     HALOS.forEach((_, i) => { const l = w.lamp('halo' + i), t = w.thing('halo' + i); l.p.copy(t.p); l.p.y -= 1.4; on('halo' + i, this.fall[i].done ? 0 : t.glow); });
@@ -129,8 +136,9 @@ export class SwitchboardScript extends ChapterScript {
   private toys(dt: number) {
     const w = this.w, D = this.dial; D.quiet -= dt;
     // the dial turns up to the stop and runs back, like a real one
-    if (D.go > 0) { if (D.go === 1) { D.a = Math.min(4.2, D.a + dt * 6.5); if (D.a >= 4.2) D.go = 2; } else { D.a = Math.max(0, D.a - dt * 2.6); if (D.a === 0) { D.go = 0; if (D.quiet <= 0 && !this.busy()) { D.quiet = 9; w.say('switchboard.dial'); } } } }
+    if (D.go > 0) { if (D.go === 1) { D.a = Math.min(4.2, D.a + dt * 6.5); if (D.a >= 4.2) D.go = 2; } else { D.a = Math.max(0, D.a - dt * 2.6); if (D.a === 0) { D.go = 0; if (D.quiet <= 0 && !this.busy() && this.op.state !== 'talk') { D.quiet = 9; const id = DIALS.find((x) => !this.heard(x)); w.say(id ?? 'switchboard.dial'); if (id) w.campaign.facts[id] = 1; } } } }
     if (this.stage < ST.climb) w.thing('rose').q = Quat.axis(0, 0, 1, D.a);
+    w.props.gadgets.mute = this.stage >= ST.climb; // telephones answer each other in every chapter, see gadgets.ts
     // chandeliers fall when their chain is shot
     this.fall.forEach((f, i) => {
       const t = w.thing('halo' + i); if (f.done || t.hp > 0) return; const c = w.thing('chain' + i); if (c.visible) { c.visible = w.thing('link' + i).visible = false; w.use('chain', t.p); if (this.stage < ST.climb) this.once('crash', true, () => w.say('switchboard.crash')); }
@@ -143,6 +151,32 @@ export class SwitchboardScript extends ChapterScript {
       for (const e of w.enemies) if (e.hp > 0 && !f.hit.has(e) && Math.abs(e.p.y - t.p.y) < 2.6 && Math.hypot(e.p.x - t.p.x, e.p.z - t.p.z) < 5.4) { f.hit.add(e); e.damage(950, w.player.p, false); w.fx('sparks', e.p, { size: 2 }); w.shake(0.4); }
       const pl = w.player; if (!f.done && pl.alive && Math.abs(pl.p.y - t.p.y) < 1.6 && Math.hypot(pl.p.x - t.p.x, pl.p.z - t.p.z) < 5) w.hurt(12, v3(0, -1, 0), true);
     });
+  }
+
+
+  /* ---------------------------------------------------------------- be the operator */
+  /** n: cords plugged in, line: the lamp that rings or is connected */
+  private op = { state: 'idle' as 'idle' | 'ring' | 'talk', t: 0, n: 0, line: 0, id: '', bell: 0, chat: -1 };
+  /** Small talk of this game: the door log does not wait for it. */
+  private chat(id: string) { this.op.chat = this.t + 9; this.w.say(id); }
+  private heard(id: string) { return !!this.w.campaign.facts[id]; }
+  /** Between the Night Manager and the door log somebody calls. Nothing waits for it: no goal, no door, silent in a fight and outside the hall. */
+  private operator(dt: number) {
+    const w = this.w, o = this.op, here = this.stage === ST.log && w.zone === Z.hall && w.player.alive && !w.enemies.some((e) => e.hp > 0 && e.mode === 'fight'), id = CALLS.find((x) => !this.heard(x));
+    for (let i = 0; i < LINES.length; i++) { const on = i === o.line && o.state === 'ring' && here && (o.t % 2.6) < 1.5 && (o.t % 0.5) < 0.28, lit = this.stage < ST.climb && (i < o.n || (o.state === 'talk' && i === o.line)); w.thing('line' + i).glow = on ? 0.6 : lit ? 0.3 : 0.03; w.thing('cord' + i).glow = lit ? 0.14 : 0.01; if (i === o.line) { const h = w.thing('linehalo'); h.visible = o.state === 'ring' && here; h.glow = on ? 0.4 : 0.03; const l = w.lamp('call'); l.on = on || (o.state === 'talk' && here); l.dim = on ? 1 : 0.3; } }
+    if (this.stage > ST.log) { o.state = 'idle'; return; }
+    if (o.state === 'idle') {
+      if (!here || w.talking) { o.t = 0; return; } if ((o.t += dt) < (o.n ? 1.6 : 3)) return; o.t = 0;
+      if (id && o.n < LINES.length) { o.state = 'ring'; o.line = o.n; o.id = id; o.bell = 0; const q = w.thing('line' + o.line).p; w.thing('linehalo').p.set(q.x, q.y, q.z + 0.15); w.lamp('call').p.copy(q).addS(v3(0, 0, 1), 2.2); this.once('ophint', !!AROUND.hint, () => this.chat(AROUND.hint!)); }
+      else if (o.n && !this.heard('operator')) { w.campaign.facts.operator = 1; this.ring = 3.4; w.use('coins', w.thing('line' + o.line).p); if (AROUND.done) this.chat(AROUND.done); for (const k of ['kite', 'hound'] as const) w.drop(k, add(w.thing('line' + o.line).p, v3(0, -0.6, 1.8))); }
+    } else if (o.state === 'ring') {
+      if (!here) return; if (!w.talking && (o.bell -= dt) <= 0) { o.bell = 5.2; w.use('phone', w.thing('line' + o.line).p); } o.t += dt;
+      if (w.touching(w.thing('line' + o.line), 0.5)) this.connect(o.line);
+    } else if ((o.t += dt) > (w.talking === false ? 1.2 : 9)) { o.state = 'idle'; o.t = 0; }
+  }
+  private connect(i: number) {
+    const w = this.w, o = this.op; if (o.state !== 'ring' || o.line !== i || this.stage !== ST.log) return; o.state = 'talk'; o.t = 0; o.n++; w.campaign.facts[o.id] = 1;
+    w.thing('cord' + i).visible = true; w.use('switch', w.thing('line' + i).p); this.chat(o.id);
   }
 
   /* ---------------------------------------------------------------- flood */
@@ -196,7 +230,7 @@ export class SwitchboardScript extends ChapterScript {
 
   /* ---------------------------------------------------------------- the story */
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); this.arcs(dt); if (this.ring > 0) this.ring -= dt;
+    const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); this.arcs(dt); this.operator(dt); if (this.ring > 0) this.ring -= dt;
     switch (this.stage) {
       case ST.in:
         this.once('intro', true, () => w.scene('switchboard.intro')); w.goal('switchboard.goal.power');
@@ -227,7 +261,7 @@ export class SwitchboardScript extends ChapterScript {
       }
       case ST.log:
         w.goal('switchboard.goal.log');
-        if (w.zone === Z.log && p.z < LOG.c.z + 7 && (!w.talking || (this.logT += dt) > 9)) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); } // the Night Manager's last words first
+        if (w.zone === Z.log && p.z < LOG.c.z + 7 && (!w.talking || this.t < this.op.chat || (this.logT += dt) > 9)) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); } // the Night Manager's last words first
         break;
       case ST.quiet: if (this.stageT > 3) this.breach(); break;
       case ST.climb: {

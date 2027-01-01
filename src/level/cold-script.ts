@@ -3,6 +3,7 @@ import type { Enemy } from '../sim/enemy';
 import type { Lamp, Shot, Thing, World } from '../sim/world';
 import { TINT, type TintName } from '../ui/tints';
 import { ChapterScript } from './chapter';
+import { IceBlocks } from './cold-ice';
 
 /** Order of the bells: gold circle, aqua square, coral triangle, violet cross. The colors are shared with the menus. */
 const TINT_NAME: TintName[] = ['gold', 'aqua', 'coral', 'violet'];
@@ -20,7 +21,7 @@ export class ColdScript extends ChapterScript {
   /* goods on hooks */ private hangs: Hang[] = []; private drops: Drop[] = []; private dropN = 0;
   /* lights */ private rowT = -1; private dark = false; private eyes: Eye[] = []; private eyeT = 0;
   /* tone lock */ private seqs: number[][]; round = 0; private at = 0; private show = -1; private showT = 0; private rest = 0; private wins: Thing[][] = []; private glass: Thing[][] = []; private bells: { t: Thing; p0: V3; q: Quat; hit: number; swing: number; dir: V3 }[] = []; private bolts: { t: Thing; x0: number; k: number }[] = []; private quietT = 0; private puzzleT = 0; private slow = 1; private help = false;
-  private breathT = 3; private fan: Thing;
+  private breathT = 3; private fan: Thing; /** pieces of the hotel in blocks of ice */ ice: IceBlocks;
 
   constructor(w: World) {
     super(w);
@@ -32,6 +33,7 @@ export class ColdScript extends ChapterScript {
     for (let i = 0; i < 4; i++) { const t = w.thing('bell' + i); this.bells.push({ t, p0: t.p.clone(), q: t.q.clone(), hit: 0, swing: 0, dir: v3(1, 0, 0) }); for (const x of [t, ...this.wins.map((r) => r[i]), ...this.glass.map((r) => r[i])]) { x.tint = TONE_TINT[i]; x.data.tint = TINT_NAME[i]; } }
     for (let i = 0; i < 3; i++) { const t = w.thing('bolt' + i); this.bolts.push({ t, x0: t.p.x, k: 0 }); }
     this.fan = w.thing('bigfan');
+    this.ice = new IceBlocks(w, (t, floor) => this.drops.push({ t, v: v3(), ice: false, axis: v3(1, 0, 0), turn: 1.6, q0: t.q.clone(), a: 0, floor }));
   }
 
   target(): V3 | null {
@@ -156,7 +158,7 @@ export class ColdScript extends ChapterScript {
   }
 
   hit(t: Thing, s: Shot) {
-    const w = this.w;
+    const w = this.w; if (this.ice.hit(t, s)) return;
     if (t.data.hang) { const h = this.hangs.find((x) => x.t === t)!, k = Math.min(3, s.dmg * 0.05); h.vx += s.d.x * k; h.vz += s.d.z * k; if ((t.data.hp -= s.dmg) <= 0) this.loosen(t, s.d); else if (h.quiet < 0) { h.quiet = 0.5; w.use('swing', t.p); } return; }
     if (t.id.startsWith('bell')) { const i = +t.id[4], b = this.bells[i]; if (!s.mine || s.kind === 'flare' || b.hit > 0.55) return; this.ring(i, s.d); this.press(i); return; }
     if (t.data.ice) { this.loosen(t); return; }
@@ -173,7 +175,7 @@ export class ColdScript extends ChapterScript {
 
   step(dt: number) {
     const w = this.w, p = w.player.p, L = w.level;
-    this.rowsStep(dt); this.eyesStep(dt); this.hangStep(dt); this.dropStep(dt); this.lockStep(dt);
+    this.rowsStep(dt); this.eyesStep(dt); this.hangStep(dt); this.dropStep(dt); this.ice.step(dt); this.lockStep(dt);
     if (w.zone === 3) this.fan.q.copy(Q(0, 1, 0, this.t * 1.7));
     // breath in front of the ship
     if (w.zone > 0 && w.zone !== 6 && (this.breathT -= dt) <= 0) { this.breathT = 3.4; w.fx('steam', p.clone().addS(w.player.q.fwd(), 2.2).addS(w.player.q.up(), -0.9), { d: w.player.q.fwd(), size: 0.3 }); }

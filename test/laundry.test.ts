@@ -35,6 +35,7 @@ for (const [name, at] of starts) test('laundry: checkpoint ' + name + ' leads to
   const w = newWorld(load('laundry'), 0), p = new Pilot(w), q = at(); w.script.jump(name); w.player.p.set(q.x, q.y, q.z); w.saveCheck();
   while (!w.done && w.time < 420) { const i = p.steer(1 / 120); w.step(1 / 120, i); settle(w); }
   assert.ok(w.done, `stuck in stage ${w.script.stage} at ${w.player.p.x | 0}, ${w.player.p.y | 0}, ${w.player.p.z | 0}`);
+  const t = (w.stats as any).flight; if (name === 'run3' || name === 'out') assert.equal(t, undefined, 'a part of the flight has no time'); else assert.ok(t > 25 && t < 240, `last flight ${t} s`);
 });
 
 test('laundry: lost socks. Two that match fold into a pair, two others go back, and at four pairs the cash register pays once', () => {

@@ -3,7 +3,7 @@ import type { LevelBuilder, Path } from './builder';
 
 export type ChapterId = 'arrivals' | 'orchard' | 'laundry' | 'cold' | 'baths' | 'switchboard' | 'black' | 'haul';
 export type PickupKind = 'ammo' | 'hound' | 'shield' | 'energy' | 'kite';
-export type EnemyKind = 'porter' | 'gardener' | 'head' | 'bellhop' | 'lifeguard' | 'manager';
+export type EnemyKind = 'porter' | 'gardener' | 'head' | 'bellhop' | 'lifeguard' | 'manager' | 'finder';
 export type ShipKind = 'tern' | 'darter' | 'drayhorse';
 export type RGB = [number, number, number];
 /** What a room sounds like without anything happening, and which echo it has. */
