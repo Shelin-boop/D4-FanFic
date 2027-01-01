@@ -10,16 +10,17 @@ import { type Gfx, fresh } from './gfx';
 import type { LevelView } from './level-view';
 import { shapes } from './litter';
 import { PROP_G, PROP_W, SHADE_G, SHADE_W } from './props-shader';
+import { scarTexture } from './scars';
 import { picture } from './surfaces';
 
 /** Model of the furniture file: one index range each for near, far and shadow. */
 interface Model { name: string; v: number; n: number; i: [number, number][]; lo: number[]; hi: number[]; ulo: number[]; uhi: number[]; p: number[][]; /** box of each part: half its size, and its middle */ ext: number[][]; cut: number; glass: number; lod: pc.Mesh[]; c: V3; r: number }
 type Look = 'solid' | 'cut' | 'glass';
-const W = 19, INST = 24, NEAR = 85, GONE = 1.6, BLOCK = 18, MAX_PIECES = 16, MAX_WRECKS = 70;
+const W = 19, INST = 24, HURT = 36, NEAR = 85, GONE = 1.6, BLOCK = 18, MAX_PIECES = 16, MAX_WRECKS = 70;
 
 /** Models, pictures and materials of the furniture. Loaded once, used by all chapters. */
 export class PropLibrary {
-  models = new Map<string, Model>(); vb!: pc.VertexBuffer; ib!: pc.IndexBuffer; pos!: Float32Array; idx!: Uint32Array; mats!: Record<Look, pc.StandardMaterial>; broken!: Record<Look, pc.StandardMaterial>; format!: pc.VertexFormat; shade!: pc.ShaderMaterial; caster!: pc.StandardMaterial;
+  models = new Map<string, Model>(); vb!: pc.VertexBuffer; ib!: pc.IndexBuffer; pos!: Float32Array; idx!: Uint32Array; mats!: Record<Look, pc.StandardMaterial>; broken!: Record<Look, pc.StandardMaterial>; /** with holes */ hurt!: Record<Look, pc.StandardMaterial>; format!: pc.VertexFormat; formatHurt!: pc.VertexFormat; /** pictures of holes, see scars.ts */ scars!: pc.Texture; shade!: pc.ShaderMaterial; caster!: pc.StandardMaterial;
   constructor(public dev: pc.GraphicsDevice) {}
   has(n: string) { return this.models.has(n); }
 
@@ -47,7 +48,7 @@ export class PropLibrary {
     this.pos = pos; this.idx = idx;
     const fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_NORMAL, components: 4, type: pc.TYPE_INT8, normalize: true }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_UINT8, normalize: true }, { semantic: pc.SEMANTIC_ATTR8, components: 4, type: pc.TYPE_UINT8, normalize: true }]);
     this.vb = new pc.VertexBuffer(dev, fmt, NV, { usage: pc.BUFFER_STATIC, data: buf }); this.ib = new pc.IndexBuffer(dev, pc.INDEXFORMAT_UINT32, NI, pc.BUFFER_STATIC, idx.buffer);
-    this.format = new pc.VertexFormat(dev, [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14, pc.SEMANTIC_ATTR15, pc.SEMANTIC_ATTR9, pc.SEMANTIC_ATTR13].map((semantic) => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 })));
+    const inst = [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14, pc.SEMANTIC_ATTR15, pc.SEMANTIC_ATTR9, pc.SEMANTIC_ATTR13], form = (l: string[]) => new pc.VertexFormat(dev, l.map((semantic) => ({ semantic, components: 4, type: pc.TYPE_FLOAT32 }))); this.format = form(inst); this.formatHurt = form([...inst, pc.SEMANTIC_ATTR2, pc.SEMANTIC_ATTR3, pc.SEMANTIC_ATTR4]); this.scars = scarTexture(dev);
     for (const m of head) {
       const c = v3((m.lo[0] + m.hi[0]) / 2, (m.lo[1] + m.hi[1]) / 2, (m.lo[2] + m.hi[2]) / 2), e = v3((m.hi[0] - m.lo[0]) / 2, (m.hi[1] - m.lo[1]) / 2, (m.hi[2] - m.lo[2]) / 2); m.c = c; m.r = e.len();
       m.lod = m.i.slice(0, 2).map(([a, n]) => { const q = new pc.Mesh(dev); q.vertexBuffer = this.vb; q.indexBuffer[0] = this.ib; q.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: a, baseVertex: 0, count: n, indexed: true } as any; q.aabb = new pc.BoundingBox(new pc.Vec3(c.x, c.y, c.z), new pc.Vec3(e.x, e.y, e.z)); (q as any).incRefCount(); return q; }); this.models.set(m.name, m);
@@ -57,15 +58,16 @@ export class PropLibrary {
     while (!over) { await step(done / (LAYERS.length * 3)); await new Promise((r) => setTimeout(r, 30)); }
     const maps = (await jobs).map((l, k) => new pc.Texture(dev, { name: 'prop' + k, width: l[0].width, height: l[0].height, arrayLength: l.length, format: k ? pc.PIXELFORMAT_RGBA8 : pc.PIXELFORMAT_SRGBA8, mipmaps: true, anisotropy: half ? 2 : 8, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_REPEAT, addressV: pc.ADDRESS_REPEAT, levels: [l] } as any));
     const blank = new pc.Texture(dev, { name: 'blankenv', width: 512, height: 512, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
-    const make = (look: Look, broken: boolean) => {
-      const m = new pc.StandardMaterial(); m.name = 'prop-' + look + (broken ? '-broken' : ''); m.useMetalness = true; m.metalness = look === 'glass' ? 0 : 1; m.gloss = 1; m.envAtlas = blank; m.useSkybox = false; m.useFog = false; (m as any).ambientSH = new Float32Array(27);
+    const make = (look: Look, broken: boolean, hurt = false) => {
+      const m = new pc.StandardMaterial(); m.name = 'prop-' + look + (broken ? '-broken' : hurt ? '-hurt' : ''); m.useMetalness = true; m.metalness = look === 'glass' ? 0 : 1; m.gloss = 1; m.envAtlas = blank; m.useSkybox = false; m.useFog = false; (m as any).ambientSH = new Float32Array(27);
       if (look === 'cut') { m.alphaTest = 0.45; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; } if (look === 'glass') { m.opacity = 0.2; m.blendType = pc.BLEND_NORMAL; m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = true; }
-      for (const [lang, set] of [[pc.SHADERLANGUAGE_WGSL, PROP_W], [pc.SHADERLANGUAGE_GLSL, PROP_G]] as const) for (const [k, src] of Object.entries(set(look, broken))) m.getShaderChunks(lang).set(k, src); m.shaderChunksVersion = '2.25';
+      for (const [lang, set] of [[pc.SHADERLANGUAGE_WGSL, PROP_W], [pc.SHADERLANGUAGE_GLSL, PROP_G]] as const) for (const [k, src] of Object.entries(set(look, broken, hurt))) m.getShaderChunks(lang).set(k, src); m.shaderChunksVersion = '2.25';
       for (const [n, s] of [['aUv', pc.SEMANTIC_TEXCOORD0], ['aTone', pc.SEMANTIC_ATTR10], ['aInfo', pc.SEMANTIC_ATTR8], ['iPlace', pc.SEMANTIC_ATTR11], ['iTurn', pc.SEMANTIC_ATTR12], ['iShR', pc.SEMANTIC_ATTR14], ['iShG', pc.SEMANTIC_ATTR15], ['iShB', pc.SEMANTIC_ATTR9], ['iTint', pc.SEMANTIC_ATTR13]] as const) m.setAttribute(n, s);
+      if (hurt) { m.setAttribute('iHitA', pc.SEMANTIC_ATTR2); m.setAttribute('iHitB', pc.SEMANTIC_ATTR3); m.setAttribute('iHitC', pc.SEMANTIC_ATTR4); m.setParameter('scarMap', this.scars); }
       m.onUpdateShader = (o: any) => { o.useAO = true; o.litOptions.useAo = true; return o; };
       m.setParameter('propColor', maps[0]); m.setParameter('propNormal', maps[1]); m.setParameter('propOrm', maps[2]); m.setParameter('uPower', 1); m.update(); return m;
     };
-    this.mats = { solid: make('solid', false), cut: make('cut', false), glass: make('glass', false) }; this.broken = { solid: make('solid', true), cut: make('cut', true), glass: make('glass', true) };
+    this.mats = { solid: make('solid', false), cut: make('cut', false), glass: make('glass', false) }; this.broken = { solid: make('solid', true), cut: make('cut', true), glass: make('glass', true) }; this.hurt = { solid: make('solid', false, true), cut: make('cut', false, true), glass: this.mats.glass };
     this.shade = new pc.ShaderMaterial({ uniqueName: 'propShade', vertexGLSL: SHADE_G[0], fragmentGLSL: SHADE_G[1], vertexWGSL: SHADE_W[0], fragmentWGSL: SHADE_W[1], attributes: { aPos: pc.SEMANTIC_POSITION, aBox: pc.SEMANTIC_ATTR10, aSoft: pc.SEMANTIC_TEXCOORD0 } }); this.shade.blendType = pc.BLEND_PREMULTIPLIED; this.shade.depthWrite = false; this.shade.cull = pc.CULLFACE_NONE; this.shade.update();
     this.caster = new pc.StandardMaterial(); this.caster.cull = pc.CULLFACE_NONE; this.caster.name = 'caster'; this.caster.update();
   }
@@ -77,12 +79,15 @@ const OUT = -2; /** name of the node that stays visible when a sequence hides th
 let ids = 0;
 export class PropItem {
   /** a number of its own */ no = ++ids;
-  data = new Float32Array(INST); c = v3(); r: number; on = true; zone = -1; group: Group | null = null; stamp = 0; private t = 0; tone: RGB = [1, 1, 1];
+  data = new Float32Array(HURT); /** has holes */ hurt = false; private next = 0; c = v3(); r: number; on = true; zone = -1; group: Group | null = null; stamp = 0; private t = 0; tone: RGB = [1, 1, 1];
   constructor(private set: PropSet, public m: Model) { this.r = m.r; this.data.set([1, 1, 1, 1], 20); this.data[7] = 1; this.data[3] = 1; }
   place(p: V3, q: Quat, s = this.data[3]) { const d = this.data; d[0] = p.x; d[1] = p.y; d[2] = p.z; d[3] = s; d[4] = q.x; d[5] = q.y; d[6] = q.z; d[7] = q.w; q.rot(this.c.copy(this.m.c).mul(s), this.c).add(p); this.r = this.m.r * s; this.stamp++; }
   /** Same calls as an Actor of the view, so that sequences and things can use furniture too. */
   light(p: V3, dt: number) { this.t -= dt; if (this.t > 0) return; this.t = 0.08; void p; this.set.relight(this); }
   tint(c?: RGB, glow = 1) { const d = this.data, t = c ?? this.tone; if (d[20] === t[0] && d[21] === t[1] && d[22] === t[2] && d[23] === glow) return; d[20] = t[0]; d[21] = t[1]; d[22] = t[2]; d[23] = glow; this.stamp++; }
+  /** A hole at l (place on the model), seen from side ax (+x, -x, +y, -y, +z, -z). s: half its size in meters on the model */
+  wound(l: V3, ax: number, cell: number, s: number) { if (this.m.glass) return; this.data.set([l.x, l.y, l.z, ax + cell * 8 + 128 * Math.max(1, Math.min(400, Math.round(s * 100)))], INST + this.next * 4); this.next = (this.next + 1) % 3; this.stamp++; if (!this.hurt) { this.hurt = true; this.set.regroup(this); } }
+  heal() { if (!this.hurt) return; this.data.fill(0, INST); this.hurt = false; this.next = 0; this.stamp++; this.set.regroup(this); }
   // sequences use furniture and models of the view alike
   private node: pc.Entity | null = null; mis: pc.MeshInstance[] = [];
   get e(): pc.Entity { if (!this.node) { this.node = new pc.Entity('prop'); const me = this; this.node.setLocalScale = function (x: any, y = x, z = x) { me.data[3] = Math.max(+x, +y, +z); me.stamp++; return me.node; } as any; } return this.node; }
@@ -96,14 +101,14 @@ export class PropItem {
 /** All copies of one model in one room. */
 class Group {
   items: PropItem[] = []; mis: (pc.MeshInstance | null)[] = [null, null]; bufs: (pc.VertexBuffer | null)[] = [null, null]; sums = [0, 0]; node = new pc.Entity('prop');
-  constructor(private set: PropSet, public m: Model, public zone: number) { (zone === OUT ? set.outer : set.root).addChild(this.node); }
+  constructor(private set: PropSet, public m: Model, public zone: number, private hurt = false) { (zone === OUT ? set.outer : set.root).addChild(this.node); }
   /** Copies what is visible into the buffer of this level of detail. Nothing happens while the same things stay in view. */
   fill(lod: number, list: PropItem[], n: number) {
     let mi = this.mis[lod]; if (!n) { if (mi) mi.visible = false; return; }
     let sum = n; for (let i = 0; i < n; i++) sum = (Math.imul(sum, 31) + list[i].stamp * 7919 + list[i].no) | 0; const lib = this.set.lib; let vb = this.bufs[lod];
-    if (!vb || vb.numVertices < n) { vb?.destroy(); const cap = Math.max(4, n + (n >> 1)); vb = this.bufs[lod] = new pc.VertexBuffer(lib.dev, lib.format, cap, { usage: pc.BUFFER_DYNAMIC }); this.sums[lod] = 0; if (mi) mi.setInstancing(vb); }
-    if (!mi) { mi = this.mis[lod] = this.set.instance(this.m, lod, this.zone, this.node, lib.mats[lib.look(this.m)]); mi.setInstancing(vb); }
-    if (this.sums[lod] !== sum) { this.sums[lod] = sum; const out = new Float32Array(vb.lock() as ArrayBuffer); for (let i = 0; i < n; i++) out.set(list[i].data, i * INST); vb.unlock(); }
+    if (!vb || vb.numVertices < n) { vb?.destroy(); const cap = Math.max(4, n + (n >> 1)); vb = this.bufs[lod] = new pc.VertexBuffer(lib.dev, this.hurt ? lib.formatHurt : lib.format, cap, { usage: pc.BUFFER_DYNAMIC }); this.sums[lod] = 0; if (mi) mi.setInstancing(vb); }
+    if (!mi) { mi = this.mis[lod] = this.set.instance(this.m, lod, this.zone, this.node, (this.hurt ? lib.hurt : lib.mats)[lib.look(this.m)]); mi.setInstancing(vb); }
+    if (this.sums[lod] !== sum) { this.sums[lod] = sum; const out = new Float32Array(vb.lock() as ArrayBuffer); for (let i = 0; i < n; i++) out.set(this.hurt ? list[i].data : list[i].data.subarray(0, INST), i * (this.hurt ? HURT : INST)); vb.unlock(); }
     mi.instancingCount = n; mi.visible = true;
   }
   destroy() { for (const b of this.bufs) b?.destroy(); this.node.destroy(); }
@@ -119,10 +124,10 @@ export class PropSet {
   constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); g.app.root.addChild(this.outer); }
 
   /** For the loading screen: one copy of everything in both levels of detail, and one broken thing of each kind, wherever they are. */
-  private every = false;
+  private every = false; private samples: PropItem[] = [];
   all(on: boolean) {
-    this.every = on; if (!on) { for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; return; } const had = new Set<string>();
-    this.w?.props.list.forEach((p, i) => { const it = this.of[i], k = `${this.lib.look(it.m)} ${!!this.lv.level.zones[it.zone]?.sun} ${this.lv.mirrored.has(it.zone)}`; if (!had.has(k)) { had.add(k); this.shatter(i, v3()); } });
+    this.every = on; if (!on) { for (const it of this.samples) it.heal(); this.samples.length = 0; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; return; } const had = new Set<string>();
+    this.w?.props.list.forEach((p, i) => { const it = this.of[i], k = `${this.lib.look(it.m)} ${!!this.lv.level.zones[it.zone]?.sun} ${this.lv.mirrored.has(it.zone)}`; if (!had.has(k)) { had.add(k); this.shatter(i, v3()); it.wound(v3(), 0, 0, 0.1); this.samples.push(it); } });
   }
 
   instance(m: Model, lod: number, zone: number, node: pc.Entity, mat: pc.StandardMaterial) {
@@ -135,7 +140,15 @@ export class PropSet {
   /** Objects of sequences outside the level hang below their own node, because the level is hidden meanwhile. */
   outer = new pc.Entity(OUTER); private outEnv: pc.Texture | null = null;
   outside(it: PropItem, env: pc.Texture) { this.outEnv = env; if (it.zone !== OUT) this.move(it, OUT); for (const [k, g] of this.groups) if (g.zone === OUT && k) for (const mi of g.mis) mi?.setParameter('texture_envAtlas', env); }
-  private move(it: PropItem, zone: number) { this.leave(it); it.zone = zone; const k = it.m.name + ':' + zone; let g = this.groups.get(k); if (!g) this.groups.set(k, (g = new Group(this, it.m, zone))); g.items.push(it); it.group = g; }
+  private move(it: PropItem, zone: number) { this.leave(it); it.zone = zone; const k = it.m.name + ':' + zone + (it.hurt ? 'h' : ''); let g = this.groups.get(k); if (!g) this.groups.set(k, (g = new Group(this, it.m, zone, it.hurt))); g.items.push(it); it.group = g; }
+  /** After its first hole a piece of furniture is drawn with another material. */
+  regroup(it: PropItem) { if (it.group) this.move(it, it.zone); }
+  /** A shot hits furniture at p. cells: pictures of fitting holes for a kind of material. Returns what was hit. */
+  hit(p: V3, n: V3, size: number, cells: (what: string) => number[]): Prop | null {
+    const w = this.w; if (!w) return null; let best: Prop | null = null, bd = 0.25; w.props.around(p, 0.3, (q) => { const l = q.box.q.unrot(sub(p, q.c)), h = q.box.h, d = Math.hypot(Math.max(0, Math.abs(l.x) - h.x), Math.max(0, Math.abs(l.y) - h.y), Math.max(0, Math.abs(l.z) - h.z)); if (d < bd) { bd = d; best = q; } });
+    const q = best as Prop | null; if (!q || q.gone) return q; const it = this.of[q.index], c = cells(q.kind.what); if (!it || !c.length) return q; const l = q.q.unrot(sub(p, q.p)).mul(1 / q.s), m = q.q.unrot(n.clone()), a = [Math.abs(m.x), Math.abs(m.y), Math.abs(m.z)], k = a.indexOf(Math.max(...a)), small = Math.min(1, q.r * 1.1);
+    it.wound(l, k * 2 + ([m.x, m.y, m.z][k] < 0 ? 1 : 0), c[this.rng.int(c.length)], (size * small) / q.s); return q;
+  }
   private leave(it: PropItem) { const g = it.group; if (!g) return; g.items.splice(g.items.indexOf(it), 1); g.sums = [0, 0]; it.group = null; }
   drop(it: PropItem) { this.leave(it); const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1); }
   /** A single copy that somebody else moves. */
@@ -152,7 +165,7 @@ export class PropSet {
   /** Splits a piece of furniture into its parts. */
   shatter(i: number, v: V3) {
     const p = this.w!.props.list[i], it = this.of[i]; if (!p || !it) return; it.show(false); const m = it.m, s = p.s, R = this.rng; if (this.wrecks.length >= MAX_WRECKS) this.junk(this.wrecks.shift()!);
-    const node = new pc.Entity('wreck'); this.root.addChild(node); const vb = new pc.VertexBuffer(this.lib.dev, this.lib.format, 1, { usage: pc.BUFFER_STATIC }), d = it.data.slice(); d.set([0, 0, 0, 1, 0, 0, 0, 1], 0); d[23] = 0; new Float32Array(vb.lock() as ArrayBuffer).set(d); vb.unlock();
+    const node = new pc.Entity('wreck'); this.root.addChild(node); const vb = new pc.VertexBuffer(this.lib.dev, this.lib.format, 1, { usage: pc.BUFFER_STATIC }), d = it.data.slice(0, INST); d.set([0, 0, 0, 1, 0, 0, 0, 1], 0); d[23] = 0; new Float32Array(vb.lock() as ArrayBuffer).set(d); vb.unlock();
     const mi = this.instance(m, 0, Math.max(0, it.zone), node, this.lib.broken[this.lib.look(m)]); mi.setInstancing(vb); mi.instancingCount = 1; const uni = new Float32Array(MAX_PIECES * 8), soft = p.kind.what === 'fabric' || p.kind.what === 'paper' ? 0.5 : 1;
     const pieces: Piece[] = m.p.map((q, k) => { const e = m.ext[k], mid = v3(e[3], e[4], e[5]).mul(s), c = p.q.rot(mid, v3()).add(p.p), out = sub(c, p.c), l = out.len(); if (l > 1e-3) out.mul(1 / l); return { c, mid, h: v3(Math.max(0.012, e[0] * s), Math.max(0.012, e[1] * s), Math.max(0.012, e[2] * s)), to: null, q: p.q.clone(), r: Math.max(0.02, q[3] * s * 0.55), rest: false, v: v.clone().mul(R.range(0.35, 1)).addS(out, R.range(0.6, 3.2) * soft).add(v3(R.range(-0.7, 0.7), R.range(0.3, 2.4) * soft, R.range(-0.7, 0.7))).addS(p.v, 0.5), av: R.dir().mul(R.range(2, 11) * soft) }; });
     const x: Wreck = { mi, node, vb, pieces, m, s, age: 0, at: p.c.clone(), uni, busy: true }; mi.setParameter('uPiece[0]', uni); this.wrecks.push(x); this.pose(x); this.touch(i);
