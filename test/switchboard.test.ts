@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Quat, v3 } from '../src/core/math';
 import { AROUND, CALLS, SwitchboardScript, ST } from '../src/level/switchboard-script';
+import { GRAND, INN, STEP, Staircase } from '../src/level/switchboard-stairs';
 import { WALL, page } from '../src/level/switchboard-log';
 import { DISCS, DRUMS, DRUM_IN, DRUM_OUT, LINES, RINGS, RING_IN, RING_OUT, SOCKETS, STEPS, board, chain, deadEnds, solveBoard, solveChain } from '../src/level/switchboard-wires';
 import { beat } from '../src/story';
@@ -103,4 +104,24 @@ test('switchboard: one telephone is hit, the others ring, and then it is quiet a
   const w = newWorld(load(ID), 1, 5); w.talking = false; w.player.p.set(44, -13, 21); w.enemies = []; const f = w.props.get('call20')!; let rings = 0, last = 0;
   w.props.hit(f, 2, v3(0, 0, 1), 1); for (let n = 0; n < 120 * 12; n++) { w.player.v.set(0, 0, 0); w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'use' && e.what === 'phone') { rings++; last = w.time; } settle(w); w.talking = false; }
   assert.ok(rings > 15 && rings <= 26, rings + ' rings'); assert.ok(last < 7, 'last ring after ' + last);
+});
+
+test('switchboard: the furniture of the staircase comes up with the water and is never in the way', () => {
+  const L = load(ID).level, end = L.paths!.wellIn.at(L.paths!.wellIn.len).p; assert.ok(end.dist(INN.at(INN.len).p) < 0.01 && Math.abs(end.y + 6 - STEP.y0) < 0.01, 'rooms and staircase have different numbers');
+  const w = newWorld(load(ID), 1), s = w.script as any, st = s.stairs as any; s.jump('stairs'); s.flood = () => {}; const a = w.water('flood'), at = v3(70, 150, 84), up = () => st.list.filter((f: any) => f.up && !f.p.gone);
+  const stay = (y: number, ship: number, t: number) => { for (let i = 0; i < t / DT; i++) { a.y = a.to = y; w.player.p.set(70, ship, 84); w.player.v.set(0, 0, 0); w.step(DT, noInput()); w.ev.length = 0; } };
+  stay(100, 152, 0.5); assert.equal(up().length, 0, 'nothing moves before the water is there'); assert.ok(w.lamp('stairs1').on && w.thing('grand0').glow > 0.5); const shield = w.player.shield;
+  for (let y = 141; y < 190; y += 12 * DT) stay(y, y + 9, DT); stay(190, 199, 3); assert.ok(up().length > 30, 'afloat: ' + up().length);
+  for (const f of up()) { const c = f.p.c; assert.ok(Math.abs(c.y - 190) < 1, f.p.m + ' is not on the water: ' + (c.y - 190)); assert.ok(Math.hypot(c.x - 70, c.z - 84) < 9.6, f.p.m + ' is in the stairs'); }
+  assert.ok(!w.lamp('stairs1').on && w.thing('grand0').glow === 0 && w.lamp('stairs3').on, 'lamps go out one after the other'); assert.equal(w.player.shield, shield);
+  // in the middle of it all: the things make room, the ship stays where it is
+  w.player.p.set(70, 190.4, 84); w.player.v.set(0, 0, 0); const from = w.player.p.clone(); for (let i = 0; i < 3 / DT; i++) { a.y = a.to = 190; const b = w.player.p.clone(); w.step(DT, noInput()); w.ev.length = 0; if (i === 0) at.copy(b); w.player.shield = shield; w.player.push.set(0, 0, 0); assert.ok(w.player.p.y > from.y - 0.6, 'pushed down'); }
+  // a new try starts with the water far below, and it costs nothing anywhere else
+  stay(150, 165, 2); for (const f of up()) assert.ok(Math.abs(f.p.c.y - 150) < 1.2); assert.ok(w.lamp('stairs1').on); w.player.p.set(0, -10, 0); for (let i = 0; i < 1 / DT; i++) { w.step(DT, noInput()); w.ev.length = 0; } assert.equal(w.props.awake.filter((p) => p.id?.startsWith('afloat')).length, 0);
+});
+
+test('switchboard: a chandelier gives way to the ship, and falls after enough shots', () => {
+  const w = newWorld(load(ID), 2), s = w.script as any; s.jump('stairs'); s.flood = () => {}; w.water('flood').y = w.water('flood').to = 100; const g = GRAND[1], hang = w.thing('ghit1');
+  for (let i = 0; i < 1.5 / DT; i++) { w.player.p.set(g.x + 1.5, g.y - 4.4, g.z); w.player.v.set(0, 0, 0); w.player.inv = 1; w.step(DT, noInput()); w.ev.length = 0; } assert.ok(hang.p.x < g.x - 0.3, 'it does not move: ' + (hang.p.x - g.x));
+  for (let i = 0; i < 12; i++) (s.stairs as Staircase).hit(hang, 20, v3(1, 0, 0)); w.player.p.set(70, 210, 84); for (let i = 0; i < 4 / DT; i++) { w.player.p.set(70, 210, 84); w.step(DT, noInput()); w.ev.length = 0; } assert.ok(!w.thing('grand1').visible && !w.lamp('stairs2').on && w.thing('grand0').visible);
 });
