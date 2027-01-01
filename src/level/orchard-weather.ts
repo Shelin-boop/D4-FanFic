@@ -6,7 +6,7 @@ import type { EmitterDef, LampDef, ThingDef } from './types';
 const TAU = Math.PI * 2, TERRACES = 1;
 /** The artificial sun is a switch: every shot brings the next weather, and it stays until the next shot. */
 export const WEATHER = ['day', 'evening', 'night', 'rain'] as const;
-const SKY = [{ sun: 1, power: 1, t: 2.5 }, { sun: 0.2, power: 0.55, t: 1.2 }, { sun: 0, power: 0.13, t: 2.2 }, { sun: 0.1, power: 0.5, t: 2 }];
+const SKY = [{ sun: 1, power: 1, t: 2.5 }, { sun: 0.1, power: 0.42, t: 1.2 }, { sun: 0, power: 0.13, t: 2.2 }, { sun: 0.04, power: 0.4, t: 2 }];
 /** paper lanterns: where they hang in the evening. They come down from the roof on their cords. */
 const LANTERNS = [[-13, 4, 34], [12, 8, 37], [-20, 7, 15], [21, 5, 19], [3, 10, 20], [-11, 6, -2], [10, 9, -24], [-20, 3, -27], [18, 4, -41], [-4, 7, -40]].map(([x, y, z]) => v3(x, y, z));
 /** moonflowers: open in the evening. The first one keeps something for whoever sees it. */
