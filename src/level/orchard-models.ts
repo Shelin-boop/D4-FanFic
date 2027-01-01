@@ -6,9 +6,10 @@ import { CrestPiece, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-cres
 
 const TAU = Math.PI * 2;
 /** One pointed leaf, slightly folded along the middle, visible from both sides. */
-function leaf(k: Kit, p: V3, along: V3, n: V3, l: number, c: Rgb) {
+/** part: leaves and stem of a fruit take the surface of its skin, then the whole fruit is one mesh. There are thirty in the trees, and each part is drawn up to five times a picture. */
+function leaf(k: Kit, p: V3, along: V3, n: V3, l: number, c: Rgb, part: 'paint' | 'enamel' = 'paint') {
   const s = cross(along, n).norm(), w = l * 0.3, tip = add(p, scale(along, l)), mid = add(p, scale(along, l * 0.45)), a = add(mid, scale(s, w)).addS(n, l * 0.12), b = add(mid, scale(s, -w)).addS(n, l * 0.12), m = scale(n, -1);
-  k.use('paint', c); k.tri(p, a, tip, n, n, n); k.tri(p, tip, b, n, n, n); k.tri(p, tip, a, m, m, m); k.tri(p, b, tip, m, m, m);
+  k.use(part, c); k.tri(p, a, tip, n, n, n); k.tri(p, tip, b, n, n, n); k.tri(p, tip, a, m, m, m); k.tri(p, b, tip, m, m, m);
 }
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const GREEN: [Rgb, Rgb] = [[0.1, 0.27, 0.06], [0.33, 0.6, 0.16]], GOLD: [Rgb, Rgb] = [[0.55, 0.3, 0.05], [0.98, 0.78, 0.22]], LINEN: [Rgb, Rgb] = [[0.14, 0.36, 0.62], [0.5, 0.8, 0.98]];
@@ -42,11 +43,11 @@ function apple(skin: Rgb, blush: Rgb) {
   const k = new Kit(), P: [number, number][] = [[0.0001, -0.4], [0.12, -0.44], [0.28, -0.38], [0.38, -0.27], [0.445, -0.12], [0.48, 0.06], [0.46, 0.2], [0.39, 0.33], [0.26, 0.41], [0.12, 0.38], [0.0001, 0.28]];
   k.uvs = 0.02; /* smooth skin, no chips in the paint */ k.use('enamel', skin); k.lathe(P, 24);
   ripen(k, (x, y, z) => { const a = Math.atan2(x, z); return blend(blend(skin, blush, (Math.sin(a - 0.6) * 0.5 + 0.5) ** 2 * 0.9 + Math.sin(a * 11) * 0.05), blush, (y - 0.24) * 5 - Math.abs(Math.sin(a * 6)) * 0.3); });
-  k.use('paint', [0.25, 0.15, 0.07]); k.cyl(v3(0, 0.28, 0), v3(0.05, 0.6, 0.02), 0.022, 0.03, 6); leaf(k, v3(0.03, 0.46, 0), v3(0.8, 0.35, 0.3).norm(), v3(-0.3, 0.9, 0).norm(), 0.36, [0.22, 0.5, 0.12]); return k;
+  k.use('enamel', [0.25, 0.15, 0.07]); k.cyl(v3(0, 0.28, 0), v3(0.05, 0.6, 0.02), 0.022, 0.03, 6); leaf(k, v3(0.03, 0.46, 0), v3(0.8, 0.35, 0.3).norm(), v3(-0.3, 0.9, 0).norm(), 0.36, [0.22, 0.5, 0.12], 'enamel'); return k;
 }
 function tomato() {
   const k = new Kit(), P: [number, number][] = [[0.0001, -0.38], [0.22, -0.36], [0.44, -0.18], [0.5, 0.04], [0.42, 0.26], [0.2, 0.35], [0.0001, 0.3]];
-  k.uvs = 0.02; k.use('enamel', [0.86, 0.1, 0.045]); k.lathe(P, 24); k.uvs = 0.32; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; leaf(k, v3(0, 0.33, 0), v3(Math.sin(a), 0.12, Math.cos(a)).norm(), v3(0, 1, 0), 0.34, [0.2, 0.46, 0.1]); } k.use('paint', [0.25, 0.45, 0.12]); k.cyl(v3(0, 0.3, 0), v3(0.03, 0.55, 0), 0.03, 0.03, 6); return k;
+  k.uvs = 0.02; k.use('enamel', [0.86, 0.1, 0.045]); k.lathe(P, 24); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; leaf(k, v3(0, 0.33, 0), v3(Math.sin(a), 0.12, Math.cos(a)).norm(), v3(0, 1, 0), 0.34, [0.2, 0.46, 0.1], 'enamel'); } k.use('enamel', [0.25, 0.45, 0.12]); k.cyl(v3(0, 0.3, 0), v3(0.03, 0.55, 0), 0.03, 0.03, 6); return k;
 }
 /** Two hedge halves that have grown shut across the path. */
 function plug() { const k = new Kit(), o: [number, number][] = [[-5, -3], [-3, -5], [3, -5], [5, -3], [5, 3], [3, 5], [-3, 5], [-5, 3]]; hedge(k, [o], 0.6, 0.85, GREEN, 77, 0.03); return k; }
@@ -101,5 +102,5 @@ function starvault() { const k = new Kit(), r = new Rng(21); for (let i = 0; i <
 
 /** Own objects of chapter 2, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  ...plants, ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = rind(); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
+  ...plants, ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = rind(); k.uvs = 0.02; k.use('enamel', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12], 'enamel'); return k; }, tomato,
 };
