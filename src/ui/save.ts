@@ -36,7 +36,7 @@ const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'],
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
-const level = (w: any): number => w.diffIndex ?? Math.max(0, DIFFS.indexOf(w.diff));
+export const level = (w: any): number => w.diffIndex ?? Math.max(0, DIFFS.indexOf(w.diff));
 const isChapter = (c: unknown): c is Chapter => CHAPTERS.includes(c as Chapter);
 
 export class Store {
