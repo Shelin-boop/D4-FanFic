@@ -63,8 +63,8 @@ export class Props {
   private release(p: Prop, v?: V3) { for (const r of [...p.riders]) { this.wake(r); r.v.copy(v ?? r.v); r.v.y += 0.6; r.av.addS(this.w.rng.dir(), 1.5); } p.riders.length = 0; }
   private knock(p: Prop, v: number, what = p.kind.knock ?? p.kind.what) { if (v < 0.9 || this.knocks > 5) return; this.knocks++; this.w.ev.push({ t: 'knock', what, p: p.c.clone(), v }); }
   /** Things that answer. */
-  use(p: Prop) {
-    const w = this.w, k = p.kind.use; if (!k || w.time < p.nextUse || p.broken) return; p.nextUse = w.time + (k === 'vending' ? 0.5 : 0.35); if (this.gadgets.use(p)) return; w.use(k, p.c); if (k === 'bell') w.stats.bell++;
+  use(p: Prop, hard = false) {
+    const w = this.w, k = p.kind.use; if (!k || w.time < p.nextUse || p.broken) return; p.nextUse = w.time + (k === 'vending' ? 0.5 : 0.35); if (this.gadgets.use(p, hard)) return; w.use(k, p.c); if (k === 'bell') w.stats.bell++;
     if (k === 'vending' && this.cans < 24) { this.cans++; const f = p.q.rot(v3(0, 0, 1), v3()), c = this.add({ m: ['bottle1', 'bottle2', 'bottle3', 'bottle4'][this.cans % 4], p: p.p.clone().addS(f, p.box.h.z * 1.4).add(v3(0, 0.5, 0)) }); this.wake(c); c.hp = 4; c.v.copy(f).mul(3.5).add(v3(0, 1.5, 0)); c.av.copy(w.rng.dir()).mul(6); }
   }
   private cans = 0;
@@ -77,7 +77,7 @@ export class Props {
 
   /** Damage and a push. */
   hit(p: Prop, dmg: number, d: V3, push: number) {
-    if (p.gone) return; this.use(p); p.hp -= dmg; const v = Math.min(14, (push * 22) / Math.max(1.5, p.mass));
+    if (p.gone) return; this.use(p, true); p.hp -= dmg; const v = Math.min(14, (push * 22) / Math.max(1.5, p.mass));
     if (p.hp <= 0) { this.smash(p, d.clone().mul(Math.min(12, 2 + push * 0.5))); return; } if (p.fixed || (p.soft && p.kind.hangs)) { this.knock(p, 2 + dmg * 0.05); return; }
     this.wake(p); this.release(p); p.v.addS(d, v); p.v.y += Math.min(2.2, v * 0.35); p.av.add(cross(v3(0, 1, 0), d).mul(Math.min(7, v * 1.2))).addS(this.w.rng.dir(), Math.min(3, v * 0.5)); this.knock(p, Math.min(9, 1.5 + v));
   }
@@ -112,9 +112,12 @@ export class Props {
   }
   private move(p: Prop, dt: number) {
     if (p.gone) return; if (p.held) { p.back(); if (this.tick % 5 === 0) this.enter(p); return; } if (p.age < 3 && this.tick % 5 === 0) this.enter(p); const w = this.w, { c, h } = p.box, float = this.depth(c) > 0; p.age += dt; p.v.y -= G * dt * (float ? (p.kind.what === 'wood' || p.kind.what === 'plastic' || p.kind.what === 'leather' ? -0.5 : 0.35) : 1); const drag = float ? 2.4 : p.kind.what === 'fabric' || p.kind.what === 'paper' ? 1.6 : 0.12; p.v.mul(1 - damp(drag, dt)); p.av.mul(1 - damp(drag + 0.4, dt));
-    const sp = p.v.len(); if (sp > 30) p.v.mul(30 / sp); c.addS(p.v, dt); const a = p.av.len(); if (a > 1e-3) { const k = Math.min(a, 16); if (a > 16) p.av.mul(16 / a); const u = p.av; const t = Quat.axis(u.x / k, u.y / k, u.z / k, k * dt); p.q.copy(t.mul(p.q)).norm(); }
+    const sp = p.v.len(); if (sp > 30) p.v.mul(30 / sp); let hits = 0, worst = 0; const thin = Math.min(h.x, h.y, h.z), go = Math.min(30, sp) * dt, e = p.kind.bounce ?? 0.18;
+    // thin or fast things would be on the other side of a floor within one step
+    if (go > thin * 0.6 && w.bvh.ray(c.x, c.y, c.z, p.v.x * dt / go, p.v.y * dt / go, p.v.z * dt / go, go + thin) && !w.bvh.hitBack) { const n = this.n.copy(w.bvh.hitN), vn = p.v.dot(n); c.addS(p.v, (dt * Math.max(0, w.bvh.hitT - thin)) / go); if (vn < 0) { hits++; worst = -vn; p.v.addS(n, -vn * (1 + (vn < -1 ? e : 0))).mul(0.94); } } else c.addS(p.v, dt);
+    const a = p.av.len(); if (a > 1e-3) { const k = Math.min(a, 16); if (a > 16) p.av.mul(16 / a); const u = p.av; const t = Quat.axis(u.x / k, u.y / k, u.z / k, k * dt); p.q.copy(t.mul(p.q)).norm(); }
     // contacts: from the middle to every corner, and along the way that was flown
-    let hits = 0, worst = 0; const inv = 1 / Math.max(0.02, 0.45 * (h.len2() / 3 + 0.01)), e = p.kind.bounce ?? 0.18, r = v3();
+    const inv = 1 / Math.max(0.02, 0.45 * (h.len2() / 3 + 0.01)), r = v3();
     for (let i = 0; i < 8; i++) {
       p.q.rot(r.set(i & 1 ? h.x : -h.x, i & 2 ? h.y : -h.y, i & 4 ? h.z : -h.z), r); const l = r.len(); if (!w.bvh.ray(c.x, c.y, c.z, r.x / l, r.y / l, r.z / l, l) || w.bvh.hitBack) continue;
       const n = this.n.copy(w.bvh.hitN), deep = (l - w.bvh.hitT) * -(r.dot(n) / l); if (deep <= 0) continue; hits++; c.addS(n, Math.min(0.12, deep) * 0.55);

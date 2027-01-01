@@ -32,3 +32,10 @@ test('everything that answers can be hit many times without harm', () => {
 test('all extinguishers and telephones at once cost little time', () => {
   const w = world('switchboard'); go(w, 1); for (const p of w.props.list) if (p.kind.use && !p.gone) tap(w, p); const t = performance.now(); go(w, 4); const ms = (performance.now() - t) / 480; assert.ok(ms < 2.5, `${ms.toFixed(2)} ms per step`); console.log(`      ${ms.toFixed(2)} ms per step with ${w.props.awake.length} pieces awake`);
 });
+test('suitcases burst open, and no more than a room can take lies around', () => {
+  const w = world('arrivals'); w.step(1 / 120, noInput()); const n = w.props.list.length; for (const p of w.props.list.filter((x) => /^case|^trunk|^hatbox/.test(x.m) && !x.fixed).slice(0, 60)) { w.props.smash(p, v3(0, 1, 0)); go(w, 0.1); }
+  const out = w.props.list.slice(n), there = out.filter((p) => !p.gone).length; assert.ok(out.length > 60 && there <= 56, `${out.length} came out, ${there} still there`); go(w, 20); assert.ok(w.props.awake.length < 6, `${w.props.awake.length} still move`); for (const p of out) if (!p.gone) assert.ok(p.c.y > -60, p.m + ' fell out of the level');
+});
+test('a ball with a hole flies around, gets smaller and stays whole until the next shot', () => {
+  const w = world('arrivals'); for (const m of ['swimring', 'beachball']) { const p = w.props.list.find((x) => x.m === m && !x.fixed); if (!p) continue; let way = 0; const last = p.c.clone(); tap(w, p, 12); go(w, 4, () => { way += last.dist(p.c); last.copy(p.c); }); assert.ok(!p.gone && p.s < 0.95 && way > 5, `${m}: ${way.toFixed(1)} m, size ${p.s.toFixed(2)}`); tap(w, p, 20); tap(w, p, 90); assert.ok(p.gone); }
+});
