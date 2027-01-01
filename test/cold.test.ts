@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { v3 } from '../src/core/math';
+import { TUNE } from '../src/level/cold-cream';
 import type { ColdScript } from '../src/level/cold-script';
 import { newWorld } from '../src/sim/create';
-import { noInput } from '../src/sim/world';
+import { noInput, type World } from '../src/sim/world';
 import { chapterTests, finish, load, settle } from './play';
 
 // geometry, light, way to the exit and a complete run by the computer pilot on all difficulties
@@ -45,4 +46,14 @@ test('cold: every block of ice cracks, bursts and sets free what it holds, and n
   for (let k = 0; k < 120 * 12; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); }
   for (const b of ice.list) for (const { p } of b.held) if (!p.gone) assert.ok(p.c.y > b.floor - 0.5 && p.c.dist(b.t.p) < 14, `${p.m} of block ${b.i} ended at ${p.c.y.toFixed(1)}, floor ${b.floor.toFixed(1)}`);
   const broken = ice.list.flatMap((b) => b.held.filter((h) => h.p.gone).map((h) => h.p.m)); assert.ok(broken.length < 3, 'broken by the fall: ' + broken); assert.ok(w.thing('frostbell').p.y < -7.5);
+});
+
+test('cold: the tune from the ice cream room starts the machine, but only when the lock is open', () => {
+  const ring = (w: World, i: number) => { const t = w.thing('bell' + i), d = v3(0, -1, 0); w.fire('cutter', t.p.clone().addS(d, -3), d, true); for (let k = 0; k < 60; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } };
+  const w = at('store', [3, -33, -130]), c = (w.script as ColdScript).cream; w.enemies.length = 0; const tunes = [0, 1, 2, 3, 4, 5].map((k) => +w.thing('tune' + k).model!.slice(5)); assert.deepEqual(tunes, TUNE);
+  for (const i of [0, 2, 1]) ring(w, i); assert.equal(c.at, 0, 'a wrong note starts again'); assert.ok(c.t < 0); const loot = w.pickups.length;
+  for (const i of TUNE) ring(w, i); assert.ok(c.t >= 0, 'the machine stands still'); for (let k = 0; k < 120 * 13; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } w.enemies.length = 0;
+  assert.equal(c.size, 11); assert.ok(w.thing('creamcherry').visible && w.pickups.length >= loot + 2); assert.ok((w.script as ColdScript).stage === 4);
+  const o = w.thing('creamcone').p.clone().add(v3(6, 0.2, 0)); w.fire('cutter', o, v3(-1, 0, 0), true); for (let k = 0; k < 60; k++) { w.step(DT, noInput()); settle(w); } assert.equal(c.size, 9, 'a shot takes the top off');
+  const e = at('bells', [3, -33, -130]); e.enemies.length = 0; for (const i of TUNE) ring(e, i); assert.ok((e.script as ColdScript).cream.t < 0);
 });
