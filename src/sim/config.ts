@@ -35,7 +35,7 @@ export const DIFFS: Difficulty[] = [
 ];
 
 /** The hotel warms up: share of the damage that machines do in each chapter, and how many may attack at once at most. */
-export const HEAT: Record<string, [damage: number, attackers: number]> = { arrivals: [0.65, 2], orchard: [0.75, 3], laundry: [0.85, 4], cold: [0.92, 4], baths: [0.96, 5] };
+export const HEAT: Record<string, [damage: number, attackers: number]> = { arrivals: [0.65, 2], orchard: [0.75, 3], laundry: [0.85, 4], cold: [0.92, 4], baths: [0.9, 5], switchboard: [0.85, 5] };
 
 export type ShotKind = 'cutter' | 'gauss' | 'hound' | 'flare' | 'spark' | 'kite' | 'bolt' | 'thorn' | 'parcel' | 'tip' | 'buoy' | 'key';
 export interface ShotDef { speed: number; dmg: number; life: number; r: number; splash?: number; splashDmg?: number; turn?: number; accel?: number }
