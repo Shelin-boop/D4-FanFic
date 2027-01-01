@@ -30,9 +30,9 @@ export interface Difficulty {
 /** Intelligence, firepower and resistance per difficulty. Ammunition is the same on all of them. */
 export const DIFFS: Difficulty[] = [
   { id: 'guest', name: 'Guest', blurb: 'Slow machines. They attack one at a time and take their time about it.', react: 0.75, attackers: 1, dodge: 0.05, lead: 0, flank: 0.15, talk: 0, search: 5, retreat: false, aimErr: 0.07, think: 0.45, damage: 0.45, rate: 0.6, shotSpeed: 0.75, hp: 0.65, regen: 2 },
-  { id: 'regular', name: 'Regular', blurb: 'Machines search for you, come from the side, and stand in front of a damaged colleague.', react: 0.5, attackers: 2, dodge: 0.35, lead: 0.45, flank: 0.45, talk: 0.8, search: 12, retreat: true, aimErr: 0.045, think: 0.3, team: 1, damage: 1, rate: 1, shotSpeed: 1, hp: 1, regen: 0 },
+  { id: 'regular', name: 'Regular', blurb: 'Machines look for you, come at you from the side, and stand in front of a damaged colleague.', react: 0.5, attackers: 2, dodge: 0.35, lead: 0.45, flank: 0.45, talk: 0.8, search: 12, retreat: true, aimErr: 0.045, think: 0.3, team: 1, damage: 1, rate: 1, shotSpeed: 1, hp: 1, regen: 0 },
   { id: 'vip', name: 'VIP', blurb: 'Machines dodge, aim where you are going to be, and fire together on a signal.', react: 0.33, attackers: 3, dodge: 0.65, lead: 0.85, flank: 0.75, talk: 0.45, search: 22, retreat: true, aimErr: 0.026, think: 0.2, team: 2, damage: 1.5, rate: 1.3, shotSpeed: 1.2, hp: 1.45, regen: 0 },
-  { id: 'norefunds', name: 'No Refunds', blurb: 'Five at once, from all sides. They hide after every attack, and they do not take turns.', react: 0.25, attackers: 5, dodge: 0.88, lead: 1, flank: 0.92, talk: 0.2, search: 60, retreat: true, aimErr: 0.015, think: 0.14, team: 3, damage: 2.1, rate: 1.65, shotSpeed: 1.38, hp: 2, regen: 0 },
+  { id: 'norefunds', name: 'No Refunds', blurb: 'Five at once, from all sides. They hide after every attack, and nobody waits for their turn.', react: 0.25, attackers: 5, dodge: 0.88, lead: 1, flank: 0.92, talk: 0.2, search: 60, retreat: true, aimErr: 0.015, think: 0.14, team: 3, damage: 2.1, rate: 1.65, shotSpeed: 1.38, hp: 2, regen: 0 },
 ];
 
 /** The hotel warms up: share of the damage that machines do in each chapter, and how many may attack at once at most. */

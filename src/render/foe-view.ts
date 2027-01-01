@@ -140,7 +140,7 @@ export class FoeView {
     const v = this.v, w = v.w, b = v.batch, R = v.rng, t = v.t, at = (e: Enemy) => e.p.clone().addS(e.v, ahead);
     for (const e of w.enemies) if (e.mend && e.mending && e.hp > 0 && e.blind <= 0 && e.hitT <= 0) {
       const a = at(e).addS(e.q.fwd(), e.def.r), c = at(e.mend), d = sub(c, a), s = cross(d, e.q.up()).norm(); let p = a; for (let i = 1; i <= 7; i++) { const z = a.clone().addS(d, i / 7).addS(s, Math.sin((i / 7) * Math.PI) * Math.sin(t * 9 + i) * 0.35); b.streak(FX.beam, p, z, 0.1, 0.5, 3.4, 1.2); b.streak(FX.beam, p, z, 0.5, 0.06, 0.55, 0.2); p = z; }
-      b.sprite(FX.ring, c, e.mend.def.r * (1.1 + ((t * 1.4) % 1) * 0.5), 0, 0.12, 0.9 * (1 - ((t * 1.4) % 1)), 0.3); v.req.push({ p: c, r: 0.3, g: 1, b: 0.45, i: 5, range: 11 }); if (emit && R.next() < 0.5) v.fx.add({ cell: FX.glow, p: c.clone().addS(R.dir(), e.mend.def.r), v: v3(0, 1.6, 0), life: 0.6, s0: 0.16, s1: 0.04, r: 0.4, g: 2.8, b: 1 });
+      { const u = (t * 1.4) % 1, g = 1 - u; b.sprite(FX.ring, c, e.mend.def.r * (1.1 + u * 0.5), 0, 0.1 * g, 0.9 * g, 0.3 * g); } v.req.push({ p: c, r: 0.3, g: 1, b: 0.45, i: 5, range: 11 }); if (emit && R.next() < 0.5) v.fx.add({ cell: FX.glow, p: c.clone().addS(R.dir(), e.mend.def.r), v: v3(0, 1.6, 0), life: 0.6, s0: 0.16, s1: 0.04, r: 0.4, g: 2.8, b: 1 });
     }
     const V = w.squad.volley; if (V) { const k = 1 - V.t / V.time, l = V.who.filter((e) => e.hp > 0 && e.warnT > 0); for (let i = 0; i + 1 < l.length; i++) { const a = at(l[i]), c = at(l[i + 1]), g = (0.25 + k * 0.9) * (0.8 + Math.sin(t * 40) * 0.2); b.streak(FX.beam, a, c, 0.1, 3.4 * g, 0.6 * g, 0.2 * g); b.streak(FX.beam, a, c, 0.5, 0.45 * g, 0.06 * g, 0.03 * g); } }
   }
