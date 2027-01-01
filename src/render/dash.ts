@@ -13,10 +13,10 @@ export class Dash {
   /** What works best against the machine in the crosshair right now, and why. */
   private advice(w: World): { gun: string; why: string } | null {
     const p = w.player, e = p.lock; if (!e || e.hp <= 0 || e.kind === 'manager') return null; const d = e.p.dist(p.p);
-    if (e.warnT > 0 && p.hounds > 0) return { gun: 'hound', why: 'stops the attack' };
+    if (e.warnT > 0 && p.hounds > 0) return { gun: 'hound', why: 'stops an attack' };
     if (e.cases.some((c) => c.hp > 0) && e.open < 0.3) return { gun: 'cutter', why: 'cuts luggage open' };
-    if (e.kind === 'lifeguard' && d > 30 && p.kites > 0) return { gun: 'kite', why: 'gets there unseen' };
-    if (e.lit > 0) return { gun: 'hound', why: 'finds the marked one' };
+    if (e.kind === 'lifeguard' && d > 30 && p.kites > 0) return { gun: 'kite', why: 'arrives unseen' };
+    if (e.lit > 0) return { gun: 'hound', why: 'follows the mark' };
     return null;
   }
 

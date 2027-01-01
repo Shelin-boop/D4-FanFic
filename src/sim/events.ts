@@ -24,6 +24,8 @@ export type Ev =
   | { t: 'caught'; p: V3; kind: string; by: 'heavy' | 'flare' | 'case' | 'pass' }
   /** a parcel or a key was shot out of the air */
   | { t: 'shotdown'; p: V3; kind: string }
+  /** the Lost and Found has been seen and runs, and it puts something into its bag */
+  | { t: 'squeal' | 'snatch'; p: V3 }
   /** the jump at the start of a boost */
   | { t: 'jump'; p: V3 }
   /** the aim line of the Lifeguard stands still now */

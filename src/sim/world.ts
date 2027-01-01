@@ -10,6 +10,7 @@ import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './confi
 import type { Ev, FxKind, Place, Speaker } from './events';
 import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
+import { LostAndFound } from './finder';
 import { makeEnemy } from './foes';
 import { SHIPS, fit } from './ships';
 import { levelOf, tune, type TuneId } from './tuning';
@@ -65,7 +66,7 @@ export class Player {
 export class World {
   player = new Player(); enemies: Enemy[] = []; arms = new Arms(this); pickups: Pickup[] = []; doors: Door[] = []; obstacles: Obstacle[] = []; crates: Crate[] = [];
   mirrors: Mirror[] = []; beam: V3[] = []; beamHit = false; solveT = 0; solved = false; beamTint = 0;
-  ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; script: ChapterScript;
+  ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; lost: LostAndFound; script: ChapterScript;
   diff: Difficulty; campaign: Campaign; ship: ShipKind; private base: Flight = FLIGHT; private fl: Flight = FLIGHT;
   /** Flight values. Set it to the player's options, ship and improvements are worked in here. */
   get flight() { return this.fl; } set flight(f: Flight) { this.base = f; this.fl = fit(f, this.ship, (u) => this.has(u), (t) => this.tuned(t)); }
@@ -106,7 +107,7 @@ export class World {
     for (const c of L.crates ?? []) this.crates.push({ box: new Obb(c.c.clone(), c.h.clone(), c.q), hp: 24, drop: c.drop, dead: false });
     for (const p of L.pickups ?? []) this.drop(p.kind, p.p, false);
     L.puzzle?.mirrors.forEach((m, i) => this.mirrors.push({ ...m, i, n: m.normals[m.start].clone(), turn: m.start, locked: false }));
-    this.props = new Props(this, L.props ?? []); this.squad = new Squad(this); this.script = chapter.script(this);
+    this.props = new Props(this, L.props ?? []); this.squad = new Squad(this); this.lost = new LostAndFound(this); this.script = chapter.script(this);
     this.placeDoors(0); this.moveObstacles(0); this.trace();
   }
 
@@ -170,7 +171,8 @@ export class World {
   myPass(i: number) { const d = this.doors[i]; return d.open > 0.5 || d.want || d.mode === 'auto' || (d.mode === 'staff' && (this.script.staffPass || (d.inside !== undefined && this.zone === d.inside))); }
   spawn(kind: EnemyKind, p: V3, group: string, alert = false, spec?: SpawnDef) { const e = makeEnemy(this, kind, p, group, spec); if (alert) e.hear(this.player.p, 0.3); this.enemies.push(e); this.ev.push({ t: 'spawn', p: p.clone() }); return e; }
   spawnGroup(g: string, alert = false) { for (const e of this.level.groups?.[g] ?? []) this.spawn(e.kind, e.p, g, alert, e); }
-  alive(...groups: string[]) { let n = 0; for (const e of this.enemies) if (e.hp > 0 && (!groups.length || groups.includes(e.group))) n++; return n; }
+  /** Machines that still have to be dealt with. The Lost and Found does not count. */
+  alive(...groups: string[]) { let n = 0; for (const e of this.enemies) if (e.hp > 0 && e.kind !== 'finder' && (!groups.length || groups.includes(e.group))) n++; return n; }
 
   /** Applied once per rendered frame, before the physics: mouse movement turns the view in the same frame. */
   look(yaw: number, pitch: number, roll: number) {
@@ -198,7 +200,7 @@ export class World {
     this.placeDoors(dt); this.moveObstacles(dt); this.surroundings(dt);
     if (this.drone) { p.inv = Math.max(p.inv, 1); p.v.mul(1 - damp(4, dt)); p.push.mul(1 - damp(4, dt)); if (this.arms.kite === this.drone) this.arms.fly(dt, i); else this.script.drive(dt, i); }
     else { if (p.alive) { this.movePlayer(dt, i); if (this.tow) { if (i.tow && !this.towHeld) this.tow.toggle(); this.towHeld = i.tow; this.tow.step(dt); } } else if ((p.deadT -= dt) <= 0) this.respawn(); if (p.alive) this.arms.step(dt, i); }
-    this.squad.step(dt);
+    this.squad.step(dt); this.lost.step(dt);
     for (const e of this.enemies) e.step(dt);
     this.arms.move(dt); this.props.step(dt); if (this.tick % 6 === 0) for (const e of this.enemies) if (e.hp > 0) this.props.brush(e.p, e.v, e.def.r); this.movePickups(dt); this.puzzle(dt);
     if (this.tick % 4 === 0) this.locate(); if (this.tick % 12 === 0) { this.arms.findLock(); this.seen = this.enemies.reduce((m, e) => (e.hp > 0 ? Math.max(m, e.notice) : m), 0); this.enemies = this.enemies.filter((e) => e.hp > 0 || e.goneT > 0); }
