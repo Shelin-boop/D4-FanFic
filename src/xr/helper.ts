@@ -45,7 +45,7 @@ export class Helper {
 
 /** The ray of the hand leans towards what it almost hits. Returns the corrected direction. */
 export function lean(w: World, from: V3, d: V3): { d: V3; on: Enemy | null } {
-  let best: Enemy | null = null, bs = 0; const p = w.player, v = p.gun === 'gauss' ? 440 : 150, out = d.clone();
+  let best: Enemy | null = null, bs = 0; const p = w.player, v = p.gun === 'gauss' ? 440 : p.gun === 'magnum' ? 80 : 150, out = d.clone();
   for (const e of w.enemies) {
     if (e.hp <= 0) continue; const s = sub(e.p, from), l = s.len(); if (l < 1.5 || l > 130) continue; const c = s.dot(d) / l, off = Math.acos(Math.min(1, c)), size = Math.atan2(e.def.r, l), room = size + 0.075; if (off > room) continue;
     const k = 1 - off / room + 0.2 / l; if (k > bs && w.bvh.clear(from, e.p)) { bs = k; best = e; out.copy(e.p).addS(e.v, l / v).sub(from).norm(); if (off < size * 0.7) out.lerp(d, 0.4).norm(); }

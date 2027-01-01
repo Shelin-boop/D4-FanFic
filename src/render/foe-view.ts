@@ -66,7 +66,9 @@ export class FoeView {
     const v = this.v, w = v.w, t = v.t; this.n++;
     for (const [e, f] of this.foes) if (e.hp <= 0 || !w.enemies.includes(e)) { if (e.hp <= 0 && !e.gone && e.p.dist(v.camP) < 90) this.apart(e, f); this.drop(e, f); }
     for (const e of w.enemies) {
-      if (e.hp <= 0) continue; let f = this.foes.get(e) ?? this.make(e); if (e.bare && !f.bare) f = this.bare(e, f); const ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v), L = LAMP[e.kind];
+      if (e.hp <= 0) continue; let f = this.foes.get(e) ?? this.make(e); if (e.bare && !f.bare) f = this.bare(e, f);
+      // a machine in a room that cannot be seen is not drawn, the Night Manager always is
+      const on = e instanceof Manager || !v.hid.hides(e, e.p, e.def.r + 1.5); if (!f.a.seen(on)) { for (const c of f.cases) c.show(false); continue; } const ep = e.p.clone().addS(e.v, ahead), lv = e.q.unrot(e.v), L = LAMP[e.kind];
       f.kick *= Math.exp(-7 * dt); if (f.kick > 0.01) ep.addS(e.q.fwd(), -f.kick);
       const sway = e.kind === 'bellhop' ? 0.035 : e.kind === 'manager' ? 0.012 : 0.022, dizzy = e.blind > 0 ? Math.sin(t * 9 + e.phase) * 0.22 : 0;
       // a calm machine bows when a guest comes close
