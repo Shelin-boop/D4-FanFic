@@ -10,6 +10,7 @@ import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './confi
 import type { Ev, FxKind, Place, Speaker } from './events';
 import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
+import { kindOf } from './keeper';
 import { Stars } from './stars';
 import { LostAndFound } from './finder';
 import { makeEnemy } from './foes';
@@ -171,7 +172,7 @@ export class World {
   /** Doors the player can use: staff doors stay shut for guests at first. */
   myPass(i: number) { const d = this.doors[i]; return d.open > 0.5 || d.want || d.mode === 'auto' || (d.mode === 'staff' && (this.script.staffPass || (d.inside !== undefined && this.zone === d.inside))); }
   spawn(kind: EnemyKind, p: V3, group: string, alert = false, spec?: SpawnDef) { const e = makeEnemy(this, kind, p, group, spec); if (alert) e.hear(this.player.p, 0.3); this.enemies.push(e); this.ev.push({ t: 'spawn', p: p.clone() }); return e; }
-  spawnGroup(g: string, alert = false) { this.stars.group(g, (this.level.groups?.[g] ?? []).map((e) => this.spawn(e.kind, e.p, g, alert, e))); }
+  spawnGroup(g: string, alert = false) { this.stars.group(g, (this.level.groups?.[g] ?? []).map((e, i) => this.spawn(kindOf(this.chapter.id, g, i, e.kind), e.p, g, alert, e))); }
   /** Machines that still have to be dealt with. The Lost and Found does not count. */
   alive(...groups: string[]) { let n = 0; for (const e of this.enemies) if (e.hp > 0 && e.kind !== 'finder' && (!groups.length || groups.includes(e.group))) n++; return n; }
 

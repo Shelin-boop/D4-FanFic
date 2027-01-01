@@ -15,7 +15,7 @@ export const HALLS: Hall[] = [
 export const overtime = (l: Loaded, h: Hall): Loaded => ({ ...l, chapter: { ...l.chapter, script: (w: World) => new Overtime(w, h.zones) } });
 
 /** what a machine costs the round, and from which round on it comes */
-const MIX: [kind: EnemyKind, cost: number, from: number][] = [['porter', 1.5, 1], ['gardener', 1.2, 1], ['bellhop', 0.4, 2], ['lifeguard', 2, 3]];
+const MIX: [kind: EnemyKind, cost: number, from: number][] = [['porter', 1.5, 1], ['gardener', 1.2, 1], ['bellhop', 0.4, 2], ['lifeguard', 2, 3], ['keeper', 1.8, 4]];
 const AIR = 7, PAUSE = 7;
 
 export class Overtime extends ChapterScript {
