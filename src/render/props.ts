@@ -124,7 +124,7 @@ export class PropSet {
   constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); g.app.root.addChild(this.outer); }
 
   /** For the loading screen: one copy of everything in both levels of detail, and one broken thing of each kind, wherever they are. */
-  private every = false; private samples: PropItem[] = [];
+  private every = false; private samples: PropItem[] = []; /** the room for which the shadows of the furniture were sorted out */ private room = -9; private tick = 0;
   all(on: boolean) {
     this.every = on; if (!on) { for (const it of this.samples) it.heal(); this.samples.length = 0; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; return; } const had = new Set<string>();
     this.w?.props.list.forEach((p, i) => { const it = this.of[i], k = `${this.lib.look(it.m)} ${!!this.lv.level.zones[it.zone]?.sun} ${this.lv.mirrored.has(it.zone)}`; if (!had.has(k)) { had.add(k); this.shatter(i, v3()); it.wound(v3(), 0, 0, 0.1); this.samples.push(it); } });
@@ -159,7 +159,7 @@ export class PropSet {
 
   /** A new game: everything stands in its place again. */
   start(w: World) {
-    this.w = w; for (const it of [...this.of]) if (it) this.drop(it); this.of = []; this.revs = []; this.air = []; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; this.sick.length = 0; this.moving.clear(); for (const b of this.blocks) b.destroy(); this.blocks = []; this.blockOf = []; this.slot = [];
+    this.w = w; for (const it of [...this.of]) if (it) this.drop(it); this.of = []; this.revs = []; this.air = []; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; this.sick.length = 0; this.moving.clear(); for (const b of this.blocks) b.destroy(); this.blocks = []; this.room = -9; this.blockOf = []; this.slot = [];
     const cells = new Map<string, number[]>(); w.props.list.forEach((p, i) => { this.adopt(p, i); const k = [p.c.x, p.c.y, p.c.z].map((v) => Math.floor(v / BLOCK)).join(','); const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); });
     for (const l of cells.values()) { const b = new Block(this.lib, this.g, this.root, l.map((i) => w.props.list[i])); this.blocks.push(b); l.forEach((i, k) => { this.blockOf[i] = b; this.slot[i] = k; }); }
   }
@@ -213,8 +213,8 @@ export class PropSet {
     this.crumble(dt); this.thin(cam);
     const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? this.vp.mul2(camera.projectionMatrix, fresh(camera).viewMatrix).data, P = this.planes;
     for (let k = 0; k < 6; k++) { const s = k & 1 ? -1 : 1, a = k >> 1, x = vp[3] + s * vp[a], y = vp[7] + s * vp[4 + a], z = vp[11] + s * vp[8 + a], d = vp[15] + s * vp[12 + a], l = 1 / (Math.hypot(x, y, z) || 1); P[k * 4] = x * l; P[k * 4 + 1] = y * l; P[k * 4 + 2] = z * l; P[k * 4 + 3] = d * l; }
-    if (this.every) { for (const g of this.groups.values()) if (g.zone !== OUT && g.items.length) { g.fill(0, g.items, 1); g.fill(1, g.items, 1); } for (const x of this.wrecks) x.mi.visible = true; return; }
-    const sees = w.level.zones[zone]?.sees; let drawn = 0; const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
+    if (this.every) { this.room = -9; for (const b of this.blocks) { b.on = true; b.show(); } for (const g of this.groups.values()) if (g.zone !== OUT && g.items.length) { g.fill(0, g.items, 1); g.fill(1, g.items, 1); } for (const x of this.wrecks) x.mi.visible = true; return; }
+    const sees = w.level.zones[zone]?.sees; let drawn = 0; if (zone !== this.room || ++this.tick % 20 === 0) { this.room = zone; for (const b of this.blocks) b.on = !sees; if (sees) for (let i = 0; i < this.of.length; i++) { const b = this.blockOf[i]; if (b && !b.on && (this.of[i].zone === zone || sees.includes(this.of[i].zone))) b.on = true; } for (const b of this.blocks) b.show(); } const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
     for (const g of this.groups.values()) {
       let a = 0, b = 0; const hid = sees && g.zone !== OUT && g.zone !== zone && !sees.includes(g.zone); if (!hid) for (const it of g.items) {
         if (!it.on) continue; const c = it.c, d = c.dist(cam), r = it.r; if (d > r) { const size = (r * px) / d; if (size < GONE * detail) continue; let out = false; for (let k = 0; k < 24 && !out; k += 4) if (P[k] * c.x + P[k + 1] * c.y + P[k + 2] * c.z + P[k + 3] < -r) out = true; if (out) continue; if (size < NEAR * detail) { this.far[b++] = it; continue; } }
@@ -255,6 +255,8 @@ class Block {
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([s, t], i) => { const a = o + i * 9, u = s * (h.x + e), v = t * (h.z + e); d[a] = c.x + X.x * u + Z.x * v; d[a + 1] = y; d[a + 2] = c.z + X.z * u + Z.z * v; d[a + 3] = u; d[a + 4] = v; d[a + 5] = h.x; d[a + 6] = h.z; d[a + 7] = e; d[a + 8] = dark; });
   }
   set(k: number, p: Prop) { if (this.mi && this.at[k].v >= 0) { this.write(k, p); this.mesh.setPositions(this.pos); this.mesh.setIndices(this.idx); const b = this.mesh.aabb.clone(); this.mesh.update(pc.PRIMITIVE_TRIANGLES, false); this.mesh.aabb = b; } this.spot(k, p); const vb = this.spots.vertexBuffer; new Float32Array(vb.lock() as ArrayBuffer).set(this.sv); vb.unlock(); }
+  /** some of its furniture stands in a room that can be seen */ on = true;
+  show() { if (this.mi) this.mi.visible = this.on; if (this.spotMi) this.spotMi.visible = this.on; }
   destroy() { if (this.mi) { this.lay.removeShadowCasters([this.mi]); this.mi.destroy(); } this.node.destroy(); }
 }
 void clamp; void cross; void smooth;

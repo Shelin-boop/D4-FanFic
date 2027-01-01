@@ -57,7 +57,7 @@ export class LevelView {
   /** rooms that a water surface mirrors */ mirrored = new Set<number>();
   sh: Float32Array; private count: number;
 
-  constructor(private gfx: Gfx, private lib: Library, public level: LevelDef, private bake: Bake, private nav: Nav) {
+  constructor(private gfx: Gfx, private lib: Library, public level: LevelDef, private bake: Bake, readonly nav: Nav) {
     this.ripple = new WetLight(gfx, level); const p = bake.probes; this.sh = new Float32Array(p.length);
     for (let i = 0; i < p.length; i++) this.sh[i] = fromHalf(p[i]) * level.zones[nav.zone[Math.floor(i / 27)]].gain;
     this.count = p.length / 27; this.dim = new Float32Array(level.zones.length).fill(1);

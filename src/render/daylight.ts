@@ -145,7 +145,7 @@ export class Daylight {
   /** A place above the first mirroring water, if there is one. */ get above(): V3 | null { const w = this.wet[0]; return w ? v3((w.lo.x + w.hi.x) / 2, w.y + 3, (w.lo.z + w.hi.z) / 2) : null; }
   /** The cockpit reaches 2.7 m forward. Seen from outside, the water may come close. */
   inside(on: boolean) { const d = on ? 2.7 : 0.4; if (d === this.dry) return; this.dry = d; for (const w of this.wet) w.mat.setParameter('uDry', d); }
-  private stale = true; private lo = new Float32Array(3); private hi = new Float32Array(3);
+  private stale = true; private seen = true; private lo = new Float32Array(3); private hi = new Float32Array(3);
 
   constructor(private g: Gfx, private level: LevelDef) {
     const app = g.app, d = level.sun; this.has = level.zones.some((z) => z.sun);
@@ -210,8 +210,9 @@ export class Daylight {
     // the shadow map covers the closest sunlit room
     let best = this.room, bd = 1e9; this.level.zones.forEach((z, i) => { if (!z.sun) return; const d = Math.hypot(p.x - z.sun.c.x, p.z - z.sun.c.z) - z.sun.h.x; if (d < bd) { bd = d; best = i; } });
     this.enter(best); const g = this.g, bright = this.has && bd < 45 && power > 0.004, L = this.sun.light!, q = this.g.q; if (L.intensity !== 4.8 * power) L.intensity = 4.8 * power;
-    // the map lies still in the room, so every second picture is enough for what moves in it
-    L.shadowUpdateMode = bright && (g.n & 1 || this.stale) ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE; this.stale = !bright;
+    // the map lies still in the room, so every second picture is enough for what moves in it, and none while no sunlit room can be seen
+    const S = this.level.zones[zone], seen = !S?.sees || !!S.sun || S.sees.some((z) => this.level.zones[z]?.sun); if (seen && !this.seen) this.stale = true; this.seen = seen;
+    L.shadowUpdateMode = bright && ((seen && g.n & 1) || this.stale) ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE; this.stale = !bright;
     const f = this.g.frame.volumetricFog, dev = this.g.device;
     const P = (f as any)._pass; // changes per picture go straight to the pass: the effect only copies its settings when the quality changes
     if (f.enabled && P) {

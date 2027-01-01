@@ -11,6 +11,7 @@ import { Shape } from './kit';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { LAYER, LayerName } from '../../src/level/layers';
 import { Bvh } from '../../src/core/bvh';
+import { far, shadow, thin } from './thin';
 
 const MODELS = { ...COMMON, ...ORCHARD, ...ARRIVALS, ...LAUNDRY, ...SWITCHBOARD };
 interface Out { name: string; pos: Float32Array; nrm: Float32Array; uv: Float32Array; col: Uint8Array; lay: Uint8Array; glow: Uint8Array; l0: number[]; l1: number[]; l2: number[]; pieces: number[]; of: Uint8Array; cut: boolean; glass: boolean }
@@ -66,7 +67,7 @@ for (const [name, f] of Object.entries(MODELS)) {
   const s: Shape = f(), n = s.pos.length / 3; for (const v of s.pos) if (!Number.isFinite(v)) throw new Error('bad corner in ' + name);
   const o: Out = { name, pos: new Float32Array(s.pos), nrm: new Float32Array(s.nrm), uv: new Float32Array(s.uv), col: new Uint8Array(n * 4), lay: new Uint8Array(s.lay), glow: new Uint8Array(s.glow.map((g) => Math.round(g * 255))), l0: s.idx, l1: [], l2: [], of: new Uint8Array(0), pieces: s.piece, cut: s.cut, glass: s.glass };
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o.col[i * 4 + k] = Math.max(0, Math.min(255, Math.round((s.col[i * 3 + k] / 1.25) * 255)));
-  if (s.pieces === 1) o.pieces = shards(o.pos, o.l0, null, Math.min(12, Math.max(4, Math.round(s.idx.length / 240)))); split(o); o.l1 = s.cut || s.idx.length < 600 ? o.l0.slice() : coarse(o, o.l0, Math.max(0.0015, size(o) * 0.007)); o.l2 = s.glass ? [] : s.cut ? o.l0.slice() : coarse(o, o.l0, 0.02, true); list.push(o);
+  if (s.pieces === 1) o.pieces = shards(o.pos, o.l0, null, Math.min(12, Math.max(4, Math.round(s.idx.length / 240)))); split(o); o.l1 = s.cut ? thin(o, o.l0, far(size(o) / 2), true) : s.idx.length < 600 ? o.l0.slice() : coarse(o, o.l0, Math.max(0.0015, size(o) * 0.007)); o.l2 = s.glass ? [] : s.cut ? thin(o, o.l0, shadow(size(o) / 2), false) : coarse(o, o.l0, 0.02, true); list.push(o);
 }
 if (src) {
   const place = JSON.parse(readFileSync(src + '/place.json', 'utf8')) as Record<string, [number, number, number]>;

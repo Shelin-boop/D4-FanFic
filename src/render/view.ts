@@ -23,6 +23,7 @@ import { Debris } from './wreck';
 import { CockpitLife } from './cockpit-life';
 import { Kit, Part } from './kit';
 import { LevelView } from './level-view';
+import { Unseen } from './unseen';
 import type { Library } from './surfaces';
 import { PropItem, PropLibrary, PropSet } from './props';
 import * as Mod from './models';
@@ -98,6 +99,8 @@ export class Actor {
   /** Light that does not come from a room: objects of a sequence outside the level. */
   fixed(sh: Float32Array, env: pc.Texture) { this.sh.set(sh); for (const m of this.mis) { m.setParameter('ambientSH[0]', this.sh); m.setParameter('texture_envAtlas', env); m.setParameter('material_reflectivity', 1); m.mask = LIT; } for (const k of this.kids) k.fixed(sh, env); }
   show(on: boolean) { if (this.e.enabled !== on) this.e.enabled = on; this.cast(on); }
+  /** how far it reaches around its own place, without its scale */ get reach() { if (this.far < 0) { this.far = 0; for (const m of this.mis) { const b = m.mesh!.aabb; this.far = Math.max(this.far, b.center.length() + b.halfExtents.length()); } } return this.far; } private far = -1;
+  /** As show, for things in rooms that cannot be seen. Coming back, they take the light of their place at once. */ seen(on: boolean) { if (on && !this.e.enabled) { this.fresh = true; this.t = 0; } this.show(on); return on; }
   destroy() { this.cast(false); for (const m of this.solid) m.destroy(); this.e.destroy(); }
 }
 
@@ -165,7 +168,7 @@ export class View {
   /** A chapter has been loaded. Its own models are made here, those of the last one go. */
   enter(lv: LevelView, id: ChapterId) {
     this.hazes.clear(); this.fx.light = (p) => this.haze(p);
-    this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); this.litter = new Litter(this.props); for (const m of [...Object.values(this.mat), ...Object.values(this.sore)]) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
+    this.lv = lv; this.hid = new Unseen(lv.level, lv.nav); this.props = new PropSet(this.furniture, this.g, lv); this.litter = new Litter(this.props); for (const m of [...Object.values(this.mat), ...Object.values(this.sore)]) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
     for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
     for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k()); this.foe.enter(id);
@@ -373,13 +376,14 @@ export class View {
   private hazes = new Map<number, [number, number, number, number]>(); private hazeC = new Float32Array(3); private hazeP = new Float32Array(12);
   /** For the loading screen: every material is drawn once, in every kind of light, so that no shader has to be made during a fight. */
   all(on: boolean) {
-    this.lv.all(on); this.props.all(on); this.scars.all(on); for (const a of this.samples) a.destroy(); this.samples.length = 0; for (const m of this.forced) m.cull = true; this.forced.length = 0; if (!on) return;
+    this.every = on; this.lv.all(on); this.props.all(on); this.scars.all(on); for (const a of this.samples) a.destroy(); this.samples.length = 0; for (const m of this.forced) m.cull = true; this.forced.length = 0; if (!on) return;
     const parts = new Map<string, Model>(); for (const m of Object.values(this.models)) for (const x of m) if (!parts.has(x.part)) parts.set(x.part, [x]);
     const mark = sampleSore();
     for (const mask of [LIT, LIT | SUNLIT]) for (const m of parts.values()) for (const sore of this.sore[m[0].part] ? [false, true] : [false]) { const a = new Actor(this, m, this.root); if (sore) a.sore(mark); a.place(this.camP, new Quat()); for (const x of a.mis) { x.mask = mask; x.setParameter('texture_envAtlas', this.lv.env[0]); } this.samples.push(a); }
   }
   /** Before the picture is drawn: things behind the camera count too. */
   force() { for (const l of this.g.app.scene.layers.layerList) for (const m of l.meshInstances ?? []) if (m.cull) { m.cull = false; this.forced.push(m); } }
+  /** nothing is put away */ private every = false; /** what stands in rooms that cannot be seen from here */ hid!: Unseen;
   private samples: Actor[] = []; private forced: pc.MeshInstance[] = [];
   /** A lamp right next to the ship is turned down, as an eye would do it. Otherwise the cockpit burns out white. */
   private shy(l: World['lamps'][0], pos: V3) { return this.tame(l.p, l.spot ? l.spot.clone().norm() : null, Math.cos((((l.angle ?? 35) + 8) * Math.PI) / 180), l.power * l.k * l.dim * Math.max(l.color[0], l.color[1], l.color[2]), pos); }
@@ -428,7 +432,7 @@ export class View {
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
     this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.saidT -= dt; this.dash.mood = p.shield < 30 ? 'worried' : this.dash.saidT > 0 ? this.dash.said : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
-    this.actors(dt, ahead); this.roomLamps(near);
+    this.hid.from(zone, this.every || !!this.monitor?.on); this.actors(dt, ahead); this.roomLamps(near);
     // quads
     const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit); this.litter.amount = this.fx.amount; this.litter.step(dt); if (p.alive && p.v.len() > 7) this.gust(p.p, 2.9, p.v.len() * 0.24);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
@@ -456,21 +460,21 @@ export class View {
     this.refit(); this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.worn());
     const a = 0.62 + Math.sin(t * 0.11) * 0.2, c = v3(p.x + Math.sin(a) * 8, p.y + 0.9 + Math.sin(t * 0.17) * 0.4, p.z + Math.cos(a) * 8), q = Quat.look(p.clone().sub(c).norm()).mul(Quat.axis(0, 1, 0, 0.4));
     this.camP.copy(c); this.camQ.copy(q); this.g.rig.setPosition(c.x, c.y, c.z); this.g.rig.setRotation(q.x, q.y, q.z, q.w); this.g.cam.camera!.fov = fov; this.exp = 1; this.g.app.scene.exposure = 1; this.lampL.enabled = false;
-    this.actors(dt, 0); this.furnish(dt); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
+    this.hid.from(-1, true); this.actors(dt, 0); this.furnish(dt); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
   }
 
   private actors(dt: number, ahead: number) {
-    const w = this.w, M = this.models, root = this.g.app.root;
+    const w = this.w, M = this.models, root = this.g.app.root, H = this.hid;
     this.foe.actors(dt, ahead);
-    for (const k of w.pickups) { let a = this.items.get(k); if (k.taken) { if (a) { a.destroy(); this.items.delete(k); } continue; } if (!a) { a = new Actor(this, M['p-' + k.kind], root); this.items.set(k, a); } a.place(v3(k.p.x, k.p.y + Math.sin(this.t * 2 + k.home.x) * 0.15, k.p.z), Quat.axis(0, 1, 0, this.t * 1.4 + k.home.z)); if (k.v.len2() > 0.05 || a.fresh) a.light(k.p, dt); }
-    for (const c of w.crates) if (c.dead) { const a = this.items.get(c); if (a) { a.destroy(); this.items.delete(c); } }
-    w.doors.forEach((d, i) => d.boxes.forEach((b, j) => { const a = this.doorA[i][j]; a.place(b.c, b.q); a.show(d.open < 0.99); if (a.fresh) a.light(d.c, dt); }));
-    w.obstacles.forEach((o, i) => o.box.forEach((b, j) => { const a = this.obsA[i][j]; a.place(b.c, b.q); if (a.fresh) a.light(o.c, dt); }));
+    for (const k of w.pickups) { let a = this.items.get(k); if (k.taken) { if (a) { a.destroy(); this.items.delete(k); } continue; } if (!a) { a = new Actor(this, M['p-' + k.kind], root); this.items.set(k, a); } if (!a.seen(!H.hides(k, k.p, 1))) continue; a.place(v3(k.p.x, k.p.y + Math.sin(this.t * 2 + k.home.x) * 0.15, k.p.z), Quat.axis(0, 1, 0, this.t * 1.4 + k.home.z)); if (k.v.len2() > 0.05 || a.fresh) a.light(k.p, dt); }
+    for (const c of w.crates) { const a = this.items.get(c); if (!a) continue; if (c.dead) { a.destroy(); this.items.delete(c); } else a.seen(!H.hides(c, c.box.c, c.box.h.len())); }
+    w.doors.forEach((d, i) => d.boxes.forEach((b, j) => { const a = this.doorA[i][j]; a.place(b.c, b.q); a.seen(d.open < 0.99 && !H.hides(a, b.c, Math.max(b.h.x, b.h.y))); if (a.fresh) a.light(d.c, dt); }));
+    w.obstacles.forEach((o, i) => o.box.forEach((b, j) => { const a = this.obsA[i][j]; if (!a.seen(!H.hides(a, b.c, Math.max(b.h.x, b.h.y, b.h.z)))) return; a.place(b.c, b.q); if (a.fresh) a.light(o.c, dt); }));
     w.mirrors.forEach((m, i) => { const a = this.mirA[i]; a.neon(TINT[m.tint]); a.place(m.c, Quat.look(m.n.clone().mul(-1))); if (a.fresh) a.light(m.c, dt); });
     for (const t of w.things) {
       if (!t.model) continue; let a = this.things.get(t); const near = t.visible && t.p.dist(this.camP) < 260;
       if (!a) { if (!near) continue; a = this.models[t.model] || !this.furniture.has(t.model) ? new Actor(this, this.model(t.model), root) : this.props.item(t.model); this.things.set(t, a); } a.tint(t.tint, t.glow);
-      a.show(near); if (near && a instanceof PropItem) { const moved = a.zone < 0 || a.c.dist(t.p) > a.r + 0.4 || Math.abs(a.data[0] - t.p.x) + Math.abs(a.data[1] - t.p.y) + Math.abs(a.data[2] - t.p.z) > 0.01; a.place(t.p, t.q, t.scale); if (moved) a.light(t.p, dt); } else if (near && a instanceof Actor) { const moved = a.fresh || a.at.dist(t.p) > 0.4; a.place(t.p, t.q); if (t.scale !== 1) a.e.setLocalScale(t.scale, t.scale, t.scale); if (moved) { a.light(t.p, dt); a.at.copy(t.p); } }
+      const on = near && !H.hides(t, t.p, (a instanceof Actor ? a.reach : a.m.c.len() + a.m.r) * Math.max(1, t.scale)); if (a instanceof Actor) a.seen(on); else a.show(on); if (on && a instanceof PropItem) { const moved = a.zone < 0 || a.c.dist(t.p) > a.r + 0.4 || Math.abs(a.data[0] - t.p.x) + Math.abs(a.data[1] - t.p.y) + Math.abs(a.data[2] - t.p.z) > 0.01; a.place(t.p, t.q, t.scale); if (moved) a.light(t.p, dt); } else if (on && a instanceof Actor) { const moved = a.fresh || a.at.dist(t.p) > 0.4; a.place(t.p, t.q); if (t.scale !== 1) a.e.setLocalScale(t.scale, t.scale, t.scale); if (moved) { a.light(t.p, dt); a.at.copy(t.p); } }
     }
     let h = 0; for (const s of w.shots) if (s.kind === 'hound' && h < this.houndPool.length) { const a = this.houndPool[h++]; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d)); a.light(s.p, dt); } for (; h < this.houndPool.length; h++) this.houndPool[h].show(false);
   }
