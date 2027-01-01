@@ -28,7 +28,7 @@ The headset version (`vr.html`) has been tested only with a simulated headset. H
 | Shift | Press the left stick | Boost |
 | Left mouse | RT | Fire |
 | Right mouse | LT | Hound missile |
-| 1 / 2 / wheel | X | Cutter / Gauss gun |
+| 1 / 2 / wheel | X | Cutter / Gauss gun. From chapter 4 on, 2 again switches to the Magnum: hold fire to shake the bottle, let go to fire the corks |
 | G | D-pad right | Kite, the missile you steer |
 | T | Press the right stick | Tow line |
 | V | Y | Cockpit or outside view |
