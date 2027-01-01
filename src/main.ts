@@ -214,7 +214,7 @@ class Game {
 
   /** Behind the title menu: the moon outside. The headset version has its own place for the menu and keeps the lobby. */
   private outdoors(on: boolean, scene = TITLE) {
-    const old = this.yard; this.yard = null; old?.skip(); if (!on || HEADSET) return;
+    const old = this.yard; this.yard = null; old?.skip(); document.body.classList.toggle('outside', on && !HEADSET); if (!on || HEADSET) return;
     const nothing = () => { /* no bars, no texts, no sounds */ }; this.yard = new Cine(scene, this.view, this.world, this.speech, { fade: (v) => { this.g.canvas.style.opacity = v ? (1 - v).toFixed(3) : ''; }, title: nothing, bars: nothing, ask: nothing }, () => { if (this.yard) this.outdoors(true, scene); });
   }
   private yard: Cine | null = null;
