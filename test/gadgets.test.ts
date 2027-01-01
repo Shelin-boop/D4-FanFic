@@ -7,7 +7,7 @@ import type { Prop } from '../src/sim/props';
 import { noInput, type World } from '../src/sim/world';
 import { load } from './play';
 
-const world = (id: 'arrivals' | 'switchboard') => { const w = newWorld(load(id), 1); w.enemies.length = 0; return w; };
+const world = (id: 'arrivals' | 'switchboard' | 'orchard') => { const w = newWorld(load(id), 1); w.enemies.length = 0; return w; };
 /** runs for s seconds and returns the names of everything that was used */
 const go = (w: World, s: number, each?: () => void) => { const used: string[] = []; for (let i = 0; i < s * 120; i++) { w.step(1 / 120, noInput()); for (const e of w.ev) if (e.t === 'use') used.push(e.what); w.ev.length = 0; each?.(); } return used; };
 const find = (w: World, m: string) => { const p = w.props.list.find((x) => x.m === m && !x.fixed && !x.gone); assert.ok(p, m); return p; };
@@ -38,4 +38,7 @@ test('suitcases burst open, and no more than a room can take lies around', () =>
 });
 test('a ball with a hole flies around, gets smaller and stays whole until the next shot', () => {
   const w = world('arrivals'); for (const m of ['swimring', 'beachball']) { const p = w.props.list.find((x) => x.m === m && !x.fixed); if (!p) continue; let way = 0; const last = p.c.clone(); tap(w, p, 12); go(w, 4, () => { way += last.dist(p.c); last.copy(p.c); }); assert.ok(!p.gone && p.s < 0.95 && way > 5, `${m}: ${way.toFixed(1)} m, size ${p.s.toFixed(2)}`); tap(w, p, 20); tap(w, p, 90); assert.ok(p.gone); }
+});
+test('bees go for a machine, blind it and are gone after a while', () => {
+  const w = world('orchard'), p = find(w, 'beehive'), e = w.spawn('porter', p.c.clone().add(v3(-6, 3, 0)), 'bees'); const hp = e.hp; w.player.p.copy(p.c).add(v3(0, 30, 0)); tap(w, p, 12); let blind = 0; go(w, 12, () => { if (e.blind > 0) blind++; }); assert.ok(blind > 60 && e.hp < hp, `blind for ${(blind / 120).toFixed(1)} s`); go(w, 4); assert.equal(w.props.gadgets.hums.length, 0);
 });
