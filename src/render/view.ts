@@ -237,7 +237,7 @@ export class View {
   /** A sequence plays outside the level: only its own objects are in the picture. */
   setAway(on: boolean) { this.away = on; if (on) { this.ship.show(false); this.cockpit.show(false); } this.indoors(!on); }
   /** Sky of the level and light in its dust. Outdoors they are switched off in every picture: the engine builds both anew whenever it likes, and then they are on again. */
-  private indoors(on: boolean) { this.lv.day.away(!on); const m = (this.g.app.scene as any).sky?.skyMesh?.meshInstance; if (m) m.visible = on; }
+  private indoors(on: boolean) { this.lv.day.away(!on); const S = this.g.app.scene as any; if (!on && !S.sky?.skyMesh) S._updateSkyMesh(); const m = S.sky?.skyMesh?.meshInstance; if (m) m.visible = on; }
   private furnish(dt: number, zone = this.w.zone) { this.props.frame(dt, zone, this.camP, this.g.cam.camera!, (this.g.canvas.height * this.g.q.scale) / (2 * Math.tan((this.g.cam.camera!.fov * Math.PI) / 360))); }
   private outsideFrame(dt: number) { this.indoors(false);
     const e = this.eye!; this.t += dt; this.camP.copy(e.p); this.camQ.copy(e.q); this.exp = e.exp ?? 1; this.g.app.scene.exposure = this.exp;
