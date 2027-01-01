@@ -17,7 +17,7 @@ import { BAG, KEEPERS, Keeper } from '../src/sim/keeper';
 import { MAGNUM } from '../src/sim/magnum';
 import { Pilot } from '../src/sim/pilot';
 import { STARS, STAR_PARTS, type Trick } from '../src/sim/stars';
-import { TUNES, canTune, levelOf } from '../src/sim/tuning';
+import { TUNES, canTune, levelOf, tune, tunesOf } from '../src/sim/tuning';
 import { noInput, type World } from '../src/sim/world';
 
 const DT = 1 / 120;
@@ -245,4 +245,14 @@ test('the Magnum lies at the start of chapter 4, is kept afterwards, and old sav
   const start = (id: ChapterId, c = new Campaign()) => newWorld(loadLevel(id), 1, 3, undefined, c), lies = (w: World) => w.pickups.find((k) => k.kind === 'magnum');
   assert.ok(!lies(start('laundry'))); assert.equal(start('laundry').magnum, false);
   for (const id of ['cold', 'baths', 'switchboard'] as ChapterId[]) { const c = new Campaign(), w = start(id, c), k = lies(w); if (w.ship === 'darter') continue; assert.ok(k, id); assert.ok(w.bvh.clear(w.player.p, k.p), `${id}: in sight`); assert.ok(k.p.dist(w.player.p) < 21, id); assert.ok(!w.squad.doorBetween(w.player.p, k.p), `${id}: not behind a door`); w.player.p.copy(k.p); run(w, 0.3); assert.ok(w.magnum, id); assert.equal(w.player.gun, 'magnum'); const v = start(id, c); assert.ok(!lies(v) && v.magnum && v.player.corks >= MAGNUM.start); v.select('magnum'); assert.equal(v.player.gun, 'magnum'); }
+});
+
+test('the Magnum can be tuned once it has been found: faster, more bounces, corks that find their way', () => {
+  const c = new Campaign(); c.parts = 200; assert.ok(!tunesOf(c).some((t) => t.id === 'magnum')); c.facts.magnum = 1; assert.ok(tunesOf(c).some((t) => t.id === 'magnum')); assert.equal(Campaign.from(JSON.parse(JSON.stringify(c))).facts.magnum, 1);
+  const hits = (level: number) => { const d = new Campaign(); d.facts.magnum = 1; d.tuned.magnum = level; let n = 0, t = 0;
+    for (let seed = 1; seed < 5; seed++) { const w = world(1, d, seed), [e] = group(w, [['porter', 0, 0, 12]]); (e as any).think = () => {}; e.v.set(0, 0, 0); w.player.p.set(0, 0, 0); w.player.q.copy(Quat.look(v3(0, 0, -1))); w.select('magnum'); run(w, 0.2); const hp = e.hp, at = w.time; // the machine is behind the ship: only what comes back from the wall can hit it
+      for (let i = 0; i < 480; i++) { w.player.q.copy(Quat.look(v3(0, 0, -1))); w.step(DT, { ...noInput(), fire: !t && w.player.shake < 1 && w.player.corks === MAGNUM.start }); if (w.player.shake >= 1 && !t) t = w.time - at; w.ev.length = 0; } n += hp - e.hp; t ||= 1; }
+    return { n, t }; };
+  const plain = hits(0), fast = hits(1), smart = hits(3); assert.ok(fast.t < plain.t * 0.6, `${fast.t} s after ${plain.t} s`); assert.ok(smart.n > plain.n + 60, `damage around the corner: ${smart.n.toFixed(0)}, before ${plain.n.toFixed(0)}`);
+  for (let i = 0; i < 3; i++) assert.ok(tune(c, 'magnum')); assert.equal(levelOf(c, 'magnum'), 3); assert.equal(c.parts, 136); assert.equal(canTune(c, 'magnum'), 'done');
 });

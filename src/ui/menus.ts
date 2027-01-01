@@ -6,7 +6,7 @@ import type { BenchResult } from '../bench';
 import { fob, icon, rule, stampArt, star, wishArt } from './art';
 import { ACTIVITIES, activitiesOf } from '../sim/activities';
 import { type WishId, wishesFor } from '../sim/requests';
-import { TUNES, type TuneId, canTune, levelOf } from '../sim/tuning';
+import { type TuneId, canTune, levelOf, tunesOf } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keyFor, keylist, label, nameOf, type Fn, type Steered } from './binds';
@@ -315,10 +315,10 @@ export class Menus {
     const more = () => this.tuning(o.c, o.tune, done, 'Back to the ship'), done = () => { this.a.parade(false); o.done(); }; this.a.parade(true); if (!o.two) { more(); return; }
     this.page('Workshop', [h('p.lead', {}, o.two.length > 1 ? 'Take one. The other one stays here.' : 'You already have the other one.'), h('div.cards', {}, ...o.two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); o.take(u.id); more(); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true });
   }
-  /** Small jobs for spare parts: three steps for each of six systems. The Gauss gun is not on the list, on purpose. */
+  /** Small jobs for spare parts: three steps for each system, the Magnum once it has been found. The Gauss gun is not on the list, on purpose. */
   private tuning(c: Campaign, build: (id: TuneId) => boolean, done: () => void, back: string, at: TuneId | null = null) {
-    const ok = TUNES.filter((t) => canTune(c, t.id) === 'ok'), first = at ?? ok[0]?.id ?? null, mine = Object.values(UPGRADES).flat().filter((u) => c.upgrades.includes(u.id));
-    const rows = TUNES.map((t) => { const l = levelOf(c, t.id), can = canTune(c, t.id), s = t.steps[l]; return h('button.tune' + (can === 'ok' ? '' : '.' + can) + (t.id === first ? '.main' : ''), { 'aria-disabled': String(can !== 'ok'), onclick: () => { if (!build(t.id)) { this.a.tick(); return; } this.a.sound('use_workshop', 0.8); this.tuning(c, build, done, back, t.id); } },
+    const ok = tunesOf(c).filter((t) => canTune(c, t.id) === 'ok'), first = at ?? ok[0]?.id ?? null, mine = Object.values(UPGRADES).flat().filter((u) => c.upgrades.includes(u.id));
+    const rows = tunesOf(c).map((t) => { const l = levelOf(c, t.id), can = canTune(c, t.id), s = t.steps[l]; return h('button.tune' + (can === 'ok' ? '' : '.' + can) + (t.id === first ? '.main' : ''), { 'aria-disabled': String(can !== 'ok'), onclick: () => { if (!build(t.id)) { this.a.tick(); return; } this.a.sound('use_workshop', 0.8); this.tuning(c, build, done, back, t.id); } },
       icon(t.id), h('span', {}, h('b', {}, t.name, h('i.steps', { 'aria-label': `step ${l} of ${t.steps.length}` }, ...t.steps.map((_, i) => h('i' + (i < l ? '.on' : ''))))), h('small', {}, s ? s.what : 'Nothing left to do here.')), h('em', {}, s ? `${s.cost} parts` : 'done')); });
     const go = this.btn(back, done, first ? '' : '.main');
     this.page('Workshop', [h('div.form', {}, h('h3', {}, 'Small jobs', h('em', {}, `${c.parts} ${c.parts === 1 ? 'part' : 'parts'} in the crate`)), h('p', {}, 'Machines leave spare parts behind. Hit one with different weapons, and it leaves more.'), h('div.tunes', {}, ...rows),

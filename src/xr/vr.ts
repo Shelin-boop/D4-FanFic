@@ -9,7 +9,7 @@ import { CREST } from '../level/orchard-crest';
 import { Pilot } from '../sim/pilot';
 import { Helper, lean } from './helper';
 import { menus } from './headset-menu';
-import { SCREENS, bridge, line, pointer } from './models';
+import { SCREENS, bridge, handBottle, line, pointer } from './models';
 import { PageBoard } from './page';
 import { Board, Shade, board, pictureMaterial, wrap } from './paint';
 import { Hand, Tracking, yawOf } from './pose';
@@ -29,7 +29,7 @@ const KEYS: Record<string, string> = { fire: 'the trigger', fire2: 'the grip but
  */
 export class Vr {
   o = readVr(); app!: pc.AppBase; view!: View; active = false; t = new Tracking(); page!: PageBoard; stats = { page: 0 };
-  /** the bridge: origin on its floor */ private base!: pc.Entity; private own!: pc.Entity; private inner!: Actor; private lampR!: Actor; private lampL!: Actor; private ray!: Actor;
+  /** the bridge: origin on its floor */ private base!: pc.Entity; private own!: pc.Entity; private inner!: Actor; private lampR!: Actor; private lampL!: Actor; private ray!: Actor; /** the Magnum in the hand that aims */ private magnum!: Actor; private buzzT = 0;
   private words!: Board; private strip!: Board; private card!: Board; private caption!: Board; private dot!: Board; private slip!: Board; private portrait!: Board; private faceT = 0; private shade!: Shade;
   private layerShade!: pc.Layer; private layerBridge!: pc.Layer; private world: number[] = [];
   private cinema!: pc.Entity; private cinemaFrame!: pc.CameraFrame; private film!: pc.Texture; private filmMat!: pc.ShaderMaterial; private filmE!: pc.Entity; private theatre = false; private shown = '';
@@ -73,7 +73,7 @@ export class Vr {
     const make = (kit: ReturnType<typeof bridge>, parent: pc.Entity) => { const a = new Actor(v, kit.meshes(dev), parent, false); a.e.render!.layers = [B]; return a; };
     this.inner = make(bridge(), this.base); this.inner.place = () => { /* the bridge never sways */ }; this.inner.show = () => { /* and never goes away */ }; for (const r of Object.values(V.rigs) as any[]) { r.cockpit.show(false); r.cockpit.e.enabled = false; r.cockpit = this.inner; } V.cockpit = this.inner;
     (V.screens as pc.Entity[]).forEach((s, i) => { this.inner.e.addChild(s); s.render!.layers = [B]; for (const m of s.render!.meshInstances) m.setParameter('uSnug', 0); const S = SCREENS[i]; s.setLocalPosition(S.p.x, S.p.y, S.p.z); s.setLocalRotation(S.q.x, S.q.y, S.q.z, S.q.w); });
-    this.lampL = make(pointer([1, 0.66, 0.25]), this.own); this.lampR = make(pointer(), this.own);
+    this.lampL = make(pointer([1, 0.66, 0.25]), this.own); this.lampR = make(pointer(), this.own); this.magnum = make(handBottle(), this.own); this.magnum.e.enabled = false;
     // the own lamp shines from the hand: it must not blind the player by lighting the rail
     v.lampL.light!.layers = v.lampL.light!.layers.filter((l) => l !== B);
     for (const m of V.over.tiers) m.mi.drawBucket = 90; const over = app.root.findByName('overlay') as pc.Entity; over.render!.layers = [this.layerShade.id];
@@ -283,7 +283,12 @@ export class Vr {
     this.filmE.enabled = cine; if (cine) { this.filmE.setLocalPosition(0, eye + 0.3, -4.4); this.filmMat.setParameter('uGain', clamp(1 - (+$('fade').style.opacity || 0), 0, 1)); }
 
     // hands
-    for (const [i, a] of [this.lampL, this.lampR].entries()) { const h = this.t.hands[i]; a.e.enabled = h.on; if (h.on) { const p = this.out(h.rp), q = this.rigQ.clone().mul(h.rq); a.e.setLocalPosition(p.x, p.y, p.z); a.e.setLocalRotation(q.x, q.y, q.z, q.w); a.light(this.at, dt); } } this.inner.light(this.at, dt);
+    for (const [i, a] of [this.lampL, this.lampR].entries()) { const h = this.t.hands[i]; a.e.enabled = h.on; if (h.on) { const p = this.out(h.rp), q = this.rigQ.clone().mul(h.rq); a.e.setLocalPosition(p.x, p.y, p.z); a.e.setLocalRotation(q.x, q.y, q.z, q.w); a.light(this.at, dt); } }
+    const ship = this.g.world?.player, M = this.magnum, mh = this.t.hands[this.aimHand]; M.e.enabled = !!ship && ship.alive && ship.gun === 'magnum' && !this.g.world.drone && this.g.mode === 'play' && mh.on;
+    if (M.e.enabled) { // it trembles under pressure and kicks when it goes off
+      const k = ship!.shake, t = this.now, kick = Math.max(0, ship!.recoil), q = this.rigQ.clone().mul(mh.rq), p = this.out(mh.rp).add(q.rot(v3(Math.sin(t * 67) * k * k * 0.003, Math.sin(t * 31) * k * 0.005, kick * 0.03))); q.mul(Quat.axis(1, 0, 0, kick * 0.16 + Math.sin(t * 31 + 1) * k * 0.05)).mul(Quat.axis(0, 0, 1, Math.sin(t * 53) * k * 0.05));
+      (this.aimHand ? this.lampR : this.lampL).e.enabled = false; M.e.setLocalPosition(p.x, p.y, p.z); M.e.setLocalRotation(q.x, q.y, q.z, q.w); M.light(this.at, dt); if (k > 0.05 && (this.buzzT -= dt) <= 0) { this.buzzT = 0.08; mh.buzz(0.06 + k * 0.3, 50); }
+    } this.inner.light(this.at, dt);
 
     // menus and questions
     const ask = !!g.question, root = $('screen').childElementCount > 0 ? $('screen') : null; this.page.show(root); this.page.frame(now, load); this.page.e.setLocalPosition(0, eye + (ask ? 0.3 : 0.04), -2.2); { const z = ask ? 1.25 : 1; this.page.e.setLocalScale(z, z, z); }
@@ -311,8 +316,8 @@ export class Vr {
     }
     // portrait of the speaker, left of the words
     const f = this.portrait, on1 = !!say && W.e.enabled && this.g.s.faces; f.e.enabled = on1; if (on1) { f.e.setLocalPosition(0, 0, 0); const q = W.e.getLocalRotation(), o = q.transformVector(new pc.Vec3(-(this.box.w * W.w * k) / 2 - 0.15 * k, this.box.y * W.h * k, 0.03 + 0.09 * this.box.w * this.box.w)), b = W.e.getLocalPosition(); f.e.setLocalPosition(b.x + o.x, b.y + o.y, b.z + o.z); f.e.setLocalRotation(q); f.e.setLocalScale(k, k, k); if ((this.faceT -= this.dt) <= 0) { this.faceT = 1 / 24; const c = f.paint(String(this.now)); if (c) { c.save(); c.beginPath(); c.roundRect(4, 4, 248, 248, 30); c.fillStyle = '#04201e'; c.fill(); c.clip(); c.drawImage(H.face, 0, 0, 256, 256); c.restore(); f.sent(); } } }
-    // a luggage tag that was found
-    const T1 = $('found'), S1 = this.slip; S1.e.enabled = hud && T1.className === 'on'; if (S1.e.enabled) { const p = [...T1.querySelectorAll('p,h3')].map((e) => e.textContent ?? ''), c = S1.paint(p.join('|')); if (c) { c.fillStyle = '#f0e6cf'; c.beginPath(); c.roundRect(6, 6, 888, 548, 26); c.fill(); c.fillStyle = '#0b2a28'; c.beginPath(); c.arc(450, 52, 20, 0, 7); c.fill(); c.textAlign = 'left'; c.fillStyle = '#8a5a1c'; c.font = `500 38px ${serif}`; c.fillText(p[0], 56, 128); c.fillStyle = '#1d2a2b'; c.font = `600 66px ${serif}`; c.fillText(p[1] ?? '', 56, 208, 780); c.font = `500 40px ${serif}`; c.fillText(p[2] ?? '', 56, 268); let y = 340; for (const l of wrap(c, p[3] ?? '', 780).slice(0, 4)) { c.fillText(l, 56, y); y += 52; } S1.sent(); } }
+    // a luggage tag that was found (four lines) or an activity that was tried (three)
+    const T1 = $('found'), S1 = this.slip; S1.e.enabled = hud && T1.className === 'on'; if (S1.e.enabled) { const p = [...T1.querySelectorAll('p,h3')].map((e) => e.textContent ?? ''), c = S1.paint(p.join('|')); if (c) { c.fillStyle = '#f0e6cf'; c.beginPath(); c.roundRect(6, 6, 888, 548, 26); c.fill(); c.fillStyle = '#0b2a28'; c.beginPath(); c.arc(450, 52, 20, 0, 7); c.fill(); c.textAlign = 'left'; c.fillStyle = '#8a5a1c'; c.font = `500 38px ${serif}`; c.fillText(p[0], 56, 128); c.fillStyle = '#1d2a2b'; c.font = `600 66px ${serif}`; c.fillText(p[1] ?? '', 56, 208, 780); c.font = `500 40px ${serif}`; let y = 268; if (p.length > 3) { c.fillText(p[2], 56, y); y = 340; } for (const l of wrap(c, p[p.length - 1] ?? '', 780).slice(0, 5)) { c.fillText(l, 56, y); y += 52; } S1.sent(); } }
     const goal = play ? text('goal') : ''; this.strip.e.enabled = !!goal; if (goal) { const n = $('goal').classList.contains('new'), c = this.strip.paint(goal + n + this.auto); if (c) { const S = this.strip; c.fillStyle = n ? '#0d4a45' : '#04201e'; c.beginPath(); c.roundRect(4, 4, S.pw - 8, S.ph - 8, 22); c.fill(); c.strokeStyle = '#1b6a62'; c.lineWidth = 4; c.stroke(); let px = 56; do { c.font = `600 ${px}px ${F}`; px -= 3; } while (c.measureText(goal).width > S.pw - 70 && px > 26); const l = c.measureText(goal).width > S.pw - 70 ? wrap(c, goal, S.pw - 70) : [goal]; c.fillStyle = '#eafffb'; c.textAlign = 'center'; c.textBaseline = 'middle'; l.slice(0, 2).forEach((x, i) => c.fillText(x, S.pw / 2, S.ph / 2 + (i - (Math.min(2, l.length) - 1) / 2) * (px + 10))); S.sent(); } }
     this.card.e.enabled = this.o.card && play; if (this.card.e.enabled) { const c = this.card.paint('card' + this.o.left + this.o.turn); if (c) this.drawCard(c, F); }
     // titles and the hint how to skip belong to the cinema
