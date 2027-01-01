@@ -27,6 +27,7 @@ export type Ev =
   /** the Lost and Found has been seen and runs, and it puts something into its bag */
   | /** Employee of the Month: seen for the first time, beaten, and what its trick does */ { t: 'star'; p: V3; how: 'seen' | 'won' | 'clank' | 'soft' | 'crack' | 'thaw' | 'whistle'; name: string }
   | /** the Housekeeper: starts to suck, swallows a shot, is blocked by the ship, empties its bag, its bag bursts */ { t: 'keeper'; p: V3; how: 'suck' | 'gulp' | 'burp' | 'blow' | 'burst' }
+  | /** the cork leaves the bottle, power: how hard it was shaken, 0 to 1 */ { t: 'pop'; p: V3; d: V3; power: number }
   | { t: 'squeal' | 'snatch'; p: V3 }
   /** the jump at the start of a boost */
   | { t: 'jump'; p: V3 }
@@ -40,7 +41,7 @@ export type Ev =
   | { t: 'vanish'; p: V3 }
   /** lightning of the Jumper coil */
   | { t: 'arc'; a: V3; b: V3 }
-  | { t: 'bounce'; p: V3; n: V3 }
+  | { t: 'bounce'; p: V3; n: V3; kind?: ShotKind }
   /** the reserve cell has saved the ship */
   | { t: 'reserve' }
   | { t: 'ship'; kind: 'tern' | 'darter' | 'drayhorse' }

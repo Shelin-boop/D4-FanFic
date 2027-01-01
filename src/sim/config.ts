@@ -38,13 +38,17 @@ export const DIFFS: Difficulty[] = [
 /** The hotel warms up: share of the damage that machines do in each chapter, and how many may attack at once at most. */
 export const HEAT: Record<string, [damage: number, attackers: number]> = { arrivals: [0.65, 2], orchard: [0.75, 3], laundry: [0.85, 4], cold: [0.92, 4], baths: [0.9, 5], switchboard: [0.85, 5] };
 
-export type ShotKind = 'cutter' | 'gauss' | 'hound' | 'flare' | 'spark' | 'kite' | 'bolt' | 'thorn' | 'parcel' | 'tip' | 'buoy' | 'key';
+export type ShotKind = 'cutter' | 'gauss' | 'hound' | 'flare' | 'spark' | 'kite' | 'bolt' | 'thorn' | 'parcel' | 'tip' | 'buoy' | 'key' | 'cork';
+/** What the fire button belongs to. The Magnum is a bottle of champagne, found in the Cold Stores, see magnum.ts. */
+export type Gun = 'cutter' | 'gauss' | 'magnum';
 export interface ShotDef { speed: number; dmg: number; life: number; r: number; splash?: number; splashDmg?: number; turn?: number; accel?: number }
 export const SHOTS: Record<ShotKind, ShotDef> = {
   cutter: { speed: 150, dmg: 13, life: 2, r: 0.35 },
   gauss: { speed: 440, dmg: 36, life: 1.2, r: 0.3, splash: 3.2, splashDmg: 12 },
   hound: { speed: 34, dmg: 85, life: 6, r: 0.4, splash: 7.5, splashDmg: 45, turn: 3.4, accel: 60 },
   flare: { speed: 62, dmg: 2, life: 16, r: 0.2 },
+  // corks bounce three times and get slower every time
+  cork: { speed: 72, dmg: 15, life: 1.3, r: 0.3 },
   bolt: { speed: 44, dmg: 9, life: 4, r: 0.3 },
   thorn: { speed: 58, dmg: 5, life: 3, r: 0.2 },
   // small charges of the Firecracker improvement, and the burst of the Kite

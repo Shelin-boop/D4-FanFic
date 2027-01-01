@@ -3,6 +3,7 @@ import { ChapterScript } from '../level/chapter';
 import type { ChapterId, EnemyKind } from '../level/types';
 import type { Loaded } from './create';
 import type { World } from './world';
+import { MAGNUM } from './magnum';
 import { STARS } from './stars';
 
 /** Overtime: one room, one ship, machines round after round. The bill is the score. Nothing of it touches the story. */
@@ -21,7 +22,8 @@ const AIR = 7, PAUSE = 7;
 export class Overtime extends ChapterScript {
   round = 0; private star = false; private queue: EnemyKind[] = []; private spots: V3[] = []; private rest = 2.5; private next = 0; private call = 0; private busy = false;
   constructor(w: World, zones: number[]) {
-    super(w); const N = w.nav, all: number[] = []; N.p.forEach((_, i) => { if (zones.includes(N.zone[i]) && N.clear[i] > 3.4) all.push(i); }); this.spots = all.map((i) => N.p[i]);
+    super(w); w.heat = [0.5, 1]; if (w.chapter.no >= MAGNUM.from) w.campaign.facts.magnum = 1; // whoever comes this far has found the bottle
+    const N = w.nav, all: number[] = []; N.p.forEach((_, i) => { if (zones.includes(N.zone[i]) && N.clear[i] > 3.4) all.push(i); }); this.spots = all.map((i) => N.p[i]);
     const mid = v3(); for (const p of this.spots) mid.addS(p, 1 / this.spots.length); const free = all.filter((i) => N.clear[i] > 5.5), from = free.length ? free : all;
     const at = N.p[from.reduce((a, b) => (N.p[b].dist(mid) < N.p[a].dist(mid) ? b : a))]; let look = mid, far = 0;
     for (const p of this.spots) { const d = p.dist(at); if (Math.abs(p.y - at.y) < 3 && d > far && w.bvh.clear(at, p)) { far = d; look = p; } }
@@ -37,7 +39,7 @@ export class Overtime extends ChapterScript {
     if (!this.busy) { if ((this.rest -= dt) <= 0) this.begin(); return; }
     // the last ones have hidden themselves: the next round comes anyway
     if (this.stageT > 110 && left < 3 && !this.queue.length && this.round % 5) { this.supply(); this.begin(); }
-    if ((this.next -= dt) <= 0 && this.queue.length) { let air = 0; for (const e of w.enemies) if (e.hp > 0) air += e.kind === 'bellhop' ? 0.34 : 1; if (air < AIR) { this.arrive(this.queue.shift()!); this.next = 0.6; } else this.next = 1; }
+    if ((this.next -= dt) <= 0 && this.queue.length) { let air = 0, n = 0; for (const e of w.enemies) if (e.hp > 0) { n++; air += e.kind === 'bellhop' ? 0.34 : 1; } if (air < AIR && n < 12) { this.arrive(this.queue.shift()!); this.next = 0.6; } else this.next = 1; }
     if ((this.call -= dt) <= 0) { this.call = 5; for (const e of w.enemies) if (e.hp > 0 && (e.mode === 'idle' || e.mode === 'search')) e.hear(p.p, 0.2); }
   }
   private begin() {

@@ -14,6 +14,7 @@ import { loadLevel, newWorld } from '../src/sim/create';
 import { Finder } from '../src/sim/finder';
 import { Bellhop, Lifeguard, Manager } from '../src/sim/foes';
 import { BAG, KEEPERS, Keeper } from '../src/sim/keeper';
+import { MAGNUM } from '../src/sim/magnum';
 import { Pilot } from '../src/sim/pilot';
 import { STARS, STAR_PARTS, type Trick } from '../src/sim/stars';
 import { TUNES, canTune, levelOf } from '../src/sim/tuning';
@@ -219,4 +220,29 @@ test('the Housekeeper swallows shots from the front, and bursts when it has had 
 
 test('Housekeepers take the place of one machine in their groups', () => {
   for (const [id, g] of Object.entries(KEEPERS) as [ChapterId, Record<string, number>][]) for (const k of Object.keys(g)) { const w = newWorld(loadLevel(id), 1, 3); w.enemies.length = 0; const n = w.level.groups![k].length; w.spawnGroup(k); const l = w.enemies.filter((e) => e.kind === 'keeper'); assert.equal(w.enemies.length, n); assert.equal(l.length, 1, id + ' ' + k); assert.ok(!l[0].star); if (STARS[id]!.group === k) assert.ok(w.enemies.some((e) => e.star), id + ' keeps its Employee of the Month'); }
+});
+
+test('the Magnum: a tap gives three corks, a good shake a dozen, and nobody can hold it forever', () => {
+  const c = new Campaign(); c.facts.magnum = 1;
+  const ready = () => { const w = world(1, c); w.player.p.set(0, 0, 0); w.player.q.copy(Quat.look(v3(0, 0, -1))); w.select('magnum'); run(w, 0.2); return w; };
+  const hold = (w: World, s: number) => { let n = 0, power = 0; for (let i = 0; i < 480 && !n; i++) { w.step(DT, { ...noInput(), fire: i < s * 120 }); for (const e of w.ev) { if (e.t === 'pop') power = e.power; if (e.t === 'fire' && e.kind === 'cork') n++; } w.ev.length = 0; } return { n, power, t: w.time }; };
+  const w = ready(); assert.equal(w.player.gun, 'magnum'); assert.ok(w.player.corks >= MAGNUM.start); const was = w.player.corks, tap = hold(w, 0.02); assert.equal(tap.n, 3); assert.equal(w.player.corks, was - 3);
+  const full = hold(ready(), 1); assert.equal(full.n, 12); assert.ok(full.power >= 1); const x = ready(), from = x.time, burst = hold(x, 99); assert.equal(burst.n, 12); assert.ok(burst.t - from < MAGNUM.burst + 0.1);
+  // the corks bounce, end, and nothing goes wrong
+  const y = ready(); hold(y, 1); let b = 0; for (let i = 0; i < 360; i++) { y.step(DT, noInput()); for (const e of y.ev) if (e.t === 'bounce') b++; y.ev.length = 0; } assert.ok(b >= 12, `${b} bounces`); assert.equal(y.shots.length, 0);
+  // empty: another gun is in the hand, and a box brings new corks
+  const z = ready(); z.player.corks = 0; run(z, 0.1, undefined, { ...noInput(), fire: true }); assert.equal(z.player.gun, 'gauss'); z.drop('ammo', z.player.p.clone(), false); z.player.ammo = 10; run(z, 0.5); assert.equal(z.player.corks, MAGNUM.box);
+});
+
+test('the Magnum throws foam over what is close, and softens starch', () => {
+  const c = new Campaign(); c.facts.magnum = 1; const w = world(1, c), [e, far] = group(w, [['porter', 0, 0, -9], ['porter', 22, 0, 10]]); w.player.p.set(0, 0, 0); w.player.q.copy(Quat.look(sub(e.p, w.player.p).norm())); w.select('magnum'); run(w, 0.2, () => { w.player.q.copy(Quat.look(sub(e.p, w.player.p).norm())); });
+  const star = w.stars.promote(e, 'starch', 'Test'); star.stiff = true; const hp = e.hp; let pop = false;
+  for (let i = 0; i < 240 && !pop; i++) { w.player.q.copy(Quat.look(sub(e.p, w.player.p).norm())); w.step(DT, { ...noInput(), fire: i < 115 }); pop = w.ev.some((x) => x.t === 'pop'); w.ev.length = 0; }
+  assert.ok(pop && e.foam > 2, `foam ${e.foam}`); assert.equal(star.stiff, false); assert.ok(!(far.foam > 0), `far ${far.foam}`); run(w, 0.5); assert.ok(e.hp < hp, 'the corks hit');
+});
+
+test('the Magnum lies at the start of chapter 4, is kept afterwards, and old saved games find it too', () => {
+  const start = (id: ChapterId, c = new Campaign()) => newWorld(loadLevel(id), 1, 3, undefined, c), lies = (w: World) => w.pickups.find((k) => k.kind === 'magnum');
+  assert.ok(!lies(start('laundry'))); assert.equal(start('laundry').magnum, false);
+  for (const id of ['cold', 'baths', 'switchboard'] as ChapterId[]) { const c = new Campaign(), w = start(id, c), k = lies(w); if (w.ship === 'darter') continue; assert.ok(k, id); assert.ok(w.bvh.clear(w.player.p, k.p), `${id}: in sight`); assert.ok(k.p.dist(w.player.p) < 21, id); assert.ok(!w.squad.doorBetween(w.player.p, k.p), `${id}: not behind a door`); w.player.p.copy(k.p); run(w, 0.3); assert.ok(w.magnum, id); assert.equal(w.player.gun, 'magnum'); const v = start(id, c); assert.ok(!lies(v) && v.magnum && v.player.corks >= MAGNUM.start); v.select('magnum'); assert.equal(v.player.gun, 'magnum'); }
 });

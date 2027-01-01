@@ -1,6 +1,6 @@
 import type { Aid } from '../level/chapter';
 import { V3, clamp, sub, v3 } from '../core/math';
-import { type Weapon } from './config';
+import type { Gun, Weapon } from './config';
 import type { Enemy } from './enemy';
 import { Manager } from './foes';
 import { Kite, steerKite } from './kite';
@@ -54,7 +54,7 @@ export class Pilot {
     return want;
   }
   private fight(foe: Enemy, dt: number, i: Input, go: V3) {
-    const w = this.w, p = w.player, l = foe.p.dist(p.p), s = p.gun === 'gauss' ? 440 : 150, want = sub(foe.p, p.p).addS(foe.v, l / s), c = p.q.fwd().dot(want.clone().norm());
+    const w = this.w, p = w.player, l = foe.p.dist(p.p), s = p.gun === 'gauss' ? 440 : p.gun === 'magnum' ? 80 : 150, want = sub(foe.p, p.p).addS(foe.v, l / s), c = p.q.fwd().dot(want.clone().norm());
     if (this.st <= 0) { this.st = w.rng.range(0.5, 1.4); w.rng.dir(this.strafe); }
     if (!w.inCurrent) { go.norm().mul(l > 22 ? 0.7 : l < 10 ? -0.8 : 0.1).addS(this.strafe, 0.9); if (l > 25) go.addS(want.clone().norm(), 0.5); }
     if (foe !== this.foe) { this.foe = foe; this.seenT = 0; } this.seenT += dt;
@@ -62,8 +62,10 @@ export class Pilot {
       const t = w.time * 1.9; this.wob.set(Math.sin(t) + Math.sin(t * 2.3 + 1), Math.sin(t * 1.3 + 2) + Math.sin(t * 2.9), Math.cos(t * 1.1) + Math.sin(t * 1.7 + 4)).mul(l * 0.028); want.add(this.wob); this.burstT -= dt; if (this.burstT < -0.7) this.burstT = 0.9;
     }
     // sees after a moment which weapon the Night Manager is protected against
-    let gun: 'cutter' | 'gauss' = p.ammo > 0 ? 'gauss' : 'cutter';
+    let gun: Gun = p.ammo > 0 ? 'gauss' : 'cutter';
     if (foe instanceof Manager) { if (foe.ward !== this.ward && (this.wardT += dt) > (this.human ? 2.5 : 0.6)) { this.ward = foe.ward; this.wardT = 0; } if (this.ward === 'gauss') gun = 'cutter'; }
+    // several machines close by: shakes the Magnum and lets go as soon as the nose points at them
+    else if (w.arms.magnum.here && p.corks >= 12 && l < 24 && (p.gun === 'magnum' || p.ammo < 200 || w.enemies.filter((e) => e.hp > 0 && e.p.dist(p.p) < 32).length > 1)) { w.select('magnum'); i.fire = !(p.shake > 0.75 && c > 0.97); i.fire2 = c > 0.97 && p.lock !== null && w.rng.next() < 0.02; return want; }
     w.select(gun); const ready = !this.human || (this.seenT > 0.45 && this.burstT > 0);
     i.fire = c > 0.985 && ready; i.fire2 = c > 0.97 && p.lock !== null && w.rng.next() < 0.02 && !(foe instanceof Manager && this.ward === 'hound'); if (p.kites > 0 && l > 22 && c > 0.97 && foe.max > 100 && w.rng.next() < 0.004) i.alt = true; return want;
   }

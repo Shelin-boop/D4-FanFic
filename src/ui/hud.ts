@@ -54,6 +54,8 @@ export class Hud {
   /* ------------------------------------------------ hits, sounds, finds */
   hurt(d: V3, q: Quat, dmg: number) { const l = q.unrot(d), k = Math.min(1, 0.3 + dmg / 25); if (l.x < -0.3) this.dmg.l = Math.max(this.dmg.l, k); if (l.x > 0.3) this.dmg.r = Math.max(this.dmg.r, k); if (l.y > 0.4 || Math.abs(l.x) < 0.3) this.dmg.t = Math.max(this.dmg.t, k); if (l.y < -0.4 || l.z > 0.6) this.dmg.b = Math.max(this.dmg.b, k); }
   tag(t: Tag, n: number) { const e = $('found'); e.replaceChildren(h('div.slip', {}, h('p.no', {}, `Luggage tag, ${n} of 63`), h('h3', {}, t.name), h('p', {}, `Room ${t.room}`), h('p', {}, t.line))); e.className = 'on'; this.foundT = 6.5; }
+  /** An activity of the house was tried for the first time: what the guest file says about it. */
+  attended(name: string, note: string, n: number, of: number) { const e = $('found'); e.replaceChildren(h('div.slip', {}, h('p.no', {}, `Activities, ${n} of ${of}`), h('h3', {}, name), h('p', {}, note))); e.className = 'on'; this.foundT = 6.5; }
   /** Written sounds for people who can't hear them, with the direction seen from the ship. */
   hear(e: Ev, w: World) {
     if (e.t === 'star' && e.how === 'seen') this.note(`Employee of the month: ${e.name}`, 3.5);

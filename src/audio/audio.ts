@@ -138,12 +138,13 @@ export class Sound {
     if (thing.t === 'hat' && thing.p) { const n = 'hat_' + (e as { kind?: string }).kind; this.at(this.has(n) ? n : 'hat_manager', thing.p, w, 1.2); return; }
     if (thing.what && thing.p) { this.thing(thing.t, thing.what, thing.p, w, thing.t === 'break' ? (thing.size ?? 1) : (thing.v ?? 4)); return; }
     switch (e.t) {
+      case 'pop': { const own = this.has('magnum'); v(own ? 'magnum' : 'hound', 0.45 + e.power * 0.6, (own ? 1.3 : 1.6) - e.power * 0.3); this.busy += 0.3 + e.power * 0.4; break; }
       case 'fire':
-        if (!e.mine) { const n = e.kind === 'key' ? 0.25 : e.kind === 'tip' ? 0.05 : 0; if (!n || this.once('far' + e.kind, n)) this.at(e.kind, e.p, w); } else if (this.once('my' + e.kind, 0.03)) { v(e.kind); this.busy += e.kind === 'gauss' ? 0.45 : e.kind === 'hound' ? 0.6 : 0.25; }
+        if (e.kind === 'cork') break; if (!e.mine) { const n = e.kind === 'key' ? 0.25 : e.kind === 'tip' ? 0.05 : 0; if (!n || this.once('far' + e.kind, n)) this.at(e.kind, e.p, w); } else if (this.once('my' + e.kind, 0.03)) { v(e.kind); this.busy += e.kind === 'gauss' ? 0.45 : e.kind === 'hound' ? 0.6 : 0.25; }
         break;
       case 'impact': {
         if (e.on === 'ship' || e.kind === 'flare' || e.kind === 'hound' || e.kind === 'parcel') break; const slug = e.kind === 'gauss', mine = slug || e.kind === 'cutter';
-        const own = e.kind === 'tip' ? 'hit_coin' : e.kind === 'buoy' ? 'hit_buoy' : e.kind === 'key' ? 'hit_key' : ''; if (own) { this.at(own, e.p, w); break; }
+        const own = e.kind === 'tip' ? 'hit_coin' : e.kind === 'buoy' ? 'hit_buoy' : e.kind === 'key' ? 'hit_key' : e.kind === 'cork' && e.on !== 'machine' ? this.pick('cork', 'hit_coin') : ''; if (own) { this.at(own, e.p, w); break; }
         if (slug) this.at('gausshit', e.p, w, 0.9); if (e.on === 'wall' && slug && Math.random() < 0.2) this.at('ricochet', e.p, w);
         this.at(e.on === 'machine' ? 'metal' : e.on === 'case' ? 'case' : 'wall', e.p, w, mine ? 1 : 0.7, slug ? 0.9 : 1.05); break;
       }
@@ -153,7 +154,7 @@ export class Sound {
         break;
       case 'hurt': v('hurt', Math.min(1.1, 0.55 + e.dmg / 22)); break;
       case 'bump': v('bump', Math.min(1, e.v / 26)); break;
-      case 'pickup': v(e.kind === 'energy' || e.kind === 'shield' ? 'energy' : 'pickup'); break;
+      case 'pickup': if (e.kind === 'magnum') { v(this.pick('magnum_get', 'solved')); break; } v(e.kind === 'energy' || e.kind === 'shield' ? 'energy' : 'pickup'); break;
       case 'warn': { const n = 'warn_' + (e.move ?? e.kind); this.at(this.has(n) ? n : 'warn', e.p, w, this.has(n) ? 1.2 : 1); break; }
       case 'lockon': this.at('lockon', e.p, w, 1.2); break;
       case 'duty': this.at(e.on ? 'duty_on' : 'duty_off', e.p, w); break;
@@ -169,7 +170,7 @@ export class Sound {
       case 'shotdown': this.at(this.pick('shotdown', 'hit_coin'), e.p, w, 1.1); break;
       case 'parts': v(this.pick('parts', 'hit_coin'), 0.6, 0.9); break;
       case 'jump': v(this.pick('jump', 'ring'), 0.6, 1.35); break;
-      case 'bounce': this.at('bounce', e.p, w, 0.8); break;
+      case 'bounce': if (e.kind === 'cork') { if (this.once('cork', 0.04)) this.at(this.pick('cork', 'hit_coin'), e.p, w, 0.6, 0.9 + Math.random() * 0.25); } else this.at('bounce', e.p, w, 0.8); break;
       case 'reserve': v('reserve'); break;
       case 'dodge': this.at('servo', e.p, w, 1.6, 1.3); break;
       case 'door': this.at('door', e.p, w); break;
@@ -225,7 +226,7 @@ export class Sound {
     this.loop('loop_engine', ship === 'tern' ? own * (0.8 + go * 0.12) : 0, 0.1, 0.94 + go * 0.1); this.loop('loop_darter', ship === 'darter' ? own * (0.7 + go * 0.16) : 0, 0.1, 0.9 + go * 0.16 + (boost ? 0.1 : 0)); this.loop('loop_drayhorse', ship === 'drayhorse' ? own * (0.75 + go * 0.12 + load * 0.35) : 0, 0.3, 0.86 + go * 0.12 + thrust * 0.06 - load * 0.08);
     this.loop('loop_thrust', own * (0.06 + thrust * 0.5 + load * 0.25 + (boost ? 0.55 : 0)), thrust ? 0.09 : 0.25, (ship === 'darter' ? 1.12 : ship === 'drayhorse' ? 0.78 : 0.92) + go * 0.1 + (boost ? 0.12 : 0));
     this.loop('loop_rush', own * Math.min(1.3, go * go * 0.45), 0.2, 0.85 + go * 0.2); this.loop('loop_jets', own * Math.min(0.8, turn * 0.55 + Math.max(0, thrust - 0.2) * 0.15), 0.05);
-    this.loop('loop_strain', Math.max(0, load - 0.55) * 2.2, 0.15, 0.85 + load * 0.25); this.loop('loop_kite', fly * 0.9, 0.08, 0.95 + turn * 0.12);
+    this.loop('loop_strain', Math.max(0, load - 0.55) * 2.2, 0.15, 0.85 + load * 0.25); this.loop('loop_kite', fly * 0.9, 0.08, 0.95 + turn * 0.12); this.loop('loop_fizz', w?.player.alive ? w.player.shake * 0.9 : 0, 0.05, 0.8 + (w?.player.shake ?? 0) * 0.5);
     if (!!tow?.hooked !== this.hooked) { this.hooked = !!tow?.hooked; if (on) this.play(this.hooked ? 'hook_on' : 'hook_off'); }
     if (boost && !this.boosting && this.once('boost', 0.6)) this.play('boost'); this.boosting = boost;
     // the room around the ship

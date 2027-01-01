@@ -39,3 +39,4 @@ test('every default input and the list on the screen have readable names', () =>
 test('the house notices name keys that exist', () => {
   for (const t of [...Object.values(NOTICES), ...KNOWN, CALM]) { for (const m of t.matchAll(/\{(\w+)\}/g)) assert.ok(m[1] in defaultBinds(), t); assert.ok(t.length < 110, t); }
 });
+test('the list of keys names the third gun only after it has been found', () => { const has = (o: any) => keylist(defaultBinds(), o).some(([, v]) => /Magnum/.test(v)); assert.ok(!has({}) && has({ magnum: true }) && has({ magnum: true, pad: true })); });
