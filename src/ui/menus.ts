@@ -339,6 +339,7 @@ export class Menus {
     const { rows, fresh, before } = this.store.news, n = this.store.stamped, was = rankOf(before), now = rankOf(n), up = now > was && !dry ? RANKS[now] : null; if (!rows.length) return null; let k = 0;
     return h('div.stampslip', {}, h('h2', {}, 'Stamp card'), h('div.lines', {}, ...rows.map((r) => { const d = this.store.p.stamps[c]?.[r.id], isNew = !dry && fresh.includes(r.id), e = d === undefined ? h('i.hole') : stampArt(r.id, r.name, diffName(d), d, ABOUT[c].no * 11 + ORDER.indexOf(r.id)); if (isNew) { e.classList.add('fresh'); e.style.animationDelay = `${0.9 + k++ * 0.42}s`; }
       return h('div.aim' + (d === undefined ? '' : '.on'), {}, e, h('p', {}, h('b', {}, r.name), h('span', {}, r.ok || d === undefined ? r.got : `${r.got}, done before`), d === undefined ? h('small', {}, r.what) : null)); })),
+      h('div.todo', {}, h('b', {}, 'Activities on this floor'), ...activitiesOf(c).map((a) => h('span' + (this.store.p.acts.includes(a.id) ? '.on' : ''), {}, h('i'), a.name))),
       h('p.sum' + (up ? '.up' : ''), up ? { style: `animation-delay:${1.2 + k * 0.42}s` } : {}, up ? `You are now ${up.as}. The house has put ${up.gift} on your dashboard.` : ahead(n)));
   }
   /** The sound of every new stamp, at the moment its animation hits the paper. */
