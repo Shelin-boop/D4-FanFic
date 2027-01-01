@@ -17,8 +17,8 @@ import { LEDGER, nth, placeOf, type Entry } from './ledger';
 import { MapView, type MapData } from './map';
 import { Nav } from './nav';
 import { Form, TABS, optionRows, type Tab } from './options';
-import { CHAPTERS, clock, type Chapter, type Store } from './save';
-import { ALL, ORDER, RANKS, type StampId, account, ahead, aimOf, diffName, nameOf as stampName, rankOf } from './stamps';
+import { CHAPTERS, clock, level, type Chapter, type Store } from './save';
+import { ALL, ORDER, RANKS, type StampId, account, ahead, aimOf, diffName, standing, nameOf as stampName, rankOf } from './stamps';
 import { Album, download, type Kept } from './postcard';
 import { DEFAULTS, saveSettings, type Settings } from './settings';
 import { setTints } from './tints';
@@ -125,7 +125,11 @@ export class Menus {
     const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, hall = a.hall(), info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
     this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), hall ? null : this.item('What was said', () => this.log(me)), a.doors() && !hall ? this.item('Door log', () => this.doorLog(me)) : null, HEADSET ? null : this.item('Take a postcard', a.photo), hall ? null : this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
       hall ? this.item('Start again', () => this.sure('Start again?', 'You begin at round 1 with an empty bill.', 'Start again', a.restart, me)) : this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, hall ? 'this bill will not count' : 'your last checkpoint is saved')),
-      h('div.slip', {}, h('p.no', {}, hall ? 'Overtime' : `Chapter ${ABOUT[c].no}`), h('h3', {}, hall ?? ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
+      h('div.slip', {}, h('p.no', {}, hall ? 'Overtime' : `Chapter ${ABOUT[c].no}`), h('h3', {}, hall ?? ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), ...this.standing(w, c, hall))), h('footer', {}, h('div.hints')))), null);
+  }
+  /** The six stamps of this floor as they stand right now. */
+  private standing(w: World | null, c: Chapter, hall: string | null): El[] {
+    if (!w || hall) return []; const st = this.store; return [h('p.still', {}, 'Stamps on this floor'), h('dl.standing', {}, ...standing(w, c, [...new Set([...st.p.tags, ...w.campaign.tags])], st.p.stamps[c], level(w)).flatMap((r) => [h('dt.' + r.state, {}, r.name), h('dd.' + r.state, {}, r.text)]))];
   }
   private sure(q: string, text: string, yes: string, f: () => void, back: () => void) { this.page(q, [h('p', {}, text)], { back, cls: '.small', foot: [this.btn(yes, f, '.main')] }); }
   private save(k: keyof Settings) { saveSettings(this.s); this.look(); this.a.changed(k); }
