@@ -6,16 +6,16 @@ import { SIGNS } from '../level/materials';
 const fract = (x: number) => x - Math.floor(x);
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const sm = (a: number, b: number, x: number) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const h2 = (x: number, y: number, s = 0) => { let n = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+export const h2 = (x: number, y: number, s = 0) => { let n = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 /** value noise that repeats every p cells */
-function noise(x: number, y: number, p: number, s = 0) {
+export function noise(x: number, y: number, p: number, s = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
   const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
   const x0 = ((xi % p) + p) % p, y0 = ((yi % p) + p) % p, x1 = (x0 + 1) % p, y1 = (y0 + 1) % p;
   const a = h2(x0, y0, s), b = h2(x1, y0, s), c = h2(x0, y1, s), d = h2(x1, y1, s);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
-function fbm(u: number, v: number, p: number, oct: number, s = 0) {
+export function fbm(u: number, v: number, p: number, oct: number, s = 0) {
   let a = 0.5, r = 0, t = 0;
   for (let i = 0; i < oct; i++) { r += a * noise(u * p, v * p, p, s + i); t += a; a *= 0.5; p *= 2; }
   return r / t;

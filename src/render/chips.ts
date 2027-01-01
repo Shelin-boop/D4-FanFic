@@ -2,22 +2,31 @@ import { V3, v3 } from '../core/math';
 import { MATS, type Mat } from '../level/materials';
 import type { ShotKind } from '../sim/config';
 import type { World } from '../sim/world';
+import type { Stuff } from './scars';
 import { FX } from './textures';
 import type { View } from './view';
 
-type Stuff = 'stone' | 'wood' | 'metal' | 'glass' | 'soft' | 'leaf' | 'powder';
 const NAMES: [RegExp, Stuff][] = [[/hedge|lawn/, 'leaf'], [/snow|sand|soil|gravel|straw$|mint$|vanil|choc/, 'powder'], [/ice|glass|frost/, 'glass'], [/wood|parquet|walnut|deck|case|drawers|print|mural/, 'wood'], [/cloth|carpet|terry|pile|pad$|blanket|insul|rubber/, 'soft']];
-const stuff = (m: Mat | null): Stuff => !m ? 'metal' : m.kind === 'leaf' && m.name === 'leaf' ? 'leaf' : m.metal ? 'metal' : m.emit || m.kind ? 'glass' : (NAMES.find(([r]) => r.test(m.name))?.[1] ?? 'stone');
+export const stuff = (m: Mat | null): Stuff => !m ? 'metal' : m.kind === 'leaf' && m.name === 'leaf' ? 'leaf' : m.metal ? 'metal' : m.emit || m.kind ? 'glass' : (NAMES.find(([r]) => r.test(m.name))?.[1] ?? 'stone');
 const POWER: Partial<Record<ShotKind, number>> = { cutter: 0.55, gauss: 1, hound: 2, kite: 2.4, bolt: 0.5, thorn: 0.35, spark: 0.4, parcel: 1.6, tip: 0.35, buoy: 1.4, key: 0.5 };
 
 /** What flies off a wall depends on what it is made of. */
 export class Chips {
   private mat: number[] = []; private c = new Float32Array(27);
   constructor(private v: View) {}
-  start(w: World) { const b = w.level.b; this.mat = []; for (let i = 0; i < b.triFlag.length; i++) if (b.triFlag[i] & 1) this.mat.push(b.triMat[i]); }
+  start(w: World) { const b = w.level.b; this.mat = []; for (let i = 0; i < b.triFlag.length; i++) if (b.triFlag[i] & 1) this.mat.push(b.triMat[i]); this.v.scars.start(w, this.mat); }
   /** The surface at p, null for doors and other moving things. */
-  private at(p: V3, n: V3): Mat | null { const b = this.v.w.bvh; return b.ray(p.x + n.x * 0.15, p.y + n.y * 0.15, p.z + n.z * 0.15, -n.x, -n.y, -n.z, 0.5) ? MATS[this.mat[b.hitTri]] ?? null : null; }
+  private at(p: V3, n: V3): Mat | null { const b = this.v.w.bvh; return b.ray(p.x + n.x * 0.15, p.y + n.y * 0.15, p.z + n.z * 0.15, -n.x, -n.y, -n.z, 0.5) && b.hitT < 0.24 ? MATS[this.mat[b.hitTri]] ?? null : null; }
 
+  /** Something has exploded close to a wall, a floor or a ceiling: soot where it was nearest. */
+  burst(p: V3, size: number) {
+    const b = this.v.w.bvh, r = 1.1 + size * 1.1; let d = r * r, x = 0, y = 0, z = 0; b.near(p.x, p.y, p.z, r, (_i, X, Y, Z, e) => { if (e < d) { d = e; x = X; y = Y; z = Z; } }); if (d >= r * r) return; const e = Math.sqrt(d), n = e > 0.02 ? v3((p.x - x) / e, (p.y - y) / e, (p.z - z) / e) : null; if (!n || !b.ray(p.x, p.y, p.z, -n.x, -n.y, -n.z, e + 0.1) || b.hitBack) return;
+    const N = b.hitN.clone(), c = v3(x, y, z), s = (0.7 + size * 0.75) * (1.15 - 0.55 * (e / r)), R = this.v.fx.rng; if (!this.v.scars.add('blast', stuff, c, N, s, 0)) return;
+    // pieces are knocked out of the wall around the place
+    for (let i = 0; i < 2 + size * 1.6 && e < r * 0.75; i++) { const o = R.dir(); o.addS(N, -o.dot(N)); const q = c.clone().addS(o, s * 0.6), m = this.at(q, N); if (!m || b.hitN.dot(N) < 0.95) continue; const k = stuff(m); if (k !== 'glass' && k !== 'leaf') this.v.scars.add(k, stuff, q, N, R.range(0.25, 0.6), 0.5); }
+  }
+  /** The hull along a wall. v: speed along it */
+  scrape(p: V3, n: V3, v: V3) { const a = v.clone().addS(n, -v.dot(n)), l = a.len(); if (l < 3) return; const m = this.at(p, n); if (m && stuff(m) !== 'leaf') this.v.scars.add('scrape', stuff, p, n, Math.min(1.5, 0.45 + l * 0.045), 0, a); }
   kind(p: V3, n: V3) { return stuff(this.at(p, n)); }
   /** Returns how many sparks fit to this surface. */
   hit(p: V3, n: V3, kind: ShotKind, hot: [number, number, number]) {
@@ -26,7 +35,8 @@ export class Chips {
     this.v.lv.sample(p, this.c, 1); const lit = (i: number) => Math.min(1, Math.max(0.03, this.c[i] * 0.3)), a = m?.albedo ?? [0.4, 0.4, 0.4], [r, g, b] = [0, 1, 2].map((i) => Math.min(0.9, a[i] * 1.25 + 0.02) * lit(i));
     const out = (lo: number, hi: number, up = 0.7) => { const d = R.dir(); if (d.dot(n) < 0) d.mul(-1); return d.addS(n, up).norm().mul(R.range(lo, hi) * (0.8 + k * 0.3)); }, o = p.clone().addS(n, 0.06);
     const dust = (count: number, size: number, alpha: number, life = 1) => { for (let i = 0; i < N(count); i++) f.add({ cell: FX.smoke, p: o, v: out(0.6, 2.6), life: life * R.range(0.7, 1.4), s0: size * 0.4, s1: size * R.range(1.1, 1.9) * (0.7 + k * 0.4), vr: R.range(-0.6, 0.6), r: r * 0.8 + 0.02, g: g * 0.8 + 0.02, b: b * 0.8 + 0.02, a: alpha, drag: 2.4, grav: -0.05 }); };
-    const mark = f.mark(p, n, (kind === 'gauss' ? 0.5 : k > 1.2 ? 1.5 : 0.27) * (s === 'metal' ? 0.8 : 1), ...hot);
+    const size = kind === 'gauss' ? 0.5 : k > 1.2 ? 1.5 : 0.27, mark = f.mark(p, n, size * (s === 'metal' ? 0.8 : 1), ...hot), big = kind === 'gauss';
+    if (m && s !== 'glass' && s !== 'leaf') { mark.soot = false; if (k <= 1.2) this.v.scars.add(big ? (s === 'powder' ? 'powder' : s + 'Big') : s, stuff, p, n, (big ? 0.62 : 0.36) * R.range(0.85, 1.15) * (s === 'soft' ? 0.85 : 1), big || s === 'powder' ? 0.15 : 0.75); } else if (s === 'glass') mark.soot = false;
     if (s === 'stone') { for (let i = 0; i < N(9); i++) f.add({ cell: FX.solid, p: o, v: out(2, 8), life: R.range(0.5, 1.2), s0: R.range(0.012, 0.045), s1: 0.01, vr: R.range(-16, 16), r, g, b, a: 1, drag: 0.4, grav: 9.8 }); dust(3, 0.45, 0.3); return 0.6; }
     if (s === 'wood') { for (let i = 0; i < N(11); i++) f.add({ cell: FX.solid, p: o, v: out(2, 9, 1), life: R.range(0.5, 1.1), s0: R.range(0.008, 0.02), s1: 0.006, r: r + 0.1 * lit(0), g: g + 0.055 * lit(1), b: b + 0.02 * lit(2), a: 1, drag: 1.1, grav: 9, streak: 0.028 }); dust(1.5, 0.4, 0.22); mark.cool = 0.5; return 0.35; }
     if (s === 'metal') { for (let i = 0; i < N(2); i++) f.add({ cell: FX.spark, p: o, v: out(12, 24, 0.2), life: R.range(0.3, 0.7), s0: 0.03, s1: 0.01, r: 5, g: 3, b: 1.3, drag: 0.8, grav: 9, streak: 0.05 }); mark.cool = 0.45; return 1.5; }
