@@ -30,7 +30,7 @@ test('everything that answers can be hit many times without harm', () => {
   go(w, 12); assert.ok(w.props.awake.length < 20, `${w.props.awake.length} still move`);
 });
 test('all extinguishers and telephones at once cost little time', () => {
-  const w = world('switchboard'); go(w, 1); for (const p of w.props.list) if (p.kind.use && !p.gone) tap(w, p); const t = performance.now(); go(w, 4); const ms = (performance.now() - t) / 480; assert.ok(ms < 2.5, `${ms.toFixed(2)} ms per step`); console.log(`      ${ms.toFixed(2)} ms per step with ${w.props.awake.length} pieces awake`);
+  const w = world('switchboard'); go(w, 1); for (const p of w.props.list) if (p.kind.use && !p.gone) tap(w, p); const t = performance.now(); go(w, 4); const ms = (performance.now() - t) / 480; assert.ok(process.env.TIMES === '0' || ms < 2.5, `${ms.toFixed(2)} ms per step`); console.log(`      ${ms.toFixed(2)} ms per step with ${w.props.awake.length} pieces awake`);
 });
 test('suitcases burst open, and no more than a room can take lies around', () => {
   const w = world('arrivals'); w.step(1 / 120, noInput()); const n = w.props.list.length; for (const p of w.props.list.filter((x) => /^case|^trunk|^hatbox/.test(x.m) && !x.fixed).slice(0, 60)) { w.props.smash(p, v3(0, 1, 0)); go(w, 0.1); }

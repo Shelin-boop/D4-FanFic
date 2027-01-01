@@ -116,7 +116,9 @@ export class Press {
   constructor(private w: World, private clapper: Thing) { this.juice = w.thing('juice'); this.mill = w.thing('mill'); this.list = w.things.filter((t) => t.id.startsWith('fruitJ')).map((t) => ({ t, home: t.p.clone(), q: t.q.clone(), gone: 0 })); this.place(); }
   get level() { return this.y; }
   /** a saved game: the jug is full and the clapper is with the ship or in the picture */
-  done(state: number) { this.state = state; this.n = JUICE.need; this.y = JUICE.hi; this.juice.p.y = this.y; if (state === 2) this.clapper.p.copy(this.w.player.p); }
+  done(state: number) { this.state = state; this.n = JUICE.need; this.y = JUICE.hi; this.juice.p.y = this.y; if (state === 2) this.clapper.p.copy(this.w.player.p); this.clapper.visible = true; }
+  /** Nobody can look into the hall: its things are not drawn, and the oranges wait. */
+  away = false; show(on: boolean) { this.away = !on; for (const o of this.list) o.t.visible = on && o.gone <= 0; for (const t of [this.juice, this.mill, this.w.thing('glass')]) t.visible = on; this.clapper.visible = on || this.state >= 2; }
   /** the next orange for the computer pilot, seen from p */
   next(p: V3) { let best: V3 | null = null, d = 1e9; for (const o of this.list) { if (!o.t.visible || o.t.data.on !== 'stem') continue; const e = o.t.p.dist(p); if (e < d && this.w.bvh.clear(p, o.t.p)) { d = e; best = o.t.p; } } return best; }
   private place() { const c = this.clapper, t = this.time; c.p.set(JUICE.c.x + Math.sin(t * 0.37) * 1.1, this.y + 0.55 + Math.sin(t * 1.3) * 0.08, JUICE.c.z + Math.cos(t * 0.29) * 1.1); c.q.copy(Quat.axis(0, 1, 0, t * 0.2)).mul(Quat.axis(1, 0, 0, 1.1 + Math.sin(t * 0.9) * 0.12)); }
@@ -125,7 +127,7 @@ export class Press {
     const w = this.w, J = JUICE, p = w.player; this.time += dt; if (here) this.stay += dt;
     // somebody who does not see it gets help: after two minutes the oranges are ripe and fall by themselves
     if (here && this.stay > 120 && this.state === 0 && (this.ripe += dt) > 3) { this.ripe = 0; const l = this.list.filter((o) => o.t.visible && o.t.data.on === 'stem'); if (l.length) knock(w.rng.pick(l).t); }
-    for (const o of this.list) {
+    if (!this.away) for (const o of this.list) {
       const s = o.t.data; if (o.gone > 0) { if ((o.gone -= dt) <= 0) { o.t.p.copy(o.home); o.t.q.copy(o.q); s.on = 'stem'; s.v.set(0, 0, 0); s.w.set(0, 0, 0); s.t = 0; o.t.visible = true; } continue; }
       if (s.on === 'stem') continue; const r = Math.hypot(o.t.p.x - J.c.x, o.t.p.z - J.c.z), inJug = r < J.r && o.t.p.y < this.y + 0.3;
       if (inJug || (r < 7.5 && o.t.p.y < -19.6)) { o.t.visible = false; o.gone = 22; this.spin = 3.2; if (this.n < J.need) this.n++; w.fx('splash', o.t.p, { size: 0.8 }); w.ev.push({ t: 'break', what: 'plant', p: o.t.p.clone(), size: 0.8 }, { t: 'knock', what: 'water', p: o.t.p.clone(), v: 6 }); }
