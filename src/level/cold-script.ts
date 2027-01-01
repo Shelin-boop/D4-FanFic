@@ -28,6 +28,8 @@ export class ColdScript extends ChapterScript {
 
   constructor(w: World) {
     super(w);
+    // own notes for every game: the level stays loaded when a saved game is continued, and what has fallen must hang again
+    for (const t of w.things) t.data = { ...t.data };
     for (const t of w.things) if (t.data.hang) this.hangs.push({ t, top: t.data.top, x: 0, z: 0, vx: 0, vz: 0, quiet: 0 });
     for (const l of w.lamps) if (l.id[0] === 'm') this.eyes.push({ l, t: w.thing('t' + l.id), on: 0, seen: false, dead: false });
     // every game plays another order, never the same tone twice in a row, and all four in the last round
@@ -167,7 +169,7 @@ export class ColdScript extends ChapterScript {
   hit(t: Thing, s: Shot) {
     const w = this.w; if (this.ice.hit(t, s) || this.cream.hit(t, s) || this.stock.hit(t, s)) return;
     if (t.data.hang) { const h = this.hangs.find((x) => x.t === t)!, k = Math.min(3, s.dmg * 0.05); h.vx += s.d.x * k; h.vz += s.d.z * k; if ((t.data.hp -= s.dmg) <= 0) this.loosen(t, s.d); else if (h.quiet < 0) { h.quiet = 0.5; w.use('swing', t.p); } return; }
-    if (t.id.startsWith('bell')) { const i = +t.id[4], b = this.bells[i]; if (!s.mine || s.kind === 'flare' || b.hit > 0.55) return; this.ring(i, s.d); if (this.fight()) return; if (this.round > 2) this.cream.note(i); else this.press(i); return; }
+    if (/^bell\d$/.test(t.id)) { const i = +t.id[4], b = this.bells[i]; if (!s.mine || s.kind === 'flare' || b.hit > 0.55) return; this.ring(i, s.d); if (this.fight()) return; if (this.round > 2) this.cream.note(i); else this.press(i); return; }
     if (t.data.ice) { this.loosen(t); return; }
     if (t.data.tub) { if ((t.data.hp -= s.dmg) <= 0) { this.shatter(t, 0.9, 'tub'); w.ev.push({ t: 'break', what: 'porcelain', p: t.p.clone(), size: 0.8 }); } return; }
     const eye = this.eyes.find((e) => e.t === t); if (eye && !eye.dead) { eye.dead = true; eye.l.on = false; eye.on = 0; t.glow = 0; w.fx('sparks', t.p, { d: v3(0, -1, 0), size: 0.9 }); w.ev.push({ t: 'break', what: 'glass', p: t.p.clone(), size: 0.8 }); return; }
