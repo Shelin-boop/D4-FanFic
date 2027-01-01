@@ -9,7 +9,7 @@ import { TUNES, type TuneId, canTune, levelOf } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keyFor, keylist, label, nameOf, type Fn, type Steered } from './binds';
-import { ABOUT, KNOWN, NOTICES, VOICES, voiceOf } from './chapters';
+import { ABOUT, CALM, KNOWN, NOTICES, VOICES, voiceOf } from './chapters';
 import { drawFace } from './faces';
 import { printout } from './doorlog';
 import { $, h } from './el';
@@ -96,8 +96,8 @@ export class Menus {
   }
   /** Something worth knowing, read while the floor is loading. */
   private houseNotice(c: Chapter): El | null {
-    const st = this.store, known = st.p.done.includes(c) && (st.visit || st.p.ended), n = ((st.p.total.stays as number) || 0) + CHAPTERS.indexOf(c), t = known ? KNOWN[n % KNOWN.length] : NOTICES[c];
-    if (HEADSET && (t.includes('{') || t === NOTICES.laundry)) return null; /* other hands, and no camera there */
+    const st = this.store, known = st.p.done.includes(c) && (st.visit || st.p.ended), n = ((st.p.total.stays as number) || 0) + CHAPTERS.indexOf(c), t = known ? KNOWN[n % KNOWN.length] : HEADSET && c === 'laundry' ? KNOWN[2] /* no camera there */ : c === 'baths' && !this.s.diff ? CALM : NOTICES[c];
+    if (HEADSET && t.includes('{')) return null; /* other buttons than on a gamepad */
     return h('div.notice', {}, h('b', {}, 'House notice'), h('span', {}, t.replace(/\{(\w+)\}/g, (_, f) => keyFor(this.s.binds, f as Fn, this.device === 'pad'))));
   }
   fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }

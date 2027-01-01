@@ -19,19 +19,21 @@ export const voiceOf = (who: string) => VOICES[who] ?? { name: /^guest/.test(who
 
 /** What the house has to say while a floor is loading. Words in braces become the key the player has chosen. */
 export const NOTICES: Record<Chapter, string> = {
-  arrivals: 'Lost your way? Press {crumbs} and follow the crumbs. Please do not eat them.',
-  orchard: 'Every bill comes with a workshop. Spare parts from broken machines pay for the work.',
-  laundry: 'There is a camera in the pause menu. Postcards are free of charge.',
-  cold: 'A flare blinds a machine for a moment. Press {flare}, then be somewhere else.',
-  baths: 'Damaged machines leave to repair themselves. Guests are asked not to follow them.',
+  arrivals: 'Lost your way? Press {crumbs} and follow the crumbs. We sweep after nine seconds.',
+  orchard: 'Every bill comes with a workshop. Spare parts are accepted as payment. Machines tend to leave some behind.',
+  laundry: 'There is a camera in the pause menu. Postcards are on the house.',
+  cold: 'A machine hit by a flare sees very little for a moment. Press {flare}, then be somewhere else.',
+  baths: 'A machine that feels unwell goes away to repair itself. Guests are asked not to follow it.',
   switchboard: 'Every floor has its own stamps. The pause menu tells you how yours are doing.',
   black: 'There are no notices for this floor.',
-  haul: 'Most things in this house can be towed. Press {tow}. Most of them should not be.',
+  haul: 'Large luggage: fly close to it and press {tow}. The line reaches fourteen meters.',
 };
 /** For floors the player has finished before. */
 export const KNOWN = [
   'Your best flight comes along as a second ship if you ask for it at check-in.',
-  'No lights, more staff, faster staff. The house calls this adventure travel.',
+  'You may ask for lights out, full staff and staff in a hurry. The house calls this adventure travel.',
   'Overtime is under Extras. The machines go on until you do not.',
-  '{view} shows your ship from outside. So that is where the dents are.',
+  'Press {view} to see your ship from outside. The dents were there before.',
 ];
+/** On Guest no machine leaves for repairs. */
+export const CALM = 'Press {map} for the map. It knows which doors are locked.';

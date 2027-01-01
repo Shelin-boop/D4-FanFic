@@ -1,4 +1,4 @@
-import { KNOWN, NOTICES } from '../src/ui/chapters';
+import { CALM, KNOWN, NOTICES } from '../src/ui/chapters';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bind, defaultBinds, GROUPS, keylist, label, readBinds, type Fn } from '../src/ui/binds';
@@ -37,5 +37,5 @@ test('every default input and the list on the screen have readable names', () =>
   const pad = Object.fromEntries(keylist(defaultBinds(), { pad: true }).map(([k, v]) => [v, k])); assert.equal(pad.Look, 'Right stick'); assert.equal(pad.Fly, 'Left stick'); assert.equal(pad.Fire, 'RT'); assert.equal(pad.Pause, 'Start');
 });
 test('the house notices name keys that exist', () => {
-  for (const t of [...Object.values(NOTICES), ...KNOWN]) { for (const m of t.matchAll(/\{(\w+)\}/g)) assert.ok(m[1] in defaultBinds(), t); assert.ok(t.length < 110, t); }
+  for (const t of [...Object.values(NOTICES), ...KNOWN, CALM]) { for (const m of t.matchAll(/\{(\w+)\}/g)) assert.ok(m[1] in defaultBinds(), t); assert.ok(t.length < 110, t); }
 });
