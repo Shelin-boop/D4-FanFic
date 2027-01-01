@@ -166,7 +166,7 @@ export class BlackScript extends ChapterScript {
     const w = this.w, p = w.player.p, way = w.level.paths.way, f = w.flight, g = w.thing('gate');
     this.once('slow', p.z < -268, () => { w.flight = { ...f, speed: f.speed * 0.62, strafe: f.strafe * 0.62, boost: 1.15 }; });
     if (!this.fell && p.z < -276.5) { this.fell = true; g.data.open = 0; g.data.fall = 0; this.s = this.stageT; w.saveCheck('alone'); }
-    if (this.fell) this.once('fork', this.near('fork') && this.stageT - this.s > 3.4, () => w.say('black.alone1'));
+    if (this.fell) this.once('fork', (this.near('fork') || p.z < -296) && this.stageT - this.s > 1.5, () => w.say('black.alone1'));
     const c = way.closest(p); if (w.zone === 8 && c.d < 5) { this.once('carpet', c.s > way.len * 0.3, () => { w.say('black.alone2'); w.saveCheck(); }); this.once('light', c.s > way.len * 0.8, () => w.say('black.out')); }
     if (p.dist(w.level.exit!.c) < w.level.exit!.r) w.finish(); void dt;
   }

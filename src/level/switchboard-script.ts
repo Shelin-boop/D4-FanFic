@@ -23,7 +23,7 @@ export class SwitchboardScript extends ChapterScript {
   private glow: Record<string, number> = {}; private want: Record<string, { g: number; c: 0 | 1 | 2; o: number }> = {};
   private wave = -1; private ring = 0; private fall: { v: number; done: boolean; hit: Set<Enemy> }[] = HALOS.map(() => ({ v: 0, done: false, hit: new Set() }));
   private dial = { a: 0, v: 0, go: 0, quiet: 0 }; private boss: Enemy | null = null;
-  private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number; s?: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
+  private logT = 0; private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number; s?: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
 
   constructor(w: World) {
     super(w);
@@ -227,7 +227,7 @@ export class SwitchboardScript extends ChapterScript {
       }
       case ST.log:
         w.goal('switchboard.goal.log');
-        if (w.zone === Z.log && p.z < LOG.c.z + 7) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); }
+        if (w.zone === Z.log && p.z < LOG.c.z + 7 && (!w.talking || (this.logT += dt) > 9)) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); } // the Night Manager's last words first
         break;
       case ST.quiet: if (this.stageT > 3) this.breach(); break;
       case ST.climb: {

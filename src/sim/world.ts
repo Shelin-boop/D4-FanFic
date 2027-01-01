@@ -76,6 +76,7 @@ export class World {
   /** text on the displays of the chapter, rev goes up with every change */ screens: Record<string, { lines: string[]; rev: number }> = {};
   /** speakers that have nothing to say for now */ muted = new Set<Speaker>();
   /** a question on the screen: nothing moves until answer() */ asking: { id: string; done: (i: number) => void } | null = null;
+  /** own values instead of the chapter's in HEAT */ heat: [damage: number, attackers: number] | null = null;
   goalId = ''; goalText = ''; /** carried by a current right now */ inCurrent = false;
   private thingAt = new Map<string, Thing>();
   zone = 0; crumbs: V3[] = []; crumbT = 0;

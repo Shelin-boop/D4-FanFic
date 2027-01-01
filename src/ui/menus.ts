@@ -1,4 +1,5 @@
 import { DIFFS } from '../sim/config';
+import { HALLS } from '../sim/overtime';
 import type { DoorRecord } from '../sim/campaign';
 import type { World } from '../sim/world';
 import type { BenchResult } from '../bench';
@@ -23,7 +24,7 @@ export interface Choice { id: string; name: string; what: string; icon?: string 
 export interface MenuActions {
   /** new story from chapter 1, saved story, one chapter from the key board */
   play(): void; continueSaved(): void; start(c: Chapter): void;
-  resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void;
+  resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void; night(c: Chapter): void; /** the room of a running overtime */ hall(): string | null;
   changed(k: keyof Settings): void; click(): void; tick(): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
   /** speaks a line of the log again, false when it has no recording */
   replay(id: string): boolean; map(): MapData | null; goal(): string;
@@ -110,10 +111,10 @@ export class Menus {
       h('p.fine', {}, 'Subtitles, text size, puzzle colors, aiming help and all keys can be changed under Options.')], { back, foot: [this.btn('Options', () => this.options(() => this.fresh()))] });
   }
   pause(w: World | null = null, c: Chapter = 'arrivals') {
-    const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
-    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), this.item('What was said', () => this.log(me)), a.doors() ? this.item('Door log', () => this.doorLog(me)) : null, this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
-      this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, 'your last checkpoint is saved')),
-      h('div.slip', {}, h('p.no', {}, `Chapter ${ABOUT[c].no}`), h('h3', {}, ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
+    const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, hall = a.hall(), info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), hall ? null : this.item('What was said', () => this.log(me)), a.doors() && !hall ? this.item('Door log', () => this.doorLog(me)) : null, hall ? null : this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
+      hall ? this.item('Start again', () => this.sure('Start again?', 'You begin at round 1 with an empty bill.', 'Start again', a.restart, me)) : this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, hall ? 'this bill will not count' : 'your last checkpoint is saved')),
+      h('div.slip', {}, h('p.no', {}, hall ? 'Overtime' : `Chapter ${ABOUT[c].no}`), h('h3', {}, hall ?? ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
   }
   private sure(q: string, text: string, yes: string, f: () => void, back: () => void) { this.page(q, [h('p', {}, text)], { back, cls: '.small', foot: [this.btn(yes, f, '.main')] }); }
   private save(k: keyof Settings) { saveSettings(this.s); this.look(); this.a.changed(k); }
@@ -148,10 +149,17 @@ export class Menus {
 
   extras(back: () => void) {
     const me = () => this.extras(back);
-    this.page('Extras', [h('div.list', {}, this.item('Christmas flight', this.a.flight, 'the computer flies, you watch', '.main'), this.item('Frame rate test', this.a.bench, 'about two minutes'), this.item('Credits', () => this.credits(me)),
+    this.page('Extras', [h('div.list', {}, this.item('Overtime', () => this.overtime(me), 'machines without end, the bill is your score', '.main'), this.item('Christmas flight', this.a.flight, 'the computer flies, you watch'), this.item('Frame rate test', this.a.bench, 'about two minutes'), this.item('Credits', () => this.credits(me)),
       this.item('Keep a copy of the saved game', () => { const u = URL.createObjectURL(new Blob([this.store.text()], { type: 'application/json' })), l = h('a', { href: u, download: 'tolliver-deep-save.json' }) as HTMLAnchorElement; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }, 'as a file'),
       this.item('Load a saved game from a file', () => { const f = h('input', { type: 'file', accept: '.json,application/json' }) as HTMLInputElement; f.onchange = async () => { const t = await f.files?.[0]?.text(); if (t !== undefined) this.notice(this.store.take(t) ? 'The saved game is loaded.' : 'This file is not a saved game of Tolliver Deep.', () => this.title()); }; f.click(); })),
       this.store.kept ? null : h('p.fine.warn', {}, 'This browser does not let the game save anything, probably because of a private window. Keep a copy as a file before you close the page.')], { back });
+  }
+  /** The rooms for playing without the story, with the highest bill of each. */
+  overtime(back: () => void) {
+    const st = this.store, me = () => this.overtime(back);
+    this.page('Overtime', [h('p', {}, 'The doors are locked and you have one ship. The machines come round after round, a few more each time. Whatever you break goes on the bill, and the highest bill wins. What you have built into your ship in the workshops comes along.'),
+      h('div.list', {}, ...HALLS.map((x, i) => { const b = st.p.nights[x.id], open = st.isOpen(x.id); return this.item(open ? x.name : `Chapter ${ABOUT[x.id].no}`, () => { if (open) this.a.night(x.id); else this.notice(`This room opens with chapter ${ABOUT[x.id].no}.`, me); }, open ? (b ? `${credits(b.bill)}, round ${b.round}, ${DIFFS[b.diff].name}` : 'no bill yet') : 'not open yet', i ? '' : '.main'); })),
+      h('p.fine', {}, `Difficulty: ${DIFFS[this.s.diff].name}. You can change it in the options.`)], { back });
   }
   notice(text: string, then: () => void) { this.page(text, [], { back: then, cls: '.small' }); }
 
@@ -209,14 +217,14 @@ export class Menus {
     this.page('Workshop', [h('p.lead', {}, 'Take one. The other one stays here.'), h('div.cards.two', {}, ...two.map((u, i) => h('button.card.slipcard' + (i ? '' : '.main'), { onclick: () => { this.a.click(); done(u.id); } }, icon(u.icon ?? 'ship'), h('b', {}, u.name), h('span', {}, u.what))))], { cls: '.shop', only: true }); void c;
   }
   /** The end of a chapter: the hotel bill, then the stars. */
-  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean; /** false when somebody else has already asked */ stars?: boolean } = {}) {
-    const st = w.stats as any, rows = billRows(w), sum = billSum(w), t = Math.max(0, (st.end || w.time) - (st.start || 0)), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0, tb = h('table');
+  bill(w: World, c: Chapter = 'arrivals', o: { next?: () => void; answer?: (stars: number) => string; record?: boolean; /** false when somebody else has already asked */ stars?: boolean; /** overtime instead of a chapter */ hall?: { name: string; round: number } } = {}) {
+    const st = w.stats as any, rows = billRows(w), sum = billSum(w), best = o.hall ? this.store.p.nights[c] : undefined, t = Math.max(0, (st.end || w.time) - (st.start || 0)), acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0, tb = h('table');
     for (const [a, b, n] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b), h('td', {}, credits(n)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing broken, nobody hurt'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Total'), h('td'), h('td', {}, credits(sum))));
-    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, o.stars === false ? '.go.main' : '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
+    const said = h('p.answer', { role: 'status' }), last = c === 'haul', next = o.hall ? this.btn('Once more', this.a.restart, '.go.main') : this.btn(o.next ? (last ? 'Continue' : 'Next chapter') : 'Back to the title', o.next ?? this.a.title, o.stars === false ? '.go.main' : '.go'), stars = h('div.stars', { role: 'group', 'aria-label': 'Rating' });
     const mark = (n: number) => [...stars.children].forEach((x, i) => x.classList.toggle('on', i < n)); let given = this.store.p.stars[c] ?? 0;
     for (let n = 1; n <= 5; n++) { const b = h('button.st' + (n === (given || 5) ? '.main' : ''), { 'aria-label': n + (n > 1 ? ' stars' : ' star'), onfocus: () => mark(n), onblur: () => mark(given), onclick: () => { this.a.click(); given = n; mark(n); this.store.rate(c, n); said.textContent = o.answer?.(n) ?? ''; this.nav.focus(next); } }, star()); stars.append(b); }
-    mark(given); const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
-    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, this.btn('Play this chapter again', this.a.restart), o.next ? this.btn('Back to the title', this.a.title) : null))), null);
+    mark(given); const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${o.hall ? 'Overtime, ' + o.hall.name : ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, o.hall ? `Round ${o.hall.round}, length of stay ${clock(t)}` : `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
+    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, o.hall ? (o.record ? 'The highest bill this room has ever seen.' : best ? `The highest bill in this room is ${credits(best.bill)}, round ${best.round}.` : 'Please pay at reception before you leave.') : 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, o.hall ? null : this.btn('Play this chapter again', this.a.restart), o.next || o.hall ? this.btn('Back to the title', this.a.title) : null))), null);
   }
 
   benchmark(text: string) { this.show(h('div.banner', {}, h('p', {}, text)), null, false); }

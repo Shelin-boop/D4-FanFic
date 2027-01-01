@@ -20,6 +20,7 @@ import { View } from './render/view';
 import { SCENES, applyScene } from './scenes/index';
 import { CREDITS, TITLE } from './scenes/title';
 import { DIFFS, withSpeed } from './sim/config';
+import { HALLS, Overtime, overtime, type Hall } from './sim/overtime';
 import { Campaign } from './sim/campaign';
 import { DT, advance } from './sim/advance';
 import { Loaded, loadLevel, newWorld } from './sim/create';
@@ -31,7 +32,7 @@ import { World, noInput } from './sim/world';
 import { ASKS, TAGS, beat, line } from './story/index';
 import { Speech, reading } from './story/speech';
 import { Assist } from './ui/assist';
-import { billSum } from './ui/bill';
+import { billSum, credits } from './ui/bill';
 import { Hud, $ } from './ui/hud';
 import { Fn, keyFor, label, readLayout } from './ui/binds';
 import { DoorLog } from './ui/doorlog';
@@ -51,7 +52,7 @@ type Step = (t: number, m: string) => Promise<void>;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 class Game {
-  s = loadSettings(); g = new Gfx($<HTMLCanvasElement>('c')); gov = new Governor(this.g); snd = new Sound(); arcade = new Arcade(); view!: View; hud!: Hud; world!: World; mode: Mode = 'load'; menus: Menus; ctl: Controls; input = noInput(); bench: Bench | null = null; flight: Flight | null = null; store = new Store(); assist = new Assist();
+  s = loadSettings(); g = new Gfx($<HTMLCanvasElement>('c')); gov = new Governor(this.g); snd = new Sound(); arcade = new Arcade(); view!: View; hud!: Hud; world!: World; mode: Mode = 'load'; menus: Menus; ctl: Controls; input = noInput(); bench: Bench | null = null; flight: Flight | null = null; /** overtime in this room */ private hall: Hall | null = null; store = new Store(); assist = new Assist();
   /** the loaded chapter */ id: ChapterId | null = null; data!: Loaded; lv: LevelView | null = null; lib!: Library; campaign = new Campaign();
   cine: Cine | null = null; private after: (() => void) | null = null; private hint = 0; private map: Explorer | null = null; private question = false; private finds: Finds | null = null; private shown = ''; private keysShown = ''; private at = new pc.Vec3(); private log = new DoorLog($('hud'), () => this.snd.play('ui', 0.2, 1.7));
   private press = { alt: false, tow: false }; private acc = 0; private endT = 0; private cycleT = 0; private t0 = 0; private cpu = 0; private ms = 16.7; private starting = false;
@@ -61,7 +62,7 @@ class Game {
     this.volumes();
     this.menus = new Menus(this.s, {
       play: () => void this.story('arrivals', new Campaign(), true), continueSaved: () => void this.resumeSaved(), start: (c) => void this.visit(c),
-      resume: () => void this.go(), restart: () => void this.again(), checkpoint: () => { this.world.backToCheck(); this.speech.clear(); void this.go(); }, title: () => void this.title(), bench: () => void this.test(), flight: () => void this.christmas(),
+      resume: () => void this.go(), restart: () => void this.again(), checkpoint: () => { this.world.backToCheck(); this.speech.clear(); void this.go(); }, title: () => void this.title(), bench: () => void this.test(), flight: () => void this.christmas(), night: (c) => void this.night(c), hall: () => this.hall?.name ?? null,
       changed: (k) => this.changed(k), click: () => { this.snd.start(); this.snd.play('ui'); }, tick: () => this.snd.play('ui', 0.3, 1.5), info: () => this.info(), fullscreen: (on) => this.fullscreen(on), listen: (k, f) => this.ctl.listen(k, f),
       replay: (id) => { const l = line(id); return !!l && !!this.snd.voice(id, l.place ?? 'radio'); }, map: () => this.mapData(), goal: () => this.hud.fill(this.world.goalText), doors: () => (this.campaign.facts.doorlog ? this.campaign.doors : null),
     }, this.store);
@@ -85,7 +86,7 @@ class Game {
     this.hud = new Hud(this.view.dash); this.hud.s = this.s; this.hud.keyName = (f) => this.key(f as Fn); this.hud.mouth = () => (this.snd['voices']?.talking ? this.snd.mouth : null);
     this.speech.onStart.push((l) => {
       const guest = /^guest\.(\d+)$/.exec(l.id)?.[1], name = guest ? TAGS.find((t) => t.id === guest)?.name : undefined; this.hud.line({ ...l, name }); if (l.id === 'switchboard.log.1') this.campaign.facts.doorlog = 1; if (this.log.open || this.s.text >= 1.3) this.log.line(l.id, this.campaign.doors, this.s.calm);
-      if (this.id && !guest && this.mode !== 'title') this.store.say({ c: this.id, who: l.who, text: l.text, id: l.id });
+      if (this.id && !guest && !this.hall && this.mode !== 'title') this.store.say({ c: this.id, who: l.who, text: l.text, id: l.id });
     });
     this.speech.onEnd.push(() => { this.hud.end(); this.view.dash.talk = 0; });
     this.quality(); await this.load('arrivals', (t, m) => step(0.17 + t * 0.75, m));
@@ -110,24 +111,27 @@ class Game {
   }
   private flying() { return withSpeed(this.s.speed, this.s.boost); }
   /** Starts a chapter with its opening sequence, or continues it at a checkpoint. */
-  private async story(id: ChapterId, campaign: Campaign, fresh = false, from: SavedGame | null = null) {
-    if (this.starting) return; this.starting = true; this.outdoors(false); this.snd.start(); void this.capture(); if (fresh) this.store.fresh(); this.mode = 'load'; $('hud').hidden = true; this.toy(false); this.speech.clear(); this.view.festive = null; this.bench = null; this.flight = null;
+  private async story(id: ChapterId, campaign: Campaign, fresh = false, from: SavedGame | null = null, hall: Hall | null = null) {
+    if (this.starting) return; this.starting = true; this.hall = hall; this.outdoors(false); this.snd.start(); void this.capture(); if (fresh) this.store.fresh(); this.mode = 'load'; $('hud').hidden = true; this.toy(false); this.speech.clear(); this.view.festive = null; this.bench = null; this.flight = null;
     try { await this.load(id, this.stepper(id)); } catch (e) { console.error(e); this.menus.fail(String((e as Error)?.message ?? e)); return; }
     this.snd.again(); this.campaign = campaign; if (!from) this.store.enter(id, campaign);
-    const w = (this.world = newWorld(this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
+    const w = (this.world = newWorld(hall ? overtime(this.data, hall) : this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
     this.hud.reset(); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
-    this.finds = new Finds(w, id);
+    this.finds = hall ? null : new Finds(w, id); $('dead').lastElementChild!.textContent = hall ? 'Your bill is being printed.' : 'A replacement is on its way.';
     w.locate(); this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
-    this.curtain(false); if (!from && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
+    this.curtain(false); if (!from && !hall && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
   }
   private async resumeSaved() { const g = this.store.game; if (!g) return; this.store.visit = false; this.s.diff = g.diff; await this.story(g.chapter, Campaign.from(g.campaign), false, g); }
   /** One chapter from the key board. The saved story is not touched. */
   private async visit(c: ChapterId) { this.store.visit = true; const e = this.store.p.entry[c]; await this.story(c, e ? Campaign.from(e) : new Campaign()); }
-  private async again() { const id = this.id!, e = this.store.p.entry[id]; await this.story(id, e ? Campaign.from(e) : new Campaign()); }
+  /** Round after round in one room, apart from the story. */
+  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); await this.story(c, k, false, null, hall); }
+  private async again() { if (this.hall) return this.night(this.hall.id); const id = this.id!, e = this.store.p.entry[id]; await this.story(id, e ? Campaign.from(e) : new Campaign()); }
 
   /** After the last goal of a chapter: closing sequence, bill, next chapter. */
   private finish() {
-    const w = this.world, id = this.id!, last = id === 'haul', show = () => {
+    const w = this.world, hall = this.hall; if (hall) { const round = (w.script as Overtime).round; this.mode = 'end'; this.speech.clear(); this.ctl.unlock(); this.menus.close(); $('hud').hidden = true; const record = this.store.night(w, hall.id, round, billSum(w)); this.menus.bill(w, hall.id, { record, stars: false, hall: { name: hall.name, round } }); return; }
+    const id = this.id!, last = id === 'haul', show = () => {
       this.mode = 'end'; this.ctl.unlock(); this.menus.close(); $('hud').hidden = true; const again = !!this.store.p.best[id], record = this.store.done(w, id, billSum(w)) && again, next = this.store.visit ? null : nextChapter(id)?.id;
       this.menus.bill(w, id, { record, stars: !last, next: next ? () => void this.story(next, this.campaign) : last ? () => this.ending() : undefined, answer: (n) => { const own = `bill.${id}.star${n}`; this.speech.clear(); this.speech.say(beat(own).length ? own : 'bill.star' + n, 'hotel'); return ''; } });
     };
@@ -135,7 +139,7 @@ class Game {
   }
   /** After the last chapter: the guests whose luggage was found speak while the names go by, then one more sequence. */
   private ending() {
-    this.mode = 'end'; this.speech.clear(); this.outdoors(true, CREDITS); $('hud').hidden = true; const found = TAGS.filter((t) => this.campaign.tags.includes(t.id)); let over = false, secs = 0;
+    this.mode = 'end'; this.speech.clear(); this.outdoors(true, CREDITS); this.curtain(false); $('hud').hidden = true; const found = TAGS.filter((t) => this.campaign.tags.includes(t.id)); let over = false, secs = 0;
     for (const t of found) { const id = 'guest.' + t.id; secs += (this.snd['voices']?.secs(id) || reading(line(id)?.text ?? '')) + 0.6; this.speech.say(id); }
     this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.outdoors(false); this.menus.close(); this.scene('haul.bell', () => void this.title()); }, { names: found, secs, busy: () => this.speech.busy });
   }
@@ -281,7 +285,7 @@ class Game {
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
     if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
     if (m === 'title' || m === 'gate') { if (this.yard) { this.yard.frame(dt); this.view.frame(dt, 0, s); } else this.view.title(dt, 52); }
-    else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, true, false); } }  // the last picture of a sequence may already unload the chapter
+    else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, !!this.cine || s.third, false); } }  // the last picture of a sequence may already unload the chapter
     else if (m === 'bench') {
       const b = this.bench; if (!b) this.view.title(dt, 52); else {
         if (b.frame(this.ms, this.cpu, gpu)) { this.menus.benchmark(b.label); }
@@ -308,7 +312,7 @@ class Game {
     for (const e of list) {
       this.view.handle(e, this.s.shake); if (this.mode === 'bench') continue; if (this.mode === 'flight') { this.arcade.handle(e, w); continue; } this.snd.handle(e, w);
       this.ctl.feel(e, w.player.p); this.hud.hear(e, w); if (e.t === 'say') this.speech.say(e.id, e.place); else if (e.t === 'ask') this.ask(e.id, (i) => w.answer(i)); else if (e.t === 'scene') { if (this.mode === 'play') this.scene(e.id, () => this.back()); else applyScene(e.id, w); } else if (e.t === 'check') { this.store.check(w, this.id!, e.name); } else if (e.t === 'dead') this.speech.clear(); else if (e.t === 'tag') { const t = TAGS.find((x) => x.id === e.id); if (t) this.hud.tag(t, w.campaign.tags.length); }
-      else if (e.t === 'goal') this.hud.goal(e.text); else if (e.t === 'hurt') this.hud.hurt(e.d, w.player.q, e.dmg); else if (e.t === 'empty') this.hud.note({ cutter: 'Cutter is recharging', flare: 'No flare ready' }[e.gun] ?? 'Out of ammunition');
+      else if (e.t === 'goal') this.hud.goal(this.hall && billSum(w) > 0 ? `${e.text}. Your bill: ${credits(billSum(w))}` : e.text); else if (e.t === 'hurt') this.hud.hurt(e.d, w.player.q, e.dmg); else if (e.t === 'empty') this.hud.note({ cutter: 'Cutter is recharging', flare: 'No flare ready' }[e.gun] ?? 'Out of ammunition');
       else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full', kite: 'Kite +1' }[e.kind] ?? '');
     }
   }

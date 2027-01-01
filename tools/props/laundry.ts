@@ -20,14 +20,20 @@ function crumple(s: Shape, r: Rng, p: V3, w: number, c: RGB) {
   const a = r.range(0, TAU), k = [r.range(0, 6), r.range(0, 6), r.range(0, 6)], ax = r.range(0.7, 1.2), up = r.range(0.35, 0.6);
   terry(s, c); s.at(p.x, p.y, p.z, ry(a)); cloth(s, (u, v) => { const x = (u - 0.5) * 2, z = (v - 0.5) * 2, d = Math.min(1, x * x + z * z); return v3(x * w * ax * (1 - 0.18 * z * z), w * up * (1 - d) - d * w * 0.3 + w * 0.13 * (Math.sin(x * 5 + k[0] + z * 2) + Math.sin(z * 6 + k[1]) * 0.7 + Math.sin((x + z) * 9 + k[2]) * 0.4) * (1 - d * 0.4), z * w); }, 9, 9, w * 2, w * 2); s.end();
 }
-/** Belt with two loose ends. */
-function belt(s: Shape, y: number, w: number, d: number, c: RGB) { s.use('fabric', c, { tile: 0.12 }); s.tube(Array.from({ length: 20 }, (_, i) => v3(Math.sin((i / 20) * TAU) * w, y, Math.cos((i / 20) * TAU) * d)), 0.018, 6, true); for (const m of [0.02, 0.05]) s.tube([v3(m, y, d), v3(m + 0.01, y - 0.14, d + 0.012), v3(m + 0.02, y - 0.3, d + 0.008)], 0.011, 5); }
+/** Flat ribbon along a line, w wide, that faces the viewer in front of a hanging robe. */
+const ribbon = (s: Shape, line: V3[], w: number) => { const p = curve(line, 9), n = p.length - 1; cloth(s, (u, v) => { const f = v * n, i = Math.min(n - 1, Math.floor(f)), a = p[i], b = p[i + 1], k = f - i, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, o = (u - 0.5) * w; return v3(a.x + dx * k + (-dy / l) * o, a.y + dy * k + (dx / l) * o, a.z + (b.z - a.z) * k + 0.004 * (1 - (2 * u - 1) ** 2)); }, 2, n, w, 0.5); };
+/** Belt with a knot and two loose ends, all of it flat. */
+function belt(s: Shape, y: number, w: number, d: number, c: RGB) {
+  s.use('fabric', c, { tile: 0.12 }); cloth(s, (u, v) => v3(Math.sin(u * TAU) * w, y + (v - 0.5) * 0.05, Math.cos(u * TAU) * d), 22, 1, 1.2, 0.05);
+  s.box(v3(0.03, y, d + 0.004), v3(0.03, 0.026, 0.009), 0.006); for (const m of [0.012, 0.055]) ribbon(s, [v3(m, y - 0.01, d + 0.008), v3(m + (m - 0.03) * 0.8, y - 0.14, d + 0.008), v3(m + (m - 0.03) * 1.8, y - 0.3, d + 0.01)], 0.036);
+}
 /** Bathrobe that hangs from the shoulders. The origin is the collar. */
 function robeOn(s: Shape, c: RGB, trim: RGB, ph: number) {
   const ring = (t: number): [number, number] => (t < 0.07 ? [0.08 + t * 1.9, 0.05 + t * 0.3] : [0.213 + (t - 0.07) * 0.09, 0.071 + (t - 0.07) * 0.02]);
   terry(s, c); s.grid((u, v) => { const a = u * TAU, t = v * 1.12, [w, d] = ring(t), f = 1 + 0.1 * v * Math.sin(a * 6 + ph); return v3(Math.sin(a) * w * f, -t, Math.cos(a) * d * f); }, 26, 9, 1.2, 1.12, true);
   for (const m of [-1, 1]) s.tube(curve([v3(m * 0.15, -0.08, 0), v3(m * 0.25, -0.24, 0.01), v3(m * 0.29, -0.52, 0.03)], 7), (t) => 0.062 + t * 0.022, 10);
-  s.use('fabric', trim, { tile: 0.12 }); for (const m of [-1, 1]) { s.cyl(v3(m * 0.284, -0.45, 0.026), v3(m * 0.291, -0.53, 0.031), 0.086, 0.09, 12); s.tube(curve([v3(m * 0.075, 0.01, -0.01), v3(m * 0.07, -0.05, 0.075), v3(m * 0.03, -0.25, 0.1), v3(-m * 0.012, -0.44, 0.106)], 10), 0.017, 6); }
+  s.use('fabric', trim, { tile: 0.12 }); for (const m of [-1, 1]) { s.cyl(v3(m * 0.284, -0.45, 0.026), v3(m * 0.291, -0.53, 0.031), 0.086, 0.09, 12); ribbon(s, [v3(m * 0.088, 0.004, 0.012), v3(m * 0.082, -0.06, 0.07), v3(m * 0.046, -0.25, 0.083), v3(m * 0.006, -0.46, 0.087)], 0.05); }
+  ribbon(s, [v3(0.018, -0.5, 0.088), v3(0.02, -0.8, 0.094), v3(0.018, -1.1, 0.1)], 0.012); // edge of the front
   belt(s, -0.48, 0.262, 0.088, trim);
 }
 const sock = (s: Shape, x: number, y: number, z: number, c: RGB, heel: RGB, q = new Quat(), k = 1) => {
@@ -107,7 +113,7 @@ export const MODELS: Record<string, () => Shape> = {
   /** loose pieces for the hills of washing: light in color, so that the level can dye them */
   rag() { const s = new Shape(); crumple(s, new Rng(5), v3(0, 0.02, 0), 0.42, WHITE); return s; },
   ragB() { const s = new Shape(), r = new Rng(17), k = [r.range(0, 6), r.range(0, 6)]; terry(s, WHITE); const f = (u: number, v: number) => { const x = (u - 0.5) * 2, z = (v - 0.5) * 2, e = Math.max(Math.abs(x), Math.abs(z)) ** 3; return v3(x * 0.33 + 0.05 * Math.sin(z * 3 + k[0]), 0.11 * (1 - e) * (1 + 0.6 * Math.sin(z * 4 + k[1] + x)) + 0.035 * Math.sin(x * 9 + z * 2) * (1 - e) - 0.05 * e, z * 0.6 + 0.04 * Math.sin(x * 4)); }; cloth(s, f, 8, 12, 0.66, 1.2); s.use('fabric', [0.75, 0.62, 0.55], { tile: 0.12 }); for (const v of [0.12, 0.17, 0.86]) cloth(s, (a, b) => f(a, v + b * 0.022).add(v3(0, 0.004, 0)), 8, 1, 0.66, 0.03); return s; },
-  robeFlat() { const s = new Shape(); s.at(0, 0.05, 0.5, rx(-Math.PI / 2), v3(1, 1, 0.6)); robeOn(s, WHITE, [0.42, 0.66, 0.64], 2); return drape(s.end(), 2.6); },
+  robeFlat() { const s = new Shape(); s.at(0, 0.05, -0.5, rx(-Math.PI / 2), v3(1, 1, 0.6)); robeOn(s, WHITE, [0.2, 0.46, 0.46], 2); return drape(s.end(), 2.6); },
   /** the same with jam on it */
   robeJam() { const s = MODELS.robeFlat(); s.use('smooth', [0.5, 0.02, 0.04]); for (const [x, z, q] of [[0.1, -0.12, 0.05], [0.15, -0.05, 0.026], [0.07, -0.03, 0.02], [0.13, 0.03, 0.015]]) s.ball(v3(x, 0.095 - (x * x + z * z) / 5.2, z), v3(q, 0.013, q * 0.85), 12, 6); return s; },
   /** heap of washing on the floor */
