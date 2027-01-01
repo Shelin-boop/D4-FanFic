@@ -1,6 +1,7 @@
 import { Quat, V3, v3 } from '../core/math';
 import { bellhop, fan, glove, lifeguard, manager } from '../render/foe-models';
 import { Kit, Rgb } from '../render/kit';
+import { chessModels } from './haul-chess-models';
 import { gardener, porter, trunk } from '../render/models';
 
 const BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.55, 0.57, 0.6], GUN: Rgb = [0.2, 0.21, 0.24], WHITE: Rgb = [0.92, 0.9, 0.85], RED: Rgb = [0.75, 0.1, 0.07], DARK: Rgb = [0.05, 0.05, 0.06], WARM: Rgb = [1, 0.72, 0.38], ROBE: Rgb = [0.93, 0.91, 0.86], GREEN: Rgb = [0.2, 0.42, 0.16], ORANGE: Rgb = [0.93, 0.36, 0.1];
@@ -72,12 +73,6 @@ function gangway() { const k = new Kit(); k.push(v3(), rx(-P / 2).mul(ry(-P / 2)
 /** Tap in the head of a barrel, spout along -Z. */
 function tap() {
   const k = new Kit(); k.use('metal', BRASS).at(v3(0, 0, 0.7), rx(-P / 2), () => k.lathe([[0.5, 0], [0.5, 0.12], [0.22, 0.2], [0.18, 0.9]], 20)); k.cyl(v3(0, 0, -0.2), v3(0, -0.55, -0.35), 0.17, 0.13, 14); k.ball(v3(0, 0, -0.2), v3(0.2, 0.2, 0.2), 12, 8); k.cyl(v3(0, 0.15, -0.15), v3(0, 0.55, -0.15), 0.07, 0.07, 10); k.box(v3(0, 0.6, -0.15), v3(0.45, 0.07, 0.09), 0.04); return k;
-}
-/** A game of chess that two porters have not finished. */
-function chess() {
-  const k = new Kit(); for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) k.use('paint', (x + z) % 2 ? [0.16, 0.08, 0.04] : [0.8, 0.7, 0.52]).box(v3((x - 3.5) * 0.056, 0.012, (z - 3.5) * 0.056), v3(0.028, 0.012, 0.028), 0.001);
-  k.use('paint', [0.3, 0.16, 0.08]).box(v3(0, 0.006, 0), v3(0.25, 0.006, 0.25), 0.004); const r = dice(97);
-  for (let i = 0; i < 19; i++) { const x = Math.floor(r() * 8), z = Math.floor(r() * 8), h = 0.05 + r() * 0.05; k.use('paint', i % 2 ? [0.9, 0.86, 0.76] : [0.09, 0.05, 0.04]).at(v3((x - 3.5) * 0.056, 0.024, (z - 3.5) * 0.056), undefined, () => k.lathe([[0.019, 0], [0.017, 0.012], [0.008, 0.03], [0.007, h * 0.7], [0.013, h * 0.8], [0.01, h], [0.001, h + 0.006]], 9)); } return k;
 }
 /** Get-well card, a hand high, standing open. */
 function card() {
@@ -168,7 +163,7 @@ function manager1() { return manager(true); }
 
 /** Own objects of chapter 8, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  vault, hatch: () => hatch(), gangway, tap, chess, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, voicebox, phone, link, mark, jet, hoop,
+  ...chessModels, vault, hatch: () => hatch(), gangway, tap, card, hotelglow, jaw, lever, mount, arrow, deskbell: bell, voicebox, phone, link, mark, jet, hoop,
   block0: () => block(0), block1: () => block(1), block2: () => block(2), ice0: () => ice(0), ice1: () => ice(1), bush0: () => bush(0), bush1: () => bush(1),
   porter: () => porter(), porterOk: () => calm(porter()), trunk, gardener: () => gardener(), gardenerOk: () => calm(gardener()), hop, hopOk: () => calm(hop()), guard: () => lifeguard(), guardOk: () => calm(lifeguard()),
   oldmanager: manager1, gloveL: () => glove(-1), gloveR: () => glove(1),
