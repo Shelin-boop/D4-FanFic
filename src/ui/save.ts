@@ -1,5 +1,6 @@
 import { DIFFS } from '../sim/config';
 import { UPGRADES } from '../sim/upgrades';
+import { RANKS, type StampId, type StampRow, type Stamps, type Total, addUp, backdate, judge, rankOf } from './stamps';
 
 /** The saved game. No engine imports: the tests run this file in Node. */
 export const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'] as const;
@@ -17,9 +18,11 @@ export interface Said { c: Chapter; who: string; text: string; id?: string }
 interface Profile {
   v: 1; game: SavedGame | null; /** state on entering a chapter, for playing it again later */ entry: Partial<Record<Chapter, any>>;
   open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** seconds in flight, all games together */ flown: number;
+  stamps: Partial<Record<Chapter, Stamps>>; total: Total; /** thing on the dashboard, '' for none, null for the newest one */ gift: string | null;
 }
+const STAMPS: StampId[] = ['time', 'ship', 'small', 'big', 'tags', 'own', 'five', 'ten'];
 const KEY = 'tolliver-deep-save', SAID = 900;
-const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, flown: 0 });
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, flown: 0, stamps: {}, total: { kills: {} }, gift: null });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
@@ -42,6 +45,9 @@ export class Store {
     if (g && isChapter(g.chapter) && typeof g.check === 'string' && g.campaign && g.hold && Number.isFinite(g.hold.shield)) p.game = { chapter: g.chapter, check: g.check, diff: Math.min(3, Math.max(0, Math.round(+g.diff || 0))), campaign: g.campaign, hold: g.hold, stats: g.stats ?? null, time: +g.time || 0, seen: String(g.seen ?? ''), at: String(g.at ?? '') };
     p.open = [...new Set<Chapter>(['arrivals', ...list(d.open), ...(p.game ? [p.game.chapter] : [])])]; p.done = list(d.done); p.ended = !!d.ended; p.flown = +d.flown || 0; p.tags = Array.isArray(d.tags) ? [...new Set<string>(d.tags.filter((t: any) => typeof t === 'string'))] : [];
     for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; }
+    for (const c of CHAPTERS) { const s = d.stamps ? d.stamps[c] : backdate(c, p.best[c], p.tags), o: Stamps = {}; if (s && typeof s === 'object') for (const k of STAMPS) if (Number.isFinite(s[k])) o[k] = Math.min(3, Math.max(0, Math.round(s[k]))); if (Object.keys(o).length) p.stamps[c] = o; }
+    if (d.total && typeof d.total === 'object') { for (const [k, v] of Object.entries(d.total)) if (Number.isFinite(v)) p.total[k] = v as number; for (const [k, v] of Object.entries(d.total.kills ?? {})) if (Number.isFinite(v)) p.total.kills[k] = v as number; }
+    if (typeof d.gift === 'string') p.gift = d.gift;
     if (Array.isArray(d.said)) p.said = d.said.filter((x: any) => x && isChapter(x.c) && typeof x.text === 'string').slice(-SAID); return p;
   }
 
@@ -64,14 +70,25 @@ export class Store {
   }
   private collect(w: any) { for (const t of w.campaign?.tags ?? []) if (!this.p.tags.includes(t)) this.p.tags.push(t); }
 
+  /** Number of stamps on the whole card. */
+  get stamped() { return Object.values(this.p.stamps).reduce((a, s) => a + Object.keys(s!).length, 0); }
+  /** Presents of the house so far, and the one that stands on the dashboard. */
+  get gifts() { return RANKS.slice(1, rankOf(this.stamped) + 1).map((r) => r.thing!); }
+  get gift() { const g = this.p.gift, all = this.gifts; return g === '' ? '' : g && all.includes(g) ? g : all.at(-1) ?? ''; }
+  set gift(g: string) { this.p.gift = g; this.write(); }
+  /** What the last finished chapter or overtime has brought. */
+  news: { rows: StampRow[]; fresh: StampId[]; before: number } = { rows: [], fresh: [], before: 0 };
+  /** A higher difficulty replaces the ink of a lower one, and counts as fresh as well. */
+  private stamp(c: Chapter, rows: StampRow[], d: number) { const s = (this.p.stamps[c] ??= {}), before = this.stamped, had = rankOf(before), fresh: StampId[] = []; for (const r of rows) if (r.ok && (s[r.id] === undefined || s[r.id]! < d)) { s[r.id] = d; fresh.push(r.id); } if (rankOf(this.stamped) > had && this.p.gift !== '') this.p.gift = null; this.news = { rows, fresh, before }; }
   /** A chapter is finished. Returns true when this was the best time on this difficulty or a higher one. */
   done(w: any, c: Chapter, bill = 0): boolean {
     this.collect(w); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = level(w); if (!this.p.done.includes(c)) this.p.done.push(c);
     const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
+    this.stamp(c, judge(w, c, this.p.tags), d); addUp(this.p.total, w, bill, time, 'stays');
     const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
   }
   /** An overtime is over. Returns true when the bill is the highest so far in this room. */
-  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.write(); return better; }
+  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.stamp(c, ([['five', 5], ['ten', 10]] as const).map(([id, n]) => ({ id, name: id === 'five' ? 'Five rounds' : 'Ten rounds', what: `Get through round ${n}.`, got: `round ${round}`, ok: round > n })), level(w)); addUp(this.p.total, w, bill, w.time, 'nights'); this.write(); return better; }
   /** Improvements built in during the running story, they come along into overtime. */
   built(): string[] { const known = Object.values(UPGRADES).flat().map((u) => u.id as string); const all = [...Object.values(this.p.entry), this.p.game?.campaign].flatMap((c: any) => (Array.isArray(c?.upgrades) ? c.upgrades : [])); return [...new Set<string>(all.filter((u) => known.includes(u)))]; }
   rate(c: Chapter, stars: number) { this.p.stars[c] = stars; this.write(); }
