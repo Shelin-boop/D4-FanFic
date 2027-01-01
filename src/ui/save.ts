@@ -11,13 +11,14 @@ export interface SavedGame {
   /** triangles the player has seen, as text */ seen: string; /** when it was saved */ at: string;
 }
 export interface Best { time: number; bill: number; hits: number; diff: number }
+export interface Night { bill: number; round: number; diff: number }
 export interface Said { c: Chapter; who: string; text: string; id?: string }
 interface Profile {
   v: 1; game: SavedGame | null; /** state on entering a chapter, for playing it again later */ entry: Partial<Record<Chapter, any>>;
-  open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** seconds in flight, all games together */ flown: number;
+  open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** seconds in flight, all games together */ flown: number;
 }
 const KEY = 'tolliver-deep-save', SAID = 900;
-const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], flown: 0 });
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, flown: 0 });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
@@ -39,7 +40,7 @@ export class Store {
     const p = empty(), list = (x: any) => (Array.isArray(x) ? [...new Set(x.filter(isChapter))] : []), g = d.game;
     if (g && isChapter(g.chapter) && typeof g.check === 'string' && g.campaign && g.hold && Number.isFinite(g.hold.shield)) p.game = { chapter: g.chapter, check: g.check, diff: Math.min(3, Math.max(0, Math.round(+g.diff || 0))), campaign: g.campaign, hold: g.hold, stats: g.stats ?? null, time: +g.time || 0, seen: String(g.seen ?? ''), at: String(g.at ?? '') };
     p.open = [...new Set<Chapter>(['arrivals', ...list(d.open), ...(p.game ? [p.game.chapter] : [])])]; p.done = list(d.done); p.ended = !!d.ended; p.flown = +d.flown || 0; p.tags = Array.isArray(d.tags) ? [...new Set<string>(d.tags.filter((t: any) => typeof t === 'string'))] : [];
-    for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; }
+    for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; }
     if (Array.isArray(d.said)) p.said = d.said.filter((x: any) => x && isChapter(x.c) && typeof x.text === 'string').slice(-SAID); return p;
   }
 
@@ -68,6 +69,8 @@ export class Store {
     const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
     const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
   }
+  /** An overtime is over. Returns true when the bill is the highest so far in this room. */
+  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.write(); return better; }
   rate(c: Chapter, stars: number) { this.p.stars[c] = stars; this.write(); }
   say(l: Said) { const s = this.p.said, last = s[s.length - 1]; if (last && last.text === l.text && last.c === l.c) return; s.push(l); if (s.length > SAID) s.splice(0, s.length - SAID); }
 

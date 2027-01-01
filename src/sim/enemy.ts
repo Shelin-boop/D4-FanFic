@@ -246,8 +246,8 @@ export class Squad {
   constructor(private w: World) { this.toss = new Toss(w); }
 
   /** Damage of the machines right now: difficulty, chapter, and a little less for somebody who keeps losing ships at the same checkpoint. No Refunds means what it says. */
-  get damage() { const w = this.w, h = HEAT[w.chapter.id]?.[0] ?? 1; return w.diff.damage * h * (w.diff.attackers > 4 ? 1 : Math.max(0.55, 1 - 0.15 * Math.max(0, this.streak - 1))); }
-  get attackers() { return Math.min(this.w.diff.attackers, HEAT[this.w.chapter.id]?.[1] ?? 9); }
+  get damage() { const w = this.w, h = w.heat?.[0] ?? HEAT[w.chapter.id]?.[0] ?? 1; return w.diff.damage * h * (w.diff.attackers > 4 ? 1 : Math.max(0.55, 1 - 0.15 * Math.max(0, this.streak - 1))); }
+  get attackers() { return this.w.heat?.[1] ?? Math.min(this.w.diff.attackers, HEAT[this.w.chapter.id]?.[1] ?? 9); }
 
   noise(p: V3, r: number) { for (const e of this.w.enemies) if (e.hp > 0 && e.mode === 'idle' && e.p.dist(p) < r && (e.p.dist(p) < r * 0.5 || this.w.bvh.clear(e.p, p))) e.hear(p, this.w.diff.react + 0.2); }
   alert(by: Enemy) { const k = this.w.diff.talk; if (!k) return; for (const e of this.w.enemies) if (e !== by && e.hp > 0 && e.mode !== 'fight' && e.p.dist(by.p) < 60) this.calls.push({ e, at: this.w.time + k, p: this.w.player.p.clone() }); }
