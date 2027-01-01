@@ -20,7 +20,7 @@ export class LaundryScript extends ChapterScript {
   private towels: Towel[] = []; private seen: object | null = null; private nextTowel = 0;
   private spin: Record<string, { a: number; v: number; run: number }> = {};
   private kite: Kite | null = null; private kiteT = 0; private kiteWait = 0; private away = true; private puzzleT = 0; private step3 = 0;
-  private way = { i: 0, s: 0, off: 0 }; private foam = -60; private part = 0; private hitT = 0; private dead = false; private down: number[] = HAZ.map(() => -1); private wind: number[] = HAZ.map(() => 0);
+  private way = { i: 0, s: 0, off: 0 }; private foam = -60; private flakes = { t: 0, n: 0 }; private part = 0; private hitT = 0; private dead = false; private down: number[] = HAZ.map(() => -1); private wind: number[] = HAZ.map(() => 0);
   private calm = 0; private pt = 0; private slam = PRESSES.map(() => 0); private sack = 0; private pressed = new Set<string>();
 
   readonly pairs: Pairs; private loads: Record<string, Load[]> = {}; private needle = -2.1; private needleV = 0;
@@ -225,12 +225,19 @@ export class LaundryScript extends ChapterScript {
     if (this.dead) { this.dead = false; this.foam = s - 62; this.down.fill(-1); }
     // foam comes after the ship: it catches up with slow pilots and never quite reaches fast ones
     const gap = s - this.foam; this.foam += clamp(21 + (gap - 30) * 0.62, 12, 78) * dt; const f = wayAt(this.foam), foam = w.thing('foam'); foam.visible = this.foam > 2; foam.p.copy(f.p); foam.q = Quat.look(f.t).mul(Quat.axis(0, 0, 1, Math.sin(this.t * 1.7) * 0.2)); foam.scale = 1 + 0.05 * Math.sin(this.t * 5);
-    if (gap < 5 && this.stage === 6) { p.push.copy(f.t).mul(Math.max(p.push.len(), 38)); if (this.hitT <= 0) { this.hitT = 0.7; w.hurt(5, scale(f.t, -1), false); w.fx('splash', p.p, { d: f.t, size: 1.6 }); w.use('foam-hit', p.p); } }
+    if (gap < 5 && this.stage === 6) { p.push.copy(f.t).mul(Math.max(p.push.len(), 38)); if (this.hitT <= 0) { this.hitT = 0.7; w.hurt(5, scale(f.t, -1), false); p.soap += 5; w.fx('splash', p.p, { d: f.t, size: 1.6 }); w.use('foam-hit', p.p); } }
+    if (foam.visible && gap < 60 && (this.flakes.t -= dt) <= 0) this.flake(gap, f, p.push.clone().add(p.v));
     HAZ.forEach((h, i) => this.hazard(h, i, s, dt));
     CUTS.forEach((c, i) => { if (s > c + 6 && this.part < i + 1) { this.part = i + 1; w.saveCheck('run' + (i + 2)); w.use('gate-pass', p.p); } });
     this.once('run1', s > 60, () => w.say('laundry.run1'));
     const iron = HAZ.find((h) => h.kind === 'iron')!; this.once('run2', s > iron.s - 70, () => w.say('laundry.run2'));
     this.once('run3', s > CUTS[3] + 30, () => w.say('laundry.run3'));
+  }
+  /** Flakes that tear off the front. Close to the ship some overtake it, and some land on the window. */
+  private flake(gap: number, f: ReturnType<typeof wayAt>, v: V3) {
+    const w = this.w, p = w.player, n = this.flakes.n++, a = n * 2.39996, k = (n * 0.618) % 1, near = gap < 20, side = v3().addS(f.r, Math.cos(a)).addS(f.u, Math.sin(a)); this.flakes.t = near ? 0.035 : 0.07;
+    if (near && n % 2) { w.fx('foam', p.p.clone().addS(side, 1.3 + k * 2.6).addS(f.t, -2), { d: v.addS(f.t, 9 + k * 9), size: 0.9 + k }); p.soap += clamp((20 - gap) / 20, 0, 1) * 0.35; }
+    else w.fx('foam', f.p.clone().addS(side, 1 + k * 5).addS(f.t, 2), { d: scale(f.t, 26 + k * 16), size: 2 + k * 2.5 });
   }
   private hazard(h: (typeof HAZ)[0], i: number, s: number, dt: number) {
     const w = this.w, p = w.player, d = h.s - s, f = FRAMES[i], T = this.t; if (d > 260 || d < -60) return;
