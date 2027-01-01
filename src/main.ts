@@ -63,7 +63,7 @@ const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 class Game {
   s = loadSettings(); g = new Gfx($<HTMLCanvasElement>('c')); gov = new Governor(this.g); snd = new Sound(); arcade = new Arcade(); view!: View; hud!: Hud; world!: World; mode: Mode = 'load'; menus: Menus; ctl: Controls; input = noInput(); bench: Bench | null = null; flight: Flight | null = null; /** overtime in this room */ private hall: Hall | null = null; store = new Store(); assist = new Assist();
-  /** the loaded chapter */ id: ChapterId | null = null; data!: Loaded; lv: LevelView | null = null; lib!: Library; campaign = new Campaign();
+  /** the loaded chapter */ id: ChapterId | null = null; /** the graphics card has everything of it, see warm() */ private ready = false; data!: Loaded; lv: LevelView | null = null; lib!: Library; campaign = new Campaign();
   cine: Cine | null = null; private after: (() => void) | null = null; private hint = 0; private map: Explorer | null = null; private question = false; private finds: Finds | null = null; private shown = ''; private keysShown = ''; private at = new pc.Vec3(); private log = new DoorLog($('hud'), () => this.snd.play('ui', 0.2, 1.7));
   private squeak = 0;
   /** how the running chapter is flown again, see Menus.checkIn */ private stay: Stay = { wishes: [], race: false }; private plea = { over: false }; /** the camera for postcards, while it is out */ private lens: Lens | null = null; private finder: Finder | null = null; private printing = false; private flights = new Flights(); private rec: Recorder | null = null; private race: Race | null = null; private ghost: Ghost | null = null;
@@ -101,25 +101,29 @@ class Game {
       if (this.id && !guest && !this.hall && this.mode !== 'title') this.store.say({ c: this.id, who: l.who, text: l.text, id: l.id });
     });
     this.speech.onEnd.push(() => { this.hud.end(); this.view.dash.talk = 0; });
-    this.quality(); await this.load('arrivals', (t, m) => step(0.17 + t * 0.75, m));
+    this.quality(); await this.load('arrivals', (t, m) => step(0.17 + t * 0.75, m), !HEADSET);
     addEventListener('resize', () => this.resize()); document.addEventListener('fullscreenchange', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     try { if (this.g.device.gpuProfiler) this.g.device.gpuProfiler.enabled = true; } catch { /* no GPU times then */ }
     this.g.device.once('devicelost', () => { this.g.app.autoRender = false; this.lv = null; this.ctl.unlock(); this.speech.clear(); this.menus.lost(() => location.reload()); });
     const app = this.g.app; app.on('frameupdate', (ms: number) => { this.t0 = performance.now(); this.ms = ms; }); app.on('update', (dt: number) => this.frame(dt)); app.on('frameend', () => { this.cpu = performance.now() - this.t0; });
     await step(0.95, 'Loading the sounds'); await sounds; await step(0.98, 'Checking the monitor'); await this.countRefresh(); this.resize();
-    this.world = this.idle(); this.view.start(this.world); this.outdoors(true); this.mode = 'gate'; this.quality(); $('hud').hidden = true; app.autoRender = true; this.menus.gate(() => { this.snd.start(); if (this.s.fullscreen && !document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* only after a click or a key */ }); void this.title(); });
+    this.world = this.idle(); this.view.start(this.world); this.outdoors(true); this.mode = 'gate'; this.quality(); $('hud').hidden = true; let drawn = 0; app.on('frameend', () => { drawn++; }); app.autoRender = true;
+    for (let i = 0; i < 90 && drawn < 3 && !document.hidden; i++) await step(0.99, 'Cleaning the window'); // the first picture of the moon takes longer, nobody has to watch that
+    this.menus.gate(() => { this.snd.start(); if (this.s.fullscreen && !document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* only after a click or a key */ }); void this.title(); });
   }
 
   /* ------------------------------------------------ chapters */
-  /** Puts a chapter into the scene. The one before it goes first, so that both never share the memory. */
-  private async load(id: ChapterId, step: Step) {
-    if (this.id === id) return; const auto = this.g.app.autoRender; this.g.app.autoRender = false; this.speech.clear();
+  /** Puts a chapter into the scene. The one before it goes first, so that both never share the memory.
+      `later`: only the title needs it, so the graphics card gets the rest when somebody wants to fly there. */
+  private async load(id: ChapterId, step: Step, later = false) {
+    if (this.id === id) { if (this.ready || later) return; const auto = this.g.app.autoRender; this.g.app.autoRender = false; this.speech.clear(); await this.warm(step, 0); this.ready = true; this.g.app.autoRender = auto; return; }
+    const auto = this.g.app.autoRender; this.g.app.autoRender = false; this.speech.clear();
     if (this.lv) { this.view.leave(); this.lv.destroy(); this.lv = null; dropPack('level-' + this.id); }
-    this.id = null; await step(0.01, 'Opening the doors'); await loadPack('level-' + id); this.data = loadLevel(id); const { level, nav } = this.data, b = level.b, name = id + '.light.gz';
+    this.id = null; this.ready = false; const part = later ? 0.9 : 0.5; await step(0.01, 'Opening the doors'); await loadPack('level-' + id); this.data = loadLevel(id); const { level, nav } = this.data, b = level.b, name = id + '.light.gz';
     await step(0.06, 'Turning on the lights'); let bake = hasFile(name) ? decodeBake(await unzip(name)) : null;
     if (bake && bake.hash !== b.hash()) { console.warn('the light data does not match the level ' + id); if (bake.probes.length !== nav.p.length * 27 || bake.cubes.length !== level.zones.length * 6 * 64 * 64 * 3) bake = null; }
-    const lv = new LevelView(this.g, this.lib, level, bake ?? flatBake(b.hash(), b.atlasW, b.atlasH, nav.p.length, level.zones.length), nav); await lv.build((t, m) => step(0.08 + t * 0.7, m)); this.lv = lv; this.view.enter(lv, id); this.view.put('tag', finds.tag()); this.view.put('bench', finds.bench()); this.id = id;
-    const voices = this.snd.story(id); await this.warm(step); await voices; this.g.app.autoRender = auto;
+    const lv = new LevelView(this.g, this.lib, level, bake ?? flatBake(b.hash(), b.atlasW, b.atlasH, nav.p.length, level.zones.length), nav); await lv.build((t, m) => step(0.08 + t * part, m)); this.lv = lv; this.view.enter(lv, id); this.view.put('tag', finds.tag()); this.view.put('bench', finds.bench()); this.id = id;
+    const voices = this.snd.story(id); if (!later) { await this.warm(step, 0.6); this.ready = true; } await voices; this.g.app.autoRender = auto;
   }
   private flying() { return withSpeed(this.s.speed, this.s.boost); }
   /** Starts a chapter with its opening sequence, or continues it at a checkpoint. */
@@ -207,16 +211,17 @@ class Game {
   /** Frame distance without any drawing shows the refresh rate of the monitor. */
   private countRefresh() { return new Promise<void>((done) => { const l: number[] = []; let last = 0; const f = (t: number) => { if (last) l.push(t - last); last = t; if (l.length < 45) requestAnimationFrame(f); else end(); }; const end = () => { this.gov.detect(l); done(); }; requestAnimationFrame(f); setTimeout(end, 2500); }); }
   /** Draws every kind of object and every zone once, so that no shader has to be built during play. */
-  private async warm(step: Step) {
+  private async warm(step: Step, from: number) {
     const w = (this.world = newWorld(this.data, 1)); this.view.start(w); const o = { third: false, fov: 100, sway: false, shake: false }, p = w.player, zones = this.data.level.zones, S = this.data.level.start.p; let at = 0;
     const c = v3(S.x, S.y, S.z); p.p.copy(c); p.q.copy(Quat.look(v3(0, 0, -1))); p.lamp = true; let x = -6; for (const k of ['porter', 'gardener', 'head'] as const) { const e = w.spawn(k, v3(c.x + (x += 4), c.y, c.z - 16), 'warm'); w.fire('bolt', e.p, v3(0, 0, 1), false); } w.fire('hound', v3(c.x + 1, c.y - 1, c.z - 10), v3(0, 0, -1), true); w.fire('flare', v3(c.x + 2, c.y - 1, c.z - 10), v3(0, 0, -1), true);
     for (const e of w.enemies) e.step(DT); this.view.handle({ t: 'boom', p: v3(c.x, c.y, c.z - 14), size: 2, kind: 'machine' }, false); for (const e of w.ev) this.view.handle(e, false);
-    const draw = async (third: boolean, m: string, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; const k = 0.8 + 0.2 * Math.min(1, at++ / (zones.length + 10)); for (let i = 0; i < 60 && this.g.app.renderNextFrame && !document.hidden; i++) await step(k, m); /* not before it was really drawn: building shaders takes longer than a step waits */ };
-    await draw(false, 'Preparing the shaders'); await draw(true, 'Preparing the shaders'); 
+    const levels = this.s.quality === 'auto' ? [0, 2] : [this.gov.level], pool = this.lv!.day.above, spots = [pool, zones.find((z) => z.sun)?.probe, zones.find((z) => !z.sun)?.probe].filter((q) => !!q), total = 2 + levels.length * (1 + spots.length) + zones.length;
+    const draw = async (third: boolean, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; const k = from + (1 - from) * at++ / total, m = `Preparing the graphics card, ${at} of ${total}`; for (let i = 0; i < 60 && this.g.app.renderNextFrame && !document.hidden; i++) await step(k, m); /* not before it was really drawn: building shaders takes longer than a step waits */ };
+    await draw(false); await draw(true);
     // the automatic quality may switch some effects off later: those shaders too, or the switch itself would stutter
-    this.view.all(true); const was = this.gov.level, pool = this.lv!.day.above; for (const l of this.s.quality === 'auto' ? [0, 2] : [was]) { this.gov.set(l); p.p.copy(c); await draw(false, 'Preparing the shaders', true); for (const q of [pool, zones.find((z) => z.sun)?.probe, zones.find((z) => !z.sun)?.probe]) if (q) { p.p.copy(q); w.locate(); await draw(true, 'Preparing the shaders', true); } } // with and without daylight
+    this.view.all(true); const was = this.gov.level; for (const l of levels) { this.gov.set(l); p.p.copy(c); await draw(false, true); for (const q of spots) { p.p.copy(q); w.locate(); await draw(true, true); } } // with and without daylight
     this.gov.set(was); this.view.all(false); w.enemies.length = 0; w.shots.length = 0;
-    p.q.copy(Quat.look(v3(0, 0, -1))); for (const z of zones) { p.p.copy(z.probe); w.locate(); await draw(false, 'Preparing the shaders', true); this.view.uncull(); }
+    p.q.copy(Quat.look(v3(0, 0, -1))); for (const z of zones) { p.p.copy(z.probe); w.locate(); await draw(false, true); this.view.uncull(); }
   }
 
   resize() { this.g.resize(); this.gov.goal(this.s.target); }
@@ -275,7 +280,7 @@ class Game {
     const l = this.lens, f = this.finder; if (!l || !f) return; const look = this.ctl.poll(this.input); if (this.lens !== l) return; /* put away with the gamepad */ const shot = l.step(dt, this.input, look) && !this.printing; this.view.bare = !l.ship; this.view.frame(0, 0, this.s); f.show(l, (k) => this.key(k));
     if (!shot) return; this.printing = true; this.snd.play('cine_flaps-one', 0.9, 1.5); this.g.app.once('frameend', () => { const shown = snapshot(this.g.canvas), cut = f.cut; f.flash(this.s.calm); setTimeout(async () => { const from = await shown; this.printing = false; if (this.mode !== 'photo') return; this.pack(from && print(from, cut, { c: this.id!, hall: this.hall?.name ?? null, film: l.film })); if (!from) this.menus.notice('The film is empty. This browser keeps the picture to itself.', () => this.menus.pause(this.world, this.id!)); }, 420); });
   }
-  private async lobby() { if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
+  private async lobby() { if (this.id !== 'arrivals' || !this.ready) { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
   async test() { this.outdoors(false); await this.lobby(); this.toy(true); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await pause(400); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
 
   /** The computer flies the route of the frame rate test through a decorated hotel. */

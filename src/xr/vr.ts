@@ -128,7 +128,7 @@ export class Vr {
     c.buzz = (a: number, b: number, ms: number) => { const v = Math.min(1, a * 0.8 + b * 0.5); for (const h of this.t.hands) h.buzz(h === this.t.hands[this.aimHand] ? v : v * 0.4, ms); };
     // the ears are where the head is
     for (const n of ['frame', 'handle']) { const f = g.snd[n].bind(g.snd); g.snd[n] = (...a: any[]) => { const x = a[1] as World | null; if (!this.active || !x) return f(...a); const q = x.player.q.clone(); x.player.q.copy(this.eyeQ); try { return f(...a); } finally { x.player.q.copy(q); } }; }
-    const warm = g.warm.bind(g); g.warm = async (step: any) => { this.warming = true; try { await warm(step); } finally { this.warming = false; } };
+    const warm = g.warm.bind(g); g.warm = async (...a: any[]) => { this.warming = true; try { await warm(...a); } finally { this.warming = false; } };
     g.menus.gate = (done: () => void) => { this.done = done; g.hud.keyName = (f: string) => KEYS[f] ?? f; g.key = (f: string) => this.short(f); g.menus.close(); this.door(); };
   }
 
