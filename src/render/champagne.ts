@@ -3,7 +3,7 @@ import { tube } from './foe-models';
 import { Kit, type Rgb } from './kit';
 
 // The Magnum: a large bottle of champagne as a gun, and its corks.
-const GLASS: Rgb = [0.012, 0.045, 0.02], FOIL: Rgb = [0.9, 0.66, 0.26], CREAM: Rgb = [0.86, 0.8, 0.66], BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.55, 0.57, 0.6], WINE: Rgb = [0.42, 0.05, 0.1], CORK: Rgb = [0.62, 0.42, 0.24];
+const GLASS: Rgb = [0.012, 0.045, 0.02], FOIL: Rgb = [0.9, 0.66, 0.26], CREAM: Rgb = [0.6, 0.55, 0.44], BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.55, 0.57, 0.6], WINE: Rgb = [0.42, 0.05, 0.1], CORK: Rgb = [0.62, 0.42, 0.24];
 const P = Math.PI, rx = (a: number) => Quat.axis(1, 0, 0, a), ry = (a: number) => Quat.axis(0, 1, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 
 /** Lies along -Z, root in the middle of its belly, 1.3 m long and 0.34 m thick. mount: clamps and a lever, for the ship. */
