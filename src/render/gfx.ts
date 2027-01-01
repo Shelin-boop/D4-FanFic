@@ -1,5 +1,6 @@
 import * as pc from 'playcanvas';
 import { patchFog } from './daylight';
+import { patchGlow } from './glow';
 
 export type Api = 'webgpu' | 'webgl2';
 export interface GfxOptions { api?: Api | 'auto'; }
@@ -60,7 +61,7 @@ export class Gfx {
     world.opaqueSortMode = pc.SORTMODE_FRONT2BACK;
     this.mirrorLayer = new pc.Layer({ name: 'mirror', opaqueSortMode: pc.SORTMODE_FRONT2BACK }); this.casterLayer = new pc.Layer({ name: 'casters' }); this.sunLayer = new pc.Layer({ name: 'sun casters' }); this.lampLayer = new pc.Layer({ name: 'lamp casters' });
     sc.layers.push(this.mirrorLayer); sc.layers.push(this.casterLayer); sc.layers.push(this.sunLayer); sc.layers.push(this.lampLayer); this.lightLayers = [pc.LAYERID_WORLD, this.mirrorLayer.id, this.casterLayer.id];
-    patchFog(this.device);
+    patchFog(this.device); patchGlow(this.device);
     this.rig = new pc.Entity('rig'); this.cam = new pc.Entity('camera');
     this.cam.addComponent('camera', { fov: 75, nearClip: 0.06, farClip: 700, clearColor: new pc.Color(0.01, 0.012, 0.016) });
     this.rig.addChild(this.cam); app.root.addChild(this.rig);
