@@ -31,6 +31,7 @@ export class Sound {
   /** Spoken lines. Null until the first click. */
   voices: Voices | null = null;
   private c!: BaseAudioContext; private bank = new Bank(); private master!: GainNode; private field!: GainNode; private sfx!: GainNode; private talk!: GainNode; private wet!: GainNode; private mus!: GainNode; private duck!: GainNode; private echoes: Record<string, GainNode> = {}; private player: Music | null = null;
+  private beams = new WeakMap<object, object>();
   private loops: Record<string, { g: GainNode; s: AudioBufferSourceNode; idle: number }> = {}; private take: Record<string, number> = {}; private last: Record<string, number> = {}; private playing = 0; private hums = new Map<object, Tone>();
   private fight = 0; private calm = 0; private busy = 0; private echo = ''; private chapter = ''; private boosting = false; private hooked = false; private odd = 6; private was: Mood = 'calm'; private big = 0; private begun = false; private over = false; private seen = new WeakMap<Enemy, { sees: boolean; next: number }>();
 
@@ -68,7 +69,7 @@ export class Sound {
     const drive = c.createWaveShaper(), curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 1.7) / Math.tanh(1.7) * 0.86; } drive.curve = curve; drive.connect(this.talk);
     const room = gain(1, this.talk), scene = gain(1, this.talk); room.connect(gain(1.7, this.wet)); scene.connect(gain(0.4, this.wet));
     this.voices = new Voices(c, { radio: band(210, 5600, drive, 0), hotel: band(280, 5000, this.talk, 3), room, cutscene: scene }, (on) => { this.play(on ? 'radio_on' : 'radio_off', 0.8, 1, this.talk); });
-    if (this.chapter) void this.voices.chapter(this.chapter);
+    if (this.chapter) { this.player.at(this.chapter); void this.voices.chapter(this.chapter); }
   }
   private endless(name: string) { const b = this.bank.get(name)?.[0]; if (!b) { if (this.bank.has(name)) void this.bank.unpack(name); return null; } const s = this.c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = LEAD; s.loopEnd = b.duration - TAIL; return s; }
   has(name: string) { return this.bank.has(name); }
@@ -111,6 +112,8 @@ export class Sound {
       for (const h of (w.level as { hums?: { what: string; p: V3; off?: boolean }[] }).hums ?? []) if (!h.off) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
       for (const h of w.props.gadgets.hums) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
     }
+    // one machine repairs another one
+    if (on) for (const e of w.enemies as (typeof w.enemies[number] & { mend?: object | null; mending?: boolean })[]) if (e.hp > 0 && e.mend && e.mending) { let o = this.beams.get(e); if (!o) this.beams.set(e, (o = {})); all.push({ o, n: 'hum_mend', p: e.p, v: 1, go: 0, k: 1 }); }
     if (on) for (const o of w.squad.toss.list) if (!o.fly) all.push({ o, n: 'hum_beam', p: o.p.p, v: 1, go: 0, k: 1 });
     const near = all.map((h) => ({ ...h, d: h.p.dist(w.player.p) })).filter((h) => h.d < 5 * h.k * (FAR[h.n] ?? 8) && this.has(h.n)).sort((a, b) => a.d - b.d).slice(0, 8), keep = new Set(near.map((h) => h.o));
     for (const [o, v] of this.hums) if (!keep.has(o)) { v.g.gain.setTargetAtTime(0, t, 0.06); v.s.stop(t + 0.4); this.hums.delete(o); }
@@ -193,7 +196,7 @@ export class Sound {
   private fresh = new Set<string>();
   private stopCue(name: string, secs: number) { const t = this.c.currentTime; this.cues = this.cues.filter((q) => { if (q.name !== name) return true; q.g.gain.setTargetAtTime(0, t, secs / 3); q.s.stop(t + secs * 1.6); return false; }); }
   /** Loads the spoken lines of a chapter. */
-  async story(chapter: string) { this.chapter = chapter; await this.voices?.chapter(chapter); }
+  async story(chapter: string) { this.chapter = chapter; this.player?.at(chapter); await this.voices?.chapter(chapter); }
   /** Says the line `id`. The promise ends with the line. Null: there is no recording, or no sound yet. */
   voice(id: string, place: VoicePlace) { return this.voices?.say(id, place) ?? null; }
   stopVoice() { this.voices?.stop(); }
