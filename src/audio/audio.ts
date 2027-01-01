@@ -160,7 +160,7 @@ export class Sound {
       case 'vanish': this.at('vanish', e.p, w, 1.2); break;
       case 'arc': this.at('arc', e.b, w); break;
       case 'caught': this.at(this.pick('caught', e.by === 'flare' ? 'duty_on' : 'unward'), e.p, w, 1, 1.25); break;
-      case 'star': { const [n, g, r] = ({ seen: [this.pick('star', 'sting_solved'), 0.8, 1], won: ['solved', 0.9, 1], clank: ['clank', 0.7, 1.35], soft: ['break_fabric', 1.1, 0.9], crack: ['use_ice-crack', 1, 1], thaw: ['use_ice-break', 1.3, 1], whistle: ['use_whistle', 1.5, 1] } as Record<string, [string, number, number]>)[e.what]; this.at(n, e.p, w, g, r); break; }
+      case 'star': { const [n, g, r] = ({ seen: [this.pick('star', 'sting_solved'), 0.8, 1], won: ['solved', 0.9, 1], clank: ['clank', 0.7, 1.35], soft: ['break_fabric', 1.1, 0.9], crack: ['use_ice-crack', 1, 1], thaw: ['use_ice-break', 1.3, 1], whistle: ['use_whistle', 1.5, 1] } as Record<string, [string, number, number]>)[e.how]; this.at(n, e.p, w, g, r); break; }
       case 'squeal': this.at(this.pick('squeal', 'warn_lifeguard'), e.p, w, 1.1, 1.5); break;
       case 'snatch': this.at(this.pick('snatch', 'pickup'), e.p, w, 0.8, 0.8); break;
       case 'shotdown': this.at(this.pick('shotdown', 'hit_coin'), e.p, w, 1.1); break;

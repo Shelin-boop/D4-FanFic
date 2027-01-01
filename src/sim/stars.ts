@@ -20,7 +20,7 @@ export const STARS: Partial<Record<ChapterId, { group: string; kind: EnemyKind; 
 };
 export const STAR_PARTS = 14, TRICK_OF: Partial<Record<EnemyKind, Trick[]>> = { porter: ['cases', 'starch', 'ice'], gardener: ['mends', 'boss'], lifeguard: ['whistle'] };
 /** What helps against it, for the instruments: weapon and a few words. */
-const REMEDY: Record<Trick, { gun: string; why: string }> = { cases: { gun: 'cutter', why: 'cuts luggage open' }, mends: { gun: 'cutter', why: 'never let it rest' }, starch: { gun: 'hound', why: 'gets through starch' }, ice: { gun: 'flare', why: 'thaws the ice' }, whistle: { gun: 'hound', why: 'stops the whistle' }, boss: { gun: 'gauss', why: 'get this one first' } };
+const REMEDY: Record<Trick, { gun: string; why: string }> = { cases: { gun: 'cutter', why: 'cuts luggage open' }, mends: { gun: 'cutter', why: 'keep firing' }, starch: { gun: 'hound', why: 'gets through starch' }, ice: { gun: 'flare', why: 'thaws the ice' }, whistle: { gun: 'hound', why: 'stops the whistle' }, boss: { gun: 'gauss', why: 'get this one first' } };
 const CALL = 2.6, REACH = 34;
 
 export class Star {
@@ -42,8 +42,8 @@ export class Star {
     if (this.ice > 0) { this.melt((d / (110 * w.diff.hp)) * (e.burn > 0 ? 3 : 1)); return this.ice > 0 ? d * 0.12 : d; }
     if (this.stiff) {
       const front = sub(from, e.p).norm().dot(e.q.fwd()), blast = kind === 'hound' || kind === 'kite' || kind === 'spark' || kind === undefined || e.burn > 0;
-      if (blast || e.blind > 0) { if (e.hp - d < e.max * 0.55) { this.stiff = false; w.ev.push({ t: 'star', p: e.p.clone(), what: 'soft', name: this.name }); e.stagger(2, 'heavy'); } return d; }
-      if (front > 0.25) { if (this.clankT <= 0) { this.clankT = 0.12; w.ev.push({ t: 'star', p: e.p.clone().addS(e.q.fwd(), e.def.r), what: 'clank', name: this.name }); } return d * 0.1; } return d * 1.3;
+      if (blast || e.blind > 0) { if (e.hp - d < e.max * 0.55) { this.stiff = false; w.ev.push({ t: 'star', p: e.p.clone(), how: 'soft', name: this.name }); e.stagger(2, 'heavy'); } return d; }
+      if (front > 0.25) { if (this.clankT <= 0) { this.clankT = 0.12; w.ev.push({ t: 'star', p: e.p.clone().addS(e.q.fwd(), e.def.r), how: 'clank', name: this.name }); } return d * 0.1; } return d * 1.3;
     }
     return d;
   }
@@ -51,20 +51,20 @@ export class Star {
   flare() { if (this.ice > 0) this.melt(0.55); }
   private melt(k: number) {
     const was = this.ice; this.ice = Math.max(0, this.ice - k); const e = this.e;
-    if (this.ice <= 0) { this.w.ev.push({ t: 'star', p: e.p.clone(), what: 'thaw', name: this.name }); e.stagger(2.5, 'heavy'); } else if (Math.floor(was * 4) !== Math.floor(this.ice * 4)) this.w.ev.push({ t: 'star', p: e.p.clone(), what: 'crack', name: this.name });
+    if (this.ice <= 0) { this.w.ev.push({ t: 'star', p: e.p.clone(), how: 'thaw', name: this.name }); e.stagger(2.5, 'heavy'); } else if (Math.floor(was * 4) !== Math.floor(this.ice * 4)) this.w.ev.push({ t: 'star', p: e.p.clone(), how: 'crack', name: this.name });
   }
   /** Out of breath: a whistle stops. */
   broken() { if (this.call > 0) { this.call = 0; this.callT = 12; } }
 
   step(dt: number) {
     const w = this.w, e = this.e; this.rest += dt; this.clankT -= dt;
-    if (!this.seen && e.onDuty && w.player.alive && e.p.dist(w.player.p) < 70 && w.player.q.fwd().dot(sub(e.p, w.player.p).norm()) > 0.5 && w.bvh.clear(w.player.p, e.p)) { this.seen = true; w.ev.push({ t: 'star', p: e.p.clone(), what: 'seen', name: this.name }); this.hint = 'star.' + w.chapter.id; this.hintT = 15; }
+    if (!this.seen && e.onDuty && w.player.alive && e.p.dist(w.player.p) < 70 && w.player.q.fwd().dot(sub(e.p, w.player.p).norm()) > 0.5 && w.bvh.clear(w.player.p, e.p)) { this.seen = true; w.ev.push({ t: 'star', p: e.p.clone(), how: 'seen', name: this.name }); this.hint = 'star.' + w.chapter.id; this.hintT = 15; }
     if (this.hint) { w.learn(this.hint); if (w.campaign.facts['first.' + this.hint] || (this.hintT -= dt) <= 0) this.hint = null; }
     if (this.ice > 0 && e.burn > 0) this.melt(dt * 0.25);
     if (this.trick === 'mends') { const on = this.rest > 1.3 && e.burn <= 0 && e.blind <= 0 && this.mends > 0 && e.hp < e.max; this.well = on ? 1 : 0; if (on) { const k = Math.min(e.max - e.hp, e.max * 0.13 * dt); e.hp += k; this.mends -= k / e.max; } }
     if (this.trick === 'whistle' && e.mode === 'fight') {
       if (this.call > 0) { this.call -= dt; e.fireT = Math.max(e.fireT, 1.2); e.token = false; if (this.call <= 0) { this.call = 0; this.callT = 17; this.bells(); } }
-      else if ((this.callT -= dt) <= 0 && e.sees && e.blind <= 0 && e.warnT <= 0 && !(e as { line?: unknown }).line) { if (this.mates() > 3) { this.callT = 5; return; } this.call = CALL; w.ev.push({ t: 'star', p: e.p.clone(), what: 'whistle', name: this.name }); }
+      else if ((this.callT -= dt) <= 0 && e.sees && e.blind <= 0 && e.warnT <= 0 && !(e as { line?: unknown }).line) { if (this.mates() > 3) { this.callT = 5; return; } this.call = CALL; w.ev.push({ t: 'star', p: e.p.clone(), how: 'whistle', name: this.name }); }
     }
   }
   private mates() { let n = 0; for (const x of this.w.enemies) if (x.hp > 0 && x.kind === 'bellhop') n++; return n; }
@@ -77,7 +77,7 @@ export class Star {
   private hint: string | null = null; private hintT = 0;
   won() {
     const w = this.w, e = this.e; w.gain(STAR_PARTS, e.p); w.drop('kite', e.p); w.drop('shield', e.p); w.drop('hound', e.p); const s = w.stats as { stars?: number; star?: string }; s.stars = (s.stars ?? 0) + 1; s.star = this.name;
-    w.campaign.facts['star.' + w.chapter.id] = 1; w.stars.done = true; w.ev.push({ t: 'star', p: e.p.clone(), what: 'won', name: this.name }); w.learn('star.got');
+    w.campaign.facts['star.' + w.chapter.id] = 1; w.stars.done = true; w.ev.push({ t: 'star', p: e.p.clone(), how: 'won', name: this.name }); w.learn('star.got');
   }
 }
 
