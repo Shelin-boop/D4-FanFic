@@ -64,11 +64,11 @@ function valve() {
   k.use('metal', [0.7, 0.55, 0.25]); k.cyl(v3(0, 0, -0.7), v3(0, 0, 0.16), 0.13, 0.13, 12); k.cyl(v3(0, 0, -0.08), v3(0, 0, 0.1), 0.24, 0.2, 14); return k;
 }
 
-/** A big orange with pores in its skin and two leaves. */
-const rind = () => { const k = new Kit(); k.uvs = 0.02; k.use('enamel', [1, 0.45, 0.02]); k.ball(v3(), v3(0.46, 0.44, 0.46), 24, 14); ripen(k, (_x, y) => blend([1, 0.45, 0.02], [0.95, 0.56, 0.05], Math.abs(y) * 5 - 1.5)); k.uvs = 0.32; return k; };
+/** A big orange with two leaves. */
+const rind = () => { const k = new Kit(); k.uvs = 0.02; k.use('enamel', [1, 0.6, 0.05]); k.ball(v3(), v3(0.46, 0.44, 0.46), 24, 14); ripen(k, (_x, y) => blend([1, 0.58, 0.04], [0.98, 0.66, 0.08], Math.abs(y) * 5 - 1.5)); k.uvs = 0.32; return k; };
 function juicer() {
-  const k = rind();
-  k.use('enamel', [0.16, 0.34, 0.08]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.06, 0.04, 7); for (const s of [1, -1]) leaf(k, v3(0, 0.46, 0), v3(0.9 * s, 0.25, 0.3).norm(), v3(-0.25 * s, 0.9, 0).norm(), 0.46, [0.16, 0.45, 0.1]); return k;
+  const k = rind(); k.uvs = 0.02;
+  k.use('enamel', [0.16, 0.34, 0.08]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.06, 0.04, 7); for (const s of [1, -1]) leaf(k, v3(0, 0.46, 0), v3(0.9 * s, 0.25, 0.3).norm(), v3(-0.25 * s, 0.9, 0).norm(), 0.46, [0.16, 0.45, 0.1], 'enamel'); return k;
 }
 /** The juice seen from above and from the side: its surface is at zero, the rest hangs under it. */
 function juice() {

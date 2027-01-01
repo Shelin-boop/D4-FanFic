@@ -37,17 +37,17 @@ function mark(tint: string) {
 function bolt(tint: string) { const k = new K(), c = TINT[tint]; k.uvs = 0.5; k.use('metal', BRASS).box(v3(), v3(4.6, 0.34, 0.24), 0.08); k.use('paint', c); for (const x of [-3, 0, 3]) k.box(v3(x, 0, 0), v3(0.5, 0.4, 0.3), 0.06); k.use('glow', c); for (const s of [-1, 1]) k.at(v3(0, 0, s * 0.31), s < 0 ? ry(Math.PI) : undefined, () => k.plate(shape({ gold: 24, aqua: 3, coral: 4 }[tint]!, 0.24), 0.02)); return k; }
 
 function duck() {
-  const k = new K(), Y: Rgb = [1, 0.76, 0.05]; k.uvs = 0.3; k.use('paint', Y).ball(v3(0, 0, 0.1), v3(1.35, 1.0, 1.65), 40, 22);
+  const k = new K(), Y: Rgb = [1, 0.76, 0.05]; k.uvs = 0.02; k.use('enamel', Y).ball(v3(0, 0, 0.1), v3(1.35, 1.0, 1.65), 40, 22);
   k.ball(v3(0, 1.55, -0.85), v3(0.92, 0.9, 0.92), 36, 20); k.ball(v3(0, 0.75, -0.65), v3(0.8, 0.7, 0.75), 28, 14); // head and neck
   k.at(v3(0, 0.55, 1.65), rx(0.7), () => k.ball(v3(), v3(0.5, 0.2, 0.65), 22, 12)); for (const s of [-1, 1]) k.at(v3(s * 1.15, 0.25, 0.3), rz(s * 0.25), () => k.ball(v3(), v3(0.34, 0.5, 0.95), 24, 12));
-  k.use('paint', [0.98, 0.42, 0.05]); k.at(v3(0, 1.42, -1.72), rx(0.12), () => { k.ball(v3(0, 0.06, 0), v3(0.42, 0.13, 0.42), 24, 10); k.ball(v3(0, -0.08, 0.05), v3(0.34, 0.1, 0.33), 24, 10); });
-  for (const s of [-1, 1]) { k.use('paint', CREAM).ball(v3(s * 0.42, 1.82, -1.52), v3(0.2, 0.24, 0.16), 18, 10); k.use('paint', [0.02, 0.02, 0.03]).ball(v3(s * 0.45, 1.83, -1.63), v3(0.11, 0.15, 0.09), 16, 10); }
+  k.use('enamel', [0.98, 0.42, 0.05]); k.at(v3(0, 1.42, -1.72), rx(0.12), () => { k.ball(v3(0, 0.06, 0), v3(0.42, 0.13, 0.42), 24, 10); k.ball(v3(0, -0.08, 0.05), v3(0.34, 0.1, 0.33), 24, 10); });
+  for (const s of [-1, 1]) { k.use('enamel', CREAM).ball(v3(s * 0.42, 1.82, -1.52), v3(0.2, 0.24, 0.16), 18, 10); k.use('enamel', [0.02, 0.02, 0.03]).ball(v3(s * 0.45, 1.83, -1.63), v3(0.11, 0.15, 0.09), 16, 10); }
   return k;
 }
 function beachball() {
-  const k = new K(), C: Rgb[] = [[0.92, 0.12, 0.1], CREAM, [0.05, 0.5, 0.72], CREAM, [1, 0.68, 0.05], CREAM], r = 1.3; k.uvs = 0.3;
-  for (let i = 0; i < 6; i++) { k.use('paint', C[i]); const p: [number, number][] = []; for (let j = 0; j <= 18; j++) { const a = -Math.PI / 2 + (j / 18) * Math.PI; p.push([Math.max(0.001, Math.cos(a) * r), Math.sin(a) * r]); } k.lathe(p, 7, (i / 6) * TAU, ((i + 1) / 6) * TAU); }
-  k.use('paint', CREAM).cyl(v3(0, r - 0.02, 0), v3(0, r + 0.03, 0), 0.24, 0.2, 20); return k;
+  const k = new K(), C: Rgb[] = [[0.92, 0.12, 0.1], CREAM, [0.05, 0.5, 0.72], CREAM, [1, 0.68, 0.05], CREAM], r = 1.3; k.uvs = 0.02;
+  for (let i = 0; i < 6; i++) { k.use('enamel', C[i]); const p: [number, number][] = []; for (let j = 0; j <= 18; j++) { const a = -Math.PI / 2 + (j / 18) * Math.PI; p.push([Math.max(0.001, Math.cos(a) * r), Math.sin(a) * r]); } k.lathe(p, 7, (i / 6) * TAU, ((i + 1) / 6) * TAU); }
+  k.use('enamel', CREAM).cyl(v3(0, r - 0.02, 0), v3(0, r + 0.03, 0), 0.24, 0.2, 20); return k;
 }
 /** Water polo goal on two floats, open towards +z. */
 function goal() {
