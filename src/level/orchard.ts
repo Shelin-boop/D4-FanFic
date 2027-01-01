@@ -336,7 +336,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
     },
     rooms: { terraces: { c: v3(0, 2, 0), r: 50 }, court1: { c: v3(0, GY, -90), r: 13 }, court2: { c: v3(0, GY, -172), r: 13 }, dome: { c: v3(D.x, -4, D.z), r: 26 }, bench: { c: CREST.eye, r: 2.2 }, juice: { c: v3(118, 0, -200), r: 24 }, gnomes: { c: v3(MEETING.stand.x, 9, -161), r: 9 }, nursery: { c: v3(D.x, -5, -262), r: 36 }, pumps: { c: v3(64, -8, -12), r: 20 }, library: { c: v3(-52, 2, 4), r: 14 }, last: { c: v3(D.x, GY, -290), r: 12 } },
     // the canals are part of the walls, this small sheet under them only brings the moving nets of light
-    waters: [{ id: 'canal', y: WY - 0.05, box: { c: v3(61, WY - 1, -14), h: v3(1, 1, 1) }, light: { zones: [Z.pumps, Z.terraces], color: [0.62, 1, 0.94], power: 0.9, size: 6, reach: 7, above: 0.5 } }],
+    waters: [{ id: 'canal', y: WY - 0.05, box: { c: v3(61, WY - 1, -14), h: v3(1, 1, 1) }, light: { zones: [Z.terraces, Z.pumps], color: [0.62, 1, 0.94], power: 0.9, size: 6, reach: 7, above: 0.5 } }],
     props: [...furniture(), ...empties], lamps: [...lamps(), ...weatherLamps()], emitters: [...emitters(), ...weatherEmitters()], hums: HUMS, tags: TAGS, workshop: WORKSHOP,
   };
 }
