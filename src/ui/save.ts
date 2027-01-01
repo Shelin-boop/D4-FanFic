@@ -1,3 +1,4 @@
+import { ACTIVITIES } from '../sim/activities';
 import { DIFFS } from '../sim/config';
 import { type WishId, isWish } from '../sim/requests';
 import { Campaign } from '../sim/campaign';
@@ -28,11 +29,12 @@ interface Profile {
   open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** the best time in the fast passage of a chapter */ rides: Partial<Record<Chapter, number>>; /** seconds in flight, all games together */ flown: number;
   /** spare parts and steps of tuning of the player's ship. Chapters played again and overtime use it and add to it */ garage: Garage;
   /** special requests that were granted and survived */ wishes: Partial<Record<Chapter, WishId[]>>;
+  /** activities of the house that were tried once, see sim/activities.ts */ acts: string[];
   stamps: Partial<Record<Chapter, Stamps>>; total: Total; /** thing on the dashboard, '' for none, null for the newest one */ gift: string | null;
 }
 const STAMPS: StampId[] = ['time', 'ship', 'small', 'big', 'tags', 'own', 'five', 'ten'];
 const KEY = 'tolliver-deep-save', SAID = 900;
-const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, garage: { parts: 0, tuned: {} }, wishes: {}, stamps: {}, total: { kills: {} }, gift: null });
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, garage: { parts: 0, tuned: {} }, wishes: {}, acts: [], stamps: {}, total: { kills: {} }, gift: null });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
@@ -55,6 +57,7 @@ export class Store {
     if (g && isChapter(g.chapter) && typeof g.check === 'string' && g.campaign && g.hold && Number.isFinite(g.hold.shield)) p.game = { chapter: g.chapter, check: g.check, diff: Math.min(3, Math.max(0, Math.round(+g.diff || 0))), campaign: g.campaign, hold: g.hold, stats: g.stats ?? null, time: +g.time || 0, seen: String(g.seen ?? ''), at: String(g.at ?? '') };
     p.open = [...new Set<Chapter>(['arrivals', ...list(d.open), ...(p.game ? [p.game.chapter] : [])])]; p.done = list(d.done); p.ended = !!d.ended; p.flown = +d.flown || 0; p.tags = Array.isArray(d.tags) ? [...new Set<string>(d.tags.filter((t: any) => typeof t === 'string'))] : [];
     for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; const r = d.rides?.[c]; if (Number.isFinite(r) && r > 0) p.rides[c] = r; }
+    p.acts = Array.isArray(d.acts) ? [...new Set<string>(d.acts.filter((t: any) => typeof t === 'string'))] : ACTIVITIES.filter((a) => a.fact && p.game?.campaign?.facts?.[a.fact]).map((a) => a.id); // older games: what the story still knows of
     for (const c of CHAPTERS) { const s = d.stamps ? d.stamps[c] : backdate(c, p.best[c], p.tags), o: Stamps = {}; if (s && typeof s === 'object') for (const k of STAMPS) if (Number.isFinite(s[k])) o[k] = Math.min(3, Math.max(0, Math.round(s[k]))); if (Object.keys(o).length) p.stamps[c] = o; }
     if (d.total && typeof d.total === 'object') { for (const [k, v] of Object.entries(d.total)) if (Number.isFinite(v)) p.total[k] = v as number; for (const [k, v] of Object.entries(d.total.kills ?? {})) if (Number.isFinite(v)) p.total.kills[k] = v as number; }
     p.garage = garageOf(d.garage ?? p.game?.campaign ?? Object.values(p.entry).pop());
@@ -94,6 +97,8 @@ export class Store {
   get gifts() { return RANKS.slice(1, rankOf(this.stamped) + 1).map((r) => r.thing!); }
   get gift() { const g = this.p.gift, all = this.gifts; return g === '' ? '' : g && all.includes(g) ? g : all.at(-1) ?? ''; }
   set gift(g: string) { this.p.gift = g; this.write(); }
+  /** An activity was tried for the first time. Kept at once, also when the flight comes to nothing. */
+  attend(id: string) { if (this.p.acts.includes(id)) return; this.p.acts.push(id); this.write(); }
   /** A chapter was finished with these requests. */
   granted(c: Chapter, list: WishId[]) { if (!list.length) return; this.p.wishes[c] = [...new Set([...(this.p.wishes[c] ?? []), ...list])]; this.write(); }
   /** What the last finished chapter or overtime has brought. */

@@ -31,7 +31,9 @@ import { HALLS, Overtime, overtime, type Hall } from './sim/overtime';
 import { Campaign } from './sim/campaign';
 import { DT, advance } from './sim/advance';
 import { Loaded, loadLevel, newWorld } from './sim/create';
+import { ACTIVITIES, type Activity, attended } from './sim/activities';
 import { Finds } from './sim/finds';
+import { TAG_PARTS } from './sim/tuning';
 import { Kite } from './sim/kite';
 import type { Speaker } from './sim/events';
 import { SHIPS } from './sim/ships';
@@ -128,7 +130,7 @@ class Game {
     const w = (this.world = newWorld(hall ? overtime(this.data, hall) : this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
     const stay = this.store.visit && !hall ? this.stay : { wishes: [], race: false }, old = stay.race ? this.flights.get(id) : null; this.plea = grant(w, stay.wishes); (w.stats as any).wishes = stay.wishes.length; this.reel(stay.wishes.includes('film')); this.ghost?.destroy(); this.ghost = null; this.race = old && new Race(old); this.rec = from || hall ? null : new Recorder(w);
     this.hud.reset(); this.hud.race(null); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
-    this.finds = hall ? null : new Finds(w, id); $('dead').lastElementChild!.textContent = hall ? 'Your bill is being printed.' : stay.wishes.includes('one') ? 'Your stay starts over.' : 'A replacement is on its way.';
+    this.finds = hall ? null : new Finds(w, id); this.tried = []; $('dead').lastElementChild!.textContent = hall ? 'Your bill is being printed.' : stay.wishes.includes('one') ? 'Your stay starts over.' : 'A replacement is on its way.';
     w.locate(); this.view.start(w); if (this.race) this.ghost = new Ghost(this.view, this.race); this.view.gift = this.store.gift; this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
     this.curtain(false); if (!from && !hall && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
   }
@@ -183,6 +185,12 @@ class Game {
     this.question = true; this.ctl.clear(); this.menus.ask(list, (i) => { this.question = false; this.ctl.clear(); done(i); });
   }
   /** The two offers of the workshop. The world waits meanwhile. */
+  /** Activities of the house, see sim/activities.ts: whatever was tried for the first time gets a line in the guest file and a few spare parts. */
+  private tryT = 0; private tried: Activity[] = [];
+  private attend(dt: number) {
+    const w = this.world; if (!this.finds || (this.tryT -= dt) > 0) return; this.tryT = 0.4; for (const a of attended(this.id!, this.store.p.acts, w)) { this.store.attend(a.id); this.tried.push(a); }
+    if (!this.tried.length || $('found').className === 'on' || !w.player.alive) return; const a = this.tried.shift()!, all = this.store.p.acts; this.hud.attended(a.name, a.note, all.length - this.tried.length, ACTIVITIES.length); w.use('deskbell', w.player.p.clone()); w.gain(TAG_PARTS, w.player.p, ['activity']);
+  }
   private shop() { const f = this.finds; if (!f || this.mode !== 'play') return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; const w = this.world; this.menus.workshop({ two: f.two, c: w.campaign, take: (id) => f.take(id), tune: (id) => { const ok = w.tune(id); if (ok) { w.fx('sparks', f.shop!.p, { size: 1 }); this.store.keep(w.campaign); } return ok; }, done: () => void this.go() }); }
   private keys(e: KeyboardEvent) {
     if (this.question) return;
@@ -324,7 +332,7 @@ class Game {
       // mouse first: the picture of this very frame already shows the new direction
       const l = this.ctl.poll(this.input); this.input.alt = this.press.alt; this.input.tow = this.press.tow; this.press.alt = this.press.tow = false; if (this.question) { Object.assign(this.input, noInput()); l.yaw = l.pitch = l.roll = 0; } this.assist.apply(w, this.input, l, dt, s, this.ctl.device); this.map?.look(w.player.p, dt); this.keyList(); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
       if (this.plea.over) { this.plea.over = false; void this.again(); return; } this.rec?.step(); if (this.race) { this.race.step(w); this.ghost?.frame(dt); this.hud.race(this.race.near && w.time - w.stats.start > 4 ? this.race.text : null); }
-      this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help, this.view.screen); if (s.shapes || this.hud.gray) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); if (w.done) { if (!this.endT) this.speech.wrap(30, (l) => this.snd.secs(l)); if ((this.endT += dt) > 2.4 && (!this.speech.busy || this.endT > 45)) this.finish(); }
+      this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help, this.view.screen); if (s.shapes || this.hud.gray) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); this.attend(dt); if (w.done) { if (!this.endT) this.speech.wrap(30, (l) => this.snd.secs(l)); if ((this.endT += dt) > 2.4 && (!this.speech.busy || this.endT > 45)) this.finish(); }
     } else { if (m === 'end') this.yard?.frame(dt); this.view.frame(m === 'pause' && this.view.parade === null ? 0 : dt, 0, s); if (m === 'end') this.hud.speak(dt); }
     const i = this.input; (m === 'bench' || m === 'flight' ? this.arcade : this.snd).frame(dt, w, m === 'play' || (m === 'flight' && !!this.flight), Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));
     const c = this.g.canvas, q = this.g.q.scale; this.hud.perf(this.ms, this.gov, s.fps && (m === 'play' || (m === 'bench' && !!this.bench)), `${Math.round(c.width * q)} x ${Math.round(c.height * q)}`, this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2');
