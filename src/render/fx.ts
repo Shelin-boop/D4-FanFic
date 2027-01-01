@@ -114,12 +114,13 @@ export class Effects {
   smoke(p: V3, n: number, size: number, speed: number, dark: number, life = 1.6) {
     for (let i = 0; i < n * this.amount; i++) this.add({ cell: FX.smoke, p, v: this.rng.dir().mul(speed * this.rng.range(0.3, 1)), life: life * this.rng.range(0.6, 1.2), s0: size * 0.45, s1: size * this.rng.range(1, 1.7), vr: this.rng.range(-0.8, 0.8), r: dark, g: dark, b: dark * 1.05, a: 0.55, drag: 1.8, grav: -0.8 });
   }
-  boom(p: V3, size: number, kind: string) {
+  /** near: below 1 when it happens right in front of the window, where the glow would turn the whole picture white */
+  boom(p: V3, size: number, kind: string, near = 1) {
     const R = this.rng, k = this.amount;
-    this.flash(p, 1, 0.62, 0.28, 55 * size, 17 + 10 * size, 0.42 + size * 0.1, true);
-    this.add({ cell: FX.glow, p, life: 0.16, s0: size * 3.4, s1: size * 4.6, r: 5, g: 3.6, b: 2 });
-    this.add({ cell: FX.ring, p, life: 0.34 + size * 0.06, s0: size * 0.7, s1: size * 5, r: 1.5, g: 0.9, b: 0.5 });
-    for (let i = 0; i < 9 * size * k + 3; i++) this.add({ cell: [FX.fire0, FX.fire1, FX.fire2, FX.fire3][i & 3], p: p.clone().addS(R.dir(), size * R.range(0, 0.7)), v: R.dir().mul(size * R.range(1, 6)), life: R.range(0.28, 0.75), s0: size * R.range(0.5, 0.9), s1: size * R.range(1.2, 2), vr: R.range(-2, 2), r: 5.5, g: 2.4, b: 0.75, a: 0.2, drag: 3, fire: true });
+    this.flash(p, 1, 0.62, 0.28, 55 * size * (0.4 + 0.6 * near), 17 + 10 * size, 0.42 + size * 0.1, true);
+    this.add({ cell: FX.glow, p, life: 0.16, s0: size * 3.4, s1: size * 4.6, r: 5 * near, g: 3.6 * near, b: 2 * near });
+    this.add({ cell: FX.ring, p, life: 0.34 + size * 0.06, s0: size * 0.7, s1: size * 5, r: 1.5 * near, g: 0.9 * near, b: 0.5 * near });
+    for (let i = 0; i < 9 * size * k + 3; i++) this.add({ cell: [FX.fire0, FX.fire1, FX.fire2, FX.fire3][i & 3], p: p.clone().addS(R.dir(), size * R.range(0, 0.7)), v: R.dir().mul(size * R.range(1, 6)), life: R.range(0.28, 0.75), s0: size * R.range(0.5, 0.9), s1: size * R.range(1.2, 2), vr: R.range(-2, 2), r: 5.5 * near, g: 2.4 * near, b: 0.75 * near, a: 0.2, drag: 3, fire: true });
     this.sparks(p, null, 26 * size, 24 + 9 * size, 5, 2.6, 0.9, 0.05, 0.9); this.smoke(p, 5 * size + 2, size * 1.5, size * 2.4, 0.07, 2.1);
     if (kind === 'machine' || kind === 'ship') for (let i = 0; i < 16 * k; i++) this.add({ cell: FX.shard, p, v: R.dir().mul(R.range(6, 20)), life: R.range(0.8, 1.7), s0: R.range(0.08, 0.26), s1: 0.06, vr: R.range(-14, 14), r: 0.32, g: 0.3, b: 0.28, a: 1, drag: 0.6, grav: 9 });
     if (kind === 'case' || kind === 'crate') { // clothes everywhere
