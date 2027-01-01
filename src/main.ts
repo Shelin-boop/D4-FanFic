@@ -1,6 +1,7 @@
 import { Ghost } from './render/ghost';
 import { grant } from './sim/requests';
 import { Flights, Race, Recorder } from './sim/trace';
+import { tune } from './sim/tuning';
 import { grain } from './ui/art';
 import type { Stay } from './ui/menus';
 import * as pc from 'playcanvas';
@@ -68,7 +69,7 @@ class Game {
   constructor() {
     this.volumes();
     this.menus = new Menus(this.s, {
-      play: () => void this.story('arrivals', new Campaign(), true), continueSaved: () => void this.resumeSaved(), start: (c, o) => void this.visit(c, o), flown: (c) => this.flights.time(c),
+      play: () => void this.story('arrivals', new Campaign(), true), continueSaved: () => void this.resumeSaved(), start: (c, o) => void this.visit(c, o), flown: (c) => this.flights.time(c), campaign: () => this.world.campaign, parade: (on) => { this.view.parade = on ? performance.now() : null; }, tune: (id) => { if (!tune(this.world.campaign, id)) return false; this.store.keep(this.world.campaign); return true; },
       resume: () => void this.go(), restart: () => void this.again(), checkpoint: () => { this.world.backToCheck(); this.speech.clear(); void this.go(); }, title: () => void this.title(), bench: () => void this.test(), flight: () => void this.christmas(), night: (c) => void this.night(c), hall: () => this.hall?.name ?? null,
       changed: (k) => this.changed(k), gift: (n) => { this.view.gift = n; if (n === 'duck' || n === 'deskbell') this.snd.play('use_' + n, 0.5); }, sound: (n, v, x) => void this.snd.play(n, v, x), click: () => { this.snd.start(); this.snd.play('ui'); }, tick: () => this.snd.play('ui', 0.3, 1.5), info: () => this.info(), fullscreen: (on) => this.fullscreen(on), listen: (k, f) => this.ctl.listen(k, f),
       replay: (id) => { const l = line(id); return !!l && !!this.snd.voice(id, l.place ?? 'radio'); }, map: () => this.mapData(), goal: () => this.hud.fill(this.world.goalText), doors: () => (this.campaign.facts.doorlog ? this.campaign.doors : null),
@@ -131,12 +132,12 @@ class Game {
   }
   private async resumeSaved() { const g = this.store.game; if (!g) return; this.store.visit = false; this.s.diff = g.diff; await this.story(g.chapter, Campaign.from(g.campaign), false, g); }
   /** One chapter from the key board. The saved story is not touched. */
-  private async visit(c: ChapterId, o: Stay = { wishes: [], race: false }) { this.stay = o; this.store.visit = true; const e = this.store.p.entry[c]; const k = e ? Campaign.from(e) : new Campaign(); k.tags = [...new Set([...k.tags, ...this.store.p.tags])]; /* only the missing tags hang there */ await this.story(c, k); }
+  private async visit(c: ChapterId, o: Stay = { wishes: [], race: false }) { this.stay = o; this.store.visit = true; const e = this.store.p.entry[c]; const k = e ? Campaign.from(e) : new Campaign(); k.tags = [...new Set([...k.tags, ...this.store.p.tags])]; /* only the missing tags hang there */ await this.story(c, this.store.equip(k)); }
   /** Black and white with grain, for the request "Newsreel". The pages between the chapters keep their colors. */
   private reel(on: boolean) { const g = $('grain'); document.documentElement.classList.toggle('film', on); this.hud.gray = on; if (on && !g.style.backgroundImage) g.style.backgroundImage = `url(${grain()})`; }
   /** Round after round in one room, apart from the story. */
-  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); await this.story(c, k, false, null, hall); }
-  private async again() { if (this.hall) return this.night(this.hall.id); const id = this.id!, e = this.store.p.entry[id]; await this.story(id, e ? Campaign.from(e) : new Campaign()); }
+  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); this.store.equip(k); await this.story(c, k, false, null, hall); }
+  private async again() { if (this.hall) return this.night(this.hall.id); const id = this.id!, e = this.store.p.entry[id]; if (this.store.visit) return this.visit(id, this.stay); await this.story(id, e ? Campaign.from(e) : new Campaign()); }
 
   /** After the last goal of a chapter: closing sequence, bill, next chapter. */
   private finish() {
@@ -180,7 +181,7 @@ class Game {
     this.question = true; this.ctl.clear(); this.menus.ask(list, (i) => { this.question = false; this.ctl.clear(); done(i); });
   }
   /** The two offers of the workshop. The world waits meanwhile. */
-  private shop() { const f = this.finds; if (!f || this.mode !== 'play') return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; this.menus.workshop(this.id!, f.two, (id) => { f.take(id); void this.go(); }); }
+  private shop() { const f = this.finds; if (!f || this.mode !== 'play') return; this.mode = 'pause'; this.ctl.unlock(); $('hud').hidden = true; const w = this.world; this.menus.workshop({ two: f.two, c: w.campaign, take: (id) => f.take(id), tune: (id) => { const ok = w.tune(id); if (ok) { w.fx('sparks', f.shop!.p, { size: 1 }); this.store.keep(w.campaign); } return ok; }, done: () => void this.go() }); }
   private keys(e: KeyboardEvent) {
     if (this.question) return;
     if (this.mode === 'scene' && !e.repeat) { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); this.skip(); } else if (!/^F\d|Meta|Alt|Control/.test(e.code)) this.showSkip(); }

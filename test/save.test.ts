@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Campaign } from '../src/sim/campaign';
 import { loadLevel, newWorld } from '../src/sim/create';
 import { noInput } from '../src/sim/world';
 import { billRows, billSum } from '../src/ui/bill';
@@ -51,4 +52,13 @@ test('the bill shows the time of the fast passage next to the best one so far', 
   const s = shelf(), a = new Store(s), line = (t: number) => { const w = world({ stats: { slide: t, start: 0, end: 50 } }); a.done(w, 'baths'); return billRows(w)[0][0]; };
   assert.equal(line(14.2), 'Water slide, one way (14.2 s)'); assert.equal(line(15), 'Water slide, one way (15.0 s, your best is 14.2 s)'); assert.equal(line(12.9), 'Water slide, one way (12.9 s, your best so far)'); assert.equal(new Store(s).p.rides.baths, 12.9);
   s.setItem('tolliver-deep-save', JSON.stringify({ ...a.p, rides: undefined })); assert.deepEqual(new Store(s).p.rides, {});
+});
+test('the ship keeps its parts and steps between the story, old chapters and overtime', () => {
+  const s = shelf(), a = new Store(s), at = (parts: number, tuned: any) => world({ campaign: { tags: [], upgrades: [], parts, tuned } }); a.enter('cold', { parts: 20, tuned: { hull: 1 } }); a.check(at(30, { hull: 1 }), 'cold', 'x'); assert.deepEqual(a.p.garage, { parts: 30, tuned: { hull: 1 } });
+  a.visit = true; const c = a.equip(new Campaign()); assert.equal(c.parts, 30); assert.deepEqual({ ...c.tuned }, { hull: 1 }); c.parts = 45; c.tuned.cutter = 2; a.done(world({ campaign: c }), 'arrivals', 100);
+  a.visit = false; const b = new Store(s); assert.equal(b.game!.campaign.parts, 45); assert.deepEqual(b.game!.campaign.tuned, { hull: 1, cutter: 2 }); assert.equal(b.p.entry.cold.parts, 45); assert.equal(b.game!.check, 'x'); b.fresh(); assert.deepEqual(b.p.garage, { parts: 0, tuned: {} });
+});
+test('a game from before there were spare parts gets some for its improvements', () => {
+  const p = Store.read(JSON.stringify({ v: 1, game: { chapter: 'laundry', check: 'boiler', campaign: { tags: [], upgrades: ['skipper', 'magnet'] }, hold: { shield: 50 } } }))!; assert.deepEqual(p.garage, { parts: 50, tuned: {} });
+  assert.deepEqual(Store.read('{"v":1,"garage":{"parts":"x","tuned":{"hull":9,"moon":2,"kite":-1}}}')!.garage, { parts: 0, tuned: { hull: 3 } });
 });
