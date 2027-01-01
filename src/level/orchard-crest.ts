@@ -27,7 +27,7 @@ const T = Math.PI * 2, parts: Part[] = [
   ...[19, 27, 13.5, 24, 16, 30, 21.5].map((d, i) => ({ polys: arc((i / 7) * T + 0.03, ((i + 1) / 7) * T - 0.03), d })),
   { polys: slice(0, 2, -1), d: 25.5 }, { polys: slice(0, 2, 1), d: 14.5 }, { polys: slice(2, 5, -1), d: 17.5 }, { polys: slice(2, 5, 1), d: 28 },
   { polys: [...slice(5, 6, -1), ...slice(5, 6, 1), [[-0.07, 0.47], [0.07, 0.47], [0.07, 0.62], [-0.07, 0.62]]], d: 22 },
-  { polys: [Array.from({ length: 10 }, (_, i) => { const p = at(0.12, -(i / 10) * T); return [p[0], p[1] - 0.55] as Pt; })], d: 12.5 },
+  { polys: [Array.from({ length: 10 }, (_, i) => { const p = at(0.12, -(i / 10) * T); return [p[0], p[1] - 0.55] as Pt; })], d: 27 },
 ];
 
 const L = (g: Pt[]): Pt[] => g.map(([x, y]) => [-x, y]);
@@ -42,6 +42,8 @@ const shirt: Part[] = [
   { polys: [[[-0.025, 0.58], [0.025, 0.58], [0.025, 0.74], [-0.025, 0.74]], ...Array.from({ length: 6 }, (_, i): Pt[] => { const a = Math.PI - i * 0.75, e = a - 0.75; return [hook(a), hook2(a), hook2(e), hook(e)]; })], d: 25 },
 ];
 
+/** number of the clapper among the pieces of the bell */
+export const CLAPPER = 12;
 export interface CrestPiece { i: number; u: number; v: number; d: number; r: number; s: number; p: V3; q: Quat; polys: Pt[][] }
 /** Where a piece has to be so that it fits the picture seen from `from`. */
 export const pieceAt = (P: Picture, from: V3, u: number, v: number, d: number) => add(from, scale(P.F, d)).addS(P.R, u * P.K * d).addS(P.U, v * P.K * d);

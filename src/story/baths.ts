@@ -1,6 +1,9 @@
 import type { Asks, Lines } from './types';
 
 export const lines: Lines = {
+  "baths.locker.1": { who: "biscuit", text: "Sixty-three lockers, and one more with your name on it. There are water wings in it.", mood: "counting", place: "radio", cut: true, rank: "hint" },
+  "baths.locker.2": { who: "juno", text: "I can swim.", mood: "dignified", place: "radio", cut: true, rank: "hint" },
+  "baths.locker.3": { who: "concierge", text: "Everybody says so, Miss Marr.", mood: "tactful", place: "hotel", cut: true, rank: "hint" },
   "baths.in.1": { who: "juno", text: "All right. That's beautiful.", mood: "stopping in spite of herself", place: "radio", cut: false },
   "baths.in.2": { who: "concierge", text: "The Grand Bath. Thirty-six degrees, all year round.", mood: "proud", place: "hotel", cut: false },
   "baths.in.3": { who: "biscuit", text: "Is the water supposed to be that close to the edge?", mood: "hesitant", place: "radio", cut: false },

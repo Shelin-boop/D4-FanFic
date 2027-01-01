@@ -33,6 +33,8 @@ export class Hud {
   keyName: (fn: string) => string = (fn) => fn;
   fill(line: string) { return line.replace(/\{(\w+)\}/g, (_, f) => this.keyName(f)); }
   goal(s: string) { $('goal').textContent = this.fill(s); $('goalbox').hidden = !s; $('goal').classList.add('new'); this.goalT = 3; }
+  /** colors cannot be told apart in the newsreel, so their shapes are shown */ gray = false;
+  /** the race against the best flight, null for none */ race(s: string | null) { const e = $('race'); if (e.hidden !== (s === null)) e.hidden = s === null; if (s !== null && e.textContent !== s) e.textContent = s; }
   note(s: string, secs = 2.2) { if (!s) return; $('note').textContent = s; $('note').classList.add('on'); this.noteT = secs; }
 
   /* ------------------------------------------------ subtitles */
@@ -62,7 +64,7 @@ export class Hud {
 
   /** Shapes on things that are told apart by color. `see` turns a place into picture coordinates, null when it is behind the camera. */
   signs(w: World, see: (p: V3) => { x: number; y: number } | null) {
-    const box = $('signs'), list: { p: V3; tint: TintName }[] = []; if (this.s?.shapes) { for (const m of w.mirrors) list.push({ p: m.c, tint: m.tint }); for (const t of w.things) if (t.visible !== false && t.data?.tint in SHAPE) list.push({ p: t.p, tint: t.data.tint }); }
+    const box = $('signs'), list: { p: V3; tint: TintName }[] = []; if (this.s?.shapes || this.gray) { for (const m of w.mirrors) list.push({ p: m.c, tint: m.tint }); for (const t of w.things) if (t.visible !== false && t.data?.tint in SHAPE) list.push({ p: t.p, tint: t.data.tint }); }
     const near = list.filter((x) => x.p.dist(w.player.p) < 70 && w.bvh.clear(w.player.p, x.p)); while (box.children.length > near.length) box.lastElementChild!.remove(); while (box.children.length < near.length) box.append(h('i'));
     near.forEach((x, i) => { const e = box.children[i] as HTMLElement, at = see(x.p); e.hidden = !at; if (at) { e.className = SHAPE[x.tint]; e.style.setProperty('--c', css(x.tint)); e.style.transform = `translate(${at.x}px,${at.y}px)`; } });
   }

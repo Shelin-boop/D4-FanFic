@@ -3,7 +3,8 @@ import { HALLS } from '../sim/overtime';
 import type { DoorRecord } from '../sim/campaign';
 import type { World } from '../sim/world';
 import type { BenchResult } from '../bench';
-import { fob, icon, rule, star } from './art';
+import { fob, icon, rule, stampArt, star, wishArt } from './art';
+import { type WishId, wishesFor } from '../sim/requests';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn, type Steered } from './binds';
 import { ABOUT, voiceOf } from './chapters';
@@ -14,6 +15,7 @@ import { MapView, type MapData } from './map';
 import { Nav } from './nav';
 import { Form, TABS, optionRows, type Tab } from './options';
 import { CHAPTERS, clock, type Chapter, type Store } from './save';
+import { ALL, ORDER, RANKS, type StampId, account, ahead, aimOf, diffName, nameOf as stampName, rankOf } from './stamps';
 import { DEFAULTS, saveSettings, type Settings } from './settings';
 import { setTints } from './tints';
 
@@ -21,11 +23,13 @@ export { h } from './el';
 type El = HTMLElement;
 export interface Tag { id: string; name: string; room: string; line: string; chapter?: string }
 export interface Choice { id: string; name: string; what: string; icon?: string }
+/** How a floor is flown again. */
+export interface Stay { wishes: WishId[]; race: boolean }
 export interface MenuActions {
   /** new story from chapter 1, saved story, one chapter from the key board */
-  play(): void; continueSaved(): void; start(c: Chapter): void;
+  play(): void; continueSaved(): void; start(c: Chapter, o?: Stay): void; /** seconds of the recorded best flight, null without one */ flown(c: Chapter): number | null;
   resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void; night(c: Chapter): void; /** the room of a running overtime */ hall(): string | null;
-  changed(k: keyof Settings): void; click(): void; tick(): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
+  changed(k: keyof Settings): void; click(): void; tick(): void; /** another present of the house for the dashboard */ gift(name: string): void; /** one of the recorded sounds */ sound(name: string, vol?: number, rate?: number): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
   /** speaks a line of the log again, false when it has no recording */
   replay(id: string): boolean; map(): MapData | null; goal(): string;
   /** the door log, once the player has seen it in chapter 6 */ doors(): DoorRecord[] | null;
@@ -100,7 +104,7 @@ export class Menus {
     const g = this.store.game, n = this.store.p.tags.length, me = () => this.title();
     this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are resting. It has also ordered a tug, and that is you.'),
       h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
-        this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.p.ended ? this.item('Luggage tags', () => this.tagWall(me), `${n} of 63`) : null,
+        this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.stamped || this.store.p.ended ? this.item('Your stay', () => this.stay(me), `${RANKS[rankOf(this.store.stamped)].name.toLowerCase()}, ${this.store.stamped} ${this.store.stamped === 1 ? 'stamp' : 'stamps'}`) : null,
         this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), 'xr' in navigator && !location.pathname.endsWith('vr.html') ? this.item('Headset version', () => { location.href = 'vr.html'; }, 'Quest or SteamVR, standing') : null, this.full())), h('div.hints', { 'data-only': '1' })), null);
   }
   /** Difficulty before a new story. */
@@ -167,16 +171,55 @@ export class Menus {
   chapters(back: () => void) {
     const st = this.store, slip = h('div.slip'), tell = (c: Chapter) => {
       const a = ABOUT[c], b = st.p.best[c], open = st.isOpen(c), stars = st.p.stars[c];
-      slip.replaceChildren(h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, open ? a.title : 'No key for this floor yet'), open ? h('p', {}, a.place) : h('p', {}, 'Finish the chapter before it.'), h('dl', {}, ...(b ? [h('dt', {}, 'Best time'), h('dd', {}, `${clock(b.time)} on ${DIFFS[b.diff]?.name ?? ''}`), h('dt', {}, 'Bill'), h('dd', {}, credits(b.bill)), h('dt', {}, 'Your rating'), h('dd', {}, stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : 'none')] : [])));
+      slip.replaceChildren(h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, open ? a.title : 'No key for this floor yet'), open ? h('p', {}, a.place) : h('p', {}, 'Finish the chapter before it.'), h('dl', {}, ...(b ? [h('dt', {}, 'Best time'), h('dd', {}, `${clock(b.time)} on ${DIFFS[b.diff]?.name ?? ''}`), h('dt', {}, 'Bill'), h('dd', {}, credits(b.bill)), h('dt', {}, 'Your rating'), h('dd', {}, stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : 'none'), h('dt', {}, 'Stamps'), h('dd', {}, `${ORDER.filter((id) => st.p.stamps[c]?.[id] !== undefined).length} of ${ORDER.length}`)] : [])));
     };
-    const keys = CHAPTERS.map((c) => { const a = ABOUT[c], open = st.isOpen(c), b = h('button.key' + (open ? '' : '.shut') + (c === (st.game?.chapter ?? 'arrivals') ? '.main' : ''), { 'aria-label': open ? `Chapter ${a.no}, ${a.title}` : `Chapter ${a.no}, locked`, onfocus: () => tell(c), onclick: () => { this.a.click(); if (open) this.a.start(c); else tell(c); } }, fob(a.no, !open ? 'shut' : st.p.done.includes(c) ? 'done' : 'open'), h('span', {}, open ? a.title : '')); return b; });
+    const keys = CHAPTERS.map((c) => { const a = ABOUT[c], open = st.isOpen(c), b = h('button.key' + (open ? '' : '.shut') + (c === (st.game?.chapter ?? 'arrivals') ? '.main' : ''), { 'aria-label': open ? `Chapter ${a.no}, ${a.title}` : `Chapter ${a.no}, locked`, onfocus: () => tell(c), onclick: () => { this.a.click(); if (open) this.checkIn(c, () => this.chapters(back)); else tell(c); } }, fob(a.no, !open ? 'shut' : st.p.done.includes(c) ? 'done' : 'open'), h('span', {}, open ? a.title : '')); return b; });
     this.page('Key board', [h('div.board', {}, ...keys), slip], { back, cls: '.wide', foot: st.p.open.length < CHAPTERS.length ? [this.btn('Hand me all keys', () => this.sure('All keys?', 'You can then start any chapter, but the names alone give away parts of the story.', 'Hand them over', () => { st.openAll(); this.chapters(back); }, () => this.chapters(back)))] : [] });
     tell(st.game?.chapter ?? 'arrivals'); if (st.game) (slip as El).append(h('p.fine', {}, 'Playing a chapter from here does not touch your saved game.'));
+  }
+  /** Everything the player has earned, found and broken. Three pages with the same head. */
+  private stayPage(tab: 'stamps' | 'tags' | 'account', title: string, body: (El | null)[], back: () => void, cls = '', foot: El[] = []) {
+    const list = [['stamps', 'Stamp card'], ['tags', 'Luggage tags'], ['account', 'Account']] as const, open = (t: string) => (t === 'tags' ? this.tagWall(back) : t === 'account' ? this.account(back) : this.stay(back)), at = list.findIndex((x) => x[0] === tab);
+    const e = this.page(title, body, { back, foot, cls: '.wide' + cls, tabs: 'Other page', head: h('div.tabs', { role: 'tablist' }, ...list.map(([t, n]) => h('button.tab', { role: 'tab', 'aria-selected': String(t === tab), onclick: () => { this.a.click(); open(t); } }, n))) });
+    this.tabStep = (d) => { this.a.click(); open(list[(at + d + list.length) % list.length][0]); }; return e;
+  }
+  /** The stamp card: one line for every chapter, one for the rooms of overtime. */
+  stay(back: () => void) {
+    const st = this.store, n = st.stamped, rank = rankOf(n), slip = h('div.slip'), cell = (c: Chapter, id: StampId, no: number) => { const d = st.p.stamps[c]?.[id]; return d === undefined ? h('i.hole') : stampArt(id, stampName(c, id), diffName(d), d, no * 11 + ORDER.indexOf(id)); };
+    const head = (t: string, sub: string, ids: StampId[], c: Chapter, line: (id: StampId) => string) => slip.replaceChildren(h('p.no', {}, sub), h('h3', {}, t), h('ul.aims', {}, ...ids.map((id) => { const d = st.p.stamps[c]?.[id]; return h('li' + (d === undefined ? '' : '.on'), {}, h('b', {}, stampName(c, id)), h('span', {}, line(id) + (d === undefined ? '' : ` Done on ${diffName(d)}.`))); })));
+    const rows = CHAPTERS.map((c) => { const a = ABOUT[c], open = st.isOpen(c); return h('button.stampline' + (open ? '' : '.shut') + (c === (st.game?.chapter ?? 'arrivals') ? '.main' : ''), { onfocus: () => (open ? head(a.title, `Chapter ${a.no}`, ORDER, c, (id) => aimOf(c, id)) : slip.replaceChildren(h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, 'No key for this floor yet'), h('p', {}, 'Finish the chapter before it.'))), onclick: () => { this.a.click(); if (open) this.checkIn(c, () => this.stay(back)); } }, h('b', {}, open ? a.title : `Chapter ${a.no}`, st.p.wishes[c]?.length ? h('span.granted', { title: 'Special requests' }, ...wishesFor(c).map((w) => wishArt(w.id, st.p.wishes[c]!.includes(w.id) ? 'on' : ''))) : null), ...ORDER.map((id) => cell(c, id, a.no))); });
+    const nights = HALLS.map((x, i) => { const open = st.isOpen(x.id); return h('button.stampline.nights' + (open ? '' : '.shut'), { onfocus: () => (open ? head(x.name, 'Overtime', ['five', 'ten'], x.id, (id) => aimOf(x.id, id)) : slip.replaceChildren(h('p.no', {}, 'Overtime'), h('h3', {}, 'Not open yet'), h('p', {}, `This room opens with chapter ${ABOUT[x.id].no}.`))), onclick: () => { this.a.click(); if (open) this.overtime(() => this.stay(back)); } }, h('b', {}, open ? x.name : `Chapter ${ABOUT[x.id].no}`), cell(x.id, 'five', 20 + i), cell(x.id, 'ten', 30 + i)); });
+    this.stayPage('stamps', `${RANKS[rank].name}, ${n} of ${ALL} stamps`, [h('div.stampcard', {}, h('div.lines', {}, ...rows), h('div.lines.short', {}, h('h4', {}, 'Overtime'), ...nights)), h('div', {}, slip, h('p.fine', {}, ahead(n)), h('p.fine', {}, 'The color of the ink is the difficulty. A higher one goes on top.'))], back, '.staypage', this.shelf());
+  }
+  /** Which present of the house stands on the dashboard. One button that goes through all of them and through none. */
+  private shelf(): El[] {
+    const st = this.store, all = ['', ...st.gifts], name = (g: string) => 'On the dashboard: ' + (RANKS.find((r) => r.thing === g)?.label ?? 'nothing'); if (all.length < 2) return [];
+    const b = this.btn(name(st.gift), () => { const g = all[(all.indexOf(st.gift) + 1) % all.length]; st.gift = g; b.textContent = name(g); this.a.gift(g); }); return [b];
+  }
+  /** All bills together. Nobody has ever asked for the money. */
+  private account(back: () => void) {
+    const t = this.store.p.total, n = (k: string) => (t[k] as number) || 0, rows = account(t), tb = h('table'), plural = (k: number, one: string, many: string) => `${k.toLocaleString('en-US')} ${k === 1 ? one : many}`;
+    for (const [a, b, c] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b && Number(b).toLocaleString('en-US')), h('td', {}, credits(c)))); if (!rows.length) tb.append(h('tr', {}, h('td', {}, 'Nothing on this account yet'), h('td'), h('td', {}, credits(0)))); tb.append(h('tr.sum', {}, h('td', {}, 'Open balance'), h('td'), h('td', {}, credits(n('bill')))));
+    const best = CHAPTERS.filter((c) => this.store.p.best[c]), info: [string, string][] = [['Chapters finished', String(n('stays'))], ['Overtime', plural(n('nights'), 'night', 'nights')], ['Time in flight', clock(n('time'))], ['Shots on target', n('shots') ? Math.round((100 * n('hits')) / n('shots')) + '%' : 'none fired'], ['Luggage tags', `${this.store.p.tags.length} of 63`]];
+    this.stayPage('account', 'Account', [h('div.paper.flat', { tabIndex: 0, 'data-first': '1' }, h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, 'All stays together')), tb, h('p.pay', {}, 'Payable on departure.')), h('div.slip', {}, h('p.no', {}, 'Guest file'), h('h3', {}, 'J. Marr'), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), best.length ? h('dl.times', {}, ...best.flatMap((c) => { const b = this.store.p.best[c]!; return [h('dt', {}, ABOUT[c].title), h('dd', {}, `${clock(b.time)}, ${diffName(b.diff)}`)]; })) : null)], back);
+  }
+  /** A chapter from the key board or the stamp card. */
+  private stayed: Stay = { wishes: [], race: false };
+  /** A floor the player has finished before: what the house can do to make it different. The first time there is nothing to ask for. */
+  checkIn(c: Chapter, back: () => void) {
+    const st = this.store; if (!st.p.done.includes(c)) { this.a.start(c); return; }
+    const a = ABOUT[c], list = wishesFor(c), o = this.stayed, flown = this.a.flown(c), had = st.p.wishes[c] ?? [], best = st.p.best[c], open = ORDER.filter((id) => st.p.stamps[c]?.[id] === undefined); o.wishes = o.wishes.filter((id) => list.some((w) => w.id === id)); if (flown === null) o.race = false;
+    const box = (id: string, name: string, text: string, on: () => boolean, flip: () => void, off = false) => { const b: El = h('button.wish' + (off ? '.shut' : ''), { role: 'checkbox', 'aria-checked': String(on()), 'aria-disabled': String(off), onclick: () => { this.a.click(); if (off) return; flip(); b.setAttribute('aria-checked', String(on())); } }, h('i'), wishArt(id), h('span', {}, h('b', {}, name), h('small', {}, text))); return b; };
+    const go = this.btn('Check in', () => this.a.start(c, { wishes: [...o.wishes], race: o.race }), '.main');
+    this.page(`Check in, ${a.title}`, [h('div.form', {}, h('h3', {}, 'Special requests'), h('p', {}, 'You know this floor already. Tell us how you would like it this time.'), h('div.wishes', { role: 'group' }, ...list.map((w) => box(w.id, w.name, w.text, () => o.wishes.includes(w.id), () => { o.wishes = o.wishes.includes(w.id) ? o.wishes.filter((x) => x !== w.id) : [...o.wishes, w.id]; })),
+      box('race', 'Race yourself', flown === null ? 'Fly this floor once from the first door to the last. That flight is recorded, and you can race it afterwards.' : `Your best flight, ${clock(flown)}, comes along as a ship you can see through.`, () => o.race, () => { o.race = !o.race; }, flown === null))),
+      h('div.slip', {}, h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, a.title), h('dl', {}, ...(best ? [h('dt', {}, 'Best time'), h('dd', {}, clock(best.time)), h('dt', {}, 'Bill'), h('dd', {}, credits(best.bill))] : []), h('dt', {}, 'Requests'), h('dd', {}, `${had.length} of ${list.length}`)), h('p.still', {}, open.length ? 'Stamps you do not have yet:' : 'All six stamps are on your card.'), open.length ? h('ul.aims', {}, ...open.map((id) => h('li', {}, h('b', {}, stampName(c, id)), h('span', {}, aimOf(c, id))))) : null)],
+    { back, cls: '.wide.checkin', foot: [go] });
   }
   tagWall(back: () => void) {
     const got = new Set(this.store.p.tags), all: Tag[] = this.tags.length ? this.tags : Array.from({ length: 63 }, (_, i) => ({ id: 't' + i, name: '', room: '', line: '' })), text = h('div.tagline', {}, h('b', {}, 'Every guest has a name'), h('span', {}, 'Tags turn up in every chapter, mostly where nobody has a reason to fly.'));
     const cells = all.map((t, i) => { const on = got.has(t.id); return h('button.tag' + (on ? '' : '.none') + (i === 0 ? '.main' : ''), { 'aria-label': on ? t.name : 'not found yet', onfocus: () => text.replaceChildren(h('b', {}, on ? t.name : 'Not found yet'), h('span', {}, on ? `From the guest file: ${t.line}` : t.chapter && this.store.isOpen(t.chapter as Chapter) ? `Somewhere in ${ABOUT[t.chapter as Chapter]?.title ?? 'the hotel'}.` : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, on ? t.name : ''), h('span', {}, on ? 'Room ' + t.room : '')); });
-    const e = this.page(`Luggage tags, ${got.size} of ${all.length}`, [h('div.wall', {}, ...cells)], { back, cls: '.wide' }); e.querySelector('footer')!.before(text);
+    const e = this.stayPage('tags', `Luggage tags, ${got.size} of ${all.length}`, [h('div.wall', {}, ...cells)], back); e.querySelector('footer')!.before(text);
   }
   /** `roll`: moves by itself after the ending, with the names of the found guests first. It closes when it has reached the end and nobody is speaking any more. */
   credits(back: () => void, roll: { names: Tag[]; secs: number; busy(): boolean } | null = null) {
@@ -224,7 +267,18 @@ export class Menus {
     const mark = (n: number) => [...stars.children].forEach((x, i) => x.classList.toggle('on', i < n)); let given = this.store.p.stars[c] ?? 0;
     for (let n = 1; n <= 5; n++) { const b = h('button.st' + (n === (given || 5) ? '.main' : ''), { 'aria-label': n + (n > 1 ? ' stars' : ' star'), onfocus: () => mark(n), onblur: () => mark(given), onclick: () => { this.a.click(); given = n; mark(n); this.store.rate(c, n); said.textContent = o.answer?.(n) ?? ''; this.nav.focus(next); } }, star()); stars.append(b); }
     mark(given); const guest = h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Spa and Conference Hotel'), h('span', {}, `${o.hall ? 'Overtime, ' + o.hall.name : ABOUT[c].title}, ${DIFFS[(w as any).diffIndex ?? this.s.diff]?.name ?? ''}`), h('span', {}, o.hall ? `Round ${o.hall.round}, length of stay ${clock(t)}` : `Length of stay ${clock(t)}${o.record ? ', your best so far' : ''}`), h('span', {}, `Shots on target ${acc}%`));
-    this.show(h('div.veil', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, o.hall ? (o.record ? 'The highest bill this room has ever seen.' : best ? `The highest bill in this room is ${credits(best.bill)}, round ${best.round}.` : 'Please pay at reception before you leave.') : 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, o.hall ? null : this.btn('Play this chapter again', this.a.restart), o.next || o.hall ? this.btn('Back to the title', this.a.title) : null))), null);
+    this.show(h('div.veil', {}, h('div.desk', {}, h('div.paper', {}, h('div.scroll', {}, guest, h('h2', {}, 'Your bill'), tb, h('p.pay', {}, o.hall ? (o.record ? 'The highest bill this room has ever seen.' : best ? `The highest bill in this room is ${credits(best.bill)}, round ${best.round}.` : 'Please pay at reception before you leave.') : 'Please pay at reception before you leave.'), o.stars === false ? null : h('div.rate', {}, h('span', {}, 'How was your stay?'), stars), said), h('div.row', {}, next, o.hall ? null : this.btn('Play this chapter again', this.a.restart), o.next || o.hall ? this.btn('Back to the title', this.a.title) : null)), this.card(c))), null); this.press();
+  }
+  /** Beside the bill: what this stay has brought for the stamp card. */
+  private card(c: Chapter) {
+    const { rows, fresh, before } = this.store.news, n = this.store.stamped, was = rankOf(before), now = rankOf(n), up = now > was ? RANKS[now] : null; if (!rows.length) return null; let k = 0;
+    return h('div.stampslip', {}, h('h2', {}, 'Stamp card'), h('div.lines', {}, ...rows.map((r) => { const d = this.store.p.stamps[c]?.[r.id], isNew = fresh.includes(r.id), e = d === undefined ? h('i.hole') : stampArt(r.id, r.name, diffName(d), d, ABOUT[c].no * 11 + ORDER.indexOf(r.id)); if (isNew) { e.classList.add('fresh'); e.style.animationDelay = `${0.9 + k++ * 0.42}s`; }
+      return h('div.aim' + (d === undefined ? '' : '.on'), {}, e, h('p', {}, h('b', {}, r.name), h('span', {}, r.ok || d === undefined ? r.got : `${r.got}, done before`), d === undefined ? h('small', {}, r.what) : null)); })),
+      h('p.sum' + (up ? '.up' : ''), up ? { style: `animation-delay:${1.2 + k * 0.42}s` } : {}, up ? `You are now ${up.as}. The house has put ${up.gift} on your dashboard.` : ahead(n)));
+  }
+  /** The sound of every new stamp, at the moment its animation hits the paper. */
+  private press() {
+    const all = [...this.root.querySelectorAll<HTMLElement>('.stamp.fresh')], t = all.map((_, i) => window.setTimeout(() => { this.a.sound('knock_leather', 0.9, 0.72); this.a.sound('knock_wood', 0.55, 0.9); }, 1060 + i * 420)); if (this.root.querySelector('.sum.up')) t.push(window.setTimeout(() => this.a.sound('tag', 0.9), 1300 + all.length * 420)); const old = this.leave; this.leave = () => { old?.(); t.forEach(clearTimeout); };
   }
 
   benchmark(text: string) { this.show(h('div.banner', {}, h('p', {}, text)), null, false); }

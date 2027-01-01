@@ -49,6 +49,17 @@ export const lines: Lines = {
   "common.past.4": { who: "biscuit", text: "That was polite of them.", mood: "approving", place: "radio", cut: true, rank: "chat", set: "common.past" },
   "common.easier.1": { who: "biscuit", text: "If it gets too much, you can change the difficulty in the pause menu.", mood: "kind, no pity", place: "radio", cut: true, rank: "hint" },
   "common.gauss.1": { who: "biscuit", text: "I like this gun. We never had anything like it in catering.", mood: "delighted", place: "radio", cut: true, rank: "chat" },
+  "common.parts.1": { who: "biscuit", text: "Spare parts. The workshops can build something for us out of those.", mood: "pleased, tidy", place: "radio", cut: true, rank: "hint" },
+  "common.mend.1": { who: "biscuit", text: "That gardener's fixing the others with the green light. Shoot it first, please.", mood: "quick, pointing it out", place: "radio", cut: true, rank: "hint" },
+  "common.cover.1": { who: "biscuit", text: "A porter's in the way with its luggage. The Cutter's good against suitcases.", mood: "quick, thinking", place: "radio", cut: true, rank: "hint" },
+  "common.signal.1": { who: "biscuit", text: "They're all charging up at once. Let's not be here when they fire.", mood: "quick warning", place: "radio", cut: true, rank: "hint" },
+  "common.dazzled.1": { who: "biscuit", text: "It can't see! Every hit counts more now, so hurry.", mood: "excited, quick", place: "radio", cut: true, rank: "hint" },
+  "common.caught.1": { who: "biscuit", text: "It was about to attack, and the Hound talked it out of it.", mood: "impressed", place: "radio", cut: true, rank: "chat" },
+  "common.parcel.1": { who: "biscuit", text: "You shot a parcel out of the air. I didn't know that was allowed.", mood: "amazed", place: "radio", cut: true, rank: "chat" },
+  "common.kites.1": { who: "biscuit", text: "Another Kite. You steer it yourself, like the one in the pipes.", mood: "happy", place: "radio", cut: true, rank: "hint" },
+  "common.finder.1": { who: "biscuit", text: "That carpet bag's stealing ammunition! After it, it must be stuffed by now.", mood: "indignant, quick", place: "radio", cut: true, rank: "hint" },
+  "common.finder.got.1": { who: "biscuit", text: "We've got everything back. Also a pile of spare parts, and somebody's teeth.", mood: "delighted, going through it", place: "radio", cut: true, rank: "chat" },
+  "common.finder.lost.1": { who: "biscuit", text: "It got away. Somewhere in this hotel there's a very large pile of our things.", mood: "out of breath, sulky", place: "radio", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {

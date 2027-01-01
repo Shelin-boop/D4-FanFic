@@ -3,6 +3,7 @@ import { Path, oct, tunnel } from './builder';
 import { M, addMat } from './materials';
 import type { EmitterDef, LampDef, ThingDef } from './types';
 import { portalsS } from './arrivals-beach';
+import { CAROUSELS, carouselThings, forgotten, luggage } from './arrivals-carousel';
 
 type Out = { things: ThingDef[]; emitters: EmitterDef[]; lamps: LampDef[] };
 export const H = { x0: -34, x1: 34, z0: -302, z1: -250, y0: -44, y1: -18 };
@@ -44,15 +45,18 @@ export function baggage(r: Room, out: Out) {
   for (const x of [-7.6, 7.6]) b.box(v3(x, H.y0 + 0.006, -276), v3(0.14, 0.008, 25), M.hazard, { faces: 'Y', collide: false, dens: 1 });
 
   /* ---------------------------------------------------------------- two carousels with their belts */
-  [[-10, -278, -1], [11, -268, 1]].forEach(([x, z, s]) => {
+  CAROUSELS.forEach(({ x, z }, no) => {
+    const s = no ? 1 : -1;
     const y = H.y0; b.lathe(v3(x, y, z), [[7, 0], [7, 1.0], [7.15, 1.1], [7.15, 1.22], [6.7, 1.45], [4.2, 1.9], [4, 2.6], [1.5, 3.6], [1.5, 4.4], [1.2, 4.6], [0.05, 4.7]], 48, [M.dark, M.brass, M.brass, M.brass, M.rubber, M.brass, M.teal, M.brass, M.dark, M.dark]); b.lathe(v3(x, y, z), [[4.02, 2.3], [3.98, 2.5]], 48, M.aqua, {});
     for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; b.box(v3(x + Math.sin(a) * 5.45, y + 1.69, z + Math.cos(a) * 5.45), v3(0.03, 0.02, 1.2), M.brass, { q: Quat.axis(0, 1, 0, a).mul(Quat.axis(1, 0, 0, 0.18)), faces: 'xXY', collide: false, dens: 1.5 }); }
-    const ms = ['case1', 'case2', 'trunk', 'case3', 'case4', 'hatbox', 'case2', 'trunk', 'case1', 'hatbox', 'case3']; ms.forEach((m, i) => { const a = (i / ms.length) * TAU + rng.range(-0.15, 0.15), R = rng.range(5.2, 5.7); r.props.push({ m, p: v3(x + Math.sin(a) * R, y + 1.68 + (5.45 - R) * 0.18 + 0.05, z + Math.cos(a) * R), yaw: a + rng.range(-0.5, 0.5) }); });
+    const ms = ['case1', 'case2', 'trunk', 'case3', 'case4', 'hatbox', 'case2', 'trunk', 'case1', 'hatbox', 'case3']; ms.forEach((m, i) => { const a = (i / ms.length) * TAU + rng.range(-0.15, 0.15), R = rng.range(5.2, 5.7); r.props.push(luggage(no, m, a, R, rng.range(-0.5, 0.5), 1.25)); }); r.props.push(...forgotten(no));
     // slide from the belt in the wall down to the carousel
     const A = v3(s * 33.8, -29.7, s < 0 ? -268 : -284), B = v3(x + s * 6.2, y + 3.1, z + (s < 0 ? 3.2 : -3.6)), d = add(B, scale(A, -1)), l = d.len(), t = scale(d, 1 / l), w = cross(t, Y).norm(), up = cross(w, t); b.push(add(A, scale(d, 0.5)), Quat.basis(w, up, scale(t, -1)));
     b.box(v3(0, -0.15, 0), v3(1.5, 0.15, l / 2), M.dark, { top: M.rubber }); for (const q of [-1, 1]) { b.box(v3(q * 1.55, 0.2, 0), v3(0.08, 0.4, l / 2), M.hazard); b.box(v3(q * 1.55, 0.65, 0), v3(0.1, 0.05, l / 2), M.brass); } for (let i = 0; i < 8; i++) b.box(v3(0, 0.02, -l / 2 + ((i + 0.5) * l) / 8), v3(1.45, 0.03, 0.06), M.brass, { faces: 'Yz', collide: false, dens: 1 }); b.pop();
     for (const k of [0.3, 0.66]) { const p = add(A, scale(d, k)); b.cyl(v3(p.x, y, p.z), v3(p.x, p.y - 0.3, p.z), 0.22, 8, M.hazard, { dens: 1 }); }
   });
+
+  out.things.push(...carouselThings());
 
   /* ---------------------------------------------------------------- sixty-three suitcases */
   r.at(v3(0, H.y0, -288), pZ, () => {
