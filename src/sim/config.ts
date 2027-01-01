@@ -80,6 +80,6 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   lifeguard: { name: 'Lifeguard', r: 1.6, hp: 130, speed: 17, accel: 2.6, turn: 2.6, near: 34, far: 80, fire: 3.4, burst: 1, gap: 0.1, warn: 1.25, shot: 'buoy', case: 0, price: 520, flees: 1 },
   manager: { name: 'Night Manager', r: 2, hp: 4600, speed: 15, accel: 3, turn: 3.4, near: 15, far: 34, fire: 1.5, burst: 7, gap: 0.14, warn: 0.7, shot: 'key', case: 0, price: 12000, flees: 0 },
   // a flying vacuum cleaner, see keeper.ts
-  keeper: { name: 'Housekeeper', r: 1.45, hp: 150, speed: 15, accel: 3, turn: 2, near: 11, far: 26, fire: 3.6, burst: 0, gap: 0.1, warn: 1, shot: 'tip', case: 0, price: 410, flees: 1 },
+  keeper: { name: 'Housekeeper', r: 1.45, hp: 200, speed: 15, accel: 3, turn: 2, near: 11, far: 26, fire: 3.6, burst: 0, gap: 0.1, warn: 1, shot: 'tip', case: 0, price: 410, flees: 1 },
   finder: { name: 'Lost and Found', r: 1, hp: 170, speed: 9, accel: 6, turn: 5, near: 0, far: 0, fire: 9, burst: 0, gap: 1, warn: 0, shot: 'tip', case: 0, price: 610, flees: 0 },
 };

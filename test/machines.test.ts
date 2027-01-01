@@ -209,7 +209,7 @@ test('the Housekeeper swallows shots from the front, and bursts when it has had 
   { // half full: blows it out again, and is empty
     const { w, e } = ready(); e.suck = 0.2; e.bag = 0.5; let n = 0; for (let i = 0; i < 300; i++) { w.step(DT, noInput()); for (const x of w.ev) if (x.t === 'fire' && !x.mine && x.kind === 'tip') n++; w.ev.length = 0; } assert.ok(n >= 3 && n <= 8, n + ' coins'); assert.equal(e.bag, 0); }
   { // full: gone, and whoever is next to it is hurt
-    const { w, e, l } = ready(1, -18, [['gardener', 5, 0, -18]]), o = l[1]; (o as any).think = () => {}; const h = o.hp; e.suck = 3; w.fire('hound', v3(0, 0, -6), v3(0, 0, -1), true); w.fire('flare', v3(0, 0, -5), v3(0, 0, -1), true); run(w, 1.2); assert.ok(e.hp <= 0, 'bursts'); assert.ok(o.hp < h - 50 || o.hp <= 0); assert.ok(w.campaign.parts >= 2); }
+    const { w, e, l } = ready(1, -18, [['gardener', 5, 0, -18]]), o = l[1]; (o as any).think = () => {}; const h = o.hp; e.suck = 3; for (const x of [-1, 1]) w.fire('hound', v3(x, 0, -6), v3(0, 0, -1), true); w.fire('flare', v3(0, 0, -5), v3(0, 0, -1), true); run(w, 1.2); assert.ok(e.hp <= 0, 'bursts'); assert.ok(o.hp < h - 50 || o.hp <= 0); assert.ok(w.campaign.parts >= 2); }
   { // from behind it swallows nothing and is soft
     const { w, e } = ready(); e.suck = 3; const h = e.hp; w.fire('cutter', v3(0, 0, -24), v3(0, 0, 1), true); w.step(DT, noInput()); run(w, 0.2); assert.equal(e.bag, 0); w.ev.length = 0; e.q = Quat.look(v3(0, 0, -1)); e.damage(10, w.player.p, true, 'cutter'); assert.ok(h - e.hp >= 15); }
   { // the ship in the nozzle: a little damage, and both are free again

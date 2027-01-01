@@ -1,3 +1,4 @@
+import { Keeper } from '../sim/keeper';
 import type { World } from '../sim/world';
 import { drawFace, wafer, type Mood } from '../ui/faces';
 
@@ -13,6 +14,7 @@ export class Dash {
   /** What works best against the machine in the crosshair right now, and why. */
   private advice(w: World): { gun: string; why: string } | null {
     const p = w.player, e = p.lock; if (!e || e.hp <= 0 || e.kind === 'manager') return null; if (e.star?.remedy) return e.star.remedy; const d = e.p.dist(p.p);
+    if (e instanceof Keeper && (e.suck > 0 || e.warnT > 0)) return p.hounds > 0 ? { gun: 'hound', why: 'fills the bag' } : { gun: 'cutter', why: 'fills the bag' };
     if (e.warnT > 0 && p.hounds > 0) return { gun: 'hound', why: 'stops an attack' };
     if (e.cases.some((c) => c.hp > 0) && e.open < 0.3) return { gun: 'cutter', why: 'cuts luggage open' };
     if (e.kind === 'lifeguard' && d > 30 && p.kites > 0) return { gun: 'kite', why: 'arrives unseen' };

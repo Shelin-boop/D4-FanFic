@@ -20,6 +20,8 @@ const CUTS: Record<string, Cut> = {
   manager: (x, y, z, part) => (y > 2.2 || (part === 'cloth' && y > 1.85) ? 0 : y > 1.12 ? 1 : y > 0.1 ? 2 + side(x) : z < 0 ? 4 + side(x) : 6),
   // frame with the handles, glasses, shoes, bag in four parts
   finder: (x, y, z) => (y > 0.3 ? 0 : y < -0.72 ? 1 + side(x) : z < -0.44 ? 3 : 4 + side(x) + (z < 0 ? 0 : 2)),
+  // cap, head, arms, runners, front and back of the canister
+  keeper: (x, y, z, part) => (y > 0.9 && Math.abs(x) < 0.6 && (part === 'cloth' || y > 1.04) ? 0 : y > 0.38 && Math.abs(x) < 0.6 ? 1 : Math.abs(x) > 0.66 ? 2 + side(x) : y < -0.93 ? 4 : z < -0.1 ? 5 : 6),
   // lid, front, back, straps with corners
   trunk: (x, y, z) => (y > 1.085 ? 0 : z < -0.1 ? 1 : z > 0.1 ? 2 : 3 + side(x)),
   // ring in five parts, nose, tail, underside
