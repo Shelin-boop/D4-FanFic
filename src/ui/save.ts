@@ -82,6 +82,8 @@ export class Store {
   /** The player's own ship for a chapter that is played again or for overtime. */
   equip(c: Campaign) { Object.assign(c, plain(this.p.garage)); return c; }
   /** After tuning, and whenever parts were collected. Away from the story the running story gets them as well, so that an old floor is worth a visit. */
+  /** The story is over, credits and all: nothing left to continue. What was built in during the last chapter stays known for a second story. */
+  close() { const g = this.p.game; if (!g || this.visit || !this.p.ended) return; const e: any = (this.p.entry[g.chapter] ??= plain(g.campaign)); e.upgrades = [...new Set([...(e.upgrades ?? []), ...((g.campaign as any).upgrades ?? [])])]; this.p.game = null; this.write(); }
   park(c: any) { if (!c || !Number.isFinite(c.parts)) return; this.p.garage = garageOf(c); if (this.visit) for (const k of [this.p.game?.campaign, this.p.game && this.p.entry[this.p.game.chapter]]) if (k) Object.assign(k, plain(this.p.garage)); }
   keep(c: any) { this.park(c); const g = this.p.game; if (!this.visit && g?.campaign) Object.assign(g.campaign, plain(this.p.garage)); this.write(); }
   private collect(w: any) { for (const t of w.campaign?.tags ?? []) if (!this.p.tags.includes(t)) this.p.tags.push(t); }
