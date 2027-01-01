@@ -60,9 +60,16 @@ function hatch() {
 
 /** Ice core with layers of ash and trapped air. Stands upright, 8.4 m long. */
 function icecore(seed: number) {
-  const k = new Kit(), R = new Rng(seed), h = 4.1; const prof: [number, number][] = []; let y = -h;
-  while (y < h) { const s = R.range(0.35, 1.5), r = R.range(0.52, 0.6), ash = R.next() < 0.2, g = R.range(0.1, 0.32); prof.length = 0; const y1 = Math.min(h, y + (ash ? s * 0.25 : s)); k.use(ash ? 'paint' : 'glow', ash ? [0.12, 0.1, 0.09] : [0.13 * g * 3, 0.42 * g * 3, 0.5 * g * 3]).lathe([[r, y], [r * R.range(0.97, 1.03), y1]], 14); k.use('paint', [0.5, 0.62, 0.66]).lathe([[r + 0.02, y1 - 0.02], [0.3, y1]], 14); y = y1; }
-  k.use('paint', [0.6, 0.7, 0.74]).lathe([[0.55, h], [0.35, h + 0.1], [0.0001, h + 0.05]], 14); return k;
+  const k = new Kit(), R = new Rng(seed), h = 4.1; k.uvs = 0.45; let y = -h;
+  // drilled in pieces: every piece sits a little beside the one below, with chipped edges and a gap where the lamp from below comes through
+  while (y < h - 0.02) {
+    const ash = R.next() < 0.24, s = ash ? R.range(0.1, 0.26) : R.range(0.4, 1.7), y1 = h - y - s < 0.3 ? h : y + s, up = (y + h) / (2 * h), clear = !ash && s < 0.75, r = R.range(0.53, 0.58), n = Math.max(2, Math.round((y1 - y) / 0.2));
+    const c: Rgb = ash ? [0.2, 0.17, 0.15] : clear ? [0.3, 0.62, 0.78] : ([[0.9, 0.97, 1], [0.62, 0.82, 0.92], [0.78, 0.9, 0.95]] as Rgb[])[Math.floor(R.next() * 3)];
+    const prof: [number, number][] = [[0.0001, y + 0.02], [r - 0.07, y + 0.02], [r - 0.02, y + 0.045]]; for (let i = 1; i < n; i++) prof.push([r + R.range(-0.014, 0.014), y + ((y1 - y) * i) / n]); prof.push([r - 0.015, y1 - 0.04], [r - R.range(0.04, 0.1), y1 - 0.01], [0.0001, y1 - 0.01]);
+    k.at(v3(R.range(-0.03, 0.03), 0, R.range(-0.03, 0.03)), ry(R.range(0, 6)), () => { k.use(ash ? 'paint' : 'ice', c).lathe(prof, 26); if (!ash && !clear) for (let i = 0; i < 2; i++) { const a = R.range(0, 6.28), b = R.range(y + 0.1, y1 - 0.1); k.use('ice', [1, 1, 1]).ball(v3(Math.sin(a) * (r - 0.03), b, Math.cos(a) * (r - 0.03)), v3(0.06, R.range(0.05, 0.13), 0.06), 7, 5); } });
+    if (y1 < h) k.use('glow', [0.09 * (1.5 - up), 0.27 * (1.5 - up), 0.32 * (1.5 - up)]).lathe([[r - 0.045, y1 - 0.05], [r - 0.04, y1 + 0.05]], 26); y = y1;
+  }
+  return k;
 }
 
 /** Cut-open model of the whole place on the plinth: ice, hotel, shaft, station, vault. The five floors are things of their own that light up. */
