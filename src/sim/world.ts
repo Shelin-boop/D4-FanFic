@@ -96,8 +96,8 @@ export class World {
     this.outfit(1);
     this.dim = L.zones.map(() => ({ v: 1, to: 1, rate: 1 }));
     for (const t of L.things ?? []) this.addThing(t);
-    for (const l of L.lamps ?? []) this.lamps.push({ ...l, on: l.on ?? true, k: l.on === false ? 0 : 1, dim: 1 });
-    for (const e of L.emitters ?? []) this.emitters.push({ ...e, on: e.on ?? true });
+    for (const l of L.lamps ?? []) this.lamps.push({ ...l, p: l.p.clone(), spot: l.spot?.clone(), color: [...l.color], on: l.on ?? true, k: l.on === false ? 0 : 1, dim: 1 });
+    for (const e of L.emitters ?? []) this.emitters.push({ ...e, p: e.p.clone(), d: e.d?.clone(), on: e.on ?? true });
     for (const s of L.screens ?? []) this.screens[s.id] = { lines: [], rev: 0 };
     for (const a of L.waters ?? []) this.waters.push({ ...a, to: a.y, speed: 0.1, v: 0 });
     (L.doors ?? []).forEach((d, idx) => this.doors.push({ ...d, name: d.name ?? d.id, logged: false, open: 0, want: false, idx, boxes: [new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q), new Obb(d.c.clone(), v3(d.hw / 2, d.hh, 0.35), d.q)] }));
