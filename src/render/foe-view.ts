@@ -252,11 +252,11 @@ export class FoeView {
       case 'parts': for (let i = 0; i < Math.min(14, e.n); i++) this.bits.push({ a: e.p.clone().addS(R.dir(), 0.7), side: R.dir().mul(R.range(1, 3)), t: -i * 0.05, life: R.range(0.55, 0.8), n: i }); return true;
       case 'star': {
         const ice = (n: number, big: number) => { for (let i = 0; i < n; i++) fx.add({ cell: FX.shard, p: e.p.clone().addS(R.dir(), 1.2), v: R.dir().mul(R.range(2, 8)), life: R.range(0.6, 1.5), s0: R.range(0.06, 0.2) * big, s1: 0.03, vr: R.range(-14, 14), r: 0.65, g: 0.85, b: 1, a: 0.75, drag: 0.5, grav: 9.8 }); };
-        if (e.what === 'clank') { fx.sparks(e.p, null, 5, 9, 2, 3, 2.6, 0.03, 0.25); fx.add({ cell: FX.ring, p: e.p, life: 0.14, s0: 0.2, s1: 1, r: 1.6, g: 1.7, b: 1.9 }); }
-        if (e.what === 'soft') { fx.smoke(e.p, 14, 1.2, 4, 0.9, 1.1); const q = Quat.look(R.dir()); v.wreck.add('star-suit', e.p.clone().add(v3(0, 0.3, 0)), q, v3(0, 5, 0).addS(R.dir(), 4), 0.4, { spin: 4, drag: 1.4, life: 10 }); }
-        if (e.what === 'crack') { ice(14, 1); fx.smoke(e.p, 4, 1, 2, 0.6, 0.8); }
-        if (e.what === 'thaw') { ice(46, 1.7); fx.smoke(e.p, 16, 1.6, 4, 0.7, 1.4); for (let i = 0; i < 7; i++) v.wreck.add('star-bit', e.p.clone().addS(R.dir(), 1), Quat.look(R.dir()), R.dir().mul(R.range(3, 7)), 0.25, { s: R.range(0.6, 1.5), spin: 7, drag: 0.3, life: 9 }); }
-        if (e.what === 'seen') { fx.add({ cell: FX.ring, p: e.p, life: 0.7, s0: 0.6, s1: 5, r: 2, g: 1.4, b: 0.5 }); fx.add({ cell: FX.flare, p: e.p.clone().add(v3(0, 1.8, 0)), life: 0.7, s0: 2.6, s1: 0.3, vr: 3, r: 4.5, g: 3.2, b: 1.2 }); }
+        if (e.how === 'clank') { fx.sparks(e.p, null, 5, 9, 2, 3, 2.6, 0.03, 0.25); fx.add({ cell: FX.ring, p: e.p, life: 0.14, s0: 0.2, s1: 1, r: 1.6, g: 1.7, b: 1.9 }); }
+        if (e.how === 'soft') { fx.smoke(e.p, 14, 1.2, 4, 0.9, 1.1); const q = Quat.look(R.dir()); v.wreck.add('star-suit', e.p.clone().add(v3(0, 0.3, 0)), q, v3(0, 5, 0).addS(R.dir(), 4), 0.4, { spin: 4, drag: 1.4, life: 10 }); }
+        if (e.how === 'crack') { ice(14, 1); fx.smoke(e.p, 4, 1, 2, 0.6, 0.8); }
+        if (e.how === 'thaw') { ice(46, 1.7); fx.smoke(e.p, 16, 1.6, 4, 0.7, 1.4); for (let i = 0; i < 7; i++) v.wreck.add('star-bit', e.p.clone().addS(R.dir(), 1), Quat.look(R.dir()), R.dir().mul(R.range(3, 7)), 0.25, { s: R.range(0.6, 1.5), spin: 7, drag: 0.3, life: 9 }); }
+        if (e.how === 'seen') { fx.add({ cell: FX.ring, p: e.p, life: 0.7, s0: 0.6, s1: 5, r: 2, g: 1.4, b: 0.5 }); fx.add({ cell: FX.flare, p: e.p.clone().add(v3(0, 1.8, 0)), life: 0.7, s0: 2.6, s1: 0.3, vr: 3, r: 4.5, g: 3.2, b: 1.2 }); }
         return true;
       }
       case 'snatch': fx.add({ cell: FX.ring, p: e.p, life: 0.25, s0: 1.4, s1: 0.2, r: 1.6, g: 1.2, b: 0.5 }); fx.smoke(e.p, 3, 0.4, 1, 0.3, 0.7); return true;
