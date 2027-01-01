@@ -1,4 +1,4 @@
-import { Quat, Rng, V3, add, cross, scale, v3 } from '../core/math';
+import { Quat, Rng, V3, add, clamp, cross, scale, v3 } from '../core/math';
 import { Kit, type Rgb } from '../render/kit';
 import { JUICE } from './orchard-juice';
 import { CrestPiece, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-crest';
@@ -34,14 +34,18 @@ const crest = (c: CrestPiece) => () => { const k = new Kit(), bell = c.i > 6; he
 /** the shirt of the second picture: blue leaves with white blossoms */
 const shirt = (c: CrestPiece) => () => { const k = new Kit(), gold = c.i >= SHIRT_GOLD; hedge(k, c.polys, 0.045, 0.25 / c.s, gold ? GOLD : LINEN, 80 + c.i, gold ? 0 : 0.05, 0.02); return k; };
 
+/** Colors the skin point by point, so that one color runs into the other. */
+const blend = (a: Rgb, b: Rgb, t: number) => mix(a, b, clamp(t, 0, 1));
+function ripen(k: Kit, f: (x: number, y: number, z: number) => Rgb) { const b = k.bufs.enamel!; for (let i = 0; i < b.pos.length / 3; i++) f(b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2]).forEach((c, n) => { b.col[i * 4 + n] = clamp(c, 0, 1) * 255; }); }
 function apple(skin: Rgb, blush: Rgb) {
-  const k = new Kit(), P: [number, number][] = [[0.0001, -0.4], [0.12, -0.44], [0.28, -0.38], [0.42, -0.18], [0.48, 0.08], [0.42, 0.3], [0.26, 0.41], [0.12, 0.38], [0.0001, 0.28]];
-  k.use('enamel', skin); k.lathe(P, 18); k.use('enamel', blush); k.push(v3(0, 0, 0), undefined, v3(1.006, 1.006, 1.006)); k.lathe(P.slice(2, 7), 8, 0.4, 2.7); k.pop();
+  const k = new Kit(), P: [number, number][] = [[0.0001, -0.4], [0.12, -0.44], [0.28, -0.38], [0.38, -0.27], [0.445, -0.12], [0.48, 0.06], [0.46, 0.2], [0.39, 0.33], [0.26, 0.41], [0.12, 0.38], [0.0001, 0.28]];
+  k.uvs = 0.02; /* smooth skin, no chips in the paint */ k.use('enamel', skin); k.lathe(P, 24);
+  ripen(k, (x, y, z) => { const a = Math.atan2(x, z); return blend(blend(skin, blush, (Math.sin(a - 0.6) * 0.5 + 0.5) ** 2 * 0.9 + Math.sin(a * 11) * 0.05), blush, (y - 0.24) * 5 - Math.abs(Math.sin(a * 6)) * 0.3); });
   k.use('paint', [0.25, 0.15, 0.07]); k.cyl(v3(0, 0.28, 0), v3(0.05, 0.6, 0.02), 0.022, 0.03, 6); leaf(k, v3(0.03, 0.46, 0), v3(0.8, 0.35, 0.3).norm(), v3(-0.3, 0.9, 0).norm(), 0.36, [0.22, 0.5, 0.12]); return k;
 }
 function tomato() {
   const k = new Kit(), P: [number, number][] = [[0.0001, -0.38], [0.22, -0.36], [0.44, -0.18], [0.5, 0.04], [0.42, 0.26], [0.2, 0.35], [0.0001, 0.3]];
-  k.use('enamel', [0.86, 0.1, 0.045]); k.lathe(P, 20); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; leaf(k, v3(0, 0.33, 0), v3(Math.sin(a), 0.12, Math.cos(a)).norm(), v3(0, 1, 0), 0.34, [0.2, 0.46, 0.1]); } k.use('paint', [0.25, 0.45, 0.12]); k.cyl(v3(0, 0.3, 0), v3(0.03, 0.55, 0), 0.03, 0.03, 6); return k;
+  k.uvs = 0.02; k.use('enamel', [0.86, 0.1, 0.045]); k.lathe(P, 24); k.uvs = 0.32; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; leaf(k, v3(0, 0.33, 0), v3(Math.sin(a), 0.12, Math.cos(a)).norm(), v3(0, 1, 0), 0.34, [0.2, 0.46, 0.1]); } k.use('paint', [0.25, 0.45, 0.12]); k.cyl(v3(0, 0.3, 0), v3(0.03, 0.55, 0), 0.03, 0.03, 6); return k;
 }
 /** Two hedge halves that have grown shut across the path. */
 function plug() { const k = new Kit(), o: [number, number][] = [[-5, -3], [-3, -5], [3, -5], [5, -3], [5, 3], [3, 5], [-3, 5], [-5, 3]]; hedge(k, [o], 0.6, 0.85, GREEN, 77, 0.03); return k; }
@@ -59,8 +63,9 @@ function valve() {
 }
 
 /** A big orange with pores in its skin and two leaves. */
+const rind = () => { const k = new Kit(); k.uvs = 0.02; k.use('enamel', [1, 0.45, 0.02]); k.ball(v3(), v3(0.46, 0.44, 0.46), 24, 14); ripen(k, (_x, y) => blend([1, 0.45, 0.02], [0.95, 0.56, 0.05], Math.abs(y) * 5 - 1.5)); k.uvs = 0.32; return k; };
 function juicer() {
-  const k = new Kit(), r = new Rng(12); k.use('enamel', [1, 0.4, 0.02]); k.ball(v3(), v3(0.46, 0.44, 0.46), 24, 14); k.use('enamel', [0.86, 0.3, 0.01]); for (let i = 0; i < 70; i++) { const d = r.dir(); k.ball(v3(d.x * 0.452, d.y * 0.432, d.z * 0.452), v3(0.016, 0.016, 0.016), 5, 3); }
+  const k = rind();
   k.use('enamel', [0.16, 0.34, 0.08]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.06, 0.04, 7); for (const s of [1, -1]) leaf(k, v3(0, 0.46, 0), v3(0.9 * s, 0.25, 0.3).norm(), v3(-0.25 * s, 0.9, 0).norm(), 0.46, [0.16, 0.45, 0.1]); return k;
 }
 /** The juice seen from above and from the side: its surface is at zero, the rest hangs under it. */
@@ -95,5 +100,5 @@ function starvault() { const k = new Kit(), r = new Rng(21); for (let i = 0; i <
 
 /** Own objects of chapter 2, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = new Kit(); k.use('enamel', [0.95, 0.42, 0.04]); k.ball(v3(), v3(0.46, 0.44, 0.46), 18, 10); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
+  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = rind(); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
 };
