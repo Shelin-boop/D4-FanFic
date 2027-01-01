@@ -102,11 +102,17 @@ export class OrchardScript extends ChapterScript {
   private sunset() { if (this.sky().next()) this.once('sun', true, () => this.w.say('orchard.sun')); }
   private weather: Weather | null = null; private seeds: Seeds | null = null; private sky() { return (this.weather ??= new Weather(this.w)); }
 
+  /** Things are drawn through walls, `sees` only hides rooms. So those of the juice hall and both hedge pictures are put away where nobody can see them. */
+  private scene = ''; private curtain() {
+    const w = this.w, z = w.zone, hall = z === Z.juice || z === Z.chute || z === Z.gnomes || (z === Z.dome && w.door('juice').open > 0.01), crest = hall || z === Z.walk || z === Z.dome || z === Z.nursery || z === Z.sluice, shirt = z === Z.nursery || z === Z.sluice || z === Z.duct || (z === Z.dome && w.door('crest').open > 0.01), garden = z <= Z.pumps || z === Z.library, now = `${hall} ${crest} ${shirt} ${garden}`;
+    if (now === this.scene) return; this.scene = now; this.hall().show(hall); for (const t of w.things) if (t.id.startsWith('shirt')) t.visible = shirt; else if (t.id.startsWith('crest') && (t.id !== 'crest' + CLAPPER || this.hall().state === 3)) t.visible = crest; else if (t.id.startsWith('fruit') && !t.id.startsWith('fruitJ') && t.p.z > -58) t.visible = garden && t.p.y > -60;
+  }
+
   step(dt: number) {
     const w = this.w, p = w.player.p, L = w.level, R = L.rooms!;
     this.once('scene', !this.w.checkName, () => w.scene('orchard.intro'));
     this.once('own', true, () => { for (const t of w.things) if (t.model === 'valve') t.data = { ...t.data }; }); // the level is loaded once, every new game turns its own valves
-    this.fights(); (this.fruit ??= new Fruit(w)).step(dt); this.valves(dt); this.juice(dt);
+    this.curtain(); this.fights(); (this.fruit ??= new Fruit(w)).step(dt); this.valves(dt); this.juice(dt);
     this.sky().step(dt); (this.seeds ??= new Seeds(w)).step(dt);
     this.once('apple', this.fruit.picked > 2, () => w.say('orchard.apple'));
     for (const t of w.things) if (t.model === 'plug' && t.visible && w.touching(t, 0)) this.cut(t);

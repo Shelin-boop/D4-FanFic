@@ -286,7 +286,7 @@ export function rooms() {
   const pipe = (a: V3, c: V3, r = 0.45) => b.cyl(a, c, r, 12, M.brass, { dens: 2 });
   for (const i of [0, 1]) { const y = -0.6; pipe(v3(TUBES[i].x + 1.9, y, 8), v3(TUBES[i + 1].x - 1.9, y, 8)); const v = VALVES[i]; pipe(v3(v.x, y, 8), v3(v.x, 1.2, 8), 0.4); pipe(v3(v.x, 1.2, 8), v3(v.x, 2.4, 7.2), 0.3); sphere(b, v3(v.x, y, 8), 0.75, gold); }
   { const y = -0.6, z = 1.4; pipe(v3(TUBES[2].x, y, 6.2), v3(TUBES[2].x, y, z)); pipe(v3(TUBES[2].x, y, z), v3(TUBES[0].x, y, z)); pipe(v3(TUBES[0].x, y, z), v3(TUBES[0].x, y, 6.2)); for (const k of [0, 2]) sphere(b, v3(TUBES[k].x, y, z), 0.62, gold); const v = VALVES[2]; pipe(v3(v.x, y, z), v3(v.x, 1.2, z), 0.4); pipe(v3(v.x, 1.2, z), v3(v.x, 2.4, z - 0.8), 0.3); sphere(b, v3(v.x, y, z), 0.75, gold); }
-  b.frame(v3(-113, 4.5, C.z0), Z, low.hw, low.hh, low.c, 0.55, 0.5, gold); b.frame(v3(-113, 4.5, C.z1), nZ, low.hw, low.hh, low.c, 0.8, 0.7, gold); b.frame(v3(-143, 4.5, C.z0), Z, small.hw, small.hh, small.c, 0.4, 0.4, M.brass);
+  b.frame(v3(-113, 4.5, C.z0), Z, low.hw, low.hh, low.c, 0.55, 0.5, gold); b.frame(v3(-113, 4.5, C.z1), nZ, low.hw, low.hh, low.c, 0.8, 0.7, gold); b.frame(v3(-113, 4.5, C.z1 + 0.12), nZ, up.hw, up.hh, up.c, 0.5, 0.06, gold); b.frame(v3(-143, 4.5, C.z0), Z, small.hw, small.hh, small.c, 0.4, 0.4, M.brass);
   b.sign(v3(-113, 9.55, C.z1 - 0.3), nZ, 5, 0.6, sgn(16), gold);
   zones[zn.cistern] = { name: 'Cistern', probe: v3(-113, 3, 3), exposure: 1.3, gain: 2.7, air: 'vault', echo: 'dome' };
 

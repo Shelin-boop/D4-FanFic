@@ -21,7 +21,8 @@ export function atrium(r: Room, leaves: (c: V3, r: number, n: number, up?: numbe
     const { d, u } = side(k), o = scale(d, AR).addS(u, -AS / 2), P = portalsA[k], c = scale(d, AR), n = scale(d, -1);
     if (P) { b.wall(add(o, v3(0, Ay0, 0)), u, Y, AS, 19, { u: AS / 2, v: -3 - Ay0, ...P }, { mat: M.panel }); b.frame(add(c, v3(0, -3, 0)), n, P.hw, P.hh, P.c, 0.7, 0.5, M.brass); b.frame(add(c, v3(0, -3, 0)), n, P.hw + 0.7, P.hh + 0.7, P.c + 0.29, 0.55, 0.28, M.marbleB); }
     else r.arch(add(o, v3(0, Ay0, 0)), u, AS, 19, HW, HH, 0.9, M.panel);
-    if (k === ROOM) { b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 1, null, { mat: M.wallpaper }); r.arch(add(o, v3(0, BAL, 0)), u, AS, 5, 2.7, 4.3, 0.6, M.wallpaper); } else b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 6, null, { mat: M.wallpaper }); b.wall(add(o, v3(0, 11, 0)), u, Y, AS, 7.2, null, { mat: M.panel });
+    // the top goes up into the dome, which is higher in the middle of a wall than in its corners
+    if (k === ROOM) { b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 1, null, { mat: M.wallpaper }); r.arch(add(o, v3(0, BAL, 0)), u, AS, 5, 2.7, 4.3, 0.6, M.wallpaper); } else b.wall(add(o, v3(0, 5, 0)), u, Y, AS, 6, null, { mat: M.wallpaper }); b.wall(add(o, v3(0, 11, 0)), u, Y, AS, 7.8, null, { mat: M.panel });
     r.at(add(c, v3(0, Ay0, 0)), n, () => {
       // base of the wall: marble, brass line. Left and right of the opening
       const e = AS / 2 - 1.05, i = P ? 0 : HW + 0.98, low = P ? -3 - P.hh - Ay0 - 0.8 : 9;
