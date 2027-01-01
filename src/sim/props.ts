@@ -9,7 +9,7 @@ const CELL = 4, G = 9.8, key = (x: number, y: number, z: number) => (x + 512) * 
 /** One piece of furniture. p is its origin like in the level file, c the middle of its box. */
 export class Prop {
   m: string; id?: string; kind: PropKind; p: V3; q: Quat; s: number; tint?: RGB; box: Obb; hp: number; mass: number;
-  /** middle of the box seen from the origin */ off: V3; v = v3(); av = v3(); awake = false; broken = false; /** taken out of the game by a script */ hidden = false; fixed: boolean; soft: boolean;
+  /** middle of the box seen from the origin */ off: V3; v = v3(); av = v3(); awake = false; broken = false; /** place in the list */ index = 0; /** taken out of the game by a script */ hidden = false; fixed: boolean; soft: boolean;
   /** stands on this one */ on: Prop | null = null; riders: Prop[] = []; /** goes up with every change of place, for the picture */ rev = 0;
   /** a machine has it in its hands, see toss.ts */ held = false; still = 0; last = v3(1e9); lastQ = new Quat(); age = 0; loose = false; nextUse = 0; r: number; cells: number[] = []; mark = 0;
   constructor(public d: PropDef) {
@@ -37,7 +37,7 @@ export class Props {
     }
     this.gadgets = new Gadgets(w, this);
   }
-  add(d: PropDef) { const p = new Prop(d); this.list.push(p); if (p.id) this.byId.set(p.id, p); this.enter(p); return p; }
+  add(d: PropDef) { const p = new Prop(d); p.index = this.list.length; this.list.push(p); if (p.id) this.byId.set(p.id, p); this.enter(p); return p; }
   get(id: string) { return this.byId.get(id); }
   /** Takes it away without breaking it, for example because somebody carries it. */
   hide(p: Prop, on = true) { p.hidden = on; p.rev++; }
@@ -83,7 +83,7 @@ export class Props {
   }
   smash(p: Prop, v: V3) {
     if (p.broken) return; p.broken = true; p.rev++; const w = this.w, size = Math.min(3, p.r * 1.1); w.stats.broken++;
-    w.ev.push({ t: 'break', what: p.kind.what, p: p.c.clone(), size, m: p.m, i: this.list.indexOf(p), v: v.clone() }); this.release(p, v.clone().mul(0.3));
+    w.ev.push({ t: 'break', what: p.kind.what, p: p.c.clone(), size, m: p.m, i: p.index, v: v.clone() }); this.release(p, v.clone().mul(0.3));
     if (p.id) { const l = w.lamps.find((x) => x.id === p.id); if (l) l.on = false; } if (p.kind.use === 'coins') w.use('coins', p.c); this.gadgets.broke(p); w.script.broke(p);
   }
   blast(c: V3, r: number, dmg: number) {
