@@ -285,7 +285,7 @@ class Game {
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
     if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
     if (m === 'title' || m === 'gate') { if (this.yard) { this.yard.frame(dt); this.view.frame(dt, 0, s); } else this.view.title(dt, 52); }
-    else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, true, false); } }  // the last picture of a sequence may already unload the chapter
+    else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, !!this.cine || s.third, false); } }  // the last picture of a sequence may already unload the chapter
     else if (m === 'bench') {
       const b = this.bench; if (!b) this.view.title(dt, 52); else {
         if (b.frame(this.ms, this.cpu, gpu)) { this.menus.benchmark(b.label); }
