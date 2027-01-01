@@ -262,7 +262,7 @@ export class View {
   }
 
   /** A camera that is not the ship's: sequences, and things the player steers instead of the ship. */
-  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; private away = false; private cineMode = false;
+  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; /** the own ship stays out of a postcard */ bare = false; private away = false; private cineMode = false;
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
   /** A sequence plays outside the level: only its own objects are in the picture. */
   setAway(on: boolean) { this.away = on; if (on) { this.ship.show(false); this.cockpit.show(false); } this.indoors(!on); }
@@ -400,7 +400,7 @@ export class View {
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
     this.bank.x += (clamp(lv.y * 0.008 - p.av.x * 0.06, -0.3, 0.3) - this.bank.x) * damp(7, dt); this.bank.z += (clamp(-lv.x * 0.014 - p.av.y * 0.12, -0.5, 0.5) - this.bank.z) * damp(7, dt);
-    this.refit(); this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
+    this.refit(); this.ship.show(p.alive && !this.cineMode && !this.bare); this.outside(!inner); this.cockpit.show(inner && p.alive);
     // in the cockpit view the ship is still there for the pool to mirror
     this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
     const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), pod = PODS[this.kind];
@@ -418,7 +418,7 @@ export class View {
     const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit); this.litter.amount = this.fx.amount; this.litter.step(dt); if (p.alive && p.v.len() > 7) this.gust(p.p, 2.9, p.v.len() * 0.24);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
-    if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
+    if ((third || eye) && p.alive && !this.cineMode && !this.bare) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
     this.foe.draw(pos, ahead, emit, dt);
     for (const k of w.pickups) if (!k.taken && k.p.dist(pos) < 90) { const c = k.kind === 'ammo' ? [0.4, 0.9, 1.5] : k.kind === 'hound' ? [1.5, 0.7, 0.25] : k.kind === 'shield' ? [0.5, 1.5, 1] : [1.4, 1.1, 0.35]; b.sprite(FX.glow, k.p, 1.7 + Math.sin(this.t * 3 + k.p.x) * 0.15, 0, c[0] * 0.33, c[1] * 0.33, c[2] * 0.33); }
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
