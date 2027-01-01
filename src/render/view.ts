@@ -158,7 +158,7 @@ export class View {
     this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); this.litter = new Litter(this.props); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
     for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
     for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
-    for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
+    for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k()); this.foe.enter(id);
   }
   /** old ice with cracks, made when the first model asks for it */
   private frozen() { const m = this.mat.enamel.clone(), t = paint(this.g.device, 'ice', true); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.gloss = 1; m.bumpiness = 1; m.diffuse = new pc.Color(1.7, 1.75, 1.75); m.emissive = new pc.Color(0.012, 0.05, 0.075); m.update(); return m; }

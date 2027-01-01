@@ -3,6 +3,7 @@ import { ChapterScript } from '../level/chapter';
 import type { ChapterId, EnemyKind } from '../level/types';
 import type { Loaded } from './create';
 import type { World } from './world';
+import { STARS } from './stars';
 
 /** Overtime: one room, one ship, machines round after round. The bill is the score. Nothing of it touches the story. */
 export interface Hall { id: ChapterId; name: string; zones: number[] }
@@ -18,7 +19,7 @@ const MIX: [kind: EnemyKind, cost: number, from: number][] = [['porter', 1.5, 1]
 const AIR = 7, PAUSE = 7;
 
 export class Overtime extends ChapterScript {
-  round = 0; private queue: EnemyKind[] = []; private spots: V3[] = []; private rest = 2.5; private next = 0; private call = 0; private busy = false;
+  round = 0; private star = false; private queue: EnemyKind[] = []; private spots: V3[] = []; private rest = 2.5; private next = 0; private call = 0; private busy = false;
   constructor(w: World, zones: number[]) {
     super(w); const N = w.nav, all: number[] = []; N.p.forEach((_, i) => { if (zones.includes(N.zone[i]) && N.clear[i] > 3.4) all.push(i); }); this.spots = all.map((i) => N.p[i]);
     const mid = v3(); for (const p of this.spots) mid.addS(p, 1 / this.spots.length); const free = all.filter((i) => N.clear[i] > 5.5), from = free.length ? free : all;
@@ -44,13 +45,14 @@ export class Overtime extends ChapterScript {
     let budget = 2.4 + 1.6 * n; this.queue = []; if (n % 5 === 0) { this.queue.push('head'); budget -= 5; }
     const mix = MIX.filter((m) => n >= m[2]);
     while (budget > 0) { const [kind, cost] = mix[Math.floor(R.next() * mix.length)], many = kind === 'bellhop' ? 4 : 1; for (let i = 0; i < many; i++) this.queue.push(kind); budget -= cost * many; }
+    const s = STARS[w.chapter.id]; this.star = !!s && n % 3 === 0; if (this.star) this.queue.unshift(s!.kind); // every third round the Employee of the Month is on duty
     w.goal(`Round ${n}`); if (n > 1) w.say('common.more');
   }
   /** Out of sight if there is such a place, never right next to the ship or to another machine. */
   private arrive(kind: EnemyKind) {
     const w = this.w, p = w.player, R = w.rng; let best = this.spots[0], top = -1e9;
     for (let k = 0; k < 24; k++) { const s = this.spots[Math.floor(R.next() * this.spots.length)], d = s.dist(p.p); let v = -Math.abs(d - 38) - (w.bvh.clear(p.p, s) ? 14 : 0) - (d < 18 ? 60 : 0); for (const e of w.enemies) if (e.hp > 0 && e.p.dist(s) < 7) v -= 40; if (v > top) { top = v; best = s; } }
-    w.spawn(kind, best, 'round' + this.round, true);
+    const e = w.spawn(kind, best, 'round' + this.round, true), s = STARS[w.chapter.id]; if (this.star && s && s.kind === kind) { this.star = false; w.stars.promote(e, s.trick, s.name); }
   }
   /** Something for everybody who is still there, in sight of the ship. */
   private supply() {

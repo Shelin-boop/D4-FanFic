@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Quat, sub, v3 } from '../src/core/math';
+import { Quat, type V3, sub, v3 } from '../src/core/math';
 import { LevelBuilder } from '../src/level/builder';
 import { ChapterScript, type Chapter } from '../src/level/chapter';
 import { grayBox } from '../src/level/gray';
 import { M } from '../src/level/materials';
 import { Nav } from '../src/level/nav';
-import type { EnemyKind, LevelDef, SpawnDef } from '../src/level/types';
+import type { ChapterId, EnemyKind, LevelDef, SpawnDef } from '../src/level/types';
 import { subset } from '../src/level/world-geo';
 import { Campaign } from '../src/sim/campaign';
 import { DIFFS } from '../src/sim/config';
-import { newWorld } from '../src/sim/create';
+import { loadLevel, newWorld } from '../src/sim/create';
 import { Finder } from '../src/sim/finder';
 import { Bellhop, Lifeguard, Manager } from '../src/sim/foes';
 import { Pilot } from '../src/sim/pilot';
+import { STARS, STAR_PARTS, type Trick } from '../src/sim/stars';
 import { TUNES, canTune, levelOf } from '../src/sim/tuning';
 import { noInput, type World } from '../src/sim/world';
 
@@ -171,5 +172,30 @@ test('the Lost and Found collects, runs when it is seen, and gives everything ba
   }
   { // caught
     const w = world(1), [e] = group(w, [['finder', -4, 0, 0]]) as Finder[]; e.loot.push('hound', 'ammo'); e.damage(50, w.player.p, true, 'gauss'); assert.ok(e.run); assert.equal(e.mode, 'leave'); const some = w.pickups.length; assert.equal(some, 1, 'a hit shakes something out'); e.mark(); assert.ok(e.blind > 1, 'a flare slows it down'); e.damage(500, w.player.p, true, 'hound'); assert.ok(w.pickups.length >= 4); assert.ok(w.pickups.some((k) => k.kind === 'kite')); assert.ok(w.campaign.parts >= 12, String(w.campaign.parts)); assert.ok(!e.gone);
+  }
+});
+
+test('every Employee of the Month has a trick and a remedy', () => {
+  const star = (trick: Trick, kind: EnemyKind = 'porter', more: [EnemyKind, number, number, number][] = [], diff = 1) => { const w = world(diff), l = group(w, [[kind, 0, 0, -14], ...more]); const e = l[0]; e.q = Quat.look(sub(w.player.p, e.p).norm()); return { w, l, e, s: w.stars.promote(e, trick, 'Somebody') }; };
+  { const { e, s } = star('cases'); assert.equal(e.cases.length, 3); assert.equal(s.remedy?.gun, 'cutter'); for (const c of e.cases) e.hitCase(c, 999, 'cutter'); assert.equal(s.remedy, null); }
+  { // mends itself when nobody shoots, but not for ever, and not while it burns
+    const { w, e } = star('mends', 'gardener'); w.player.alive = false; w.player.deadT = 99; e.damage(e.max * 0.5, w.player.p, true, 'cutter'); const low = e.hp; run(w, 1); assert.ok(e.hp <= low + 0.01); run(w, 4); assert.ok(e.hp > low * 1.3, 'mends'); e.burn = 3; e.damage(e.max * 0.4, w.player.p, true, 'cutter'); const h = e.hp; run(w, 2.5); assert.ok(e.hp <= h);
+    for (let i = 0; i < 12 && e.hp > 0; i++) { e.damage(e.max * 0.45, w.player.p, true, 'cutter'); if (e.hp > 0) run(w, 6); } assert.ok(e.hp <= 0, 'ends some day'); }
+  { // starch: the front stops shots, the back and blasts do not
+    const { w, e, s } = star('starch'), d = (from: V3, kind: 'cutter' | 'hound') => { const h = e.hp; e.damage(20, from, true, kind); return h - e.hp; }, front = e.p.clone().addS(e.q.fwd(), 20), back = e.p.clone().addS(e.q.fwd(), -20); assert.equal(e.cases.length, 0);
+    assert.ok(d(front, 'cutter') < 3); assert.ok(d(back, 'cutter') > 19); assert.ok(d(front, 'hound') > 19); assert.equal(s.remedy?.gun, 'hound'); for (let i = 0; i < 9 && s.stiff; i++) d(front, 'hound'); assert.ok(!s.stiff && e.hp > 0, 'the starch gives way before the Porter does'); assert.ok(d(front, 'cutter') > 19); assert.equal(s.remedy, null); void w; }
+  { // ice: two flares, or a lot of fire
+    const { w, e, s } = star('ice'); e.damage(20, w.player.p, true, 'cutter'); assert.ok(s.ice > 0.7 && e.hp > e.max - 4); e.mark(); e.mark(); assert.equal(s.ice, 0); assert.ok(e.blind > 1); const h = e.hp; e.damage(20, w.player.p, true, 'cutter'); assert.ok(e.hp < h - 19); }
+  { // whistle: three Bellhops, unless somebody interrupts it
+    const a = star('whistle', 'lifeguard'); let n = 0; a.e.onDuty = true; a.e.mode = 'fight'; a.w.player.inv = 99; for (let t = 0; t < 40 && !a.s.call; t += 0.1) { run(a.w, 0.1); a.w.player.shield = 100; n = t; } assert.ok(a.s.call > 0, 'whistles after ' + n); a.e.stagger(1, 'heavy'); assert.equal(a.s.call, 0); assert.equal(a.w.enemies.filter((e) => e.kind === 'bellhop').length, 0);
+    for (let t = 0; t < 60 && !a.w.enemies.some((e) => e.kind === 'bellhop'); t += 0.1) { run(a.w, 0.1); a.w.player.shield = 100; } assert.equal(a.w.enemies.filter((e) => e.kind === 'bellhop').length, 3); }
+  { // supervisor: the others are hard to hurt as long as it watches
+    const { w, e, l } = star('boss', 'gardener', [['gardener', 6, 0, -14]]), o = l[1]; o.mode = 'fight'; const h = o.hp; o.damage(20, w.player.p, true, 'cutter'); assert.ok(Math.abs(h - o.hp - 9) < 0.01); e.stagger(3, 'heavy'); const k = o.hp; o.damage(4, w.player.p, true, 'cutter'); assert.ok(k - o.hp > 3.9); const parts = w.campaign.parts; e.damage(9999, w.player.p, true, 'gauss'); assert.ok(w.campaign.parts >= parts + STAR_PARTS); assert.equal((w.stats as any).stars, 1); assert.ok(w.pickups.length >= 3); }
+});
+
+test('the Employee of the Month of every chapter is in its group, and comes back until it is beaten', () => {
+  for (const [id, s] of Object.entries(STARS) as [ChapterId, NonNullable<(typeof STARS)[ChapterId]>][]) {
+    const w = newWorld(loadLevel(id), 1, 3); w.enemies.length = 0; w.stars.done = false; w.spawnGroup(s.group); const e = w.enemies.find((x) => x.star); assert.ok(e, id); assert.equal(e!.kind, s.kind); assert.equal(w.enemies.filter((x) => x.star).length, 1); w.spawnGroup(s.group); assert.equal(w.enemies.filter((x) => x.star).length, 1);
+    w.enemies.length = 0; w.spawnGroup(s.group); const again = w.enemies.find((x) => x.star)!; assert.ok(again, id + ' again'); again.star!.ice = 0; again.star!.stiff = false; again.damage(99999, w.player.p, true, 'gauss'); w.enemies.length = 0; w.spawnGroup(s.group); assert.ok(!w.enemies.some((x) => x.star), id + ' beaten');
   }
 });
