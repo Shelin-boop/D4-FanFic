@@ -3,7 +3,7 @@ import { Kit, type Rgb } from '../render/kit';
 import { ARCH, BAY, GAL, FLOOR, HZ, SIDE } from './switchboard-rooms';
 import { CALLS63, JACKS, STARS, TINY, spoke } from './switchboard-things';
 import { phonePlaces } from './switchboard-furniture';
-import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, DRUM_IN, DRUM_OUT, FIXED, RING, RINGS, RING_IN, RING_OUT, Rotor, SOCKETS, STEPS, contact, drumX, ringY } from './switchboard-wires';
+import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, DRUM_IN, DRUM_OUT, FIXED, LINES, RING, RINGS, RING_IN, RING_OUT, Rotor, SOCKETS, STEPS, contact, drumX, ringY } from './switchboard-wires';
 
 // Own objects of chapter 6, drawn by name: things use them with `model: 'name'`.
 const TAU = Math.PI * 2, BRASS: Rgb = [0.82, 0.62, 0.3], STEEL: Rgb = [0.5, 0.52, 0.55], INK: Rgb = [0.045, 0.045, 0.055], CORD: Rgb = [0.03, 0.03, 0.035], IVORY: Rgb = [0.86, 0.8, 0.66], WHITE: Rgb = [1, 1, 1];
@@ -70,6 +70,12 @@ for (const s of [-1, 1]) models[s < 0 ? 'masterL' : 'masterR'] = () => {
 };
 models.bigLamp = () => { const k = new Kit(); k.use('glow', WHITE).ball(v3(), v3(0.62, 0.62, 0.62), 20, 12); k.use('metal', BRASS); k.torus(0.72, 0.07, 28, 8); k.at(v3(), rx(Math.PI / 2), () => k.torus(0.72, 0.07, 28, 8)); k.at(v3(), rz(Math.PI / 2), () => k.torus(0.72, 0.07, 28, 8)); return k; };
 models.spark = () => { const k = new Kit(); k.use('glow', WHITE).ball(v3(), v3(0.3, 0.3, 0.3), 12, 8); return k; };
+
+/* ---------------------------------------------------------------- lines with a call */
+models.linelamp = () => { const k = new Kit(); k.at(v3(), rx(Math.PI / 2), () => k.use('glow', WHITE).lathe([[0.42, -0.1], [0.4, 0.1], [0.26, 0.26], [0.001, 0.32]], 20)); return k; };
+models.linerims = () => { const k = new Kit(); k.use('metal', BRASS); for (const [x, y] of LINES) k.at(v3(x, y, 0.2), rx(Math.PI / 2), () => { k.torus(0.5, 0.085, 28, 8); k.lathe([[0.62, -0.2], [0.58, -0.06], [0.42, -0.04]], 24); }); return k; };
+models.linehalo = () => { const k = new Kit(); k.use('glow', WHITE); k.at(v3(), rx(Math.PI / 2), () => { k.torus(1.05, 0.1, 32, 6); k.torus(1.65, 0.07, 40, 6); }); return k; };
+LINES.forEach(([x, y], i) => wire('cord' + i, 0.06, () => { const a = 0.42 + (i >> 1) * 0.15, s = Math.sign(x), e = v3(s * Math.sin(a) * 13.6, FLOOR + 2.3, -50.5 + Math.cos(a) * 13.6); return [v3(x, y - 0.75, BOARD_Z + 0.1), ...bend(v3(x, y - 0.75, BOARD_Z + 0.55), e, v3(x + s * 2.6, -19 + i * 0.35, -44.6), 22)]; }, 5));
 
 /* ---------------------------------------------------------------- lines between the rooms */
 const top = RING.top - BAT.y, low = ringY(2) - RING.h - BAT.y;
