@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import { TINT } from '../ui/tints';
 import { Monitor } from './monitor';
-import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
+import { Quat, Rng, V3, clamp, damp, sub, v3, cross } from '../core/math';
 import type { ChapterId, ShipKind } from '../level/types';
 import type { Ev } from '../sim/events';
 import { SHIPS } from '../sim/ships';
@@ -254,6 +254,8 @@ export class View {
   private effect(kind: string, p: V3, d: V3, size: number) {
     const f = this.fx, R = this.rng, k = f.amount;
     if (kind === 'steam') for (let i = 0; i < 8 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.2 * size), v: d.clone().mul(R.range(2, 7) * size).addS(R.dir(), 0.8 * size), life: R.range(0.7, 1.7), s0: 0.4 * size, s1: 2.2 * size, vr: R.range(-1, 1), r: 0.42, g: 0.44, b: 0.46, a: 0.35, drag: 2.2, grav: -1 });
+    // a swarm, d is its speed: call it 20 times a second
+    else if (kind === 'bees') for (let i = 0; i < 9; i++) { const o = R.dir().mul(R.range(size > 1 ? 0.8 : 0.2, 1) * size), t = cross(o, R.dir()).norm(), y = i % 3 === 0 ? 1 : 0; f.add({ cell: FX.dot, p: p.clone().add(o), v: d.clone().addS(t, R.range(1.5, 4)).addS(o, -2.2), life: R.range(0.3, 0.7), s0: 0.05, s1: 0.05, r: 0.02 + 0.5 * y, g: 0.015 + 0.27 * y, b: 0.004, a: 1, drag: 0, grav: 0 }); }
     // gas out of a bottle: call it about 35 times a second
     else if (kind === 'spray') for (let i = 0; i < 2; i++) { if (R.next() > k) continue; const s = Math.min(2.4, size); f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.03 * s), v: d.clone().mul(R.range(5, 9)).addS(R.dir(), 1.1), life: R.range(0.45, 1.1), s0: 0.09 * s, s1: 0.75 * s, vr: R.range(-2, 2), r: 0.5, g: 0.52, b: 0.54, a: 0.4, drag: 3.4, grav: -0.4 }); }
     else if (kind === 'splash') { for (let i = 0; i < 26 * size * k; i++) { const a = R.range(0, 6.3), s = R.range(1, 4) * size; f.add({ cell: FX.dot, p, v: v3(Math.cos(a) * s, R.range(3, 8) * Math.sqrt(size), Math.sin(a) * s), life: R.range(0.5, 1.2), s0: 0.05 * size + 0.02, s1: 0.02, r: 0.55, g: 0.75, b: 0.8, a: 0.5, drag: 0.4, grav: 9.8, streak: 0.03 }); } f.add({ cell: FX.ring, p, life: 0.8, s0: 0.4 * size, s1: 4 * size, r: 0.25, g: 0.35, b: 0.38 }); }
