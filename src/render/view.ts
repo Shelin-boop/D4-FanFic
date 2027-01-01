@@ -13,6 +13,7 @@ import { Dash } from './dash';
 import { LIT, SUNLIT } from './daylight';
 import { Festive, hat } from './festive';
 import { Chips } from './chips';
+import { Litter, type Scrap } from './litter';
 import { Scars } from './scars';
 import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
@@ -95,7 +96,7 @@ export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; /** for meshes that only throw a shadow */ dark = new pc.StandardMaterial(); fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); scars!: Scars; private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); scars!: Scars; litter!: Litter; private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
@@ -152,7 +153,7 @@ export class View {
   /** A chapter has been loaded. Its own models are made here, those of the last one go. */
   enter(lv: LevelView, id: ChapterId) {
     this.hazes.clear(); this.fx.light = (p) => this.haze(p);
-    this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
+    this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); this.litter = new Litter(this.props); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
     for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
     for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
@@ -179,7 +180,7 @@ export class View {
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
-    this.clear(); this.props.start(w); this.chips.start(w);
+    this.clear(); this.props.start(w); this.litter.start(w); this.chips.start(w);
     const dev = this.g.device, dark: [number, number, number] = [0.2, 0.22, 0.25], yel: [number, number, number] = [0.95, 0.62, 0.08], blk: [number, number, number] = [0.07, 0.07, 0.08];
     const fixed = (m: Model, p: V3, q: Quat) => { const a = new Actor(this, m, root); a.place(p, q); a.light(p, 1); this.statics.push(a); return a; };
     for (const d of w.doors) {
@@ -220,7 +221,7 @@ export class View {
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
         if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
       }
-      case 'boom': f.boom(e.p, e.size, e.kind); this.chips.burst(e.p, e.size); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
+      case 'boom': f.boom(e.p, e.size, e.kind); this.chips.burst(e.p, e.size); this.gust(e.p, 2.6 + e.size * 2.2, 4 + e.size * 2.4); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
       case 'hurt': this.flashHurt = Math.min(1, this.flashHurt + e.dmg / 22 + 0.15); if (shake) this.shakeA = Math.min(1, this.shakeA + e.dmg * 0.02); break;
       case 'bump': f.sparks(e.p, e.n, 14, 12, 4, 2.4, 1); this.chips.scrape(e.p, e.n, w.player.v); if (shake) this.shakeA = Math.min(0.7, this.shakeA + e.v * 0.008); break;
       case 'pickup': f.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.4, s1: 2.2, r: 0.6, g: 2, b: 1.7 }); break;
@@ -267,11 +268,14 @@ export class View {
     else { const cols = [[3, 0.5, 0.3], [2.6, 2, 0.4], [0.4, 2.2, 2.4], [2.4, 0.6, 2.2], [0.6, 2.6, 0.6]]; for (let i = 0; i < 60 * size * k; i++) { const c = R.pick(cols); f.add({ cell: FX.solid, p, v: d.clone().mul(R.range(3, 9)).addS(R.dir(), 4), life: R.range(1.6, 3.4), s0: 0.06, s1: 0.05, vr: R.range(-9, 9), r: c[0] * 0.4, g: c[1] * 0.4, b: c[2] * 0.4, a: 1, drag: 1.5, grav: 2.4 }); } }
   }
 
+  /** Rubble on the floor is blown away. */
+  gust(p: V3, r: number, power: number) { this.litter.blow(p, r, power); this.props.blow(p, r, power); this.wreck.blow(p, r, power); }
   /** Splinters and dust of a broken piece of furniture, on top of its flying parts. */
   private splinters(what: string, p: V3, size: number, v: V3) {
     const f = this.fx, R = this.rng, k = f.amount, clear = what === 'glass' || what === 'crystal' || what === 'lamp', C = ({ glass: [0.6, 0.75, 0.8], crystal: [1.1, 1.1, 1.2], lamp: [0.9, 0.85, 0.7], porcelain: [0.75, 0.73, 0.68], wood: [0.2, 0.11, 0.05], metal: [0.35, 0.34, 0.33], plastic: [0.5, 0.45, 0.35], leather: [0.3, 0.2, 0.13], plant: [0.12, 0.26, 0.06], fabric: [0.4, 0.36, 0.3], stone: [0.4, 0.38, 0.35], shell: [0.7, 0.62, 0.52], coral: [0.65, 0.6, 0.55], paper: [0.7, 0.67, 0.6] } as Record<string, number[]>)[what] ?? [0.5, 0.5, 0.5];
     const n = Math.min(46, (clear ? 26 : 14) * (0.6 + size)) * k; for (let i = 0; i < n; i++) f.add({ cell: clear ? FX.shard : FX.solid, p: p.clone().addS(R.dir(), 0.35 * size), v: R.dir().mul(R.range(1.2, 6)).addS(v, 0.35).add(v3(0, 1.4, 0)), life: R.range(0.7, 1.7), s0: R.range(0.02, clear ? 0.09 : 0.055) * Math.min(1.6, 0.7 + size * 0.5), s1: 0.015, vr: R.range(-16, 16), r: C[0], g: C[1], b: C[2], a: clear ? 0.7 : 1, drag: what === 'paper' || what === 'plant' || what === 'fabric' ? 2.4 : 0.5, grav: what === 'paper' ? 2 : 9.8 });
     if (!clear || size > 1) for (let i = 0; i < (3 + size * 2) * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.4 * size), v: R.dir().mul(0.7).addS(v, 0.12), life: R.range(0.9, 1.8), s0: 0.35 * size, s1: 1.3 * size, vr: R.range(-0.5, 0.5), r: C[0] * 0.35 + 0.1, g: C[1] * 0.35 + 0.1, b: C[2] * 0.35 + 0.09, a: 0.22, drag: 2, grav: -0.1 });
+    const kind = ({ wood: 'splinter', stone: 'crumb', coral: 'crumb', paper: 'rag', fabric: 'rag', leather: 'rag', plant: 'rag', metal: null } as Record<string, Scrap | null>)[what]; if (kind !== null) { const c = kind ?? 'shard'; this.litter.add(c, p, v.clone().mul(0.2).add(v3(0, 0.8, 0)), Math.min(20, 3 + size * 7), { splinter: 0.16, crumb: 0.1, rag: what === 'plant' ? 0.07 : 0.12, shard: 0.085 }[c] * (0.7 + size * 0.3), c === 'splinter' ? [1.1, 1, 0.9] : [C[0] * 1.2, C[1] * 1.2, C[2] * 1.2], 1, 0.35 * size); }
     if (what === 'lamp' || what === 'crystal') { f.sparks(p, null, 12, 7, 4, 3, 1.4, 0.03, 0.5); f.flash(p, 1, 0.8, 0.5, 5, 8, 0.14); }
   }
   private due = new Map<object, number>();
@@ -383,7 +387,7 @@ export class View {
 
     this.actors(dt, ahead); this.roomLamps(near);
     // quads
-    const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit);
+    const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit); this.litter.amount = this.fx.amount; this.litter.step(dt); if (p.alive && p.v.len() > 7) this.gust(p.p, 2.9, p.v.len() * 0.24);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
     if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
