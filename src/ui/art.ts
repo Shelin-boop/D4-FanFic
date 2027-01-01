@@ -23,6 +23,14 @@ export const icon = (k: string) => svg('0 0 120 94', `<g fill="none" stroke="cur
 export const rule = () => h('div.rule', {}, h('i'));
 export const star = () => svg('0 0 40 40', '<path d="M20 3l5.2 11 12 1.6-8.800 8.300 2.200 11.900L20 30l-10.600 5.800 2.200-11.900L2.800 15.600l12-1.600z"/>', 'star');
 
+/** Small line drawings for the special requests. */
+const WISH: Record<string, string> = {
+  dark: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2M4 3l16 17', staff: 'M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M2 20c0-4 2-7 6-7s6 3 6 7M16 11a3 3 0 1 0 0-6M17 13c3 .5 5 3 5 7', fast: 'M3 7h9M2 12h7M3 17h9M13 5l7 7-7 7',
+  safe: 'M4 4h16v15H4zM6 19v2M18 19v2M12 15a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M12 8V6.5M12 15v1.5M8.5 11.5H7M15.5 11.5H17', thin: 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6zM12 3l-2 6 4 3-2 9', one: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M10 9l2.5-2v10M10 17h5',
+  film: 'M3 6h13v12H3zM16 10l5-3v10l-5-3M6 6V3M11 6V3', race: 'M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0',
+};
+export const wishArt = (id: string, cls = '') => svg('0 0 24 24', `<path d="${WISH[id] ?? WISH.race}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`, 'wishart' + (cls ? ' ' + cls : ''));
+
 /* ------------------------------------------------ rubber stamps */
 const INK = ['#3f6f93', '#0e6a5d', '#a8322a', '#a86a08'];
 /** Middle of each stamp, on a field of 64 x 64. */
@@ -46,4 +54,10 @@ export function stampArt(id: string, name: string, foot: string, diff: number, s
   // dry spots, and one side that was pressed less
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 420; i++) { g.globalAlpha = 0.2 + rnd() * 0.6; const s = rnd() ** 3 * 4 + 0.6; g.beginPath(); g.arc(rnd() * S - S / 2, rnd() * S - S / 2, s, 0, 7); g.fill(); }
   const a = rnd() * 6.3, l = g.createLinearGradient(Math.cos(a) * 120, Math.sin(a) * 120, -Math.cos(a) * 60, -Math.sin(a) * 60); l.addColorStop(0, 'rgba(0,0,0,.5)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 1; g.fillStyle = l; g.fillRect(-S / 2, -S / 2, S, S); return c;
+}
+
+/** Dust and grain of an old film, a small picture that is repeated. */
+export function grain(): string {
+  const n = 256, c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = n; const d = g.createImageData(n, n); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0);
+  g.strokeStyle = '#fff'; for (let i = 0; i < 5; i++) { const x = Math.random() * n, y = Math.random() * n; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + Math.random() * 14, x + Math.random() * 12 - 6, y + 12); g.stroke(); } return c.toDataURL();
 }

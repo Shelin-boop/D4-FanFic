@@ -19,7 +19,7 @@ export const AIMS: Record<Chapter, Aim> = {
   orchard: { time: 180, small: 5600, big: 13000, own: { name: 'Light luggage', what: 'Use nothing but the Cutter.', got: (st) => (fired(st) ? `${fired(st)} other shots` : 'Cutter only'), ok: (st) => st.shots > 0 && !fired(st) } },
   laundry: { time: 300, small: 4200, big: 10000, own: { name: 'Nothing wasted', what: 'Put 60% of your shots on target.', got: (st) => Math.round(hit(st) * 100) + '%', ok: (st) => hit(st) >= 0.6 } },
   cold: { time: 210, small: 5000, big: 8500, own: { name: 'Not a scratch', what: 'Touch the walls 12 times at most.', got: (st) => `${st.bumps || 0} times`, ok: (st) => (st.bumps || 0) <= 12 } },
-  baths: { time: 270, small: 6200, big: 14000, own: { name: 'Do not disturb', what: 'Leave 5 machines in working order.', got: (_, w) => `${left(w)} left`, ok: (_, w) => left(w) >= 5 } },
+  baths: { time: 270, small: 6200, big: 14000, own: { name: 'Do not disturb', what: 'Leave 3 machines in working order.', got: (_, w) => `${left(w)} left`, ok: (_, w) => left(w) >= 3 } },
   switchboard: { time: 330, small: 18000, big: 27000, own: { name: 'No pets', what: 'Do not fire a single Hound missile.', got: (st) => (st.hounds ? `${st.hounds} fired` : 'none fired'), ok: (st) => !st.hounds } },
   black: { time: 180, small: 400, big: 2500, own: { name: 'Nobody saw you', what: 'Never let a watchman come after you.', got: (st) => (st.caught ? 'you were seen' : 'not seen'), ok: (st) => !st.caught } },
   haul: { time: 480, small: 2400, big: 5500, own: { name: 'Handle with care', what: 'Let the vault touch the walls 8 times at most.', got: (_, w) => `${bumps(w)} times`, ok: (_, w) => bumps(w) <= 8 } },
@@ -29,7 +29,7 @@ export const NAMES: Record<Exclude<StampId, 'own'>, string> = { time: 'In good t
 const on = (c: Chapter) => TAGS.filter((t) => t.chapter === c);
 export const nameOf = (c: Chapter, id: StampId) => (id === 'own' ? AIMS[c].own.name : NAMES[id]);
 export function aimOf(c: Chapter, id: StampId): string {
-  const a = AIMS[c]; return { time: `Check out within ${clock(a.time)}.`, ship: 'Lose no ship.', small: `Keep the bill under ${credits(a.small)}.`, big: `Run up a bill of ${credits(a.big)} or more.`, tags: `Find all ${on(c).length} luggage tags of this floor. Earlier stays count.`, own: a.own.what, five: 'Get through round 5.', ten: 'Get through round 10.' }[id];
+  const a = AIMS[c]; return { time: `Check out within ${clock(a.time)}.`, ship: 'Lose no ship.', small: `Keep the bill under ${credits(a.small)}.`, big: `Run up a bill of ${credits(a.big)} or more.`, tags: `Find all ${on(c).length} luggage tags of this floor. The ones from earlier stays count.`, own: a.own.what, five: 'Get through round 5.', ten: 'Get through round 10.' }[id];
 }
 /** How a finished chapter did, one line for each stamp. `tags` are all tags ever found. */
 export function judge(w: any, c: Chapter, tags: string[]): StampRow[] {
@@ -58,7 +58,7 @@ export function ahead(n: number): string { const r = RANKS[rankOf(n) + 1], k = r
 
 /** Everything that was ever on a bill, added up. */
 export interface Total { kills: Record<string, number>; [k: string]: number | Record<string, number> }
-const SUMS = ['gauss', 'hounds', 'kites', 'crates', 'broken', 'bumps', 'bell', 'deaths', 'shots', 'hits'];
+const SUMS = ['gauss', 'hounds', 'kites', 'crates', 'broken', 'bumps', 'bell', 'deaths', 'shots', 'hits', 'wishes'];
 export function addUp(t: Total, w: any, sum: number, time: number, tag: 'stays' | 'nights') {
   const st = w.stats ?? {}, n = (k: string) => (t[k] as number) || 0; for (const k of SUMS) if (st[k] > 0) t[k] = n(k) + st[k]; for (const [k, v] of Object.entries(st.kills ?? {}) as [string, number][]) t.kills[k] = (t.kills[k] ?? 0) + v;
   t.bill = n('bill') + sum; t.time = n('time') + time; t[tag] = n(tag) + 1;

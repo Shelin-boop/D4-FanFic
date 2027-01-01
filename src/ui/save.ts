@@ -1,4 +1,5 @@
 import { DIFFS } from '../sim/config';
+import { type WishId, isWish } from '../sim/requests';
 import { UPGRADES } from '../sim/upgrades';
 import { RANKS, type StampId, type StampRow, type Stamps, type Total, addUp, backdate, judge, rankOf } from './stamps';
 import { ride } from './bill';
@@ -19,11 +20,12 @@ export interface Said { c: Chapter; who: string; text: string; id?: string }
 interface Profile {
   v: 1; game: SavedGame | null; /** state on entering a chapter, for playing it again later */ entry: Partial<Record<Chapter, any>>;
   open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** the best time in the fast passage of a chapter */ rides: Partial<Record<Chapter, number>>; /** seconds in flight, all games together */ flown: number;
+  /** special requests that were granted and survived */ wishes: Partial<Record<Chapter, WishId[]>>;
   stamps: Partial<Record<Chapter, Stamps>>; total: Total; /** thing on the dashboard, '' for none, null for the newest one */ gift: string | null;
 }
 const STAMPS: StampId[] = ['time', 'ship', 'small', 'big', 'tags', 'own', 'five', 'ten'];
 const KEY = 'tolliver-deep-save', SAID = 900;
-const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, stamps: {}, total: { kills: {} }, gift: null });
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, wishes: {}, stamps: {}, total: { kills: {} }, gift: null });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
@@ -48,7 +50,7 @@ export class Store {
     for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; const r = d.rides?.[c]; if (Number.isFinite(r) && r > 0) p.rides[c] = r; }
     for (const c of CHAPTERS) { const s = d.stamps ? d.stamps[c] : backdate(c, p.best[c], p.tags), o: Stamps = {}; if (s && typeof s === 'object') for (const k of STAMPS) if (Number.isFinite(s[k])) o[k] = Math.min(3, Math.max(0, Math.round(s[k]))); if (Object.keys(o).length) p.stamps[c] = o; }
     if (d.total && typeof d.total === 'object') { for (const [k, v] of Object.entries(d.total)) if (Number.isFinite(v)) p.total[k] = v as number; for (const [k, v] of Object.entries(d.total.kills ?? {})) if (Number.isFinite(v)) p.total.kills[k] = v as number; }
-    if (typeof d.gift === 'string') p.gift = d.gift;
+    if (typeof d.gift === 'string') p.gift = d.gift; for (const c of CHAPTERS) { const l = d.wishes?.[c]; if (Array.isArray(l)) { const k = [...new Set(l.filter(isWish))]; if (k.length) p.wishes[c] = k; } }
     if (Array.isArray(d.said)) p.said = d.said.filter((x: any) => x && isChapter(x.c) && typeof x.text === 'string').slice(-SAID); return p;
   }
 
@@ -77,6 +79,8 @@ export class Store {
   get gifts() { return RANKS.slice(1, rankOf(this.stamped) + 1).map((r) => r.thing!); }
   get gift() { const g = this.p.gift, all = this.gifts; return g === '' ? '' : g && all.includes(g) ? g : all.at(-1) ?? ''; }
   set gift(g: string) { this.p.gift = g; this.write(); }
+  /** A chapter was finished with these requests. */
+  granted(c: Chapter, list: WishId[]) { if (!list.length) return; this.p.wishes[c] = [...new Set([...(this.p.wishes[c] ?? []), ...list])]; this.write(); }
   /** What the last finished chapter or overtime has brought. */
   news: { rows: StampRow[]; fresh: StampId[]; before: number } = { rows: [], fresh: [], before: 0 };
   /** A higher difficulty replaces the ink of a lower one, and counts as fresh as well. */
