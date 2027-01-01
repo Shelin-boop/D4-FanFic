@@ -1,9 +1,9 @@
 import type { ChapterId, ZoneDef } from './types';
 // Rooms that can be seen from another room through doors in a row, found by shooting rays from every flight node
-// (tools/sees.ts, without slivers that one ray in ten thousand finds). The chapters name their direct neighbors themselves, this adds the far ones.
+// (tools/sees.ts, without most slivers that fewer than about 200 of these rays find). The chapters name their direct neighbors themselves, this adds the far ones.
 const FAR: Partial<Record<ChapterId, [number, number][]>> = {
   orchard: [[0, 2], [0, 5], [2, 5], [2, 6], [3, 5], [4, 7], [6, 10]],
-  laundry: [[0, 2], [0, 3], [0, 4], [0, 9], [0, 10], [0, 12], [1, 4], [1, 9], [1, 10], [1, 12], [2, 3], [2, 9], [2, 10], [2, 12], [3, 9], [4, 7], [4, 10], [4, 12], [5, 6], [5, 7], [9, 12]],
+  laundry: [[0, 2], [0, 3], [0, 4], [0, 9], [0, 10], [0, 11], [0, 12], [2, 11], [3, 11], [1, 4], [1, 9], [1, 10], [1, 12], [2, 3], [2, 9], [2, 10], [2, 12], [3, 9], [4, 7], [4, 10], [4, 12], [5, 6], [5, 7], [9, 12]],
   switchboard: [[0, 2], [0, 3], [0, 4], [0, 5], [2, 3], [2, 5], [3, 5], [3, 6], [4, 5], [5, 6]],
 };
 /** Chapters that name no neighbors at all: for every room what can be seen from it (tools/sees.ts). */
