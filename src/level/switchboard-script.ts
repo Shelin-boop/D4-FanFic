@@ -14,9 +14,9 @@ export const ST = { in: 0, power: 1, night: 2, log: 3, quiet: 4, climb: 5, end: 
 type Puzzle = 'battery' | 'long' | 'board';
 /** light in the hall before the power is back */ const DARK = 0.4;
 /** Calls that come in on the great board, in this order. Only lines with a recording: a call nobody hears must not blink. */
-export const CALLS = ['switchboard.dial.1', 'switchboard.dial.2', 'switchboard.dial.3'];
-/** Lines around them, as soon as they are recorded: when the first lamp blinks, and after the last call. */
-export const AROUND: { hint?: string; done?: string } = {};
+export const CALLS = ['switchboard.op.2', 'switchboard.op.1', 'switchboard.op.4', 'switchboard.op.3', 'switchboard.dial.1', 'switchboard.op.5', 'switchboard.dial.2', 'switchboard.dial.3'];
+/** Lines around them: when the first lamp blinks, and after the last call. */
+export const AROUND: { hint?: string; done?: string } = { hint: 'switchboard.op.hint', done: 'switchboard.op.done' };
 const DIALS = ['switchboard.dial.1', 'switchboard.dial.2', 'switchboard.dial.3'];
 const STEP = (Math.PI * 2) / STEPS, Y = v3(0, 1, 0);
 

@@ -8,8 +8,8 @@ import { type WishId, wishesFor } from '../sim/requests';
 import { TUNES, type TuneId, canTune, levelOf } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
 import { billRows, billSum, credits } from './bill';
-import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn, type Steered } from './binds';
-import { ABOUT, VOICES, voiceOf } from './chapters';
+import { GROUPS, bind, defaultBinds, keyFor, keylist, label, nameOf, type Fn, type Steered } from './binds';
+import { ABOUT, CALM, KNOWN, NOTICES, VOICES, voiceOf } from './chapters';
 import { drawFace } from './faces';
 import { printout } from './doorlog';
 import { $, h } from './el';
@@ -92,7 +92,13 @@ export class Menus {
 
   /** With a chapter: its key, its name and where it is. */
   loading(c?: Chapter) {
-    const bar = h('i'), txt = h('div.step', {}, 'Loading'), a = c && ABOUT[c]; this.show(a ? h('div.load.floor', {}, fob(a.no, 'open'), h('div', {}, h('p', {}, `Chapter ${a.no}`), h('h1', {}, a.title), rule(), h('p.where', {}, a.place), h('div.bar', {}, bar), txt)) : h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; };
+    const bar = h('i'), txt = h('div.step', {}, 'Loading'), a = c && ABOUT[c]; this.show(a ? h('div.load.floor', {}, fob(a.no, 'open'), h('div', {}, h('p', {}, `Chapter ${a.no}`), h('h1', {}, a.title), rule(), h('p.where', {}, a.place), h('div.bar', {}, bar), txt, this.houseNotice(c!))) : h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; };
+  }
+  /** Something worth knowing, read while the floor is loading. */
+  private houseNotice(c: Chapter): El | null {
+    const st = this.store, known = st.p.done.includes(c) && (st.visit || st.p.ended), n = ((st.p.total.stays as number) || 0) + CHAPTERS.indexOf(c), t = known ? KNOWN[n % KNOWN.length] : HEADSET && c === 'laundry' ? KNOWN[2] /* no camera there */ : c === 'baths' && !this.s.diff ? CALM : NOTICES[c];
+    if (HEADSET && t.includes('{')) return null; /* other buttons than on a gamepad */
+    return h('div.notice', {}, h('b', {}, 'House notice'), h('span', {}, t.replace(/\{(\w+)\}/g, (_, f) => keyFor(this.s.binds, f as Fn, this.device === 'pad'))));
   }
   fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }
   /** The driver restarted the graphics card: everything on it is gone, the saved game is not. */
@@ -110,7 +116,7 @@ export class Menus {
   title() {
     const g = this.store.game, n = this.store.p.tags.length, me = () => this.title();
     this.show(h('div', {}, h('div.shade'), h('div.title', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p.sub', {}, '63 guests have gone missing in a hotel under the ice. The hotel says they are resting. It has also ordered a tug, and that is you.'),
-      h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
+      h('div.list', {}, g ? this.item('Continue', this.a.continueSaved, `Chapter ${ABOUT[g.chapter].no}, ${ABOUT[g.chapter].title}`, '.main') : null, this.item(g || this.store.p.ended ? 'New game' : 'Play', () => this.fresh(), '', g ? '' : '.main'),
         this.item('Chapters', () => this.chapters(me), this.store.p.done.length ? `${this.store.p.done.length} of ${CHAPTERS.length} done` : ''), n || this.store.stamped || this.store.p.ended ? this.item('Your stay', () => this.stay(me), `${RANKS[rankOf(this.store.stamped)].name.toLowerCase()}, ${this.store.stamped} ${this.store.stamped === 1 ? 'stamp' : 'stamps'}`) : null,
         this.item('Options', () => this.options(me)), this.item('Extras', () => this.extras(me)), 'xr' in navigator && !location.pathname.endsWith('vr.html') ? this.item('Headset version', () => { location.href = 'vr.html'; }, 'Quest or SteamVR, standing') : null, this.full())), h('div.hints', { 'data-only': '1' })), null);
   }
