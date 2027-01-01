@@ -141,11 +141,12 @@ export class Scars {
   /** Not outdoors. */ show(on: boolean) { if (this.node.enabled !== on) this.node.enabled = on; }
   /** For the loading screen. */ private every = false; all(on: boolean) { this.every = on; }
   /** Once per picture. */
-  frame(cam: V3) {
+  /** amount: how much the automatic quality allows */
+  frame(cam: V3, amount = 1) {
     this.cam[0] = cam.x; this.cam[1] = cam.y; this.cam[2] = cam.z; this.mat.setParameter('uCam', this.cam);
     for (const c of this.chunks) {
       if (c.dirty) { c.dirty = false; new Float32Array(c.vb.lock() as ArrayBuffer).set(c.data.subarray(0, c.n * W)); c.vb.unlock(); const m = c.mi.mesh!; (m.primitive[0] as any).count = c.n; const b = new pc.BoundingBox(); b.setMinMax(new pc.Vec3(c.lo.x, c.lo.y, c.lo.z), new pc.Vec3(c.hi.x, c.hi.y, c.hi.z)); m.aabb = b; }
-      const d = Math.hypot(Math.max(c.lo.x - cam.x, 0, cam.x - c.hi.x), Math.max(c.lo.y - cam.y, 0, cam.y - c.hi.y), Math.max(c.lo.z - cam.z, 0, cam.z - c.hi.z)); c.mi.visible = (c.n > 0 && d < 64) || (this.every && c === this.chunks[0]);
+      const d = Math.hypot(Math.max(c.lo.x - cam.x, 0, cam.x - c.hi.x), Math.max(c.lo.y - cam.y, 0, cam.y - c.hi.y), Math.max(c.lo.z - cam.z, 0, cam.z - c.hi.z)); c.mi.visible = (c.n > 0 && d < (amount < 0.6 ? 24 : 64)) || (this.every && c === this.chunks[0]);
     }
   }
 }

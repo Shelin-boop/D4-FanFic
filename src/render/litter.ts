@@ -47,7 +47,7 @@ export class Litter {
   blow(c: V3, r: number, power: number) { const R = this.rng; for (const b of this.bits) { const x = b.p.x - c.x, y = b.p.y - c.y, z = b.p.z - c.z, d2 = x * x + y * y + z * z; if (d2 > r * r || (!b.rest && b.t < 0.15)) continue; const d = Math.sqrt(d2) + 0.01, k = ((1 - d / r) * power * (b.kind === 'rag' ? 1.3 : 0.8)) / d; if (k * d < 0.5) continue; if (b.rest) { b.rest = false; this.busy++; } b.t = 0; b.v.set(x * k, Math.abs(y) * k * 0.4 + k * d * R.range(0.25, 0.6), z * k).addS(R.dir(), k * d * 0.3); b.av.copy(R.dir()).mul(4 + k * d * 2); } }
 
   step(dt: number) {
-    const w = this.w; if (!w || !this.busy) return; dt = Math.min(dt, 0.04); const d = v3(); let busy = 0, gone = false;
+    const w = this.w; if (!w) return; for (let k = 0; k < 12 && this.bits.length > 900 * this.amount; k++) { const j = this.rng.int(this.bits.length), b = this.bits[j]; if (!b.rest || b.p.dist(w.player.p) < 6) continue; b.it.destroy(); this.bits[j] = this.bits[this.bits.length - 1]; this.bits.pop(); } /* the automatic quality wants less */ if (!this.busy) return; dt = Math.min(dt, 0.04); const d = v3(); let busy = 0, gone = false;
     for (const b of this.bits) {
       if (b.rest) continue; b.t += dt; const light = b.kind === 'rag', wet = w.depth(b.p) > 0; b.v.y -= (light ? 4.5 : 9.8) * (wet ? 0.2 : 1) * dt; b.v.mul(Math.exp(-(light ? 2.4 : 0.25) * (wet ? 3 : 1) * dt)); const l = b.v.len(), r = b.s * (b.kind === 'crumb' ? 0.3 : 0.06);
       if (l > 1e-3 && w.bvh.cast(b.p, d.copy(b.v).mul(1 / l), l * dt + r) && !w.bvh.hitBack) {

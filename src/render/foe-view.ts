@@ -1,3 +1,4 @@
+import { Sores, sootCell, soreCell } from './foe-scars';
 import { Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import type { ShotKind } from '../sim/config';
 import type { Enemy } from '../sim/enemy';
@@ -29,7 +30,7 @@ const HOT: C3 = [1, 0.13, 0.06];
 const BALL = (n: number) => Array.from({ length: n }, (_, i) => { const z = 1 - ((i + 0.5) / n) * 2, a = i * 2.39996, r = Math.sqrt(1 - z * z); return v3(r * Math.cos(a), z, r * Math.sin(a)); });
 const HEX = BALL(30), BLOBS = BALL(13);
 
-interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; bare: boolean; waves: number; swing: number; kick: number; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number; /** ice or starch of an Employee of the Month */ suit?: Actor }
+interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; bare: boolean; waves: number; swing: number; kick: number; /** marks of hits */ sores?: Sores; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number; /** ice or starch of an Employee of the Month */ suit?: Actor }
 
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
@@ -85,9 +86,18 @@ export class FoeView {
 
   /** The hat flies off. */
   private bare(e: Enemy, f: Foe) {
-    const { hot, shell, hands, waves, swing, bow, next } = f, v = this.v; this.drop(e, f); const n = this.make(e); Object.assign(n, { hot, shell, hands, waves, swing, bow, next, kick: 0.35 });
+    const { hot, shell, hands, waves, swing, bow, next, sores } = f, v = this.v; this.drop(e, f); const n = this.make(e); Object.assign(n, { hot, shell, hands, waves, swing, bow, next, sores, kick: 0.35 }); if (sores) n.a.sore(sores.data);
     if (e.p.dist(v.camP) < 90) { v.wreck.lose(e.kind === 'manager' && v.w.chapter.no >= 8 ? 'manager-worn' : e.kind, e.p, e.q, e.v, e.kind === 'head' ? 1.75 : 1); v.fx.smoke(e.q.rot(v3(0, e.def.r * 0.8, 0)).add(e.p), 5, 0.7, 2, 0.4, 0.8); } return n;
   }
+
+  private sores(e: Enemy, f: Foe) { if (!f.sores) { f.sores = new Sores(); f.a.sore(f.sores.data); } return f.sores; }
+  /** A shot of the ship has hit a machine: a dent or a burnt hole that stays. */
+  mark(p: V3, big: boolean) {
+    let best: Enemy | null = null, m = 0.9; for (const e of this.foes.keys()) { const d = Math.abs(e.p.dist(p) - e.def.r); if (e.hp > 0 && d < m) { m = d; best = e; } } const f = best && this.foes.get(best); if (!best || !f) return;
+    const R = this.v.rng; this.sores(best, f).add(p, this.v.w.player.p, best.p, best.q, best.def.r, soreCell(big, R), (big ? 0.42 : 0.26) * R.range(0.85, 1.15), big ? 1 : 0.8, best.kind === 'head' ? 1.75 : 1);
+  }
+  /** An explosion next to it blackens a machine. */
+  soot(p: V3, r: number) { for (const [e, f] of this.foes) if (e.hp > 0 && e.p.dist(p) < r + e.def.r) this.sores(e, f).add(e.p.clone().addS(p.clone().addS(e.p, -1).norm(), e.def.r), p, e.p, e.q, e.def.r, sootCell(this.v.rng), e.def.r * 0.7, 0, e.kind === 'head' ? 1.75 : 1); }
 
   /** A beaten machine: everything it wore and carried flies through the room. */
   private apart(e: Enemy, f: Foe) {
@@ -125,7 +135,7 @@ export class FoeView {
   draw(pos: V3, ahead: number, emit: boolean, dt: number) {
     const v = this.v, w = v.w, b = v.batch, t = v.t, fx = v.fx, R = v.rng, req = v.req, fl = 0.85 + Math.sin(t * 50) * 0.12, cam = v.camP;
     for (const e of w.enemies) {
-      if (e.hp <= 0 || e.p.dist(pos) > 130) continue; const f = this.foes.get(e); if (!f) continue;
+      if (e.hp <= 0 || e.p.dist(pos) > 130) continue; const f = this.foes.get(e); if (!f) continue; f.sores?.cool(dt);
       const q = e.q.fwd(), ep = e.p.clone().addS(e.v, ahead), L = LAMP[e.kind], h = f.hot, c: C3 = [L.c[0] + (HOT[0] - L.c[0]) * h, L.c[1] + (HOT[1] - L.c[1]) * h, L.c[2] + (HOT[2] - L.c[2]) * h], lamp = e.q.rot(L.at).add(ep), see = sub(cam, lamp), far = see.len(), face = Math.max(0, see.dot(q) / (far || 1)), boss = e.kind === 'head';
       const k = (0.35 + face) * (e.warnT > 0 ? 1.4 : 1) * (e.blind > 0 ? 0.4 : 1) * Math.min(1, 0.2 + far * 0.16); if (e.kind !== 'manager' && e.kind !== 'finder') b.sprite(FX.glow, lamp, L.s * (1 + far * 0.006), 0, c[0] * 1.5 * k, c[1] * 1.5 * k, c[2] * 1.5 * k);
       if (e.kind === 'porter' || boss) b.sprite(FX.glow, ep.clone().addS(e.q.up(), boss ? -2.3 : -1.42), (boss ? 1.5 : 0.85) * fl, 0, 1.6 * c[0], 1.3 * c[1], c[2]);
