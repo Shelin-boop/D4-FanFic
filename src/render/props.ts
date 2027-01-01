@@ -175,7 +175,7 @@ export class PropSet {
         if (l > 1e-3 && b.cast(p.c, d, l * dt + r) && !b.hitBack) {
           n.copy(b.hitN); const gap = (b.hitT - r) * -d.dot(n); p.c.addS(d, clamp(b.hitT - r, -0.05, l * dt)); const vn = p.v.dot(n); if (vn < 0) p.v.addS(n, -vn * 1.28); p.v.mul(0.72); p.av.mul(0.55);
           if (n.y > 0.6 && (l < 1.5 || x.age > 7)) { // comes to lie on one of its sides
-            const f = [X, Y, Z].map((e) => e.dot(n)), H = [p.h.x, p.h.y, p.h.z], big = Math.max(...H), score = H.map((e, i) => Math.abs(f[i]) - (0.45 * e) / big), side = score.indexOf(Math.max(...score)), from = [X, Y, Z][side].clone().mul(f[side] < 0 ? -1 : 1), ax = cross(from, n), s = ax.len(), q = s > 1e-3 ? Quat.axis(ax.x / s, ax.y / s, ax.z / s, Math.atan2(s, from.dot(n))).mul(p.q) : p.q.clone();
+            const f = [X, Y, Z].map((e) => e.dot(n)), H = [p.h.x, p.h.y, p.h.z], big = Math.max(...H), score = H.map((e, i) => Math.abs(f[i]) - (0.7 * e) / big), side = score.indexOf(Math.max(...score)), from = [X, Y, Z][side].clone().mul(f[side] < 0 ? -1 : 1), ax = cross(from, n), s = ax.len(), q = s > 1e-3 ? Quat.axis(ax.x / s, ax.y / s, ax.z / s, Math.atan2(s, from.dot(n))).mul(p.q) : p.q.clone();
             const c = p.c.clone(), deep = b.cast(c, n.clone().mul(-1), r + 2) && !b.hitBack ? b.hitT : r + gap; p.to = { q, c: c.addS(n, H[side] - deep), k: 0 }; continue;
           }
         } else p.c.addS(p.v, dt);
