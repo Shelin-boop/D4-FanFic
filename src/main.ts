@@ -12,13 +12,13 @@ import { nextChapter } from './level/chapters';
 import type { ChapterId } from './level/types';
 import { Cine } from './render/cine';
 import * as finds from './render/finds-models';
-import { Gfx } from './render/gfx';
+import { Gfx, fresh } from './render/gfx';
 import { Governor, LADDER } from './render/governor';
 import { LevelView } from './render/level-view';
 import { Library } from './render/surfaces';
 import { View } from './render/view';
 import { SCENES, applyScene } from './scenes/index';
-import { TITLE } from './scenes/title';
+import { CREDITS, TITLE } from './scenes/title';
 import { DIFFS, withSpeed } from './sim/config';
 import { Campaign } from './sim/campaign';
 import { DT, advance } from './sim/advance';
@@ -91,6 +91,7 @@ class Game {
     this.quality(); await this.load('arrivals', (t, m) => step(0.17 + t * 0.75, m));
     addEventListener('resize', () => this.resize()); document.addEventListener('fullscreenchange', () => this.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     try { if (this.g.device.gpuProfiler) this.g.device.gpuProfiler.enabled = true; } catch { /* no GPU times then */ }
+    this.g.device.once('devicelost', () => { this.g.app.autoRender = false; this.lv = null; this.ctl.unlock(); this.speech.clear(); this.menus.lost(() => location.reload()); });
     const app = this.g.app; app.on('frameupdate', (ms: number) => { this.t0 = performance.now(); this.ms = ms; }); app.on('update', (dt: number) => this.frame(dt)); app.on('frameend', () => { this.cpu = performance.now() - this.t0; });
     await step(0.95, 'Loading the sounds'); await sounds; await step(0.98, 'Checking the monitor'); await this.countRefresh(); this.resize();
     this.world = newWorld(this.data, this.s.diff); this.view.start(this.world); this.outdoors(true); this.mode = 'gate'; this.quality(); $('hud').hidden = true; app.autoRender = true; this.menus.gate(() => { this.snd.start(); if (this.s.fullscreen && !document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* only after a click or a key */ }); void this.title(); });
@@ -134,9 +135,9 @@ class Game {
   }
   /** After the last chapter: the guests whose luggage was found speak while the names go by, then one more sequence. */
   private ending() {
-    this.mode = 'end'; this.speech.clear(); $('hud').hidden = true; const found = TAGS.filter((t) => this.campaign.tags.includes(t.id)); let over = false, secs = 0;
+    this.mode = 'end'; this.speech.clear(); this.outdoors(true, CREDITS); this.curtain(false); $('hud').hidden = true; const found = TAGS.filter((t) => this.campaign.tags.includes(t.id)); let over = false, secs = 0;
     for (const t of found) { const id = 'guest.' + t.id; secs += (this.snd['voices']?.secs(id) || reading(line(id)?.text ?? '')) + 0.6; this.speech.say(id); }
-    this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.menus.close(); this.scene('haul.bell', () => void this.title()); }, { names: found, secs, busy: () => this.speech.busy });
+    this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.outdoors(false); this.menus.close(); this.scene('haul.bell', () => void this.title()); }, { names: found, secs, busy: () => this.speech.busy });
   }
 
   /* ------------------------------------------------ sequences and questions */
@@ -213,9 +214,9 @@ class Game {
   private toy(on: boolean) { if (on) { this.arcade.volume = this.s.volume; this.arcade.music = this.s.music; this.arcade.start(); this.arcade.levels(); this.snd.rest(); } else { this.arcade.rest(); if (this.snd.ctx) this.snd.start(); } }
 
   /** Behind the title menu: the moon outside. The headset version has its own place for the menu and keeps the lobby. */
-  private outdoors(on: boolean) {
-    const old = this.yard; this.yard = null; old?.skip(); if (!on || HEADSET) return;
-    const nothing = () => { /* no bars, no texts, no sounds */ }; this.yard = new Cine(TITLE, this.view, this.world, this.speech, { fade: (v) => { this.g.canvas.style.opacity = v ? (1 - v).toFixed(3) : ''; }, title: nothing, bars: nothing, ask: nothing }, () => { if (this.yard) this.outdoors(true); });
+  private outdoors(on: boolean, scene = TITLE) {
+    const old = this.yard; this.yard = null; old?.skip(); document.body.classList.toggle('outside', on && !HEADSET); if (!on || HEADSET) return;
+    const nothing = () => { /* no bars, no texts, no sounds */ }; this.yard = new Cine(scene, this.view, this.world, this.speech, { fade: (v) => { this.g.canvas.style.opacity = v ? (1 - v).toFixed(3) : ''; }, title: nothing, bars: nothing, ask: nothing }, () => { if (this.yard) this.outdoors(true, scene); });
   }
   private yard: Cine | null = null;
 
@@ -273,7 +274,7 @@ class Game {
     const pad = this.ctl.device === 'pad', gun = (f: Fn) => (pad && !this.s.binds[f][2] ? this.key('cycle') : this.key(f)); D.keys = { gun1: gun('gun1'), gun2: gun('gun2'), fire2: this.key('fire2'), kite: this.key('kite'), tow: this.key('tow'), flare: this.key('flare') };
   }
   /** Place in the picture in CSS pixels, null behind the camera or the instruments. */
-  private onScreen(p: { x: number; y: number; z: number }) { const c = this.g.cam.camera!; this.at.set(p.x, p.y, p.z); const f = this.g.cam.forward, e = this.g.cam.getPosition(); if ((p.x - e.x) * f.x + (p.y - e.y) * f.y + (p.z - e.z) * f.z < 0.1) return null; const o = c.worldToScreen(this.at); return !this.s.third && o.y > innerHeight * 0.7 ? null : { x: o.x, y: o.y }; }
+  private onScreen(p: { x: number; y: number; z: number }) { const c = fresh(this.g.cam.camera!); this.at.set(p.x, p.y, p.z); const f = this.g.cam.forward, e = this.g.cam.getPosition(); if ((p.x - e.x) * f.x + (p.y - e.y) * f.y + (p.z - e.z) * f.z < 0.1) return null; const o = c.worldToScreen(this.at); return !this.s.third && o.y > innerHeight * 0.7 ? null : { x: o.x, y: o.y }; }
 
   private frame(dt: number) {
     if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) document.body.dataset.mode = this.shown = this.mode; this.view.fx.calm = this.s.calm; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
@@ -293,7 +294,7 @@ class Game {
       // mouse first: the picture of this very frame already shows the new direction
       const l = this.ctl.poll(this.input); this.input.alt = this.press.alt; this.input.tow = this.press.tow; this.press.alt = this.press.tow = false; if (this.question) { Object.assign(this.input, noInput()); l.yaw = l.pitch = l.roll = 0; } this.assist.apply(w, this.input, l, dt, s, this.ctl.device); this.map?.look(w.player.p, dt); this.keyList(); w.look(l.yaw, l.pitch, l.roll); w.turn(this.input, dt, s.level && !s.mouseRoll); this.run(dt, () => this.input);
       this.view.frame(dt, this.acc, s); this.hud.frame(dt, w, s.third, s.help, this.view.screen); if (s.shapes) this.hud.signs(w, (p) => this.onScreen(p)); if (!this.question && this.finds?.step(dt)) this.shop(); if (w.done) { if (!this.endT) this.speech.wrap(30, (l) => this.snd.secs(l)); if ((this.endT += dt) > 2.4 && (!this.speech.busy || this.endT > 45)) this.finish(); }
-    } else { this.view.frame(m === 'pause' ? 0 : dt, 0, s); if (m === 'end') this.hud.speak(dt); }
+    } else { if (m === 'end') this.yard?.frame(dt); this.view.frame(m === 'pause' ? 0 : dt, 0, s); if (m === 'end') this.hud.speak(dt); }
     const i = this.input; (m === 'bench' || m === 'flight' ? this.arcade : this.snd).frame(dt, w, m === 'play' || (m === 'flight' && !!this.flight), Math.min(1, Math.hypot(i.fwd, i.side, i.lift)));
     const c = this.g.canvas, q = this.g.q.scale; this.hud.perf(this.ms, this.gov, s.fps && (m === 'play' || (m === 'bench' && !!this.bench)), `${Math.round(c.width * q)} x ${Math.round(c.height * q)}`, this.g.api === 'webgpu' ? 'WebGPU' : 'WebGL 2');
   }

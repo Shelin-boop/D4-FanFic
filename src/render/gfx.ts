@@ -85,4 +85,6 @@ export class Gfx {
   }
 }
 
+/** The engine works out a camera's matrices anew only when it draws. Before that they are those of the last picture, so whoever needs them earlier calls this first. */
+export const fresh = <T extends object>(cam: T): T => { const c = (cam as any).camera; c._viewMatDirty = c._viewProjMatDirty = true; return cam; };
 export const lin = (r: number, g: number, b: number) => new pc.Color(Math.pow(r, 1 / 2.2), Math.pow(g, 1 / 2.2), Math.pow(b, 1 / 2.2));

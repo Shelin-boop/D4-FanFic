@@ -6,7 +6,7 @@ import type { RGB } from '../level/types';
 import type { Prop } from '../sim/props';
 import type { World } from '../sim/world';
 import { LIT, SUNLIT } from './daylight';
-import type { Gfx } from './gfx';
+import { type Gfx, fresh } from './gfx';
 import type { LevelView } from './level-view';
 import { PROP_G, PROP_W, SHADE_G, SHADE_W } from './props-shader';
 import { picture } from './surfaces';
@@ -162,7 +162,7 @@ export class PropSet {
   }
   private touch(i: number) { const b = this.blockOf[i]; if (b) b.set(this.slot[i], this.w!.props.list[i]); }
 
-  private planes = new Float32Array(24); private near: PropItem[] = []; private far: PropItem[] = [];
+  private vp = new pc.Mat4(); private planes = new Float32Array(24); private near: PropItem[] = []; private far: PropItem[] = [];
   /** Once per picture: what has moved, what is visible, and how close it is. px: picture height divided by twice the tangent of half the view angle. */
   frame(dt: number, zone: number, cam: V3, camera: pc.CameraComponent, px: number) {
     const w = this.w; if (!w) return; const list = w.props.list;
@@ -171,7 +171,7 @@ export class PropSet {
     for (let i = 0; i < list.length; i++) { const p = list[i]; if (this.revs[i] === p.rev) continue; this.revs[i] = p.rev; const it = this.of[i]; it.show(!p.gone); if (!p.gone) { it.place(p.p, p.q, p.s); it.light(p.p, p.awake ? dt : 1); } this.touch(i); }
     for (const i of this.moving) if (!list[i].awake) { this.moving.delete(i); this.relight(this.of[i]); this.touch(i); }
     this.crumble(dt);
-    const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? new pc.Mat4().mul2(camera.projectionMatrix, camera.viewMatrix).data, P = this.planes;
+    const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? this.vp.mul2(camera.projectionMatrix, fresh(camera).viewMatrix).data, P = this.planes;
     for (let k = 0; k < 6; k++) { const s = k & 1 ? -1 : 1, a = k >> 1, x = vp[3] + s * vp[a], y = vp[7] + s * vp[4 + a], z = vp[11] + s * vp[8 + a], d = vp[15] + s * vp[12 + a], l = 1 / (Math.hypot(x, y, z) || 1); P[k * 4] = x * l; P[k * 4 + 1] = y * l; P[k * 4 + 2] = z * l; P[k * 4 + 3] = d * l; }
     if (this.every) { for (const g of this.groups.values()) if (g.zone !== OUT && g.items.length) { g.fill(0, g.items, 1); g.fill(1, g.items, 1); } for (const x of this.wrecks) x.mi.visible = true; return; }
     const sees = w.level.zones[zone]?.sees; let drawn = 0; const detail = this.g.q.particles < 0.6 ? 1.6 : 1;
