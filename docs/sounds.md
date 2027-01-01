@@ -348,6 +348,7 @@ The hotel has a waltz of its own. It was written for this game by Claude (Anthro
 | `mus_hotel.0`, `mus_end`, `hum_gramophone` | the band in the hotel bar: loudspeakers, the bill, the old record |
 | `mus_boss` | the Night Manager |
 | `mus_fight.3` | fights, next to the three recorded pieces |
+| `mus_place.0` to `mus_place.7` | flying around, one piece for each chapter: the waltz on a piano in an empty hall, with flute and harp in the gardens, on a bassoon in the laundry, as a music box in the ice, on a cello in the baths, as questions and answers in the switchboard, in pieces on the black level, and with the whole orchestra for the way home |
 | `mus_escape` | the way out |
 | `mus_home` | the ending |
 | `mus_farewell` | the farewell in chapter 7 |
