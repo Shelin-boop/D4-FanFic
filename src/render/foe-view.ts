@@ -3,6 +3,8 @@ import type { ShotKind } from '../sim/config';
 import type { Enemy } from '../sim/enemy';
 import type { Ev } from '../sim/events';
 import { Bellhop, Lifeguard, Manager } from '../sim/foes';
+import type { ChapterId } from '../level/types';
+import { STARS, type Star } from '../sim/stars';
 import type { Shot } from '../sim/world';
 import * as F from './foe-models';
 import type { Kit } from './kit';
@@ -20,12 +22,14 @@ const LAMP: Record<string, { calm: C3; hot: C3; at: V3; s: number; c: C3 }> = {
   lifeguard: { calm: [0.8, 1.5, 5.6], hot: [1.6, 0.4, 0.5], at: v3(0, 1.28, -0.58), s: 0.6, c: [1, 0.94, 0.85] }, manager: { calm: [1, 1, 1], hot: [1, 1, 1], at: v3(0, 1.68, -0.3), s: 1, c: [0.6, 0.75, 1] },
   finder: { calm: [1, 1.1, 1.6], hot: [1.3, 0.9, 0.8], at: v3(0, 0, -0.52), s: 0.5, c: [1, 0.85, 0.6] },
 };
+/** Where the portrait frame sits: height, distance, size, tilt */
+const FRAME: Record<string, [number, number, number, number]> = { porter: [1.16, -0.86, 0.84, -0.12], gardener: [0.16, -0.6, 1, 0], lifeguard: [1.12, -0.6, 0.95, 0] };
 const HOT: C3 = [1, 0.13, 0.06];
 /** Points spread evenly over a ball. */
 const BALL = (n: number) => Array.from({ length: n }, (_, i) => { const z = 1 - ((i + 0.5) / n) * 2, a = i * 2.39996, r = Math.sqrt(1 - z * z); return v3(r * Math.cos(a), z, r * Math.sin(a)); });
 const HEX = BALL(30), BLOBS = BALL(13);
 
-interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; bare: boolean; waves: number; swing: number; kick: number; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number }
+interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: number; shell: number; hands: [V3, V3]; bare: boolean; waves: number; swing: number; kick: number; /** bow of a calm machine: seconds left, time of the next one */ bow: number; next: number; /** ice or starch of an Employee of the Month */ suit?: Actor }
 
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
@@ -34,6 +38,8 @@ export class FoeView {
   constructor(private v: View) {}
 
   build(put: (n: string, k: Kit) => void) { put('bellhop', F.bellhop()); put('fan', F.fan()); put('lifeguard', F.lifeguard()); put('manager', F.manager()); put('manager-worn', F.manager(true)); put('glove-l', F.glove(-1)); put('glove-r', F.glove(1)); put('key', F.key()); put('finder', F.finder()); put('brolly', F.brolly()); put('teeth', F.teeth()); }
+  /** The frame of the chapter's Employee of the Month, built while the chapter loads. */
+  enter(id: ChapterId) { const s = STARS[id], v = this.v; if (!s) return; v.put('star', F.portrait(s.trick)); if (s.trick === 'starch') v.put('star-suit', F.starch()); if (s.trick === 'ice') { v.put('star-suit', F.icecube()); v.put('star-bit', F.icecube(true)); } }
   private drop(e: Enemy, f: Foe) { f.a.destroy(); for (const x of [...f.cases, ...f.keys]) x.destroy(); this.foes.delete(e); }
   clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
 
@@ -45,6 +51,9 @@ export class FoeView {
     if (e.kind === 'finder') f.kids.push(a.child(M.brolly));
     if (e.kind === 'manager') { f.kids.push(a.child(M['glove-l']), a.child(M['glove-r'])); for (let i = 0; i < 8; i++) f.keys.push(new Actor(v, M.key, root)); }
     if (v.festive && !e.bare && (e.kind === 'porter' || e.kind === 'head')) { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.kids.push(h); }
+    if (e.star && M.star) { // the portrait frame, and what the trick needs
+      const [y, z, s, x] = FRAME[e.kind] ?? [0, -0.5, 1, 0], p = a.child(M.star); p.place(v3(0, y, z), Quat.axis(1, 0, 0, x)); p.e.setLocalScale(s, s, s); f.kids.push(p); if (M['star-suit']) { f.suit = a.child(M['star-suit']); f.kids.push(f.suit); }
+    }
     this.foes.set(e, f); return f;
   }
 
@@ -66,6 +75,7 @@ export class FoeView {
       if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(t * (e.warnT > 0 ? 24 : e.hot ? 5 : 1.6))) * 0.35; f.kids.slice(0, 2).forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
       if (e.kind === 'bellhop') { const r = t * (26 + e.v.len()) + e.phase; f.kids.slice(0, 2).forEach((x, i) => x.place(v3((i ? 1 : -1) * 0.62, -0.05, 0.05), Quat.axis(0, 0, 1, (i ? -1 : 1) * 0.12).mul(Quat.axis(0, 1, 0, (i ? 1 : -1) * r)))); }
       if (e.kind === 'finder') { const go = e.hot ? 1 : 0; f.swing += (go - f.swing) * damp(5, dt); f.waves += dt * (1.6 + f.swing * 16); f.kids[0].place(v3(0, 0.62 + Math.sin(t * 2.2) * 0.02, 0), Quat.axis(1, 0, 0, -0.1 - f.swing * 0.35).mul(Quat.axis(0, 1, 0, f.waves))); }
+      if (f.suit && e.star) { const i = e.star.ice, on = i > 0 || e.star.stiff, s = i > 0 ? 0.84 + i * 0.16 : 1; if (f.suit.e.enabled !== on) f.suit.show(on); f.suit.e.setLocalScale(s, s, s); }
       if (e instanceof Manager) this.hands(e, f, ep, dt);
     }
     // thrown keys spin
@@ -83,6 +93,7 @@ export class FoeView {
   private apart(e: Enemy, f: Foe) {
     const W = this.v.wreck, R = this.v.rng, s = e.kind === 'head' ? 1.75 : 1, fly = (n: number) => e.v.clone().mul(0.6).addS(R.dir(), n).add(v3(0, n * 0.4, 0)), at = (x: number, y: number, z: number) => e.q.rot(v3(x, y, z)).add(e.p);
     W.burst((e.kind === 'manager' && this.v.w.chapter.no >= 8 ? 'manager-worn' : e.kind) + (f.bare ? '-bare' : ''), e.p, e.q, e.v, e.kind === 'bellhop' ? 5 : e.kind === 'manager' ? 9 : 7, s);
+    if (e.star) { W.add('star', at(0, 0.6, -0.8), e.q, fly(4).add(v3(0, 4, 0)), 0.5, { spin: 3, drag: 0.6, life: 14 }); this.v.fx.flash(e.p, 1, 0.75, 0.3, 30, 24, 0.4); for (let i = 0; i < 26; i++) this.v.fx.add({ cell: FX.solid, p: e.p.clone(), v: R.dir().mul(R.range(3, 9)).add(v3(0, 3, 0)), life: R.range(1.4, 2.8), s0: 0.08, s1: 0.06, vr: R.range(-9, 9), r: 2.2, g: 1.45, b: 0.4, a: 1, drag: 1.3, grav: 3 }); }
     for (const c of e.cases) if (c.hp > 0) W.add('trunk', c.box.c, c.box.q, fly(4), 0.45, { spin: 4, s: c.box.h.x / 1.25 });
     if (e.kind === 'gardener') for (const g of [-0.2, 0.2]) W.add('shears', at(g, -0.12, -1), e.q, fly(6), 0.08);
     if (e.kind === 'bellhop') for (const g of [-0.62, 0.62]) W.add('fan', at(g, 0, 0), e.q, fly(8), 0.05, { spin: 16 });
@@ -124,6 +135,7 @@ export class FoeView {
       if (e instanceof Bellhop) this.bell(e, ep, c, emit); else if (e instanceof Lifeguard) this.guard(e, ep, far); else if (e instanceof Manager) this.night(e, f, ep, emit, dt);
       if (e.hp < e.max * 0.4 && emit && R.next() < 0.35) { fx.smoke(ep, 1, 0.7, 1, 0.08, 1.1); if (R.next() < 0.3) fx.sparks(ep, null, 3, 6, 4, 2.4, 1); }
       if (e.mode === 'retreat' && !e.hasGoal && emit && R.next() < 0.3) fx.add({ cell: FX.glow, p: ep.clone().addS(R.dir(), 1), v: v3(0, 2, 0), life: 0.6, s0: 0.2, s1: 0.05, r: 0.5, g: 3, b: 1.4 });
+      if (e.star) this.star(e.star, ep, emit);
       if (e.foam > 0) { const g = Math.min(1, e.foam * 1.5), l = clamp(f.a.sh[0] * 1.1, 0.12, 0.95), r = e.def.r; BLOBS.forEach((d, i) => b.sprite(FX.smoke, ep.clone().addS(e.q.rot(d), r * 0.8), r * (0.62 + (i % 3) * 0.12) * g, i, l, l, l * 0.98, 0.92)); if (emit && R.next() < 0.4) fx.add({ cell: FX.smoke, p: ep.clone().addS(R.dir(), r * 0.8), life: 1, s0: 0.22, s1: 0.1, r: l, g: l, b: l, a: 0.9, grav: 5 }); }
       if (e.lit > 0) { const z = Math.min(1, e.lit * 2), m = ep.clone().addS(e.q.up(), e.def.r * 0.85).addS(e.q.right(), e.def.r * 0.6).addS(q, e.def.r * 0.3), s = z * (0.8 + Math.sin(t * 27 + e.phase) * 0.18); b.sprite(FX.flare, m, 0.75 * s, t * 2, 4 * z, 2.6 * z, 1.2 * z); b.sprite(FX.glow, m, 1.5 * s, 0, 1.2 * z, 0.6 * z, 0.2 * z); req.push({ p: m.clone().addS(q, 0.5), r: 1, g: 0.72, b: 0.4, i: 14 * s, range: 16 }); if (emit && R.next() < 0.3) fx.sparks(m, null, 1, 4, 4, 3, 1.1); }
       if (e.burn > 0) { const z = Math.min(1, e.burn * 2), r = e.def.r; for (let i = 0; i < 5; i++) { const a = i * 2.4 + e.phase, l = (t * 1.7 + i * 0.21) % 1, p = ep.clone().addS(e.q.right(), Math.cos(a) * r * 0.55).addS(q, Math.sin(a) * r * 0.55); p.y += -r * 0.2 + l * r * 1.5; b.sprite(FX.glow, p, (0.55 - l * 0.35) * r * z, 0, 3.4 * (1 - l) * z, 1.2 * (1 - l) * z, 0.25 * (1 - l) * z); } if (emit && R.next() < 0.5) fx.smoke(ep.clone().add(v3(0, r, 0)), 1, 0.5, 1.4, 0.1, 1); req.push({ p: ep.clone().add(v3(0, r * 0.6, 0)), r: 1, g: 0.45, b: 0.12, i: 7 * z, range: 11 }); }
@@ -149,6 +161,18 @@ export class FoeView {
     const V = w.squad.volley; if (V) { const k = 1 - V.t / V.time, l = V.who.filter((e) => e.hp > 0 && e.warnT > 0); for (let i = 0; i + 1 < l.length; i++) { const a = at(l[i]), c = at(l[i + 1]), g = (0.25 + k * 0.9) * (0.8 + Math.sin(t * 40) * 0.2); b.streak(FX.beam, a, c, 0.1, 3.4 * g, 0.6 * g, 0.2 * g); b.streak(FX.beam, a, c, 0.5, 0.45 * g, 0.06 * g, 0.03 * g); } }
   }
 
+  /** Employee of the Month: a glint on the gold, and what its trick looks like. */
+  private star(s: Star, ep: V3, emit: boolean) {
+    const v = this.v, w = v.w, b = v.batch, t = v.t, R = v.rng, e = s.e, r = e.def.r, [y, z, k] = FRAME[e.kind] ?? [0, -0.5, 1], at = (x: number, h: number, d: number) => e.q.rot(v3(x, h, d)).add(ep), g = Math.max(0, Math.sin(t * 1.9 + e.phase)) ** 12;
+    b.sprite(FX.flare, at(0.6 * k, y + 0.78 * k, z - 0.12), 0.9 * g, t, 4 * g, 3 * g, 1.2 * g); v.req.push({ p: at(0, y, z - 1.1), r: 1, g: 0.78, b: 0.4, i: 1.2, range: 6 });
+    if (s.well) { const u = (t * 1.1) % 1, f = 1 - u; b.sprite(FX.ring, ep, r * (0.7 + u * 1.1), 0, 0.15 * f, 1.3 * f, 0.35 * f); b.sprite(FX.glow, ep, r * 2.2, 0, 0.04, 0.34, 0.08); v.req.push({ p: ep, r: 0.3, g: 1, b: 0.35, i: 7, range: 11 }); if (emit) for (let i = 0; i < 2; i++) v.fx.add({ cell: FX.glow, p: ep.clone().addS(R.dir(), r), v: v3(0, 1.8, 0), life: 0.8, s0: 0.17, s1: 0.04, r: 0.5, g: 2.9, b: 0.7 }); }
+    if (s.call > 0) { const m = at(-0.86, y - 0.25, z - 0.6); for (let i = 0; i < 4; i++) { const u = (t * 1.6 + i / 4) % 1, f = (1 - u) ** 2 * 0.5; b.sprite(FX.ring, m, 0.4 + u * 5, 0, 2.2 * f, 1.3 * f, 0.35 * f); } b.sprite(FX.flare, m, 1 + Math.sin(t * 60) * 0.35, t * 5, 3.4, 2.3, 0.7); v.req.push({ p: m, r: 1, g: 0.65, b: 0.2, i: 5, range: 14 }); }
+    if (s.ice > 0 && emit && R.next() < 0.35) v.fx.add({ cell: FX.smoke, p: ep.clone().addS(R.dir(), r), v: v3(0, -0.9, 0), life: 1.3, s0: 0.3, s1: 1, r: 0.55, g: 0.66, b: 0.74, a: 0.12 }); if (s.ice > 0 && (s.ice < 1 || e.lit > 0) && emit && R.next() < 0.6) v.fx.add({ cell: FX.dot, p: ep.clone().add(v3(R.range(-1, 1), -1.3, R.range(-1, 1))), life: 0.9, s0: 0.05, s1: 0.04, r: 0.5, g: 0.72, b: 0.85, a: 0.8, grav: 9.8 });
+    if (s.trick === 'boss' && e.blind <= 0) for (const x of w.enemies) if (x !== e && x.hp > 0 && w.stars.cover(x) < 1) { // a golden line to everybody it looks after
+      const c = x.p, d = sub(c, ep), q = cross(d, v3(0, 1, 0)).norm(); let p = ep; for (let i = 1; i <= 6; i++) { const n = ep.clone().addS(d, i / 6); n.y -= Math.sin((i / 6) * Math.PI) * 0.6; n.addS(q, Math.sin(t * 2 + i) * 0.08); b.streak(FX.beam, p, n, 0.07, 1.7, 1.15, 0.35); b.streak(FX.beam, p, n, 0.35, 0.2, 0.13, 0.03); p = n; } b.sprite(FX.ring, c, x.def.r * 1.45, 0, 0.5, 0.34, 0.1);
+      const u = (t * 0.9 + x.phase) % 1; b.sprite(FX.flare, ep.clone().addS(d, u), 0.4, t * 3, 2.6, 1.8, 0.6);
+    }
+  }
   /** Calm Gardeners water the plants. */
   private pours(ahead: number, emit: boolean) {
     const v = this.v, R = v.rng; for (const [e, j] of v.w.squad.toss.water) {
@@ -216,6 +240,15 @@ export class FoeView {
       case 'caught': { const c = e.by === 'flare' ? [4, 3, 1.5] : [3.4, 2.7, 1.1]; fx.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.8, s1: 3.6, r: c[0] * 0.45, g: c[1] * 0.45, b: c[2] * 0.45 }); for (let i = 0; i < 9; i++) fx.add({ cell: FX.flare, p: e.p, v: R.dir().mul(R.range(4, 9)), life: R.range(0.3, 0.6), s0: 0.34, s1: 0.05, r: c[0], g: c[1], b: c[2], drag: 2.5 }); return true; }
       case 'shotdown': fx.sparks(e.p, null, 16, 12, 3, 3, 1, 0.035, 0.5); fx.add({ cell: FX.ring, p: e.p, life: 0.2, s0: 0.3, s1: 2, r: 2.6, g: 2.2, b: 1.4 }); return true;
       case 'parts': for (let i = 0; i < Math.min(14, e.n); i++) this.bits.push({ a: e.p.clone().addS(R.dir(), 0.7), side: R.dir().mul(R.range(1, 3)), t: -i * 0.05, life: R.range(0.55, 0.8), n: i }); return true;
+      case 'star': {
+        const ice = (n: number, big: number) => { for (let i = 0; i < n; i++) fx.add({ cell: FX.shard, p: e.p.clone().addS(R.dir(), 1.2), v: R.dir().mul(R.range(2, 8)), life: R.range(0.6, 1.5), s0: R.range(0.06, 0.2) * big, s1: 0.03, vr: R.range(-14, 14), r: 0.65, g: 0.85, b: 1, a: 0.75, drag: 0.5, grav: 9.8 }); };
+        if (e.what === 'clank') { fx.sparks(e.p, null, 5, 9, 2, 3, 2.6, 0.03, 0.25); fx.add({ cell: FX.ring, p: e.p, life: 0.14, s0: 0.2, s1: 1, r: 1.6, g: 1.7, b: 1.9 }); }
+        if (e.what === 'soft') { fx.smoke(e.p, 14, 1.2, 4, 0.9, 1.1); const q = Quat.look(R.dir()); v.wreck.add('star-suit', e.p.clone().add(v3(0, 0.3, 0)), q, v3(0, 5, 0).addS(R.dir(), 4), 0.4, { spin: 4, drag: 1.4, life: 10 }); }
+        if (e.what === 'crack') { ice(14, 1); fx.smoke(e.p, 4, 1, 2, 0.6, 0.8); }
+        if (e.what === 'thaw') { ice(46, 1.7); fx.smoke(e.p, 16, 1.6, 4, 0.7, 1.4); for (let i = 0; i < 7; i++) v.wreck.add('star-bit', e.p.clone().addS(R.dir(), 1), Quat.look(R.dir()), R.dir().mul(R.range(3, 7)), 0.25, { s: R.range(0.6, 1.5), spin: 7, drag: 0.3, life: 9 }); }
+        if (e.what === 'seen') { fx.add({ cell: FX.ring, p: e.p, life: 0.7, s0: 0.6, s1: 5, r: 2, g: 1.4, b: 0.5 }); fx.add({ cell: FX.flare, p: e.p.clone().add(v3(0, 1.8, 0)), life: 0.7, s0: 2.6, s1: 0.3, vr: 3, r: 4.5, g: 3.2, b: 1.2 }); }
+        return true;
+      }
       case 'snatch': fx.add({ cell: FX.ring, p: e.p, life: 0.25, s0: 1.4, s1: 0.2, r: 1.6, g: 1.2, b: 0.5 }); fx.smoke(e.p, 3, 0.4, 1, 0.3, 0.7); return true;
       case 'squeal': fx.smoke(e.p, 9, 1, 3, 0.35, 1); for (let i = 0; i < 6; i++) fx.add({ cell: FX.solid, p: e.p, v: R.dir().mul(R.range(2, 5)).add(v3(0, 2, 0)), life: R.range(0.9, 1.8), s0: 0.09, s1: 0.08, vr: R.range(-9, 9), r: 0.8, g: 0.72, b: 0.5, a: 1, drag: 1.4, grav: 3 }); return true;
       case 'jump': { const p = v.w.player.p, f = v.w.player.v.clone().norm(); fx.add({ cell: FX.ring, p: p.clone().addS(f, 1.5), v: f.clone().mul(v.w.player.v.len() * 0.6), life: 0.4, s0: 0.6, s1: 4.6, r: 0.7, g: 2, b: 3.4, drag: 0 }); for (let i = 0; i < 16; i++) fx.add({ cell: FX.spark, p: p.clone().addS(R.dir(), 2.2).addS(f, 3), v: f.clone().mul(-R.range(6, 20)), life: 0.35, s0: 0.05, s1: 0.02, r: 0.7, g: 2.4, b: 4, drag: 0.5, streak: 0.05 }); return true; }
