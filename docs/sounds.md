@@ -157,7 +157,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Flyby](https://freesound.org/s/442955/) | qubodup | toss |
 | [Robot moves his arm.wav](https://freesound.org/s/448375/) | Audionauten | Gardener calls, ship: kite |
 | [Bolt Lock 3](https://freesound.org/s/448410/) | LordForklift | ship: kite |
-| [handbell_a#.flac](https://freesound.org/s/448500/) | Faranta | warn_volley |
+| [handbell_a#.flac](https://freesound.org/s/448500/) | Faranta | finder, warn_volley |
 | [Squeaky Toy 4.wav](https://freesound.org/s/448823/) | arc241 | duck is bumped, toss |
 | [flare fire into sky with tail.wav](https://freesound.org/s/450833/) | kyles | flare, steady noise: oven, ship: kite |
 | [ice cracks big.flac](https://freesound.org/s/452244/) | kyles | ice cracks |
@@ -191,7 +191,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [R27-12-Heavy Splashing in Water.wav](https://freesound.org/s/480852/) | craigsmith | ship: kite |
 | [Metallic groan long.wav](https://freesound.org/s/481787/) | Crinkem | Head Porter calls, lifeguard, ship: kite, Porter calls, toss, swing is used |
 | [R22-39-Big Ratchet in Large Room.wav](https://freesound.org/s/481888/) | craigsmith | finder, steady noise: fridge, ship: kite, toss, warn_circle, warn_volley |
-| [R20-16-Mechanical Clock Tick-Tocks.wav](https://freesound.org/s/482772/) | craigsmith | ship: kite, manager |
+| [R20-16-Mechanical Clock Tick-Tocks.wav](https://freesound.org/s/482772/) | craigsmith | finder, ship: kite, manager |
 | [R20-21-Telephone Rings - Metal Bell.wav](https://freesound.org/s/483339/) | craigsmith | finder, ship: kite |
 | [Centerfire Rifle Gun Shot 02.wav by LilMati](https://freesound.org/s/483536/) | MATRIXXX_ | explosion, Gauss gun shot |
 | [Charge up](https://freesound.org/s/483883/) | SamsterBirdies | machine warns before a heavy shot |
@@ -207,6 +207,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [liner gangplank groaning.WAV](https://freesound.org/s/500008/) | phonoflora | building groans, Head Porter calls, steady noise: oven, lifeguard, ship: kite, ship: strain, Porter calls, toss |
 | [washing machine spinning and pumping out](https://freesound.org/s/501286/) | JappeHallunken | ship: kite |
 | [Piano Slam](https://freesound.org/s/502551/) | Rvgerxini | piano breaks |
+| [Electric Hoist.wav](https://freesound.org/s/502699/) | tosha73 | finder |
 | [CINEMATIC IMPACT_Big Rise.wav](https://freesound.org/s/502773/) | NESS_Hi-Standard_2008 | toss |
 | [Rock Dropped on Stone 1_3](https://freesound.org/s/504386/) | Joao_Janz | stone is bumped, hit on a wall |
 | [Rock Dropped on Stone 1_1](https://freesound.org/s/504388/) | Joao_Janz | coral breaks, hit_key, coral is bumped, stone is bumped, relays, hit on a wall |
@@ -242,7 +243,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [POOL CANONBALL DIVE 4](https://freesound.org/s/530152/) | tbsounddesigns | water breaks, steady noise: oven |
 | [Chik-Chak 1 (Gun Slide)](https://freesound.org/s/530225/) | magnuswaker | finder, lockon, pickup, gun change, snatch, squeal, warn_volley |
 | [Elevator ride](https://freesound.org/s/530308/) | GreatCorn | room: lift |
-| [Grinding Gears and Steady Clinking.wav](https://freesound.org/s/535021/) | Ted_Erski | Gardener calls, ship: kite |
+| [Grinding Gears and Steady Clinking.wav](https://freesound.org/s/535021/) | Ted_Erski | finder, Gardener calls, ship: kite |
 | [Locking Metal Deadbolt on Wood Door](https://freesound.org/s/537740/) | steeltowngaming | steady noise: fridge, steady noise: oven, ship: kite, toss, ward |
 | [Coins Fall 4.mp3](https://freesound.org/s/537927/) | belanhud | coins breaks, vending breaks, coins is bumped, vending is bumped |
 | [CARD SHUFFLE.mp3](https://freesound.org/s/538525/) | escobarrb26 | ship: kite, toss |
@@ -348,7 +349,6 @@ The hotel has a waltz of its own. It was written for this game by Claude (Anthro
 | `mus_hotel.0`, `mus_end`, `hum_gramophone` | the band in the hotel bar: loudspeakers, the bill, the old record |
 | `mus_boss` | the Night Manager |
 | `mus_fight.3` | fights, next to the three recorded pieces |
-| `mus_place.0` to `mus_place.7` | flying around, one piece for each chapter: the waltz on a piano in an empty hall, with flute and harp in the gardens, on a bassoon in the laundry, as a music box in the ice, on a cello in the baths, as questions and answers in the switchboard, in pieces on the black level, and with the whole orchestra for the way home |
 | `mus_escape` | the way out |
 | `mus_home` | the ending |
 | `mus_farewell` | the farewell in chapter 7 |
