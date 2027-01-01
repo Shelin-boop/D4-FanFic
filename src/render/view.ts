@@ -382,6 +382,7 @@ export class View {
   }
   /** Before the picture is drawn: things behind the camera count too. */
   force() { for (const l of this.g.app.scene.layers.layerList) for (const m of l.meshInstances ?? []) if (m.cull) { m.cull = false; this.forced.push(m); } }
+  uncull() { for (const m of this.forced) m.cull = true; this.forced.length = 0; }
   private samples: Actor[] = []; private forced: pc.MeshInstance[] = [];
   /** A lamp right next to the ship is turned down, as an eye would do it. Otherwise the cockpit burns out white. */
   private shy(l: World['lamps'][0], pos: V3) { return this.tame(l.p, l.spot ? l.spot.clone().norm() : null, Math.cos((((l.angle ?? 35) + 8) * Math.PI) / 180), l.power * l.k * l.dim * Math.max(l.color[0], l.color[1], l.color[2]), pos); }

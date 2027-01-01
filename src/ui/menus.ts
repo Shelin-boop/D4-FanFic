@@ -4,6 +4,7 @@ import type { Campaign, DoorRecord } from '../sim/campaign';
 import type { World } from '../sim/world';
 import type { BenchResult } from '../bench';
 import { fob, icon, rule, stampArt, star, wishArt } from './art';
+import { ACTIVITIES, activitiesOf } from '../sim/activities';
 import { type WishId, wishesFor } from '../sim/requests';
 import { type TuneId, canTune, levelOf, tunesOf } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
@@ -45,7 +46,7 @@ const SENS: (keyof Settings)[] = ['sens', 'sensY', 'invert', 'invertX', 'mouseRo
 
 export class Menus {
   private root = $('screen'); private back: (() => void) | null = null; private device: Device = 'mouse'; private tabStep: ((d: number) => void) | null = null; private stick: ((x: number, y: number, z: number, dt: number) => void) | null = null; private leave: (() => void) | null = null;
-  nav = new Nav(this.root); /** table of the luggage tags and the text of the credits, filled in by the story */ tags: Tag[] = []; about = ''; hide: Fn[] = []; steer: Steered | null = null;
+  nav = new Nav(this.root); /** table of the luggage tags and the text of the credits, filled in by the story */ tags: Tag[] = []; about = ''; hide: Fn[] = []; steer: Steered | null = null; magnum = false;
   constructor(private s: Settings, private a: MenuActions, private store: Store) {
     this.help(); this.look(); this.nav.onMove = () => a.tick(); document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach((b) => { b.textContent = this.fullText(); }));
     addEventListener('keydown', (e) => {
@@ -58,7 +59,7 @@ export class Menus {
   /** Text size, colors and other things the style sheet decides. */
   look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); setTints(s.colors); }
   /** The list beside the picture shows the keys as they are set now. */
-  help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide, steer: this.steer }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
+  help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide, steer: this.steer, magnum: this.magnum }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
   use(d: Device) { this.device = d; document.body.dataset.in = d; this.help(); document.querySelectorAll('.hints').forEach((e) => this.hints(e as El)); if (d === 'pad' && this.open && !this.nav.at) this.focusFirst(); }
   get open() { return this.root.childElementCount > 0; }
   close() { this.leave?.(); this.leave = null; this.root.replaceChildren(); this.back = null; this.tabStep = null; this.stick = null; }
@@ -130,9 +131,9 @@ export class Menus {
   }
   pause(w: World | null = null, c: Chapter = 'arrivals') {
     const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, hall = a.hall(), info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
-    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), hall ? null : this.item('What was said', () => this.log(me)), a.doors() && !hall ? this.item('Door log', () => this.doorLog(me)) : null, HEADSET ? null : this.item('Take a postcard', a.photo), hall ? null : this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), hall ? null : this.item('Activities', () => this.activities(me), `${this.tried(c)} on this floor`), hall ? null : this.item('What was said', () => this.log(me)), a.doors() && !hall ? this.item('Door log', () => this.doorLog(me)) : null, HEADSET ? null : this.item('Take a postcard', a.photo), hall ? null : this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
       hall ? this.item('Start again', () => this.sure('Start again?', 'You begin at round 1 with an empty bill.', 'Start again', a.restart, me)) : this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, hall ? 'this bill will not count' : 'your last checkpoint is saved')),
-      h('div.slip', {}, h('p.no', {}, hall ? 'Overtime' : `Chapter ${ABOUT[c].no}`), h('h3', {}, hall ?? ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), ...this.standing(w, c, hall))), h('footer', {}, h('div.hints')))), null);
+      h('div.slip', {}, h('p.no', {}, hall ? 'Overtime' : `Chapter ${ABOUT[c].no}`), h('h3', {}, hall ?? ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])), ...this.standing(w, c, hall))), h('footer', {}, h('div.hints')))), () => void a.resume());
   }
   /** The six stamps of this floor as they stand right now. */
   private standing(w: World | null, c: Chapter, hall: string | null): El[] {
@@ -196,8 +197,8 @@ export class Menus {
     tell(st.game?.chapter ?? 'arrivals'); if (st.game) (slip as El).append(h('p.fine', {}, 'Playing a chapter from here does not touch your saved game.'));
   }
   /** Everything the player has earned, found and broken. Three pages with the same head. */
-  private stayPage(tab: 'stamps' | 'tags' | 'account' | 'ledger' | 'cards', title: string, body: (El | null)[], back: () => void, cls = '', foot: El[] = []) {
-    const list = [['stamps', 'Stamp card'], ['tags', 'Luggage tags'], ['account', 'Account'], ['ledger', 'Ledger'], ['cards', 'Postcards']] as const, open = (t: string) => (t === 'tags' ? this.tagWall(back) : t === 'account' ? this.account(back) : t === 'ledger' ? this.ledger(back) : t === 'cards' ? this.cards(back) : this.stay(back)), at = list.findIndex((x) => x[0] === tab);
+  private stayPage(tab: 'stamps' | 'acts' | 'tags' | 'account' | 'ledger' | 'cards', title: string, body: (El | null)[], back: () => void, cls = '', foot: El[] = []) {
+    const list = [['stamps', 'Stamp card'], ['acts', 'Activities'], ['tags', 'Luggage tags'], ['account', 'Account'], ['ledger', 'Ledger'], ['cards', 'Postcards']] as const, open = (t: string) => (t === 'acts' ? this.activities(back) : t === 'tags' ? this.tagWall(back) : t === 'account' ? this.account(back) : t === 'ledger' ? this.ledger(back) : t === 'cards' ? this.cards(back) : this.stay(back)), at = list.findIndex((x) => x[0] === tab);
     const e = this.page(title, body, { back, foot, cls: '.wide' + cls, tabs: 'Other page', head: h('div.tabs', { role: 'tablist' }, ...list.map(([t, n]) => h('button.tab', { role: 'tab', 'aria-selected': String(t === tab), onclick: () => { this.a.click(); open(t); } }, n))) });
     this.tabStep = (d) => { this.a.click(); open(list[(at + d + list.length) % list.length][0]); }; return e;
   }
@@ -246,6 +247,8 @@ export class Menus {
   }
   private stayed: Stay = { wishes: [], race: false };
   /** A floor the player has finished before: what the house can do to make it different. The first time there is nothing to ask for. */
+  /** Activities of one floor that were tried. */
+  private tried(c: Chapter) { const l = activitiesOf(c); return `${l.filter((a) => this.store.p.acts.includes(a.id)).length} of ${l.length}`; }
   checkIn(c: Chapter, back: () => void) {
     const st = this.store; if (!st.p.done.includes(c)) { this.a.start(c); return; }
     const a = ABOUT[c], list = wishesFor(c).filter((w) => w.id !== 'film' || !HEADSET), o = this.stayed, flown = this.a.flown(c), had = st.p.wishes[c] ?? [], best = st.p.best[c], open = ORDER.filter((id) => st.p.stamps[c]?.[id] === undefined); o.wishes = o.wishes.filter((id) => list.some((w) => w.id === id)); if (flown === null) o.race = false;
@@ -253,8 +256,14 @@ export class Menus {
     const go = this.btn('Check in', () => this.a.start(c, { wishes: [...o.wishes], race: o.race }), '.main');
     this.page(`Check in, ${a.title}`, [h('div.form', {}, h('h3', {}, 'Special requests'), h('p', {}, 'You know this floor already. Tell us how you would like it this time.'), h('div.wishes', { role: 'group' }, ...list.map((w) => box(w.id, w.name, w.text, () => o.wishes.includes(w.id), () => { o.wishes = o.wishes.includes(w.id) ? o.wishes.filter((x) => x !== w.id) : [...o.wishes, w.id]; })),
       box('race', 'Race yourself', flown === null ? 'Fly this floor once from the first door to the last. That flight is recorded, and you can race it afterwards.' : `Your best flight, ${clock(flown)}, comes along as a ship you can see through.`, () => o.race, () => { o.race = !o.race; }, flown === null))),
-      h('div.slip', {}, h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, a.title), h('dl', {}, ...(best ? [h('dt', {}, 'Best time'), h('dd', {}, clock(best.time)), h('dt', {}, 'Bill'), h('dd', {}, credits(best.bill))] : []), h('dt', {}, 'Requests'), h('dd', {}, `${had.length} of ${list.length}`)), h('p.still', {}, open.length ? 'Stamps you do not have yet:' : 'All six stamps are on your card.'), open.length ? h('ul.aims', {}, ...open.map((id) => h('li', {}, h('b', {}, stampName(c, id)), h('span', {}, aimOf(c, id))))) : null)],
+      h('div.slip', {}, h('p.no', {}, `Chapter ${a.no}`), h('h3', {}, a.title), h('dl', {}, ...(best ? [h('dt', {}, 'Best time'), h('dd', {}, clock(best.time)), h('dt', {}, 'Bill'), h('dd', {}, credits(best.bill))] : []), h('dt', {}, 'Requests'), h('dd', {}, `${had.length} of ${list.length}`), h('dt', {}, 'Activities'), h('dd', {}, this.tried(c))), h('p.still', {}, open.length ? 'Stamps you do not have yet:' : 'All six stamps are on your card.'), open.length ? h('ul.aims', {}, ...open.map((id) => h('li', {}, h('b', {}, stampName(c, id)), h('span', {}, aimOf(c, id))))) : null)],
     { back, cls: '.wide.checkin', foot: [go] });
+  }
+  /** What there is to do in the house: three things on every floor, and what the guest file says about the ones that were tried. */
+  activities(back: () => void) {
+    const had = this.store.p.acts, n = had.length, all = ACTIVITIES.length, text = h('div.tagline', {}, h('b', {}, n === all ? 'The program is finished' : 'Three things to do on every floor'), h('span', {}, n === all ? 'We did not expect that.' : 'All included, except for what goes on your bill.')); let first = true;
+    const rows = CHAPTERS.flatMap((c) => { const seen = this.store.isOpen(c); return [h('span.floor', {}, h('b', {}, ABOUT[c].title)), ...activitiesOf(c).map((a) => { const on = had.includes(a.id), e = h('button.act' + (on ? '.on' : seen ? '' : '.none') + (first ? '.main' : ''), { 'aria-label': seen || on ? `${a.name}, ${on ? 'done' : 'not yet'}` : 'not open yet', onfocus: () => text.replaceChildren(h('b', {}, seen || on ? a.name : 'Later'), h('span', {}, on ? `From the guest file: ${a.note}` : seen ? a.text : 'On a floor you have not seen yet.')) }, h('i'), h('b', {}, seen || on ? a.name : '')); first = false; return e; })]; });
+    const e = this.stayPage('acts', `Activities, ${n} of ${all}`, [h('div.program', {}, ...rows)], back); e.querySelector('footer')!.before(text);
   }
   tagWall(back: () => void) {
     const got = new Set(this.store.p.tags), all: Tag[] = this.tags.length ? this.tags : Array.from({ length: 63 }, (_, i) => ({ id: 't' + i, name: '', room: '', line: '' })), text = h('div.tagline', {}, h('b', {}, 'Every guest has a name'), h('span', {}, 'Tags turn up in every chapter, mostly where nobody has a reason to fly.'));
@@ -330,6 +339,7 @@ export class Menus {
     const { rows, fresh, before } = this.store.news, n = this.store.stamped, was = rankOf(before), now = rankOf(n), up = now > was && !dry ? RANKS[now] : null; if (!rows.length) return null; let k = 0;
     return h('div.stampslip', {}, h('h2', {}, 'Stamp card'), h('div.lines', {}, ...rows.map((r) => { const d = this.store.p.stamps[c]?.[r.id], isNew = !dry && fresh.includes(r.id), e = d === undefined ? h('i.hole') : stampArt(r.id, r.name, diffName(d), d, ABOUT[c].no * 11 + ORDER.indexOf(r.id)); if (isNew) { e.classList.add('fresh'); e.style.animationDelay = `${0.9 + k++ * 0.42}s`; }
       return h('div.aim' + (d === undefined ? '' : '.on'), {}, e, h('p', {}, h('b', {}, r.name), h('span', {}, r.ok || d === undefined ? r.got : `${r.got}, done before`), d === undefined ? h('small', {}, r.what) : null)); })),
+      h('div.todo', {}, h('b', {}, 'Activities on this floor'), ...activitiesOf(c).map((a) => h('span' + (this.store.p.acts.includes(a.id) ? '.on' : ''), {}, h('i'), a.name))),
       h('p.sum' + (up ? '.up' : ''), up ? { style: `animation-delay:${1.2 + k * 0.42}s` } : {}, up ? `You are now ${up.as}. The house has put ${up.gift} on your dashboard.` : ahead(n)));
   }
   /** The sound of every new stamp, at the moment its animation hits the paper. */
