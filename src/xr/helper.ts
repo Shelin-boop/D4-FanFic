@@ -4,17 +4,22 @@ import type { World } from '../sim/world';
 
 /** Biscuit at the controls: follows the way to the goal and waits where there is something to shoot or to solve. */
 export class Helper {
-  private path: V3[] = []; private t = 0; private hookT = 0; waiting = ''; /** the ship should pull with all it has */ boost = false; /** the tow line has to be used right now */ hook = false; /** where the player should look right now */ look: V3 | null = null;
+  private path: V3[] = []; private t = 0; private hookT = 0; waiting = ''; /** the ship should pull with all it has */ boost = false; /** the tow line has to be used right now */ hook = false; /** where the player should look right now */ look: V3 | null = null; /** straight at it, not only somewhere in view */ exact = false;
   /** Direction to fly, not longer than 1. */
   steer(w: World, dt: number, hurry: boolean): V3 {
-    const p = w.player, go = v3(); this.waiting = ''; this.boost = this.hook = false; this.look = null; this.hookT -= dt; if (!p.alive || w.asking || w.drone) return go;
-    if (!hurry) for (const e of w.enemies) if (e.hp > 0 && e.mode !== 'leave' && e.p.dist(p.p) < 48 && this.minds(e) && w.bvh.clear(p.p, e.p)) { this.waiting = 'machine'; return go; }
+    // caught on a corner or a piece of furniture: a short hop to the side
+    const go = this.course(w, dt, hurry), p = w.player.p; if (this.away > 0) { this.away -= dt; return go.copy(this.side); } if (this.last.dist(p) > 1.2 || go.len() < 0.2) { this.last.copy(p); this.still = 0; } else if ((this.still += dt) > 2) { this.still = 0; this.away = 0.8; this.t = 0; w.rng.dir(this.side).mul(0.8); } return go;
+  }
+  private last = v3(); private still = 0; private away = 0; private side = v3();
+  private course(w: World, dt: number, hurry: boolean): V3 {
+    const p = w.player, go = v3(); this.waiting = ''; this.boost = this.hook = false; this.look = null; this.exact = false; this.hookT -= dt; if (!p.alive || w.asking || w.drone) return go;
+    if (!hurry) for (const e of w.enemies) if (e.hp > 0 && e.mode !== 'leave' && e.p.dist(p.p) < 48 && this.minds(e) && w.bvh.clear(p.p, e.p)) { this.waiting = 'machine'; this.look = sub(e.p, p.p); return go; }
     const aid = w.script.aid(), direct = (g: V3) => { go.copy(g).sub(p.p); const l = go.len(); return l < 0.3 ? go.set(0, 0, 0) : go.mul(Math.min(1, l / 3) / l); };
     if (aid && !hurry) {
       this.boost = !!aid.boost; if (aid.hook && this.hookT <= 0) { this.hook = true; this.hookT = 0.9; }
-      if (aid.shoot && aid.wait) { this.waiting = 'puzzle'; this.look = sub(aid.shoot, p.p); return go; }
+      if (aid.shoot && aid.wait) { this.waiting = 'puzzle'; this.look = sub(aid.shoot, p.p); this.exact = true; return go; }
       if (aid.shoot) {
-        if (this.free(w, p.p, aid.shoot) && aid.shoot.dist(p.p) < 45) { this.waiting = 'puzzle'; this.spot = null; return go; }
+        if (this.free(w, p.p, aid.shoot) && aid.shoot.dist(p.p) < 45) { this.waiting = 'puzzle'; this.spot = null; this.look = sub(aid.shoot, p.p); return go; }
         // from here something is in the way: look for the nearest place with a view
         if (!this.spot || this.spot.dist(p.p) < 1 || !this.spotFor || this.spotFor.dist(aid.shoot) > 0.5) { let best = 1e9; this.spot = null; this.spotFor = aid.shoot.clone(); for (const n of w.nav.p) { const d = n.dist(p.p); if (d > 1 && d < best && n.dist(aid.shoot) < 40 && n.dist(aid.shoot) > 5 && w.bvh.clear(p.p, n) && this.free(w, n, aid.shoot)) { best = d; this.spot = n; } } }
         if (this.spot) return direct(this.spot);

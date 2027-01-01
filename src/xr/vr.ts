@@ -110,7 +110,7 @@ export class Vr {
     P.furnish = function (this: any, dt: number, zone: number = this.w.zone) {
       if (!me.active) { furnish.call(this, dt, zone); return; } let c: any = me.cinema.camera, px = 540 / Math.tan((me.g.g.cam.camera.fov * DEG) / 2);
       if (me.theatre) me.film1(this.camP, this.camQ, me.g.g.cam.camera.fov); else { const e = me.eyeP.clone().addS(me.eyeQ.fwd(), -0.12), q = me.eyeQ; me.wideV.setTRS(new pc.Vec3(e.x, e.y, e.z), new pc.Quat(q.x, q.y, q.z, q.w), pc.Vec3.ONE).invert(); me.wideP.setPerspective(116, 1.12, 0.05, 700); me.wide.camera.viewProjectionMatrix.mul2(me.wideP, me.wideV); c = me.wide; px = 860; }
-      (this.props as PropSet).frame(dt, zone, this.camP, c, px);
+      this.scars.frame(this.camP, this.g.q.particles); (this.props as PropSet).frame(dt, zone, this.camP, c, px);
     };
     P.reticle = function (this: any, dt: number, F: V3, R: V3, U: V3) { if (me.active) me.mark(this, dt); else reticle.call(this, dt, F, R, U); };
   }
@@ -232,7 +232,7 @@ export class Vr {
     if (o.turn === 'step') { const v = x || pad.yaw; if (Math.abs(v) > 0.6 && !this.turned) { this.turned = true; this.face(this.heading - Math.sign(v) * o.angle * DEG); R.buzz(0.15, 15); } else if (Math.abs(v) < 0.3) this.turned = false; } else { spin = (x || pad.yaw) * 62 * DEG; this.heading -= spin * dt; }
     // flying: the stick is meant from the bridge, not from the hand
     const d = v3(L.x + pad.side, rise + pad.lift, L.y - pad.fwd), idle = d.len() < 0.08, carried = p.push.len() > 5; if (!idle && this.auto && d.len() > 0.5) { this.auto = false; g.hud.note('You fly.'); }
-    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const view = this.auto ? this.helper.look : null, way = view ? view.norm() : carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > (view ? 12 : 38) * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
+    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const view = this.auto ? this.helper.look : null, way = view ? view.norm() : carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > (view && this.helper.exact ? 12 : 38) * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
     // aiming
     const a = lean(w, this.from, raw); this.on = a.on; this.aim.lerp(a.d, damp(34, dt)).norm(); const f = Math.abs(this.aim.y) > 0.995 ? Quat.look(this.aim, this.eyeQ.fwd()) : Quat.look(this.aim); p.q.copy(f).norm(); this.mine = p.q.clone(); w.camOff.copy(p.q.unrot(sub(this.from, p.p)));
     const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost || (this.auto && this.helper.boost); if (this.auto && this.helper.hook) g.press.tow = true; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
