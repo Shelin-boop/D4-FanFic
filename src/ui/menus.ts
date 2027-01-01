@@ -19,6 +19,7 @@ import { Nav } from './nav';
 import { Form, TABS, optionRows, type Tab } from './options';
 import { CHAPTERS, clock, type Chapter, type Store } from './save';
 import { ALL, ORDER, RANKS, type StampId, account, ahead, aimOf, diffName, nameOf as stampName, rankOf } from './stamps';
+import { Album, download, type Kept } from './postcard';
 import { DEFAULTS, saveSettings, type Settings } from './settings';
 import { setTints } from './tints';
 
@@ -36,7 +37,7 @@ export interface MenuActions {
   resume(): void; restart(): void; checkpoint(): void; title(): void; bench(): void; flight(): void; night(c: Chapter): void; /** the room of a running overtime */ hall(): string | null;
   changed(k: keyof Settings): void; click(): void; tick(): void; /** another present of the house for the dashboard */ gift(name: string): void; /** one of the recorded sounds */ sound(name: string, vol?: number, rate?: number): void; info(): string; fullscreen(on: boolean): void; listen(kind: Kind, done: (code: string | null) => void): void;
   /** speaks a line of the log again, false when it has no recording */
-  replay(id: string): boolean; map(): MapData | null; goal(): string;
+  /** the camera comes out, in the middle of a flight */ photo(): void; replay(id: string): boolean; map(): MapData | null; goal(): string;
   /** the door log, once the player has seen it in chapter 6 */ doors(): DoorRecord[] | null;
 }
 const SENS: (keyof Settings)[] = ['sens', 'sensY', 'invert', 'invertX', 'mouseRoll', 'padSens', 'dead', 'invertPad', 'rumble'];
@@ -122,7 +123,7 @@ export class Menus {
   }
   pause(w: World | null = null, c: Chapter = 'arrivals') {
     const me = () => this.pause(w, c), st = w?.stats as any, a = this.a, hall = a.hall(), info: [string, string][] = w ? [['Goal', a.goal()], ['Difficulty', DIFFS[this.s.diff].name], ['Time', clock(w.time - (st.start ?? 0))], ['Shots on target', st.shots ? Math.round((100 * st.hits) / st.shots) + '%' : 'none fired'], ['Ships lost', String(st.deaths)]] : [];
-    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), hall ? null : this.item('What was said', () => this.log(me)), a.doors() && !hall ? this.item('Door log', () => this.doorLog(me)) : null, hall ? null : this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
+    this.show(h('div.veil', {}, h('div.page.split', {}, h('header', {}, h('h2', {}, 'Paused'), rule()), h('div.scroll.two', {}, h('div.list', {}, this.item('Continue', a.resume, '', '.main'), this.item('Map', () => this.map(me)), hall ? null : this.item('What was said', () => this.log(me)), a.doors() && !hall ? this.item('Door log', () => this.doorLog(me)) : null, HEADSET ? null : this.item('Take a postcard', a.photo), hall ? null : this.item('Back to the last checkpoint', () => this.sure('Back to the last checkpoint?', 'Everything since then is lost.', 'Go back', a.checkpoint, me)),
       hall ? this.item('Start again', () => this.sure('Start again?', 'You begin at round 1 with an empty bill.', 'Start again', a.restart, me)) : this.item('Start this chapter again', () => this.sure('Start this chapter again?', 'Your saved game goes back to the beginning of this chapter.', 'Start again', a.restart, me)), this.item('Options', () => this.options(me)), this.full(), this.item('Back to the title', a.title, hall ? 'this bill will not count' : 'your last checkpoint is saved')),
       h('div.slip', {}, h('p.no', {}, hall ? 'Overtime' : `Chapter ${ABOUT[c].no}`), h('h3', {}, hall ?? ABOUT[c].title), h('dl', {}, ...info.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])))), h('footer', {}, h('div.hints')))), null);
   }
@@ -184,8 +185,8 @@ export class Menus {
     tell(st.game?.chapter ?? 'arrivals'); if (st.game) (slip as El).append(h('p.fine', {}, 'Playing a chapter from here does not touch your saved game.'));
   }
   /** Everything the player has earned, found and broken. Three pages with the same head. */
-  private stayPage(tab: 'stamps' | 'tags' | 'account' | 'ledger', title: string, body: (El | null)[], back: () => void, cls = '', foot: El[] = []) {
-    const list = [['stamps', 'Stamp card'], ['tags', 'Luggage tags'], ['account', 'Account'], ['ledger', 'Ledger']] as const, open = (t: string) => (t === 'tags' ? this.tagWall(back) : t === 'account' ? this.account(back) : t === 'ledger' ? this.ledger(back) : this.stay(back)), at = list.findIndex((x) => x[0] === tab);
+  private stayPage(tab: 'stamps' | 'tags' | 'account' | 'ledger' | 'cards', title: string, body: (El | null)[], back: () => void, cls = '', foot: El[] = []) {
+    const list = [['stamps', 'Stamp card'], ['tags', 'Luggage tags'], ['account', 'Account'], ['ledger', 'Ledger'], ['cards', 'Postcards']] as const, open = (t: string) => (t === 'tags' ? this.tagWall(back) : t === 'account' ? this.account(back) : t === 'ledger' ? this.ledger(back) : t === 'cards' ? this.cards(back) : this.stay(back)), at = list.findIndex((x) => x[0] === tab);
     const e = this.page(title, body, { back, foot, cls: '.wide' + cls, tabs: 'Other page', head: h('div.tabs', { role: 'tablist' }, ...list.map(([t, n]) => h('button.tab', { role: 'tab', 'aria-selected': String(t === tab), onclick: () => { this.a.click(); open(t); } }, n))) });
     this.tabStep = (d) => { this.a.click(); open(list[(at + d + list.length) % list.length][0]); }; return e;
   }
@@ -215,6 +216,22 @@ export class Menus {
     const mine = (this.store.p.total.bill as number) || 0, at = placeOf(mine), list: (Entry & { me?: boolean })[] = [...LEDGER]; if (at) list.splice(at - 1, 0, { name: 'J. Marr', why: 'Flies indoors. Still in the house.', bill: mine, me: true });
     const tb = h('table.ledger', {}, ...list.map((e, i) => h('tr' + (e.me ? '.me' : ''), {}, h('td', {}, String(i + 1)), h('td', {}, e.name), h('td', {}, e.why), h('td', {}, credits(e.bill)))));
     this.stayPage('ledger', at ? `The ${at === 1 ? '' : nth(at) + ' '}most expensive guest` : 'The most expensive guests', [h('div.paper.flat', { tabIndex: 0, 'data-first': '1' }, h('p.head', {}, h('b', {}, 'Tolliver Deep'), h('span', {}, 'Not for display at reception')), tb, h('p.pay', {}, at === 1 ? 'The house would like to know when you are leaving.' : at ? `${credits(list[at - 2].bill - mine)} to the next place.` : 'You have not broken anything yet.'))], back, '.ledgerpage');
+  }
+  album = new Album();
+  /** The last twelve postcards. */
+  private cards(back: () => void) {
+    const list = this.album.list, me = () => this.cards(back);
+    this.stayPage('cards', list.length ? `Postcards, ${list.length}` : 'Postcards', [list.length ? h('div.album', {}, ...list.map((k, i) => h('button' + (i ? '' : '.main'), { title: ABOUT[k.c].title, onclick: () => { this.a.click(); this.kept(k, me); } }, h('img', { src: k.img, alt: 'Postcard from ' + ABOUT[k.c].title })))) : h('p', {}, HEADSET ? 'Postcards can only be taken in the version for the screen.' : 'No postcards yet. Pause during a flight and choose "Take a postcard". The last twelve are kept here.')], back);
+  }
+  /** One card from the album. */
+  private kept(k: Kept, back: () => void) {
+    const day = new Date(k.t), two = (n: number) => String(n).padStart(2, '0');
+    this.page(`Postcard, ${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`, [h('img.postcard', { src: k.img, alt: '' })], { back, cls: '.wide', foot: [this.btn('Save as a file', () => download(k.img, k.c), '.main'), this.btn('Throw it away', () => { this.album.drop(k); back(); })] });
+  }
+  /** Fresh from the camera, in full size. */
+  developed(c: Chapter, print: HTMLCanvasElement, another: () => void, back: () => void) {
+    this.album.keep(c, print); const img = h('img.postcard', { src: print.toDataURL('image/jpeg', 0.93), alt: 'Postcard from ' + ABOUT[c].title }) as HTMLImageElement;
+    this.page('Your postcard', [img], { esc: back, cls: '.wide', foot: [this.btn('Save as a file', () => download(img.src, c), '.main'), this.btn('Take another one', another), this.btn('Back', back), h('p.still', {}, 'A small copy is in the album, under "Your stay".')] });
   }
   private stayed: Stay = { wishes: [], race: false };
   /** A floor the player has finished before: what the house can do to make it different. The first time there is nothing to ask for. */

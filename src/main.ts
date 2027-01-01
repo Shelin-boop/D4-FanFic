@@ -1,5 +1,6 @@
 import { Ghost } from './render/ghost';
 import { grant } from './sim/requests';
+import { FILMS, LENSES, Lens } from './sim/lens';
 import { Flights, Race, Recorder } from './sim/trace';
 import { tune } from './sim/tuning';
 import { grain } from './ui/art';
@@ -46,6 +47,7 @@ import { loadFonts } from './ui/fonts';
 import { Controls, Action } from './ui/input';
 import { Explorer, type MapData } from './ui/map';
 import { Menus } from './ui/menus';
+import { Finder, print } from './ui/postcard';
 import { Store, restore, type SavedGame } from './ui/save';
 import { hooks } from './dev-hooks';
 import { loadSettings, saveSettings } from './ui/settings';
@@ -53,7 +55,7 @@ import { loadSettings, saveSettings } from './ui/settings';
 declare const DEV: boolean;
 const BISCUIT: Speaker = 'biscuit';
 const HEADSET = /vr\.html$/.test(location.pathname);
-type Mode = 'load' | 'gate' | 'title' | 'play' | 'pause' | 'scene' | 'end' | 'bench' | 'flight';
+type Mode = 'load' | 'gate' | 'title' | 'play' | 'pause' | 'scene' | 'end' | 'bench' | 'flight' | 'photo';
 type Step = (t: number, m: string) => Promise<void>;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -62,7 +64,7 @@ class Game {
   /** the loaded chapter */ id: ChapterId | null = null; data!: Loaded; lv: LevelView | null = null; lib!: Library; campaign = new Campaign();
   cine: Cine | null = null; private after: (() => void) | null = null; private hint = 0; private map: Explorer | null = null; private question = false; private finds: Finds | null = null; private shown = ''; private keysShown = ''; private at = new pc.Vec3(); private log = new DoorLog($('hud'), () => this.snd.play('ui', 0.2, 1.7));
   private squeak = 0;
-  /** how the running chapter is flown again, see Menus.checkIn */ private stay: Stay = { wishes: [], race: false }; private plea = { over: false }; private flights = new Flights(); private rec: Recorder | null = null; private race: Race | null = null; private ghost: Ghost | null = null;
+  /** how the running chapter is flown again, see Menus.checkIn */ private stay: Stay = { wishes: [], race: false }; private plea = { over: false }; /** the camera for postcards, while it is out */ private lens: Lens | null = null; private finder: Finder | null = null; private printing = false; private flights = new Flights(); private rec: Recorder | null = null; private race: Race | null = null; private ghost: Ghost | null = null;
   private press = { alt: false, tow: false }; private acc = 0; private endT = 0; private cycleT = 0; private t0 = 0; private cpu = 0; private ms = 16.7; private starting = false;
   speech = new Speech({ voice: (id, place) => this.snd.voice(id, place), stop: () => this.snd.stopVoice(), fill: (t) => this.hud.fill(t) });
 
@@ -71,10 +73,10 @@ class Game {
     this.menus = new Menus(this.s, {
       play: (ship) => { const k = new Campaign(); if (ship) { k.upgrades = this.store.built(); this.store.equip(k); } void this.story('arrivals', k, true); }, continueSaved: () => void this.resumeSaved(), start: (c, o) => void this.visit(c, o), flown: (c) => this.flights.time(c), campaign: () => this.world.campaign, parade: (on) => { this.view.parade = on && !HEADSET ? performance.now() : null; /* nobody moves the eyes of somebody who wears a headset */ }, tune: (id) => { if (!tune(this.world.campaign, id)) return false; this.store.keep(this.world.campaign); return true; },
       resume: () => void this.go(), restart: () => void this.again(), checkpoint: () => { this.world.backToCheck(); this.speech.clear(); void this.go(); }, title: () => void this.title(), bench: () => void this.test(), flight: () => void this.christmas(), night: (c) => void this.night(c), hall: () => this.hall?.name ?? null,
-      changed: (k) => this.changed(k), gift: (n) => { this.view.gift = n; if (n === 'duck' || n === 'deskbell') this.snd.play('use_' + n, 0.5); }, sound: (n, v, x) => void this.snd.play(n, v, x), click: () => { this.snd.start(); this.snd.play('ui'); }, tick: () => this.snd.play('ui', 0.3, 1.5), info: () => this.info(), fullscreen: (on) => this.fullscreen(on), listen: (k, f) => this.ctl.listen(k, f),
+      changed: (k) => this.changed(k), photo: () => void this.photo(), gift: (n) => { this.view.gift = n; if (n === 'duck' || n === 'deskbell') this.snd.play('use_' + n, 0.5); }, sound: (n, v, x) => void this.snd.play(n, v, x), click: () => { this.snd.start(); this.snd.play('ui'); }, tick: () => this.snd.play('ui', 0.3, 1.5), info: () => this.info(), fullscreen: (on) => this.fullscreen(on), listen: (k, f) => this.ctl.listen(k, f),
       replay: (id) => { const l = line(id); return !!l && !!this.snd.voice(id, l.place ?? 'radio'); }, map: () => this.mapData(), goal: () => this.hud.fill(this.world.goalText), doors: () => (this.campaign.facts.doorlog ? this.campaign.doors : null),
     }, this.store);
-    this.menus.tags = TAGS; this.menus.about = about; this.ctl = new Controls(this.g.canvas, this.s); this.ctl.onAction = (a) => this.action(a); this.ctl.onLost = () => this.pause(); void readLayout().then(() => this.menus.help());
+    this.menus.tags = TAGS; this.menus.about = about; this.ctl = new Controls(this.g.canvas, this.s); this.ctl.onAction = (a) => this.action(a); this.ctl.onLost = () => (this.mode === 'photo' ? this.pack() : this.pause()); void readLayout().then(() => this.menus.help());
     this.ctl.onDevice = (d) => { this.menus.use(d); this.keysShown = ''; }; this.ctl.onStick = (x, y, z, dt) => this.menus.sticks(x, y, z, dt);
     this.ctl.onMenu = (k) => { if (this.mode === 'scene' && !this.question) { if (k === 'ok') this.skip(); else this.showSkip(); } else this.menus.key(k); };
     this.store.watch(() => this.map?.text() ?? '');
@@ -238,7 +240,7 @@ class Game {
   private yard: Cine | null = null;
 
   async title() {
-    if (this.starting) return; this.curtain(false); this.starting = true; this.toy(false); this.speech.clear(); this.snd.again(); this.bench = null; this.flight = null; this.view.festive = null; this.ctl.watching = false; this.store.visit = false; this.map = null; this.ghost?.destroy(); this.ghost = null; this.race = null; this.rec = null; this.reel(false); this.ctl.unlock(); $('hud').hidden = true;
+    if (this.starting) return; this.curtain(false); this.starting = true; this.ctl.peek = null; this.toy(false); this.speech.clear(); this.snd.again(); this.bench = null; this.flight = null; this.view.festive = null; this.ctl.watching = false; this.store.visit = false; this.map = null; this.ghost?.destroy(); this.ghost = null; this.race = null; this.rec = null; this.reel(false); this.ctl.unlock(); $('hud').hidden = true;
     if (HEADSET && this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } this.starting = false;
     this.mode = 'title'; this.quality(); this.world = this.idle(); this.view.start(this.world); if (!this.yard) this.outdoors(true); this.menus.title();
   }
@@ -255,7 +257,16 @@ class Game {
   }
   /** Keys the browser would otherwise take in full screen: Esc, and Ctrl combinations when Ctrl is a flight key. */
   private lockKeys() { const all = Object.values(this.s.binds).flat().filter((c) => /^(Key|Digit|Control|Tab|Space)/.test(c)); return all.some((c) => c.startsWith('Control')) ? ['Escape', ...all] : ['Escape']; }
-  pause(open?: 'map' | 'log') { if (this.mode !== 'play' || this.question) return; this.mode = 'pause'; this.ctl.unlock(); this.ctl.peek = open ?? null; $('hud').hidden = true; const back = () => void this.go(); if (open === 'map') this.menus.map(back); else if (open === 'log') this.menus.log(back); else this.menus.pause(this.world, this.id!); }
+  pause(open?: 'map' | 'log') { if (this.mode !== 'play' || this.question) return; this.mode = 'pause'; this.ctl.unlock(); this.ctl.peek = open ?? 'pause'; /* the same key goes back into the flight */ $('hud').hidden = true; const back = () => void this.go(); if (open === 'map') this.menus.map(back); else if (open === 'log') this.menus.log(back); else this.menus.pause(this.world, this.id!); }
+  /** Everything stands still and the player flies a camera around the ship. */
+  private async photo() { if (this.mode !== 'pause' || this.starting) return; this.starting = true; this.lens = new Lens(this.world); this.view.eye = this.lens; this.ctl.clear(); await this.capture(); this.starting = false; if (!this.lens || this.mode !== 'pause') return; this.menus.close(); this.finder = new Finder(this.g.canvas); this.g.canvas.focus(); this.mode = 'photo'; this.ctl.active = true; }
+  /** The camera goes back into its bag. Without a card the player has changed their mind. */
+  private pack(card: HTMLCanvasElement | null = null) { const back = () => this.menus.pause(this.world, this.id!); this.lens = null; this.view.eye = null; this.view.bare = false; this.finder?.close(); this.finder = null; this.ctl.unlock(); this.ctl.peek = 'pause'; this.mode = 'pause'; if (card) this.menus.developed(this.id!, card, () => void this.photo(), back); else back(); }
+  /** One picture with the camera. It is copied right after it was drawn, later the browser has cleared it. */
+  private shoot(dt: number) {
+    const l = this.lens, f = this.finder; if (!l || !f) return; const look = this.ctl.poll(this.input), shot = l.step(dt, this.input, look) && !this.printing; this.view.bare = !l.ship; this.view.frame(0, 0, this.s); f.show(l, (k) => this.key(k));
+    if (!shot) return; this.printing = true; this.snd.play('cine_flaps-one', 0.9, 1.5); this.g.app.once('frameend', () => { const card = print(this.g.canvas, f.cut, { c: this.id!, hall: this.hall?.name ?? null, film: l.film }); f.flash(this.s.calm); setTimeout(() => { this.printing = false; if (this.mode === 'photo') this.pack(card); }, 420); });
+  }
   private async lobby() { if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
   async test() { this.outdoors(false); await this.lobby(); this.toy(true); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await pause(400); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
 
@@ -269,6 +280,7 @@ class Game {
 
   private action(a: Action) {
     const s = this.s, w = this.world, p = w?.player;
+    const l = this.lens; if (this.mode === 'photo' && l) { if (a === 'pause') this.pack(); else if (a === 'view') l.ship = !l.ship; else if (a === 'flare') l.film = (l.film + 1) % FILMS.length; else if (a === 'lamp') p.lamp = !p.lamp; else if (a === 'cycle' && performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); l.glass = (l.glass + 1) % LENSES.length; } else return; this.snd.play('select', 0.4, 1.2); return; }
     if (a === 'pause') { if (this.mode === 'play') this.pause(); else if (this.mode === 'bench' || this.mode === 'flight') void this.title(); else if (!this.menus.escape() && this.mode === 'pause') void this.go(); return; }
     if (this.mode === 'pause' && a === this.ctl.peek) { void this.go(); return; }
     if (this.mode === 'flight' && a === 'view') s.third = !s.third;
@@ -296,8 +308,9 @@ class Game {
   private frame(dt: number) {
     if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) { document.body.dataset.mode = this.shown = this.mode; document.body.classList.toggle('reel', /^(play|scene|pause)$/.test(this.mode)); } this.view.fx.calm = this.s.calm; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
-    if (m !== 'play' || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
-    if (m === 'title' || m === 'gate') { if (this.yard) { this.yard.frame(dt); this.view.frame(dt, 0, s); } else this.view.title(dt, 52); }
+    if ((m !== 'play' && m !== 'photo') || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause' && m !== 'photo') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
+    if (m === 'photo') this.shoot(dt);
+    else if (m === 'title' || m === 'gate') { if (this.yard) { this.yard.frame(dt); this.view.frame(dt, 0, s); } else this.view.title(dt, 52); }
     else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, !!this.cine || s.third, false); } }  // the last picture of a sequence may already unload the chapter
     else if (m === 'bench') {
       const b = this.bench; if (!b) this.view.title(dt, 52); else {
