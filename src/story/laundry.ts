@@ -35,6 +35,8 @@ export const lines: Lines = {
   "laundry.socks.1": { who: "biscuit", text: "Forty shelves of single socks.", mood: "in awe", place: "radio", cut: true, rank: "chat" },
   "laundry.socks.2": { who: "juno", text: "They kept every one.", mood: "reading a label", place: "radio", cut: true, rank: "chat" },
   "laundry.socks.3": { who: "concierge", text: "One never knows who might come back.", mood: "dignified", place: "hotel", cut: true, rank: "chat" },
+  "laundry.pairs.1": { who: "concierge", text: "Four pairs. I had given up on the striped ones. Please accept the reward, Miss Marr.", mood: "moved", place: "hotel", cut: true, rank: "chat" },
+  "laundry.pairs.2": { who: "juno", text: "I'm a tow pilot.", mood: "dry", place: "radio", cut: true, rank: "chat" },
   "laundry.steam.1": { who: "biscuit", text: "Whoa. That went through the whole house. The washing machines are turning again.", mood: "startled, then pleased", place: "radio", cut: false },
   "laundry.steam.2": { who: "juno", text: "And the door to Pressing has its steam back.", mood: "satisfied", place: "radio", cut: false },
   "laundry.start.button.1": { who: "biscuit", text: "That was the start button. Sorry about the towels.", mood: "sheepish", place: "radio", cut: true, rank: "chat" },
