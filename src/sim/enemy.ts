@@ -59,7 +59,7 @@ export class Enemy {
     this.hp -= d; this.hitT = 0.12;
     if (byShot && !this.sees) { this.known.copy(from); this.seenT = this.w.time - 0.1; if (this.mode === 'idle') this.mode = 'fight'; this.hasGoal = false; }
     if (this.hp <= 0) this.die();
-    else if (!this.bare && this.hp < this.max * 0.5) { this.bare = true; this.w.ev.push({ t: 'hat', p: this.p.clone(), kind: this.kind }); if (!this.warnT && !this.burst) this.fireT = Math.max(this.fireT, 0.8); }
+    else if (!this.bare && this.kind !== 'finder' && this.hp < this.max * 0.5) { this.bare = true; this.w.ev.push({ t: 'hat', p: this.p.clone(), kind: this.kind }); if (!this.warnT && !this.burst) this.fireT = Math.max(this.fireT, 0.8); }
   }
   /** Loses its balance for some seconds. An attack that has just begun is broken off. */
   stagger(s: number, by: 'heavy' | 'case' | 'pass') {
@@ -76,7 +76,7 @@ export class Enemy {
   hitCase(c: Case, d: number, kind?: ShotKind) { if (this.post) this.anger(); if (kind) this.by.add(kind); c.hp -= d; if (c.hp <= 0) this.stagger(1.2, 'case'); if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
   protected die() {
     const w = this.w; this.hp = 0; this.token = false; w.stats.kills[this.kind] = (w.stats.kills[this.kind] ?? 0) + 1;
-    w.ev.push({ t: 'boom', p: this.p.clone(), size: { porter: 1.9, gardener: 1.4, head: 4, bellhop: 0.8, lifeguard: 1.9, manager: 4.5 }[this.kind], kind: 'machine' });
+    w.ev.push({ t: 'boom', p: this.p.clone(), size: { porter: 1.9, gardener: 1.4, head: 4, bellhop: 0.8, lifeguard: 1.9, manager: 4.5, finder: 1.3 }[this.kind], kind: 'machine' });
     // ammunition is generous on every level: most machines drop some
     const r = w.rng.next(); if (this.kind !== 'bellhop' || r < 0.34) w.drop(r < 0.5 ? 'ammo' : r < 0.75 ? 'shield' : 'hound', this.p);
     const big = this.kind === 'head' || this.kind === 'manager'; if ((w.player.shield < 45 && this.kind !== 'bellhop') || big) w.drop('shield', this.p); if ((w.player.ammo < 150 && this.kind !== 'bellhop') || big) w.drop('ammo', this.p);

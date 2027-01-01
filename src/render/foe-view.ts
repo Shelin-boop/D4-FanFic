@@ -18,6 +18,7 @@ const LAMP: Record<string, { calm: C3; hot: C3; at: V3; s: number; c: C3 }> = {
   porter: { calm: [0.8, 1.2, 4.4], hot: [1.5, 0.3, 0.3], at: v3(0, 1.06, -0.52), s: 0.62, c: [1, 0.94, 0.8] }, head: { calm: [0.8, 4.2, 8.5], hot: [1.5, 1, 1], at: v3(0, 1.86, -0.95), s: 1.1, c: [1, 0.94, 0.8] },
   gardener: { calm: [1.3, 0.75, 4.4], hot: [2.6, 0.14, 0.4], at: v3(0, 0.1, -0.98), s: 0.42, c: [0.94, 1, 0.8] }, bellhop: { calm: [0.8, 1.15, 3.6], hot: [1.6, 0.28, 0.25], at: v3(0, 0.258, -0.52), s: 0.34, c: [1, 0.94, 0.8] },
   lifeguard: { calm: [0.8, 1.5, 5.6], hot: [1.6, 0.4, 0.5], at: v3(0, 1.28, -0.58), s: 0.6, c: [1, 0.94, 0.85] }, manager: { calm: [1, 1, 1], hot: [1, 1, 1], at: v3(0, 1.68, -0.3), s: 1, c: [0.6, 0.75, 1] },
+  finder: { calm: [1, 1.1, 1.6], hot: [1.3, 0.9, 0.8], at: v3(0, 0, -0.52), s: 0.5, c: [1, 0.85, 0.6] },
 };
 const HOT: C3 = [1, 0.13, 0.06];
 /** Points spread evenly over a ball. */
@@ -32,7 +33,7 @@ export class FoeView {
   private arcs: { a: V3; b: V3; t: number }[] = []; /** spare parts on their way to the ship */ private bits: { a: V3; side: V3; t: number; life: number; n: number }[] = []; private marks: { p: V3; t: number; max: number }[] = []; private shells: { p: V3; t: number; c: C3 }[] = [];
   constructor(private v: View) {}
 
-  build(put: (n: string, k: Kit) => void) { put('bellhop', F.bellhop()); put('fan', F.fan()); put('lifeguard', F.lifeguard()); put('manager', F.manager()); put('manager-worn', F.manager(true)); put('glove-l', F.glove(-1)); put('glove-r', F.glove(1)); put('key', F.key()); }
+  build(put: (n: string, k: Kit) => void) { put('bellhop', F.bellhop()); put('fan', F.fan()); put('lifeguard', F.lifeguard()); put('manager', F.manager()); put('manager-worn', F.manager(true)); put('glove-l', F.glove(-1)); put('glove-r', F.glove(1)); put('key', F.key()); put('finder', F.finder()); put('brolly', F.brolly()); put('teeth', F.teeth()); }
   private drop(e: Enemy, f: Foe) { f.a.destroy(); for (const x of [...f.cases, ...f.keys]) x.destroy(); this.foes.delete(e); }
   clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
 
@@ -41,6 +42,7 @@ export class FoeView {
     if (e.kind === 'head') a.e.setLocalScale(1.75, 1.75, 1.75);
     if (e.kind === 'gardener') for (let i = 0; i < 2; i++) f.kids.push(a.child(M.shears));
     if (e.kind === 'bellhop') for (const s of [-1, 1]) { const k = a.child(M.fan); k.place(v3(s * 0.62, -0.05, 0.05), new Quat()); f.kids.push(k); }
+    if (e.kind === 'finder') f.kids.push(a.child(M.brolly));
     if (e.kind === 'manager') { f.kids.push(a.child(M['glove-l']), a.child(M['glove-r'])); for (let i = 0; i < 8; i++) f.keys.push(new Actor(v, M.key, root)); }
     if (v.festive && !e.bare && (e.kind === 'porter' || e.kind === 'head')) { const h = a.child(M.hat); h.place(v3(0, 1.34, 0), Quat.axis(1, 0, 0, 0.12)); f.kids.push(h); }
     this.foes.set(e, f); return f;
@@ -63,6 +65,7 @@ export class FoeView {
       e.cases.forEach((c, i) => { f.cases[i].show(c.hp > 0); if (c.hp > 0) { f.cases[i].place(c.box.c.clone().addS(e.v, ahead), c.box.q); f.cases[i].e.setLocalScale(c.box.h.x / 1.25, c.box.h.y / 1.35, c.box.h.z / 0.4); } });
       if (e.kind === 'gardener') { const s = 0.18 + Math.abs(Math.sin(t * (e.warnT > 0 ? 24 : e.hot ? 5 : 1.6))) * 0.35; f.kids.slice(0, 2).forEach((x, i) => x.place(v3(0, -0.12, -0.92), Quat.axis(1, 0, 0, -Math.PI / 2).mul(Quat.axis(0, 0, 1, (i ? -1 : 1) * s)))); }
       if (e.kind === 'bellhop') { const r = t * (26 + e.v.len()) + e.phase; f.kids.slice(0, 2).forEach((x, i) => x.place(v3((i ? 1 : -1) * 0.62, -0.05, 0.05), Quat.axis(0, 0, 1, (i ? -1 : 1) * 0.12).mul(Quat.axis(0, 1, 0, (i ? 1 : -1) * r)))); }
+      if (e.kind === 'finder') { const go = e.hot ? 1 : 0; f.swing += (go - f.swing) * damp(5, dt); f.waves += dt * (1.6 + f.swing * 16); f.kids[0].place(v3(0, 0.62 + Math.sin(t * 2.2) * 0.02, 0), Quat.axis(1, 0, 0, -0.1 - f.swing * 0.35).mul(Quat.axis(0, 1, 0, f.waves))); }
       if (e instanceof Manager) this.hands(e, f, ep, dt);
     }
     // thrown keys spin
@@ -83,6 +86,7 @@ export class FoeView {
     for (const c of e.cases) if (c.hp > 0) W.add('trunk', c.box.c, c.box.q, fly(4), 0.45, { spin: 4, s: c.box.h.x / 1.25 });
     if (e.kind === 'gardener') for (const g of [-0.2, 0.2]) W.add('shears', at(g, -0.12, -1), e.q, fly(6), 0.08);
     if (e.kind === 'bellhop') for (const g of [-0.62, 0.62]) W.add('fan', at(g, 0, 0), e.q, fly(8), 0.05, { spin: 16 });
+    if (e.kind === 'finder') { W.add('brolly', at(0, 0.9, 0), e.q, fly(6), 0.5, { spin: 6, drag: 1 }); W.add('teeth', at(0, 0.1, -0.4), e.q, fly(4).add(v3(0, 3, 0)), 0.1, { spin: 9 }); W.add('shears', at(0.2, 0, 0), e.q, fly(6), 0.08); W.add('hat', at(0, 0.3, 0), e.q, fly(5), 0.25, { spin: 7 }); for (let i = 0; i < 5; i++) W.add(['cl-sock', 'cl-shirt', 'cl-towel', 'cl-sock', 'cl-trunks'][i], at(0, 0.1, 0), Quat.look(R.dir()), fly(6), 0.1, { drag: 1.6, spin: 5 }); }
     if (e.kind === 'manager') { W.add('glove-l', at(-1.1, -0.2, -0.9), e.q, fly(5), 0.12, { drag: 1.2 }); W.add('glove-r', at(1.1, -0.2, -0.9), e.q, fly(5), 0.12, { drag: 1.2 }); for (let i = 0; i < f.keys.length; i++) W.add('key', at(Math.cos(i) * 1.5, -0.7, Math.sin(i) * 1.5), Quat.look(R.dir()), fly(9), 0.06, { spin: 14 }); }
   }
 
@@ -112,7 +116,7 @@ export class FoeView {
     for (const e of w.enemies) {
       if (e.hp <= 0 || e.p.dist(pos) > 130) continue; const f = this.foes.get(e); if (!f) continue;
       const q = e.q.fwd(), ep = e.p.clone().addS(e.v, ahead), L = LAMP[e.kind], h = f.hot, c: C3 = [L.c[0] + (HOT[0] - L.c[0]) * h, L.c[1] + (HOT[1] - L.c[1]) * h, L.c[2] + (HOT[2] - L.c[2]) * h], lamp = e.q.rot(L.at).add(ep), see = sub(cam, lamp), far = see.len(), face = Math.max(0, see.dot(q) / (far || 1)), boss = e.kind === 'head';
-      const k = (0.35 + face) * (e.warnT > 0 ? 1.4 : 1) * (e.blind > 0 ? 0.4 : 1) * Math.min(1, 0.2 + far * 0.16); if (e.kind !== 'manager') b.sprite(FX.glow, lamp, L.s * (1 + far * 0.006), 0, c[0] * 1.5 * k, c[1] * 1.5 * k, c[2] * 1.5 * k);
+      const k = (0.35 + face) * (e.warnT > 0 ? 1.4 : 1) * (e.blind > 0 ? 0.4 : 1) * Math.min(1, 0.2 + far * 0.16); if (e.kind !== 'manager' && e.kind !== 'finder') b.sprite(FX.glow, lamp, L.s * (1 + far * 0.006), 0, c[0] * 1.5 * k, c[1] * 1.5 * k, c[2] * 1.5 * k);
       if (e.kind === 'porter' || boss) b.sprite(FX.glow, ep.clone().addS(e.q.up(), boss ? -2.3 : -1.42), (boss ? 1.5 : 0.85) * fl, 0, 1.6 * c[0], 1.3 * c[1], c[2]);
       // the light of a searching machine can be seen in the air
       if (w.stealth && e.blind <= 0 && far < 80) for (let i = 1; i < 8; i++) { const d = i * 1.9, a = 0.075 / (0.7 + i * 0.42); b.sprite(FX.glow, lamp.clone().addS(q, d), 0.45 + d * 0.25, 0, c[0] * a, c[1] * a, c[2] * a); }
@@ -212,6 +216,8 @@ export class FoeView {
       case 'caught': { const c = e.by === 'flare' ? [4, 3, 1.5] : [3.4, 2.7, 1.1]; fx.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.8, s1: 3.6, r: c[0] * 0.45, g: c[1] * 0.45, b: c[2] * 0.45 }); for (let i = 0; i < 9; i++) fx.add({ cell: FX.flare, p: e.p, v: R.dir().mul(R.range(4, 9)), life: R.range(0.3, 0.6), s0: 0.34, s1: 0.05, r: c[0], g: c[1], b: c[2], drag: 2.5 }); return true; }
       case 'shotdown': fx.sparks(e.p, null, 16, 12, 3, 3, 1, 0.035, 0.5); fx.add({ cell: FX.ring, p: e.p, life: 0.2, s0: 0.3, s1: 2, r: 2.6, g: 2.2, b: 1.4 }); return true;
       case 'parts': for (let i = 0; i < Math.min(14, e.n); i++) this.bits.push({ a: e.p.clone().addS(R.dir(), 0.7), side: R.dir().mul(R.range(1, 3)), t: -i * 0.05, life: R.range(0.55, 0.8), n: i }); return true;
+      case 'snatch': fx.add({ cell: FX.ring, p: e.p, life: 0.25, s0: 1.4, s1: 0.2, r: 1.6, g: 1.2, b: 0.5 }); fx.smoke(e.p, 3, 0.4, 1, 0.3, 0.7); return true;
+      case 'squeal': fx.smoke(e.p, 9, 1, 3, 0.35, 1); for (let i = 0; i < 6; i++) fx.add({ cell: FX.solid, p: e.p, v: R.dir().mul(R.range(2, 5)).add(v3(0, 2, 0)), life: R.range(0.9, 1.8), s0: 0.09, s1: 0.08, vr: R.range(-9, 9), r: 0.8, g: 0.72, b: 0.5, a: 1, drag: 1.4, grav: 3 }); return true;
       case 'jump': { const p = v.w.player.p, f = v.w.player.v.clone().norm(); fx.add({ cell: FX.ring, p: p.clone().addS(f, 1.5), v: f.clone().mul(v.w.player.v.len() * 0.6), life: 0.4, s0: 0.6, s1: 4.6, r: 0.7, g: 2, b: 3.4, drag: 0 }); for (let i = 0; i < 16; i++) fx.add({ cell: FX.spark, p: p.clone().addS(R.dir(), 2.2).addS(f, 3), v: f.clone().mul(-R.range(6, 20)), life: 0.35, s0: 0.05, s1: 0.02, r: 0.7, g: 2.4, b: 4, drag: 0.5, streak: 0.05 }); return true; }
       case 'lift': fx.smoke(e.p, 5, e.size * 0.7, 1.6, 0.4, 1); return true;
       case 'toss': fx.add({ cell: FX.ring, p: e.p, life: 0.28, s0: e.size * 0.6, s1: e.size * 2.6, r: 2.4, g: 0.9, b: 0.3 }); return true;

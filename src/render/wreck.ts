@@ -18,6 +18,8 @@ const CUTS: Record<string, Cut> = {
   lifeguard: (x, y, z, part) => (y > 1.75 || (part === 'cloth' && y > 1.3) ? 0 : y > 0.98 && Math.abs(x) < 0.62 ? 1 : y < -0.72 ? 2 + side(x) : Math.abs(x) > 0.36 && y > 0.1 ? 4 + side(x) : z < 0.12 ? 6 : 7),
   // hat, watch, shoulders, coat in four parts
   manager: (x, y, z, part) => (y > 2.2 || (part === 'cloth' && y > 1.85) ? 0 : y > 1.12 ? 1 : y > 0.1 ? 2 + side(x) : z < 0 ? 4 + side(x) : 6),
+  // frame with the handles, glasses, shoes, bag in four parts
+  finder: (x, y, z) => (y > 0.3 ? 0 : y < -0.72 ? 1 + side(x) : z < -0.44 ? 3 : 4 + side(x) + (z < 0 ? 0 : 2)),
   // lid, front, back, straps with corners
   trunk: (x, y, z) => (y > 1.085 ? 0 : z < -0.1 ? 1 : z > 0.1 ? 2 : 3 + side(x)),
   // ring in five parts, nose, tail, underside

@@ -16,12 +16,12 @@ export const TUNES: Tune[] = [
   { id: 'hound', name: 'Hounds', icon: 'hound', steps: steps('The next one is ready in half the time.', 'Turns twice as sharply.', 'Stuns every machine near the hit, not just the one it meets.') },
   { id: 'kite', name: 'Kites', icon: 'hound', steps: steps('Fuel for 18 seconds instead of 12, and 25% faster.', 'The blast reaches 13 m instead of 9 m.', 'Two charges. After the first one it flies on.') },
   { id: 'flare', name: 'Flares', icon: 'flare', steps: steps('A machine that is hit stays dazzled for 3 seconds instead of 1.5.', 'Everything hits a marked machine 40% harder instead of 20%.', 'Shots that pass within 10 m of a flare turn towards it.') },
-  { id: 'hull', name: 'Hull', icon: 'ship', steps: steps('20 more shield.', 'After 6 seconds without a hit, the shield repairs itself up to half.', 'Another 30 shield, and walls no longer hurt.') },
+  { id: 'hull', name: 'Hull', icon: 'ship', steps: steps('20 more shield.', 'After 6 seconds without a hit, the shield repairs itself up to half.', 'Another 30 shield, and bumping into walls no longer hurts.') },
   { id: 'thrust', name: 'Thrusters', icon: 'ship', steps: steps('The boost tank fills up twice as fast.', 'Nothing can hit you in the first half second of a boost.', 'Boost past a machine at less than 5 m, and it loses sight of you.') },
 ];
 
 /** What a broken machine leaves behind. Every further kind of weapon that hit it adds one. */
-export const PARTS: Record<EnemyKind, number> = { bellhop: 0, gardener: 1, porter: 1, lifeguard: 2, head: 8, manager: 15 };
+export const PARTS: Record<EnemyKind, number> = { bellhop: 0, gardener: 1, porter: 1, lifeguard: 2, head: 8, manager: 15, finder: 10 };
 /** For a luggage tag, and for a game from before there were parts: for every improvement already built in. */
 export const TAG_PARTS = 3, OLD_PARTS = 25;
 

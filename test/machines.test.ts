@@ -11,6 +11,7 @@ import { subset } from '../src/level/world-geo';
 import { Campaign } from '../src/sim/campaign';
 import { DIFFS } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
+import { Finder } from '../src/sim/finder';
 import { Bellhop, Lifeguard, Manager } from '../src/sim/foes';
 import { Pilot } from '../src/sim/pilot';
 import { TUNES, canTune, levelOf } from '../src/sim/tuning';
@@ -159,4 +160,16 @@ test('from VIP on several machines fire on one signal, after a warning', () => {
 test('a Kite that flies into furniture gives the ship back', () => {
   const w = world(1); w.player.kites = 1; w.step(DT, { ...noInput(), alt: true }); const k = w.arms.kite!; assert.ok(w.drone); const around = w.props.around.bind(w.props); w.props.around = ((p: any, r: number, f: (x: any) => void) => { if (p === k.p) f({ soft: false, gone: false, mass: 400, fixed: true, box: { sphere: () => 0.1 } }); else around(p, r, f); }) as any;
   w.step(DT, noInput()); assert.equal(w.arms.kite, null); assert.equal(w.drone, null, 'the ship can be flown again'); const x = w.player.p.x; run(w, 1, undefined, { ...noInput(), fwd: 1 }); assert.ok(w.player.p.x > x + 2);
+});
+
+test('the Lost and Found collects, runs when it is seen, and gives everything back to whoever catches it', () => {
+  { // collects what lies around, far from the ship
+    const w = world(1), [e] = group(w, [['finder', 10, 0, 0]]) as Finder[]; w.player.alive = false; w.player.deadT = 99; w.drop('ammo', v3(16, 0, 4), false); w.drop('hound', v3(4, 0, -8), false); run(w, 14); assert.equal(e.loot.length, 3, 'two boxes and the Kite it always has'); assert.ok(!e.run); assert.equal(w.alive(), 0, 'nobody has to beat it');
+  }
+  { // seen: squeals, runs away, and is gone after a while
+    const w = world(1), [e] = group(w, [['finder', -4, 0, 0]]) as Finder[]; run(w, 45); assert.ok(e.hp <= 0 && e.gone, 'found its way out'); assert.equal(w.stats.kills.finder ?? 0, 0); assert.equal(w.stats.taken, 0);
+  }
+  { // caught
+    const w = world(1), [e] = group(w, [['finder', -4, 0, 0]]) as Finder[]; e.loot.push('hound', 'ammo'); e.damage(50, w.player.p, true, 'gauss'); assert.ok(e.run); assert.equal(e.mode, 'leave'); const some = w.pickups.length; assert.equal(some, 1, 'a hit shakes something out'); e.mark(); assert.ok(e.blind > 1, 'a flare slows it down'); e.damage(500, w.player.p, true, 'hound'); assert.ok(w.pickups.length >= 4); assert.ok(w.pickups.some((k) => k.kind === 'kite')); assert.ok(w.campaign.parts >= 12, String(w.campaign.parts)); assert.ok(!e.gone);
+  }
 });
