@@ -184,6 +184,9 @@ export class ColdScript extends ChapterScript {
     // breath in front of the ship
     if (w.zone > 0 && w.zone !== 6 && (this.breathT -= dt) <= 0) { this.breathT = 3.4; w.fx('steam', p.clone().addS(w.player.q.fwd(), 2.2).addS(w.player.q.up(), -0.9), { d: w.player.q.fwd(), size: 0.3 }); }
     this.once('cream', this.near('cream', 0.8), () => w.say('cold.icecream'));
+    const calm = !w.talking && !w.enemies.some((e) => e.mode === 'fight' && e.p.dist(p) < 45);
+    this.once('snowmen', calm && w.zone === 3 && this.stage > 1 && this.stock.seen(p, w.player.q.fwd()), () => w.say('cold.snowmen'));
+    this.once('orchestra', calm && w.zone === 4 && this.stage === 4 && this.stageT > 4 && this.cream.t < 0, () => w.say('cold.orchestra'));
     this.once('shark', w.zone === 3 && this.near('shark') && w.player.q.fwd().dot(sub(v3(-22, -15, -84), p).norm()) > 0.8 && !w.enemies.some((e) => e.mode === 'fight'), () => w.say('cold.shark'));
     switch (this.stage) {
       case 0:

@@ -55,6 +55,8 @@ export class ColdStock {
     for (const p of w.props.list) if (p.id?.startsWith('snow')) w.props.settle(p, v3(p.p.x, floor(p.p) + p.p.y - SNOW, p.p.z), p.q.clone());
     MEN.forEach(([, , , s], i) => { const t = w.thing('snowman' + i), h = w.props.get('manhat' + i)!, y = floor(t.p) - 0.12; t.p.y = y + (TALL / 2) * s; w.props.settle(h, v3(t.p.x, y + (TALL - 0.07) * s, t.p.z), h.q.clone()); h.hp = 1e9; });
   }
+  /** The ship is close to the three snowmen and looks at the small one, who still stands. */
+  seen(p: V3, look: V3) { const t = this.w.thing('snowman2'), d = t.p.clone().sub(p), l = d.len(); return t.visible && l < 17 && d.dot(look) > l * 0.8; }
   /** true: the shot has hit a snowman. It falls apart and only the hat is left. */
   hit(t: Thing, s: Shot) {
     if (t.data.man === undefined) return false; if (!s.mine || s.kind === 'flare' || !t.visible) return true; const w = this.w, h = w.props.get('manhat' + t.data.man)!; t.visible = false;
