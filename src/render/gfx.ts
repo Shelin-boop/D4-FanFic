@@ -38,6 +38,8 @@ export class Gfx {
     o.devtools = false;
     const app = (this.app = new pc.AppBase(this.canvas));
     app.init(o);
+    // The engine builds every surface anew when its model is shown again after the sky has changed, also when that was done already. Here it remembers
+    const re = (app as any).renderer, renew = re.updateShaders; re.updateShaders = function (calls: pc.MeshInstance[], lit: boolean) { renew.call(this, calls, lit); for (const m of calls) if (m.material) (m.material as any)._shaderVersion = this.scene._shaderVersion + 1; };
     app.setCanvasFillMode(pc.FILLMODE_NONE); app.setCanvasResolution(pc.RESOLUTION_FIXED, 1280, 720);
     const sc = app.scene;
     sc.clusteredLightingEnabled = true;
