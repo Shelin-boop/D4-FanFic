@@ -210,7 +210,7 @@ body.cine #goalbox,body.cine #note,body.cine #prompt,body.cine #help,body.cine #
 #card span{display:block;font-size:1.3rem;margin-top:.3rem}
 
 /* pages that are not part of flying */
-body[data-mode=pause] #say,body[data-mode=load] #say,body[data-mode=title] #say{display:none}
+body[data-mode=pause] #say,body[data-mode=photo] #say,body[data-mode=load] #say,body[data-mode=title] #say{display:none}
 .answer:empty{display:none}
 
 /* stamp card, account, and the slip beside the bill */
@@ -247,4 +247,17 @@ html.film .reel #c{filter:grayscale(1) sepia(.28) contrast(1.16) brightness(1.04
 .tunes{display:grid;gap:.4rem}.tune{display:grid;grid-template-columns:4.4rem minmax(0,1fr) 6rem;gap:1.1rem;align-items:center;min-height:5.3rem;text-align:left;padding:.5rem .9rem;border:1px solid #d8c392;border-radius:.3rem;background:#fbf3df;color:#2b2013}
 .tune:focus{background:#f4dcae;box-shadow:inset 0 0 0 .18rem #b98a46}.tune .icon{width:4.4rem;color:#8a5520}.tune b{display:flex;gap:1rem;align-items:center;font:400 1.45rem/1.15 var(--d)}.tune small{display:block;margin-top:.2rem;font-size:1.1rem;line-height:1.25;color:#5c4526}
 .tune em{font:700 1.12rem var(--m);color:#0e6a5d;text-align:right}.tune.poor em{color:#a8322a}.tune.poor .icon,.tune.done .icon{opacity:.5}.tune.done{background:none}.steps{display:flex;gap:.3rem}.steps i{width:1.5rem;height:.5rem;border:1px solid #8a5520;border-radius:.1rem}.steps i.on{background:#8a5520}
+.headset .page.shop{margin:auto;width:min(60rem,100%)}.headset .veil:has(.shop){background:radial-gradient(ellipse at 50% 40%,#04211fd9,#010909f2 75%)}
 @media (max-aspect-ratio:13/10){.page.shop{width:100%}}
+
+/* the ledger of the most expensive guests */
+.ledgerpage .scroll{display:block!important}.paper .ledger td{padding:.42rem .8rem;border-bottom:1px dotted #b89c6a;text-align:left;width:auto;white-space:normal}.paper .ledger td:first-child{width:3.4rem;text-align:right;color:#7a4a12;font-weight:700}.paper .ledger td:nth-child(2){width:29rem;font-weight:700}.paper .ledger td:nth-child(3){color:#5c4526}.paper .ledger td:last-child{text-align:right;white-space:nowrap;font-weight:700}
+.paper .ledger .me td{background:#e8b56566;color:#1d1204;border-bottom:1px solid #b98a46}
+/* postcards */
+#lens{position:fixed;inset:0;pointer-events:none;overflow:hidden}#lens .cut{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(calc(100vh*var(--cut)),62.6vw);aspect-ratio:3/2;box-shadow:0 0 0 200vmax #020a0a9c;outline:1px solid #fff3dc66}
+#lens .cut i{position:absolute;width:2.2rem;height:2.2rem;border:solid var(--gold);border-width:3px 0 0 3px;left:-3px;top:-3px}#lens .cut i:nth-child(2){left:auto;right:-3px;transform:scaleX(-1)}#lens .cut i:nth-child(3){top:auto;bottom:-3px;transform:scaleY(-1)}#lens .cut i:nth-child(4){left:auto;top:auto;right:-3px;bottom:-3px;transform:scale(-1)}
+#lens .under{position:absolute;left:0;right:0;bottom:1vh;display:flex;flex-direction:column;align-items:center;gap:.25rem}#lens .hints{margin:0;justify-content:center;color:#fff3dc}#lens p{margin:0;font-size:1.05rem;color:#fff3dcb0}
+#lens.flash::after{content:"";position:absolute;inset:0;background:#fff;animation:flash .35s ease-out forwards}@keyframes flash{to{opacity:0}}
+img.postcard{display:block;max-width:100%;max-height:62vh;margin:0 auto;box-shadow:0 1rem 3rem #000c;transform:rotate(-.6deg)}
+.album{display:grid;grid-template-columns:repeat(4,1fr);gap:1.3rem 1.2rem;padding:.6rem}.album button{padding:0;border:0;background:none;border-radius:.1rem;box-shadow:0 .5rem 1.6rem #000a;line-height:0;transition:transform .12s}.album button:nth-child(3n+1){transform:rotate(-1deg)}.album button:nth-child(3n){transform:rotate(1.2deg)}.album button:focus{transform:scale(1.05);outline:3px solid var(--gold);background:none}.album img{width:100%}
+@media (max-width:1100px),(max-aspect-ratio:13/10){.album{grid-template-columns:repeat(2,1fr)}}

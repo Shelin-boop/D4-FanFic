@@ -104,3 +104,14 @@ export function outfitPod(ship: ShipKind, f: Fitted) {
 }
 /** Changes when something is added, for comparing. */
 export const outfitKey = (up: readonly string[], tuned: Record<string, number>) => up.join() + '|' + Object.entries(tuned).map(([k, v]) => k + v).join();
+/** Where to look at the newest part from: angle from the nose (negative: from the right), height. was, now: keys from above. */
+export function seenFrom(was: string, now: string, twin: boolean): [number, number] | null {
+  const a = was.split('|'), b = now.split('|'), old = new Set([...(a[1] ?? '').split(','), ...(a[2] ?? '').split(',')]), n = [...b[1].split(','), ...b[2].split(',')].filter((x) => x && !old.has(x)).pop(); if (a[0] !== b[0] || !n) return null;
+  const id = n.replace(/\d+$/, ''), front = -0.55, back = Math.PI - 0.5;
+  if (/^(cutter|skipper|barrel|heatsink|jumper|breaker)/.test(id)) return [front, -0.3];
+  if (/^(hound|twin|firecracker|foamer)/.test(id)) return [front, twin ? 0.42 : -0.35];
+  if (/^(kite|rope)/.test(id)) return [back, -0.3];
+  if (/^flare/.test(id)) return [-0.7, 0.4]; if (/^flash/.test(id)) return [0.7, 0.4];
+  if (/^(plating|hull|ram)/.test(id)) return [front, 0.38];
+  return /^(tank|reserve|magnet|thrust|quiet)/.test(id) ? [back, 0.42] : null;
+}

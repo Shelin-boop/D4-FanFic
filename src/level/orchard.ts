@@ -9,6 +9,7 @@ import { CLAPPER, CREST, RAIL, SHIRT, SHIRT_GOLD, crestPieces, shirtPieces } fro
 import { POND, fruit } from './orchard-fruit';
 import { JUICE, MEETING, juiceHall } from './orchard-juice';
 import { weatherEmitters, weatherLamps, weatherThings } from './orchard-weather';
+import { seedThings } from './orchard-seeds';
 import { OrchardScript } from './orchard-script';
 import type { DoorDef, LevelDef, SpawnDef, ThingDef } from './types';
 
@@ -215,7 +216,8 @@ function build(): LevelDef {
   for (const [c, h] of [[C1, { 0: 1, 2: 1, 4: 1, 6: 1 }], [C2, { 0: 1, 4: 1, 6: 1 }]] as const) {
     const holes: Record<number, Omit<Hole, 'at'>> = {}; for (const k of Object.keys(h)) holes[+k] = { y: GY, ...G5 };
     round(c, 8, CR, -13, 5, HEDGE, holes); const R = CR / Math.cos(P / 8) + 0.1;
-    disc(c, R, -13, LAWN, true, 8, 7); disc(c, 7, -13, GRAVEL, true, 32, 0.05);
+    // the corners of the lawn lie in the middle of the walls, so it has to reach further out than R
+    disc(c, CR / Math.cos(P / 8) ** 2 + 0.1, -13, LAWN, true, 8, 7); disc(c, 7, -13, GRAVEL, true, 32, 0.05);
     b.lathe(v3(c.x, 0, c.z), [[8, 8], [8.2, 6.6], [R, 5]], 24, [IRON, HEDGE]); disc(c, 8, 8, EVE2, false, 24); for (let k = 0; k < 4; k++) { const a = (k / 4) * P; b.cyl(v3(c.x - Math.sin(a) * 8, 7.8, c.z - Math.cos(a) * 8), v3(c.x + Math.sin(a) * 8, 7.8, c.z + Math.cos(a) * 8), 0.12, 5, IRON, { collide: false, dens: 0.6 }); } cornice(c, CR, 8, 5, IRON);
     for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * TAU, d = v3(Math.sin(a), 0, Math.cos(a)); b.push(v3(c.x + d.x * (R - 0.7), -4, c.z + d.z * (R - 0.7)), Quat.look(d)); b.box(v3(), v3(0.5, 9, 0.5), IRON, { faces: 'xXZ' }); b.pop(); for (let i = 0; i < 26; i++) { const t = rng.range(-4.8, 4.8), q = add(c, scale(d, CR * 1.0)).addS(cross(Y, d), t); if (k < 0) leaf(q, d, 1); } }
     for (let k = 0; k < 8; k++) { const { d, u } = side(k, 8); for (let i = 0; i < 70; i++) { const t = rng.range(-5, 5), y = rng.range(-12.5, 4.5); if (k in h && Math.abs(t) < 5.2 && Math.abs(y - GY) < 5.4) continue; leaf(add(c, scale(d, CR)).addS(u, t).addS(Y, y), scale(d, -1).addS(Y, rng.range(-0.2, 0.8)).addS(u, rng.range(-0.6, 0.6)).norm(), rng.range(0.45, 1), scale(d, -1).addS(Y, 0.6)); } }
@@ -307,7 +309,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
 
   // things to play with: three valves in the irrigation room, and the sun itself
   ([['valveA', v3(61, 3, 3.9), nZ], ['valveB', v3(53.6, -1.5, -30.6), X], ['valveC', v3(73.6, -9, -2), nX]] as const).forEach(([id, p, d]) => things.push({ id, p, q: Quat.look(scale(d, -1)), shape: { r: 1.05 }, solid: false, model: 'valve', data: { t: 9, on: id !== 'valveB' } }));
-  things.push({ id: 'sun', p: SP, shape: { r: 3.7 }, solid: false }, ...weatherThings());
+  things.push({ id: 'sun', p: SP, shape: { r: 3.7 }, solid: false }, ...weatherThings(), ...seedThings());
 
   const guard = (door: string, l: [SpawnDef['kind'], number, number, number][]): SpawnDef[] => l.map(([kind, x, y, z]) => ({ kind, p: v3(x, y, z), guard: door }));
   return {

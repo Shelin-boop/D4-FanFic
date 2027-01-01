@@ -58,7 +58,7 @@ export function ahead(n: number): string { const r = RANKS[rankOf(n) + 1], k = r
 
 /** Everything that was ever on a bill, added up. */
 export interface Total { kills: Record<string, number>; [k: string]: number | Record<string, number> }
-const SUMS = ['gauss', 'hounds', 'kites', 'crates', 'broken', 'bumps', 'bell', 'deaths', 'shots', 'hits', 'wishes'];
+const SUMS = ['gauss', 'hounds', 'kites', 'crates', 'broken', 'bumps', 'bell', 'deaths', 'shots', 'hits', 'wishes', 'stars'];
 export function addUp(t: Total, w: any, sum: number, time: number, tag: 'stays' | 'nights') {
   const st = w.stats ?? {}, n = (k: string) => (t[k] as number) || 0; for (const k of SUMS) if (st[k] > 0) t[k] = n(k) + st[k]; for (const [k, v] of Object.entries(st.kills ?? {}) as [string, number][]) t.kills[k] = (t.kills[k] ?? 0) + v;
   t.bill = n('bill') + sum; t.time = n('time') + time; t[tag] = n(tag) + 1;

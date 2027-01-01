@@ -3,7 +3,7 @@ import type { ShotKind } from './config';
 
 export type Speaker = 'biscuit' | 'concierge' | 'juno' | 'hollis' | 'night' | 'fink' | 'guest1' | 'guest2' | 'guest3' | 'guest4' | 'guest5' | 'guest6' | 'guest7' | 'guest8';
 export type Place = 'radio' | 'hotel' | 'room' | 'cutscene';
-export type FxKind = 'steam' | 'splash' | 'sparks' | 'dust' | 'shatter' | 'jet' | 'spray' | 'bees' | 'confetti';
+export type FxKind = 'steam' | 'splash' | 'sparks' | 'dust' | 'shatter' | 'jet' | 'spray' | 'bees' | 'foam' | 'confetti';
 /** Things that happened during a step, for sound, effects and the HUD. */
 export type Ev =
   | { t: 'fire'; kind: ShotKind; p: V3; d: V3; mine: boolean }
@@ -25,6 +25,7 @@ export type Ev =
   /** a parcel or a key was shot out of the air */
   | { t: 'shotdown'; p: V3; kind: string }
   /** the Lost and Found has been seen and runs, and it puts something into its bag */
+  | /** Employee of the Month: seen for the first time, beaten, and what its trick does */ { t: 'star'; p: V3; what: 'seen' | 'won' | 'clank' | 'soft' | 'crack' | 'thaw' | 'whistle'; name: string }
   | { t: 'squeal' | 'snatch'; p: V3 }
   /** the jump at the start of a boost */
   | { t: 'jump'; p: V3 }

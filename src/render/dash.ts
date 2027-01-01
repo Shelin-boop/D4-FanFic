@@ -12,7 +12,7 @@ export class Dash {
 
   /** What works best against the machine in the crosshair right now, and why. */
   private advice(w: World): { gun: string; why: string } | null {
-    const p = w.player, e = p.lock; if (!e || e.hp <= 0 || e.kind === 'manager') return null; const d = e.p.dist(p.p);
+    const p = w.player, e = p.lock; if (!e || e.hp <= 0 || e.kind === 'manager') return null; if (e.star?.remedy) return e.star.remedy; const d = e.p.dist(p.p);
     if (e.warnT > 0 && p.hounds > 0) return { gun: 'hound', why: 'stops an attack' };
     if (e.cases.some((c) => c.hp > 0) && e.open < 0.3) return { gun: 'cutter', why: 'cuts luggage open' };
     if (e.kind === 'lifeguard' && d > 30 && p.kites > 0) return { gun: 'kite', why: 'arrives unseen' };
@@ -51,9 +51,9 @@ export class Dash {
     else if (kite) { text('KITE', 1440, 92, 60, '#eafffb'); text('steer it, fire makes it burst', 1440, 134, 30, '#8fd8cf', 'left', 400); text('FUEL', 1440, 214, 34, dim); bar(1440, 236, 556, 74, kite.fuel, kite.fuel < 0.25 ? hot : amber, 24); }
     else {
       const extra = (p.kites ?? 0) > 0, hooked = !!tow?.hooked, n = 4 + (extra ? 1 : 0) + (hooked ? 1 : 0), hh = (H - 40) / n - 8; let y = 24; const next = () => { const v = y; y += hh + 8; return v; }, small = n > 4;
-      row(next(), hh, !gauss, K.gun1, 'CUTTER', cut, prot('cutter') ? 'has no effect right now' : tip('cutter', small ? '' : 'energy, recharges'), prot('cutter')); row(next(), hh, gauss, K.gun2, 'GAUSS GUN', String(p.ammo), prot('gauss') ? 'has no effect right now' : small ? '' : 'heavy slugs', prot('gauss'));
+      row(next(), hh, !gauss, K.gun1, 'CUTTER', cut, prot('cutter') ? 'has no effect right now' : tip('cutter', small ? '' : 'energy, recharges'), prot('cutter')); row(next(), hh, gauss, K.gun2, 'GAUSS GUN', String(p.ammo), prot('gauss') ? 'has no effect right now' : tip('gauss', small ? '' : 'heavy slugs'), prot('gauss'));
       const hy = next(); row(hy, hh, false, K.fire2, 'HOUND', String(p.hounds), prot('hound') ? 'has no effect right now' : tip('hound', small ? '' : p.lock ? 'target locked' : 'homing missile'), prot('hound')); if (p.lock) { g.strokeStyle = hot; g.lineWidth = 5; g.beginPath(); g.roundRect(1416, hy, 604, hh, 14); g.stroke(); }
-      row(next(), hh, false, K.flare, 'FLARE', '', small ? '' : 'blinds and marks'); if (extra) row(next(), hh, false, K.kite, 'KITE', String(p.kites), tip('kite', '')); if (hooked) { const ty = next(), s = tow!.strain ?? 0; text('TOW LINE', 1440, ty + hh / 2 + 14, 40, '#eafffb'); bar(1660, ty + hh / 2 - 14, 336, 32, s, s > 0.8 ? hot : s > 0.55 ? amber : teal, 16); }
+      row(next(), hh, false, K.flare, 'FLARE', '', tip('flare', small ? '' : 'blinds and marks')); if (extra) row(next(), hh, false, K.kite, 'KITE', String(p.kites), tip('kite', '')); if (hooked) { const ty = next(), s = tow!.strain ?? 0; text('TOW LINE', 1440, ty + hh / 2 + 14, 40, '#eafffb'); bar(1660, ty + hh / 2 - 14, 336, 32, s, s > 0.8 ? hot : s > 0.55 ? amber : teal, 16); }
     }
     return true;
   }

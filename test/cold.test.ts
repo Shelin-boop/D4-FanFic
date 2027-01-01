@@ -69,3 +69,22 @@ test('cold: the snowmen and the chairs of the orchestra get their remark once', 
   const a = at('works', [-2, -33.5, -84]), t = a.thing('snowman2'); a.player.q = Quat.look(t.p.clone().sub(a.player.p).norm()); assert.equal(hear(a, 25).filter((x) => x === 'cold.snowmen').length, 1);
   assert.equal(hear(at('store', [3, -30, -130]), 25).filter((x) => x === 'cold.orchestra').length, 1); assert.ok(!hear(at('bells', [3, -30, -130]), 10).includes('cold.orchestra'));
 });
+
+test('cold: a struck bell throws machines off balance and brings icicles down, and a fight leaves the puzzle as it is', () => {
+  const w = at('bells', [0, -33, -135]), s = w.script as any, run = (t: number) => { for (let n = 0; n < t * 120; n++) { w.player.shield = 100; w.player.p.set(0, -33, -135); w.player.v.set(0, 0, 0); w.step(DT, noInput()); settle(w); } }, shoot = (k: number) => { const b = w.thing('bell' + k), d = v3(0, -1, 0); w.fire('cutter', b.p.clone().addS(d, -3), d, true); run(0.1); };
+  w.enemies.length = 0; run(6); const first = s.seqs[0][0], wrong = (first + 1) % 4, ice = () => w.things.filter((t) => t.data.ice && t.id.startsWith('bellice') && !t.data.gone).length; shoot(first); assert.equal(s.at, 1); run(1); assert.equal(ice(), 8, 'icicles stay up while the room is quiet');
+  w.spawnGroup('bells', true); w.enemies.forEach((e, i) => { e.p.set(i * 2 - 3, -27, -135); e.mode = 'fight'; }); run(0.1); const near = w.enemies.length; assert.ok(near > 2); for (const e of w.enemies) (e as any).steadyT = -99;
+  shoot(wrong); run(0.8); assert.ok(w.enemies.filter((e) => e.blind > 1).length >= 2, 'the ring does nothing to machines'); assert.equal(s.at, 1, 'a tone in a fight must not count'); assert.equal(s.round, 0); run(3); assert.ok(ice() <= 7, 'no icicle has fallen');
+  w.enemies.length = 0; run(1.6); assert.equal(s.at, 1); shoot(wrong); assert.equal(s.at, 0, 'a wrong tone stays a wrong tone');
+});
+
+test('cold: everything that can be hit takes a hit, in every part of the chapter, and the icicles in the bell room come down', () => {
+  for (const cp of ['rails', 'works', 'bells', 'store', 'camp']) {
+    const w = at(cp, [0, -33, -135]), kinds = ['cutter', 'gauss', 'hound', 'flare'] as const; w.enemies.length = 0;
+    for (const t of [...w.things]) for (const kind of kinds) for (const mine of [true, false]) { if (!t.visible) continue; const s = w.fire(kind, t.p.clone(), v3(0, -1, 0), mine); if (!s) continue; w.script.hit?.(t, s); w.shots.length = 0; }
+    for (let k = 0; k < 120; k++) { w.player.shield = 100; w.enemies.length = 0; w.step(DT, noInput()); settle(w); }
+  }
+  const w = at('bells', [0, -36, -125]); w.enemies.length = 0; const ice = w.things.filter((t) => t.id.startsWith('bellice')); assert.equal(ice.length, 8); assert.ok(w.things.every((t) => !t.data.gone), 'something is still gone from the last game');
+  for (const t of ice) { const d = v3(0, 0, 1); w.fire('cutter', t.p.clone().addS(d, -2), d, true); for (let k = 0; k < 30; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } assert.ok(t.data.gone, t.id + ' does not come loose'); }
+  for (let k = 0; k < 480; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } assert.ok(ice.every((t) => !t.visible), 'an icicle has not reached the floor');
+});

@@ -10,6 +10,7 @@ import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './confi
 import type { Ev, FxKind, Place, Speaker } from './events';
 import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
+import { Stars } from './stars';
 import { LostAndFound } from './finder';
 import { makeEnemy } from './foes';
 import { SHIPS, fit } from './ships';
@@ -34,7 +35,7 @@ export interface Mirror extends MirrorDef { i: number; n: V3; turn: number; lock
 /** Switches, valves, floating pieces: everything that is neither wall nor furniture. Move p and q, the picture follows. */
 export class Thing {
   id: string; p: V3; q: Quat; shape: { r: number } | { h: V3 }; solid: boolean; hp: number; max: number; model?: string; scale: number; tint?: RGB; glow: number; visible: boolean; data: any; box: Obb | null;
-  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint; this.glow = d.glow ?? 1; this.visible = d.visible ?? true; this.data = d.data ?? {}; this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
+  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint && ([...d.tint] as RGB); this.glow = d.glow ?? 1; this.visible = d.visible ?? true; this.data = { ...d.data }; /* a copy: the chapter can be started again without loading it */ this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
   get reach() { return 'r' in this.shape ? this.shape.r : this.shape.h.len(); }
   /** Keeps the box where the thing is, also when a script replaced p or q. */
   sync() { if (this.box) { this.box.c = this.p; this.box.q = this.q; } }
@@ -60,13 +61,13 @@ export class Player {
   shield = 100; /** full shield of this ship. Pickups go up to one and a half times */ max = 100; energy = 100; boost = 100;
   ammo = GUNS.gauss.start; hounds = GUNS.hound.start; kites = 0; /** Infinity, or what is left on the Darter. flareT: 0..1 until the next one is back */ flares = Infinity; flareT = 0;
   gun: 'cutter' | 'gauss' = 'cutter'; cool = 0; cool2 = 0; coolF = 0; side = 1;
-  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99;
+  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99; /** flakes of foam that have hit the window so far */ soap = 0;
 }
 
 export class World {
   player = new Player(); enemies: Enemy[] = []; arms = new Arms(this); pickups: Pickup[] = []; doors: Door[] = []; obstacles: Obstacle[] = []; crates: Crate[] = [];
   mirrors: Mirror[] = []; beam: V3[] = []; beamHit = false; solveT = 0; solved = false; beamTint = 0;
-  ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; lost: LostAndFound; script: ChapterScript;
+  ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; lost: LostAndFound; stars: Stars; script: ChapterScript;
   diff: Difficulty; campaign: Campaign; ship: ShipKind; private base: Flight = FLIGHT; private fl: Flight = FLIGHT;
   /** Flight values. Set it to the player's options, ship and improvements are worked in here. */
   get flight() { return this.fl; } set flight(f: Flight) { this.base = f; this.fl = fit(f, this.ship, (u) => this.has(u), (t) => this.tuned(t)); }
@@ -107,7 +108,7 @@ export class World {
     for (const c of L.crates ?? []) this.crates.push({ box: new Obb(c.c.clone(), c.h.clone(), c.q), hp: 24, drop: c.drop, dead: false });
     for (const p of L.pickups ?? []) this.drop(p.kind, p.p, false);
     L.puzzle?.mirrors.forEach((m, i) => this.mirrors.push({ ...m, i, n: m.normals[m.start].clone(), turn: m.start, locked: false }));
-    this.props = new Props(this, L.props ?? []); this.squad = new Squad(this); this.lost = new LostAndFound(this); this.script = chapter.script(this);
+    this.props = new Props(this, L.props ?? []); this.squad = new Squad(this); this.stars = new Stars(this); this.lost = new LostAndFound(this); this.script = chapter.script(this);
     this.placeDoors(0); this.moveObstacles(0); this.trace();
   }
 
@@ -170,7 +171,7 @@ export class World {
   /** Doors the player can use: staff doors stay shut for guests at first. */
   myPass(i: number) { const d = this.doors[i]; return d.open > 0.5 || d.want || d.mode === 'auto' || (d.mode === 'staff' && (this.script.staffPass || (d.inside !== undefined && this.zone === d.inside))); }
   spawn(kind: EnemyKind, p: V3, group: string, alert = false, spec?: SpawnDef) { const e = makeEnemy(this, kind, p, group, spec); if (alert) e.hear(this.player.p, 0.3); this.enemies.push(e); this.ev.push({ t: 'spawn', p: p.clone() }); return e; }
-  spawnGroup(g: string, alert = false) { for (const e of this.level.groups?.[g] ?? []) this.spawn(e.kind, e.p, g, alert, e); }
+  spawnGroup(g: string, alert = false) { this.stars.group(g, (this.level.groups?.[g] ?? []).map((e) => this.spawn(e.kind, e.p, g, alert, e))); }
   /** Machines that still have to be dealt with. The Lost and Found does not count. */
   alive(...groups: string[]) { let n = 0; for (const e of this.enemies) if (e.hp > 0 && e.kind !== 'finder' && (!groups.length || groups.includes(e.group))) n++; return n; }
 

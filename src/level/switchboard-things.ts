@@ -1,6 +1,7 @@
 import { TINT } from '../ui/tints';
 import { Quat, V3, add, scale, v3 } from '../core/math';
 import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, FIXED, LINES, RING, RINGS, STEPS, drumX, ringY } from './switchboard-wires';
+import { stairThings } from './switchboard-stairs';
 import type { RGB, ThingDef } from './types';
 
 // Everything in chapter 6 that moves, lights up or can be shot at.
@@ -24,6 +25,8 @@ export function things(): ThingDef[] {
     const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'battery-ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
     for (let k = 0; k < STEPS; k++) l.push({ id: `${r.id}t${k}`, p: add(c, scale(spoke(k), RING.r)), q: Quat.look(scale(spoke(k), -1)), shape: { h: v3(1.5, RING.h, 0.12) }, solid: false, data: { part: r.id } });
   });
+  // a strip between the walls and the dome of the battery room, both end at different heights
+  ghost('cornice', 'cornice', v3(BAT.x, 2, BAT.z));
   // four sections of the barrel
   DRUMS.forEach((r, i) => {
     const c = v3(drumX(i), BAR.y, BAR.z); ghost(r.id, 'drum', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
@@ -55,6 +58,6 @@ export function things(): ThingDef[] {
   ghost('plate', 'dialPlate', DIAL, { tint: [1, 0.8, 0.5], glow: 0.35 }); l.push({ id: 'rose', model: 'dial', p: v3(DIAL.x, DIAL.y, DIAL.z - 0.35), shape: { h: v3(6.6, 6.6, 0.45) }, solid: true });
   // chandeliers: the chain can be shot
   HALOS.forEach((z, i) => { l.push({ id: 'halo' + i, model: 'halo', p: v3(0, 11, z), shape: { r: 1.1 }, solid: true, hp: 60, tint: [1, 0.72, 0.4], glow: 0.05 }); ghost('chain' + i, 'chain', v3(0, 11, z)); l.push({ id: 'link' + i, p: v3(0, 24.5, z), shape: { h: v3(0.45, 11.5, 0.45) }, solid: false, data: { halo: i } }); });
-  l.push({ id: 'cabin', model: 'cabin', p: CABIN, shape: { h: v3(1.7, 2.3, 1.7) }, solid: true, glow: 1 });
+  l.push({ id: 'cabin', model: 'cabin', p: CABIN, shape: { h: v3(1.7, 2.3, 1.7) }, solid: true, glow: 1 }, ...stairThings());
   return l;
 }

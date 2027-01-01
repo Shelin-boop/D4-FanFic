@@ -16,7 +16,7 @@ const IDLE = (i: number) => 75.5 + i * 4.6;
 /** The aquarium: 49 fish on tracks, and a feeder that makes all of them forget their tracks for a while. Nothing here can hurt or stop anybody. */
 export class Shoal {
   /** seconds since the food came, -1: nothing going on */ T = -1;
-  private fish: Thing[]; private axis: Path; private t = 0; private rest = 0; private asked = false; private cx = 80; private dark = false;
+  private fish: Thing[]; private axis: Path; private t = 0; private rest = 0; private asked = false; private cx = 80; private dark = false; private shown: boolean | undefined;
   /** place of the whale shark on its oval, which half turn it takes over the tunnel, and its speed until then */ private k = 0; private half = 0; private rate = 0; private swing = 0; private swingV = 0; private knock = 0; private food: Thing[]; private rings: Thing[]; private belly: Lamp | undefined; private dt = 1 / 30;
 
   constructor(private w: World) {
@@ -31,6 +31,9 @@ export class Shoal {
     const w = this.w, ring = w.thing('feedring'); this.swingV += hard; if (this.knock > 0) return; this.knock = 0.6;
     if (!this.ready) { w.use('chain', ring.p); return; } this.asked = true; w.use('valve', ring.p);
   }
+
+  /** Out of sight they are not drawn: 50 fish and the grains were drawn through the walls of every room. */
+  show(on: boolean) { if (on === this.shown) return; this.shown = on; for (const f of this.fish) f.visible = on; for (const f of this.rings) f.visible = on; for (const f of this.food) f.visible = on && this.T >= 0; }
 
   step(dt: number, near: boolean) {
     const w = this.w; this.t += dt; this.rest = Math.max(0, this.rest - dt); this.knock -= dt;
@@ -58,7 +61,7 @@ export class Shoal {
     const e = at.map((x, j) => x.a - j * (TAU / 6)), base = Math.atan2(e.reduce((m, a) => m + Math.sin(a), 0), e.reduce((m, a) => m + Math.cos(a), 0));
     this.fish.forEach((f, i) => { f.data.late = 0.8; f.data.diff = undefined; f.data.a0 = this.round(f.p).a - 1; f.data.slot = i * 1.1; });
     at.forEach((x, j) => schools[x.n].forEach((f, k) => { f.data.late = k * 0.14 + x.n * 0.1; f.data.a0 = base + j * (TAU / 6) + (k - 3.5) * 0.17 - 1.9; f.data.slot = x.n + k * 0.17; }));
-    for (const f of this.food) f.visible = true; this.w.use('splash', this.w.thing('feeder').p); this.w.emitter('feed').on = true;
+    for (const f of this.food) f.visible = this.shown !== false; this.w.use('splash', this.w.thing('feeder').p); this.w.emitter('feed').on = true;
     // the whale shark swims on to the next end of its oval and is there in time
     const s = (this.fish[0].data.swim as Track).s; this.half = Math.ceil((this.k + 0.06 * FEED.come) / PI); this.rate = (this.half * PI - this.k) / FEED.come; if (this.rate > 2.2 * s) this.rate = 2.2 * s;
   }
