@@ -309,11 +309,12 @@ export class LaundryScript extends ChapterScript {
         const near = p.p.dist(BASKET) < 13.5; this.once('robes', (near && !w.talking) || this.stageT > 14, () => { w.scene('laundry.robes'); this.stageT = 0; });
         this.once('start', this.did('robes') && (this.stageT > 8 || (this.stageT > 3 && p.p.z < BASKET.z - 7)), () => { w.say('laundry.start'); w.goal('laundry.goal.run'); w.use('machinery-start', w.door('line').c); w.shake(0.35); this.stageT = 0; });
         if (this.did('start')) this.once('open', this.stageT > 5, () => { w.door('line').want = true; w.shake(0.5); });
-        if (this.did('open') && z === Z.rinse && p.p.z < RUN.pts[0].z - 14) { this.to(6); this.foam = -70; this.way = onWay(p.p, 0); w.saveCheck('run'); w.goal('laundry.goal.run'); }
+        if (this.did('open') && z === Z.rinse && p.p.z < RUN.pts[0].z - 14) { this.to(6); (w.stats as any).flight0 = w.time; this.foam = -70; this.way = onWay(p.p, 0); w.saveCheck('run'); w.goal('laundry.goal.run'); }
         break;
       }
       case 6:
         this.run(dt); if (p.p.x < END.x - 9 && this.way.s > RUN.len - 40) {
+          const t0 = (w.stats as any).flight0; if (t0 >= 0) (w.stats as any).flight = w.time - t0; // for the bill, lost ships included
           this.to(7); w.door('stop').mode = 'locked'; w.door('stop').want = false; w.saveCheck('out'); w.goal('laundry.goal.exit'); this.throwTowels(v3(END.x - 16, 4, END.z), 26, 15); w.shake(0.8); w.use('foam-stop', END);
         }
         break;

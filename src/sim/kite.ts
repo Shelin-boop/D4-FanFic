@@ -17,7 +17,7 @@ export interface KiteOpts {
  * `launchKite` puts it into the world as w.drone, `step` moves it and says when the flight is over.
  */
 export class Kite implements Drone {
-  p: V3; q: Quat; v: V3; fov: number; label: string; fuel: number; speed: number; free: boolean; radius: number; age = 0;
+  /** charges left after the one that is about to go */ more = 0; p: V3; q: Quat; v: V3; fov: number; label: string; fuel: number; speed: number; free: boolean; radius: number; age = 0;
   /** wanted factor on the speed, for junctions */ slow = 1;
   private n = v3(); private roll = 0;
   constructor(private w: World, p: V3, q: Quat, o: KiteOpts = {}) {

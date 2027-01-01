@@ -22,3 +22,28 @@ export const icon = (k: string) => svg('0 0 120 94', `<g fill="none" stroke="cur
 /** The double line with a small diamond under every page title. */
 export const rule = () => h('div.rule', {}, h('i'));
 export const star = () => svg('0 0 40 40', '<path d="M20 3l5.2 11 12 1.6-8.800 8.300 2.200 11.900L20 30l-10.600 5.800 2.200-11.900L2.800 15.600l12-1.600z"/>', 'star');
+
+/* ------------------------------------------------ rubber stamps */
+const INK = ['#3f6f93', '#0e6a5d', '#a8322a', '#a86a08'];
+/** Middle of each stamp, on a field of 64 x 64. */
+const MARK: Record<string, string> = {
+  time: 'M32 14a18 18 0 1 1 0 36a18 18 0 1 1 0-36M32 20v12l8 6M28 8h8M32 8v6',
+  ship: 'M12 34a20 12 0 1 0 40 0a20 12 0 1 0-40 0M23 33a9 6 0 1 0 18 0a9 6 0 1 0-18 0M32 22v-8h9l-9 5M14 44l-4 5M50 44l4 5',
+  small: 'M12 24q10-7 20 0t20 0M12 24v18M52 24v18M12 42q10-7 20 0t20 0M32 24v18M19 30l8 3M37 33l8-3',
+  big: 'M14 50l20-20M28 18l18 18l7-7L35 11zM12 52l4 0M39 14l11 11',
+  tags: 'M12 24h40v25H12zM24 24v-7h16v7M20 24v25M44 24v25M30 33h4v6h-4z',
+  own: 'M32 10l6.500 14 15.500 1.800-11.500 10.400 3.200 15.300L32 43.700 18.300 51.500l3.200-15.300L10 25.800 25.500 24z',
+  five: 'M44 40a17 17 0 1 1-13-27a14 14 0 0 0 13 27z', ten: 'M44 40a17 17 0 1 1-13-27a14 14 0 0 0 13 27zM46 12v8M42 16h8M52 24v6M49 27h6',
+};
+/** A rubber stamp on paper: two rings, the name around the picture, and a little less ink here and there. Every stamp sits a bit crooked, always the same way. */
+export function stampArt(id: string, name: string, foot: string, diff: number, seed = 1): HTMLCanvasElement {
+  const c = document.createElement('canvas'), S = 240, g = c.getContext('2d')!; c.width = c.height = S; c.className = 'stamp'; let r = seed * 7919 + id.length * 31 + name.length; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647); rnd();
+  c.style.setProperty('--turn', (rnd() * 26 - 13).toFixed(1) + 'deg'); g.translate(S / 2, S / 2); g.strokeStyle = g.fillStyle = INK[diff] ?? INK[1]; g.lineCap = g.lineJoin = 'round';
+  for (const [rad, w] of [[112, 6], [103, 2], [66, 2]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, rad, 0, 7); g.stroke(); }
+  const arc = (t: string, size: number, top: boolean) => { t = t.toUpperCase(); g.font = `600 ${size}px "Barlow","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const R = 84.5, w = [...t].map((ch) => g.measureText(ch).width + size * 0.09), all = w.reduce((a, b) => a + b, 0); let a = -all / 2 / R; [...t].forEach((ch, i) => { a += w[i] / 2 / R; g.save(); g.rotate(top ? a : -a); g.translate(0, top ? -R : R); g.fillText(ch, 0, 1); g.restore(); a += w[i] / 2 / R; }); return all / R; };
+  let size = 29; g.font = `600 ${size}px "Barlow","Arial Narrow",sans-serif`; while (size > 17 && g.measureText(name.toUpperCase()).width * 1.1 > 84 * 3.5) g.font = `600 ${--size}px "Barlow","Arial Narrow",sans-serif`; arc(name, size, true); arc(foot, 19, false);
+  g.save(); g.scale(1.5, 1.5); g.translate(-32, -32); g.lineWidth = 2.9; g.stroke(new Path2D(MARK[id] ?? MARK.own)); g.restore();
+  // dry spots, and one side that was pressed less
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 420; i++) { g.globalAlpha = 0.2 + rnd() * 0.6; const s = rnd() ** 3 * 4 + 0.6; g.beginPath(); g.arc(rnd() * S - S / 2, rnd() * S - S / 2, s, 0, 7); g.fill(); }
+  const a = rnd() * 6.3, l = g.createLinearGradient(Math.cos(a) * 120, Math.sin(a) * 120, -Math.cos(a) * 60, -Math.sin(a) * 60); l.addColorStop(0, 'rgba(0,0,0,.5)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 1; g.fillStyle = l; g.fillRect(-S / 2, -S / 2, S, S); return c;
+}

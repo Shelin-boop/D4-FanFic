@@ -18,6 +18,8 @@ const CUTS: Record<string, Cut> = {
   lifeguard: (x, y, z, part) => (y > 1.75 || (part === 'cloth' && y > 1.3) ? 0 : y > 0.98 && Math.abs(x) < 0.62 ? 1 : y < -0.72 ? 2 + side(x) : Math.abs(x) > 0.36 && y > 0.1 ? 4 + side(x) : z < 0.12 ? 6 : 7),
   // hat, watch, shoulders, coat in four parts
   manager: (x, y, z, part) => (y > 2.2 || (part === 'cloth' && y > 1.85) ? 0 : y > 1.12 ? 1 : y > 0.1 ? 2 + side(x) : z < 0 ? 4 + side(x) : 6),
+  // frame with the handles, glasses, shoes, bag in four parts
+  finder: (x, y, z) => (y > 0.3 ? 0 : y < -0.72 ? 1 + side(x) : z < -0.44 ? 3 : 4 + side(x) + (z < 0 ? 0 : 2)),
   // lid, front, back, straps with corners
   trunk: (x, y, z) => (y > 1.085 ? 0 : z < -0.1 ? 1 : z > 0.1 ? 2 : 3 + side(x)),
   // ring in five parts, nose, tail, underside
@@ -64,7 +66,7 @@ function cloth([a, b, o]: [Rgb, Rgb, [number, number][]]) {
 }
 
 interface Bit { a: Actor; p: V3; q: Quat; v: V3; av: V3; r: number; t: number; drag: number; rest: boolean; smoke: number; s: number; hits: number }
-const MAX = 44;
+const MAX = 64;
 /** Pieces of machines, trunks and ships that fly through the room, bounce and stay for a while. Only a picture: nothing collides with them. */
 export class Debris {
   private bits: Bit[] = []; private parts: Record<string, Part[]> = {};
@@ -88,7 +90,7 @@ export class Debris {
 
   add(model: string, p: V3, q: Quat, v: V3, r: number, o: { spin?: number; drag?: number; smoke?: number; s?: number; life?: number } = {}) {
     const V = this.v, m = V.models[model]; if (!m) return; if (this.bits.length >= MAX) { const old = this.bits.findIndex((b) => b.rest), i = old < 0 ? 0 : old; this.bits[i].a.destroy(); this.bits.splice(i, 1); }
-    const a = new Actor(V, m, V.root), s = o.s ?? 1; a.e.setLocalScale(s, s, s); a.place(p, q); this.bits.push({ a, p: p.clone(), q: q.clone(), v: v.clone(), av: V.rng.dir().mul(o.spin ?? 6), r: r * s, t: (o.life ?? 9) * V.rng.range(0.85, 1.2), drag: o.drag ?? 0.15, rest: false, smoke: o.smoke ?? 0, s, hits: 0 });
+    const a = new Actor(V, m, V.root), s = o.s ?? 1; a.e.setLocalScale(s, s, s); a.place(p, q); this.bits.push({ a, p: p.clone(), q: q.clone(), v: v.clone(), av: V.rng.dir().mul(o.spin ?? 6), r: r * s, t: (o.life ?? 40) * V.rng.range(0.85, 1.2), drag: o.drag ?? 0.15, rest: false, smoke: o.smoke ?? 0, s, hits: 0 });
   }
   /** A model breaks into its pieces. power: m/s away from the middle */
   burst(model: string, p: V3, q: Quat, v: V3, power: number, s = 1, look = model) {
@@ -96,6 +98,9 @@ export class Debris {
     l.forEach((x, i) => { const o = q.rot(x.at.clone().mul(s)), hat = i === 0 && model !== 'tern' && model !== 'trunk', d = o.clone().norm().addS(R.dir(), 0.45); if (hat) d.y += 0.9; this.add(x.name, o.add(p), q, v.clone().mul(0.6).addS(d, power * R.range(0.6, 1.25)), x.r, { s, spin: hat ? 5 : R.range(4, 9), drag: hat ? 0.9 : 0.15, smoke: hat ? 0 : R.range(0.3, 1.6) }); });
   }
   clothes(p: V3, v: V3, n = 4) { const R = this.v.rng, l = Object.keys(CLOTHES); for (let i = 0; i < n; i++) this.add(l[R.int(l.length)], p.clone().addS(R.dir(), 0.4), Quat.look(R.dir()), v.clone().addS(R.dir(), R.range(2, 6)).add(v3(0, 2.5, 0)), 0.1, { drag: 1.9, spin: R.range(1.5, 4), life: 8 }); }
+
+  /** An explosion or the ship close by. */
+  blow(c: V3, r: number, power: number) { for (const b of this.bits) { const d = b.p.dist(c); if (d > r || (!b.rest && b.hits < 1)) continue; const k = (1 - d / r) * power; if (k < 0.6) continue; b.rest = false; b.v.copy(b.p).addS(c, -1).norm().mul(k).add(v3(0, k * 0.5, 0)); b.av.copy(this.v.rng.dir()).mul(2 + k); } }
 
   step(dt: number, emit: boolean) {
     if (!this.bits.length) return; const V = this.v, w = V.w, R = V.rng; dt = Math.min(dt, 0.05);

@@ -19,6 +19,7 @@ export interface Difficulty {
   id: string; name: string; blurb: string;
   // intelligence
   react: number; attackers: number; dodge: number; lead: number; flank: number; talk: number; search: number; retreat: boolean; aimErr: number; think: number;
+  /** how well they work together. 0: everybody for himself, 1: Porters stand in front of damaged machines and Gardeners mend them, 2: several fire on one signal, 3: they hide after every attack */ team?: number;
   // firepower
   damage: number; rate: number; shotSpeed: number;
   // resistance
@@ -28,10 +29,10 @@ export interface Difficulty {
 }
 /** Intelligence, firepower and resistance per difficulty. Ammunition is the same on all of them. */
 export const DIFFS: Difficulty[] = [
-  { id: 'guest', name: 'Guest', blurb: 'Slow machines that attack one at a time.', react: 0.75, attackers: 1, dodge: 0.05, lead: 0, flank: 0.15, talk: 0, search: 5, retreat: false, aimErr: 0.07, think: 0.45, damage: 0.45, rate: 0.6, shotSpeed: 0.75, hp: 0.65, regen: 2 },
-  { id: 'regular', name: 'Regular', blurb: 'Machines search for you, come from the side and dodge now and then.', react: 0.5, attackers: 2, dodge: 0.35, lead: 0.45, flank: 0.45, talk: 0.8, search: 12, retreat: true, aimErr: 0.045, think: 0.3, damage: 1, rate: 1, shotSpeed: 1, hp: 1, regen: 0 },
-  { id: 'vip', name: 'VIP', blurb: 'Machines dodge a lot, come from the side and aim where you are going to be.', react: 0.33, attackers: 3, dodge: 0.65, lead: 0.85, flank: 0.75, talk: 0.45, search: 22, retreat: true, aimErr: 0.026, think: 0.2, damage: 1.5, rate: 1.3, shotSpeed: 1.2, hp: 1.45, regen: 0 },
-  { id: 'norefunds', name: 'No Refunds', blurb: 'Up to five machines attack together from all sides.', react: 0.25, attackers: 5, dodge: 0.88, lead: 1, flank: 0.92, talk: 0.2, search: 60, retreat: true, aimErr: 0.015, think: 0.14, damage: 2.1, rate: 1.65, shotSpeed: 1.38, hp: 2, regen: 0 },
+  { id: 'guest', name: 'Guest', blurb: 'Slow machines. They attack one at a time and take their time about it.', react: 0.75, attackers: 1, dodge: 0.05, lead: 0, flank: 0.15, talk: 0, search: 5, retreat: false, aimErr: 0.07, think: 0.45, damage: 0.45, rate: 0.6, shotSpeed: 0.75, hp: 0.65, regen: 2 },
+  { id: 'regular', name: 'Regular', blurb: 'Machines look for you, come at you from the side, and stand in front of a damaged colleague.', react: 0.5, attackers: 2, dodge: 0.35, lead: 0.45, flank: 0.45, talk: 0.8, search: 12, retreat: true, aimErr: 0.045, think: 0.3, team: 1, damage: 1, rate: 1, shotSpeed: 1, hp: 1, regen: 0 },
+  { id: 'vip', name: 'VIP', blurb: 'Machines dodge, aim where you are going to be, and fire together on a signal.', react: 0.33, attackers: 3, dodge: 0.65, lead: 0.85, flank: 0.75, talk: 0.45, search: 22, retreat: true, aimErr: 0.026, think: 0.2, team: 2, damage: 1.5, rate: 1.3, shotSpeed: 1.2, hp: 1.45, regen: 0 },
+  { id: 'norefunds', name: 'No Refunds', blurb: 'Five at once, from all sides. They hide after every attack, and nobody waits for their turn.', react: 0.25, attackers: 5, dodge: 0.88, lead: 1, flank: 0.92, talk: 0.2, search: 60, retreat: true, aimErr: 0.015, think: 0.14, team: 3, damage: 2.1, rate: 1.65, shotSpeed: 1.38, hp: 2, regen: 0 },
 ];
 
 /** The hotel warms up: share of the damage that machines do in each chapter, and how many may attack at once at most. */
@@ -78,4 +79,5 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   bellhop: { name: 'Bellhop', r: 0.75, hp: 26, speed: 26, accel: 6, turn: 8, near: 6, far: 16, fire: 1, burst: 3, gap: 0.1, warn: 0.45, shot: 'tip', case: 0, price: 45, flees: 0 },
   lifeguard: { name: 'Lifeguard', r: 1.6, hp: 130, speed: 17, accel: 2.6, turn: 2.6, near: 34, far: 80, fire: 3.4, burst: 1, gap: 0.1, warn: 1.25, shot: 'buoy', case: 0, price: 520, flees: 1 },
   manager: { name: 'Night Manager', r: 2, hp: 4600, speed: 15, accel: 3, turn: 3.4, near: 15, far: 34, fire: 1.5, burst: 7, gap: 0.14, warn: 0.7, shot: 'key', case: 0, price: 12000, flees: 0 },
+  finder: { name: 'Lost and Found', r: 1, hp: 170, speed: 9, accel: 6, turn: 5, near: 0, far: 0, fire: 9, burst: 0, gap: 1, warn: 0, shot: 'tip', case: 0, price: 610, flees: 0 },
 };
