@@ -226,7 +226,7 @@ export class Enemy {
   /** For kinds with their own way of moving: fills in the wanted speed and returns true. */
   protected steer(_dt: number, _want: V3, _speed: number): boolean { return false; }
   /** For kinds that look somewhere special. */
-  protected face(): V3 | null { const t = this.w.squad.toss, l = this.mode === 'idle' ? t.list.find((x) => x.e === this && x.tidy)?.p ?? (t.water.get(this)?.on ? t.water.get(this)!.p : null) : null; return l ? sub(l.c, this.p) : null; }
+  protected face(): V3 | null { const t = this.w.squad.toss, l = this.mode === 'idle' ? t.list.find((x) => x.e === this && x.tidy)?.p ?? (t.water.get(this)?.on ? t.water.get(this)!.p : this.w.props.gadgets.called(this)) : null; return l ? sub(l.c, this.p) : null; }
 
 
   protected dodge(dt: number) {

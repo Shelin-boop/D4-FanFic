@@ -82,6 +82,15 @@ test('orchard: the gnomes turn around when nobody looks, and broken ones are mis
 
 for (const k of [2, 3]) test(`orchard: can be finished in the ${['', '', 'night', 'rain'][k]}`, () => { let n = 0; finish('orchard', { diff: 1, each: (w) => { if (n < k && w.time > 2 + n * 2) { n++; w.hitThing(w.thing('sun'), { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any); } } }); });
 
+test('orchard: drawers of the seed library open, and what their labels say grows out of the floor', () => {
+  const w = newWorld(load('orchard'), 1, 3), V = (x: number, y: number, z: number) => new V3(x, y, z), run = (s: number) => { for (let i = 0; i < s * 120; i++) w.step(DT, noInput()); }, seen = (m: string) => w.things.filter((t) => t.visible && t.model?.startsWith(m)); w.enemies.length = 0;
+  w.player.p.copy(V(-53, 0, 4)); w.player.v.set(0, 0, 0); w.player.q.copy(Quat.look(V(0, 0.01, -1).norm())); w.locate(); run(0.1); assert.equal(seen('drawer').length, 0); const from = w.pickups.length;
+  for (let k = 0; k < 6; k++) { const a = -0.9 + k * 0.33; w.player.q.copy(Quat.look(V(Math.sin(a), 0.02 * k, -Math.cos(a)).norm())); w.player.p.copy(V(-53, 0, 4)); w.step(DT, { ...noInput(), fire: true } as any); run(0.6); } // real shots, all the way through the rules
+  assert.ok(seen('drawer').length >= 3, 'no drawer opened: ' + seen('drawer').length); run(5); const G = seen('grow-'); assert.ok(G.length >= 2, 'nothing grows'); for (const t of G) { assert.ok(Math.abs(t.p.y + 4) < 0.01 && t.scale > 1, `${t.model} ${t.scale}`); }
+  w.hitThing(G[0], { mine: true, d: V(0, 0, -1), dmg: 1 } as any); assert.equal(G[0].visible, false); const d = seen('drawer')[0]; w.hitThing(d, { mine: true, d: V(0, 0, -1), dmg: 1 } as any); run(3); assert.equal(d.visible, false, 'the drawer stays open'); assert.ok(w.pickups.length >= from);
+  w.player.p.copy(V(0, 0, 30)); w.locate(); run(6); assert.equal(seen('drawer').length + seen('grow-').length, 0, 'drawn although nobody can see it');
+});
+
 test('orchard: fruit falls, floats or comes to rest, valves and the sun answer', () => {
   const w = newWorld(load('orchard'), 1, 3), fruit = w.things.filter((t) => t.id.startsWith('fruit') && !t.id.startsWith('fruitJ')); assert.ok(fruit.length > 20);
   w.player.p.set(0, 2, 30); w.step(DT, noInput()); for (const t of fruit) w.hitThing(t, { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any);

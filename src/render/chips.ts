@@ -2,12 +2,14 @@ import { V3, v3 } from '../core/math';
 import { MATS, type Mat } from '../level/materials';
 import type { ShotKind } from '../sim/config';
 import type { World } from '../sim/world';
-import type { Stuff } from './scars';
+import type { RGB } from '../level/types';
+import { CELLS, type Stuff } from './scars';
 import { FX } from './textures';
 import type { View } from './view';
 
 const NAMES: [RegExp, Stuff][] = [[/hedge|lawn/, 'leaf'], [/snow|sand|soil|gravel|straw$|mint$|vanil|choc/, 'powder'], [/ice|glass|frost/, 'glass'], [/wood|parquet|walnut|deck|case|drawers|print|mural/, 'wood'], [/cloth|carpet|terry|pile|pad$|blanket|insul|rubber/, 'soft']];
 export const stuff = (m: Mat | null): Stuff => !m ? 'metal' : m.kind === 'leaf' && m.name === 'leaf' ? 'leaf' : m.metal ? 'metal' : m.emit || m.kind ? 'glass' : (NAMES.find(([r]) => r.test(m.name))?.[1] ?? 'stone');
+/** furniture: which holes fit */ const MADE: Record<string, Stuff | undefined> = { leather: 'soft', fabric: 'soft', paper: 'soft', plant: 'soft', wood: 'wood', metal: 'metal', plastic: 'stone', porcelain: 'stone', stone: 'stone', shell: 'stone', coral: 'stone' };
 const big0 = (k: ShotKind) => k === 'gauss'; const POWER: Partial<Record<ShotKind, number>> = { cutter: 0.55, gauss: 1, hound: 2, kite: 2.4, bolt: 0.5, thorn: 0.35, spark: 0.4, parcel: 1.6, tip: 0.35, buoy: 1.4, key: 0.5 };
 
 /** What flies off a wall depends on what it is made of. */
@@ -27,6 +29,12 @@ export class Chips {
   }
   /** The hull along a wall. v: speed along it */
   scrape(p: V3, n: V3, v: V3) { const a = v.clone().addS(n, -v.dot(n)), l = a.len(); if (l < 3) return; const m = this.at(p, n); if (m && stuff(m) !== 'leaf') this.v.scars.add('scrape', stuff, p, n, Math.min(1.5, 0.45 + l * 0.045), 0, a); }
+  /** A shot hits furniture: a hole in it, and something flies off. */
+  thing(p: V3, n: V3, kind: ShotKind) {
+    const k = POWER[kind]; if (!k) return; const big = kind === 'gauss', q = this.v.props.hit(p, n, big ? 0.4 : 0.25, (w) => { const s = MADE[w]; return s ? CELLS[big && s !== 'powder' ? s + 'Big' : s] : []; }); if (!q) return; const s = MADE[q.kind.what]; if (!s || q.soft) return;
+    const t = q.tint ?? [1, 1, 1], f = this.v.fx, R = f.rng, b: RGB = s === 'wood' ? [1.1, 1, 0.9] : [0.55 * t[0], 0.5 * t[1], 0.45 * t[2]], o = p.clone().addS(n, 0.06); if (s !== 'metal') this.v.litter.add(s === 'wood' ? 'splinter' : s === 'soft' ? 'rag' : 'shard', o, n, big ? 4 : 1.6, s === 'wood' ? 0.1 : 0.05, b, big ? 1.2 : 0.9);
+    f.add({ cell: FX.smoke, p: o, v: n.clone().addS(R.dir(), 0.5), life: R.range(0.6, 1.1), s0: 0.12, s1: 0.5 * (big ? 1.5 : 1), vr: R.range(-0.6, 0.6), r: b[0] * 0.5, g: b[1] * 0.45, b: b[2] * 0.4, a: 0.3, drag: 2.4, grav: -0.05 });
+  }
   /** What falls down and stays on the floor. */
   private crumbs(p: V3, n: V3, s: Stuff, m: Mat, count: number, power: number) {
     const L = this.v.litter, a = m.albedo, c = (k: number, lift: number) => a.map((x) => x * k + lift) as [number, number, number], o = p.clone().addS(n, 0.08);

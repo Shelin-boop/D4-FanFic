@@ -67,7 +67,7 @@ export class CreamMachine {
     if (flow) { const n = Math.min(SWIRL, Math.floor((t - 1.7) / 0.32) + 1); while (this.size < n) { this.swirl[this.size++].visible = true; w.use('tub', c.clone().add(v3(0, 3, 0))); } }
     for (const s of this.swirl) if (s.visible) { s.p.set(c.x, c.y + 2.7, c.z); s.q.copy(spin); }
     const hop = clamp((t - 7) / 0.9, 0, 1); if (passed(7)) { this.cherry.visible = true; w.use('ball', at(1.1, 7.6, 0)); } if (this.cherry.visible) { const a = at(1.1, 7.6, 0.4), b = v3(c.x, c.y + 4.62, c.z); this.cherry.p.copy(a).addS(v3(b.x - a.x, b.y - a.y, b.z - a.z), hop); this.cherry.p.y += Math.sin(hop * Math.PI) * 1.6; }
-    if (passed(7.9)) { w.ev.push({ t: 'solved', p: this.cherry.p.clone() }); w.fx('sparks', this.cherry.p, { d: v3(0, 1, 0), size: 0.35 }); if (!this.paid) { this.paid = true; [-2.6, 2.6].forEach((x, i) => w.drop(i ? 'kite' : 'shield', at(x, 2.4, CONE + 1.6))); w.drop('hound', at(0, 5.8, CONE + OUT + 0.6)); } }
+    if (passed(7.9)) { w.ev.push({ t: 'solved', p: this.cherry.p.clone() }); w.fx('sparks', this.cherry.p, { d: v3(0, 1, 0), size: 0.35 }); if (!this.paid) { this.paid = true; w.say('cold.cream'); [-2.6, 2.6].forEach((x, i) => w.drop(i ? 'kite' : 'shield', at(x, 2.4, CONE + 1.6))); w.drop('hound', at(0, 5.8, CONE + OUT + 0.6)); } }
     // the bells play the tune once more by themselves
     if (t > 9.6 && this.sung < TUNE.length && t > 9.6 + this.sung * 0.42) this.sing(TUNE[this.sung++]);
     if (passed(12.5)) this.show(0);

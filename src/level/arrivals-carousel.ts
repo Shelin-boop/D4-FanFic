@@ -2,7 +2,7 @@ import { Quat, Rng, V3, add, sub, v3 } from '../core/math';
 import { Kit } from '../render/kit';
 import type { Prop } from '../sim/props';
 import type { Shot, Thing, World } from '../sim/world';
-import type { PickupKind, PropDef, ThingDef } from './types';
+import type { PickupKind, PropDef, ScreenDef, ThingDef } from './types';
 
 const TAU = Math.PI * 2, ry = (a: number) => Quat.axis(0, 1, 0, a), rx = (a: number) => Quat.axis(1, 0, 0, a);
 /** floor of the baggage hall, and the middle of both carousels on it */
@@ -118,4 +118,21 @@ export class Carousel {
   }
   /** Something was in this one. */
   broke(p: Prop) { const k = this.inside.get(p); if (!k) return; this.inside.delete(p); this.world.drop(k, add(p.c, v3(0, 0.6, 0))); }
+}
+
+/* ------------------------------------------------------------------ the sixty-three */
+/** Flap board in front of their stand. It hangs over the painted sign and counts along. */
+export const COUNT: ScreenDef = { id: 'pieces', p: v3(0, FLOOR + 1.2, -283.08), q: Quat.look(v3(0, 0, 1)), w: 6.5, h: 0.62, cols: 27, rows: 1, style: 'flap' };
+const WORDS = ['NONE', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
+export const countText = (gone: number, all = 63) => { const n = all - gone, s = `${n ? (n === 1 ? 'ONE PIECE' : n + ' PIECES') : 'NO PIECES'}. ${WORDS[gone] ?? gone} MISSING`, l = COUNT.cols - s.length; return ' '.repeat(l >> 1) + s + ' '.repeat(l - (l >> 1)); };
+export class Stand {
+  private bags: Prop[]; private shown = -1; private wait = 0; /** seconds since the board has changed */ rest = 0;
+  constructor(private w: World) { this.bags = w.props.list.filter((p) => /^(case\d|trunk)$/.test(p.m) && Math.abs(p.p.x) < 5.6 && p.p.z < -284.4 && p.p.z > -292.2 && p.p.y < FLOOR + 1); }
+  get all() { return this.bags.length; }
+  get gone() { let n = 0; for (const p of this.bags) if (p.gone) n++; return n; }
+  /** what the board says by now */ get counted() { return Math.max(0, this.shown); }
+  step(dt: number) {
+    const s = this.w.screens[COUNT.id], n = this.gone; this.rest += dt; if (!s || n === this.shown) return; if (this.shown >= 0 && (this.wait += dt) < 0.7) return;
+    if (this.shown >= 0) this.w.use('flap', COUNT.p); this.shown = n; this.wait = this.rest = 0; s.lines = [countText(n, this.all)]; s.rev++;
+  }
 }

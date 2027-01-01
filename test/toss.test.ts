@@ -59,3 +59,6 @@ test('a calm porter puts furniture back where it belongs', () => {
 test('a calm gardener waters plants and stops when it is alarmed', () => {
   const { w, e } = calm(some(['palm', 'palm', 'fern'], 4), 'gardener'); let on = 0; run(w, 40, () => { if (w.squad.toss.water.get(e)?.on) on++; }); assert.ok(on > 300, `${on}`); run(w, 60, () => !!w.squad.toss.water.get(e)?.on); e.mode = 'fight'; run(w, 0.1); assert.equal(w.squad.toss.water.size, 0);
 });
+test('a calm porter answers the telephone', () => {
+  const { w, e } = calm(some(['phone', 'club', 'table'], 9), 'porter'), p = w.props.list[0]; run(w, 1); e.p.copy(p.c).add(v3(14, 3, 0)); w.props.hit(p, 1, v3(1, 0, 0), 1); const ev = run(w, 25, () => w.props.gadgets.called(e) === null && w.time > 4 && e.p.dist(p.c) < 8), n = (k: string) => ev.filter((x) => x.t === 'use' && x.what === k).length; assert.ok(n('phoneoff') === 1 && n('phonering') > 0, `picked up ${n('phoneoff')}, rang ${n('phonering')}`); assert.ok(e.p.dist(p.c) < 8); assert.equal(e.mode, 'idle');
+});

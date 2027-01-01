@@ -252,7 +252,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [OWI_Crystalclass shatter.wav](https://freesound.org/s/542565/) | matthewHoldenSound | crystal breaks, glass breaks |
 | [Start-up Sound - U.S. Army M1A1 Tank - Gas Turbine Engine.mp3](https://freesound.org/s/542582/) | adr1911 | ship: kite, toss |
 | [Deep Metal Hull Scrape.mp3](https://freesound.org/s/543627/) | belanhud | steady noise: oven, ship: kite, toss |
-| [drone dji spark.mp3](https://freesound.org/s/545161/) | andreauomogatto | ship: kite |
+| [drone dji spark.mp3](https://freesound.org/s/545161/) | andreauomogatto | finder, ship: kite |
 | [boxing mitt punches strike thud whack.wav](https://freesound.org/s/545523/) | rsellick | hit_buoy, steady noise: oven |
 | [growler glass clink rattle.wav](https://freesound.org/s/545563/) | rsellick | steady noise: oven |
 | [Futuristic gun shot.wav by Wax_vibe](https://freesound.org/s/546625/) | Daniel-ms | Gardener shot, tip |
@@ -348,6 +348,7 @@ The hotel has a waltz of its own. It was written for this game by Claude (Anthro
 | `mus_hotel.0`, `mus_end`, `hum_gramophone` | the band in the hotel bar: loudspeakers, the bill, the old record |
 | `mus_boss` | the Night Manager |
 | `mus_fight.3` | fights, next to the three recorded pieces |
+| `mus_place.0` to `mus_place.7` | flying around, one piece for each chapter: the waltz on a piano in an empty hall, with flute and harp in the gardens, on a bassoon in the laundry, as a music box in the ice, on a cello in the baths, as questions and answers in the switchboard, in pieces on the black level, and with the whole orchestra for the way home |
 | `mus_escape` | the way out |
 | `mus_home` | the ending |
 | `mus_farewell` | the farewell in chapter 7 |
