@@ -110,7 +110,7 @@ export class Cine {
     if (this.stage === 'level' && (this.zoneT -= dt) <= 0) { this.zoneT = 0.25; const n = w.nav.nearest(p, w.bvh); this.zone = w.nav.zone[n] ?? w.zone; }
     V.eye = { p, q, fov, exp: s.exposure !== undefined || this.stage !== 'level' ? (s.exposure ?? 1) : undefined, zone: this.zone }; this.back?.frame(p);
     for (const x of this.acts) {
-      const at = place(x.d, t), own = s.follow ? w.player : null, ap = (own?.q ?? this.q).rot(at.p).add(own?.p ?? this.o), aq = (own?.q ?? this.q).clone().mul(at.q), on = shown(x.d.show, t), k = x.d.flicker ? tube(t - (x.d.show?.[0] ?? 0), x.d.way[0].p[0]) : 1;
+      const at = place(x.d, x.d.move ? this.t : t) /* people go on moving while a question waits */, own = s.follow ? w.player : null, ap = (own?.q ?? this.q).rot(at.p).add(own?.p ?? this.o), aq = (own?.q ?? this.q).clone().mul(at.q), on = shown(x.d.show, t), k = x.d.flicker ? tube(t - (x.d.show?.[0] ?? 0), x.d.way[0].p[0]) : 1;
       let talk = false; if (x.talk) { const m = this.speech.speaking === x.d.talks ? Math.max(this.out.mouth?.() ?? 0, 0) || (Math.sin(this.t * 21) + Math.sin(this.t * 13.7) > 0.2 ? 0.6 : 0) : 0; x.open += (m - x.open) * Math.min(1, dt * 30); talk = x.open > 0.3; x.talk.show(on && talk); x.talk.place(ap, aq); }
       x.a.show(on && !talk && (!x.d.flicker || k > 0)); if (x.d.flicker) x.a.tint(undefined, Math.max(0.02, k)); x.a.place(ap, aq); if (this.stage === 'level') { x.a.light(ap, dt); x.talk?.light(ap, dt); }
     }

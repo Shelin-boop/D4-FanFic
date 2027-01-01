@@ -1,5 +1,6 @@
 import { Quat, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { Shot, Thing, World } from '../sim/world';
+import { Z } from './haul';
 
 /** A porter on its break, in front of a chessboard. Bump or shoot the board, or just wait next to it, and a piece moves for the player. The porter answers, and it knows its openings. */
 
@@ -22,7 +23,7 @@ export class Chess {
   private porter: Thing; private hat: Thing; private arm: Thing; private tubes: Thing[]; private glove: Thing; table: Thing; private all: Thing[] = [];
 
   constructor(private w: World) {
-    const add = (id: string, model: string, r: number, solid = false, h?: V3) => { const t = w.addThing({ id: 'chess-' + id, model, p: BOARD.clone(), q: TURN.clone(), shape: h ? { h } : { r }, solid }); this.all.push(t); return t; };
+    const add = (id: string, model: string, r: number, solid = false, h?: V3) => { const t = w.addThing({ id: 'chess-' + id, model, p: BOARD.clone(), q: TURN.clone(), shape: h ? { h } : { r }, solid, visible: false }); this.all.push(t); return t; };
     this.table = add('table', 'chesstable', 1, true, v3(1.72, 0.12, 1.4)); this.table.p = this.at(0, -0.12, 0); this.table.sync();
     this.porter = add('porter', 'chessporter', 0.95); this.hat = add('hat', 'chesscap', 0.01); this.arm = add('arm', 'chessarm', 0.01); this.tubes = [0, 1, 2].map((i) => add('tube' + i, 'chesstube', 0.01)); this.glove = add('glove', 'chessglove', 0.01);
     for (const side of ['w', 'b'] as const) for (let i = 0; i < 16; i++) { const kind = i < 8 ? ROW[i] : 'p', home = side === 'w' ? i : 56 - 8 * Math.floor(i / 8) + (i % 8); this.pieces.push({ t: add(side + i, 'chess-' + kind + side, 0.13), kind, side, sq: home, home, from: v3(), to: v3(), k: 1, time: 1, lift: 0 }); }
@@ -58,7 +59,7 @@ export class Chess {
   }
 
   step(dt: number, on: boolean) {
-    const w = this.w, pl = w.player, near = pl.p.dist(BOARD), show = on && near < 42; for (const t of this.all) t.visible = show; this.table.solid = show; if (!show || near > 30) return;
+    const w = this.w, pl = w.player, near = pl.p.dist(BOARD), show = on && near < 42 && (w.zone === Z.rest || w.zone === Z.shed); for (const t of this.all) t.visible = show; this.table.solid = show; if (!show || near > 30) return;
     this.t += dt; const here = pl.alive && near < 7;
     // the three ways to make a move
     if (this.yours) {

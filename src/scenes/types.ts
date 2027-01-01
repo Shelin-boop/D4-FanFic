@@ -4,12 +4,14 @@ import type { World } from '../sim/world';
 
 export type P3 = [number, number, number];
 export interface Key { t: number; p: P3; look: P3; /** banking in radians */ roll?: number; fov?: number }
+export interface Pose { p: V3; q: Quat }
 export interface Actor {
   /** name from scenes/models.ts, the chapter's models, the machines or the furniture */ model: string;
   /** smooth way through the points. One point: stands still */ way: Key[]; scale?: number;
   /** visible from, to, in seconds of the shot */ show?: [number, number?];
   /** lights up unevenly in the first half second, like an old tube */ flicker?: boolean;
   /** exact turn in degrees around x, y, z instead of `look` */ turn?: P3;
+  /** moves by itself: place and turn at a second of the shot. `way` is then only where it belongs */ move?: (t: number) => Pose;
   /** a face on a display: its mouth moves while this speaker talks */ talks?: Speaker;
 }
 export interface Lamp { p: P3; color: P3; power: number; range: number; show?: [number, number?]; /** moves to this point until the end of the shot */ to?: P3; flicker?: boolean }
