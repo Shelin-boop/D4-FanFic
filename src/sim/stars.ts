@@ -20,7 +20,7 @@ export const STARS: Partial<Record<ChapterId, { group: string; kind: EnemyKind; 
 };
 export const STAR_PARTS = 14, TRICK_OF: Partial<Record<EnemyKind, Trick[]>> = { porter: ['cases', 'starch', 'ice'], gardener: ['mends', 'boss'], lifeguard: ['whistle'] };
 /** What helps against it, for the instruments: weapon and a few words. */
-const REMEDY: Record<Trick, { gun: string; why: string }> = { cases: { gun: 'cutter', why: 'cuts luggage open' }, mends: { gun: 'cutter', why: 'keep firing' }, starch: { gun: 'hound', why: 'gets through starch' }, ice: { gun: 'flare', why: 'thaws the ice' }, whistle: { gun: 'hound', why: 'stops the whistle' }, boss: { gun: 'gauss', why: 'get this one first' } };
+const REMEDY: Record<Trick, { gun: string; why: string }> = { cases: { gun: 'cutter', why: 'cuts luggage open' }, mends: { gun: 'cutter', why: 'keep firing' }, starch: { gun: 'hound', why: 'softens starch' }, ice: { gun: 'flare', why: 'thaws the ice' }, whistle: { gun: 'hound', why: 'stops the whistle' }, boss: { gun: 'gauss', why: 'get this one first' } };
 const CALL = 2.6, REACH = 34;
 
 export class Star {

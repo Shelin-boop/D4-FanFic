@@ -3,6 +3,7 @@ import type { EnemyKind, SpawnDef } from '../level/types';
 import { SHOTS, ShotKind, Weapon, pace, weaponOf } from './config';
 import { Enemy } from './enemy';
 import { Finder } from './finder';
+import { Keeper } from './keeper';
 import type { World } from './world';
 
 /* Machines of the later chapters. They share sight, hearing, paths and collisions with Enemy and only bring their own way of moving and attacking. */
@@ -164,5 +165,5 @@ export class Manager extends Enemy {
 }
 
 export function makeEnemy(w: World, kind: EnemyKind, p: V3, group: string, spec: Partial<SpawnDef> = {}): Enemy {
-  return kind === 'finder' ? new Finder(w, p, group, spec) : kind === 'bellhop' ? new Bellhop(w, kind, p, group, spec) : kind === 'lifeguard' ? new Lifeguard(w, kind, p, group, spec) : kind === 'manager' ? new Manager(w, p, group, spec) : new Enemy(w, kind, p, group, spec);
+  return kind === 'finder' ? new Finder(w, p, group, spec) : kind === 'keeper' ? new Keeper(w, p, group, spec) : kind === 'bellhop' ? new Bellhop(w, kind, p, group, spec) : kind === 'lifeguard' ? new Lifeguard(w, kind, p, group, spec) : kind === 'manager' ? new Manager(w, p, group, spec) : new Enemy(w, kind, p, group, spec);
 }

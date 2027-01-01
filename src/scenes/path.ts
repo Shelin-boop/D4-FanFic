@@ -21,7 +21,7 @@ export function pose(k: Key[], t: number, ease = false): Pose {
 }
 const R = Math.PI / 180;
 export const turned = (e: P3) => Quat.axis(0, 0, 1, e[2] * R).mul(Quat.axis(0, 1, 0, e[1] * R)).mul(Quat.axis(1, 0, 0, e[0] * R));
-export const place = (a: Actor, t: number) => { const x = pose(a.way, t); return { p: x.p, q: a.turn ? turned(a.turn) : x.q }; };
+export const place = (a: Actor, t: number) => { if (a.move) return a.move(t); const x = pose(a.way, t); return { p: x.p, q: a.turn ? turned(a.turn) : x.q }; };
 /** Brightness 0 to 1 of something that lights up like an old tube. t: seconds since it was switched on. */
 export const tube = (t: number, seed = 0) => (t < 0 ? 0 : t > 0.75 ? 1 : [1, 0, 0.3, 0, 0, 1, 0.2, 0, 0.8, 0, 1, 1][Math.floor(t / 0.0625 + (seed % 1))] ?? 1);
 export const shown = (show: [number, number?] | undefined, t: number) => !show || (t >= show[0] && t < (show[1] ?? 1e9));

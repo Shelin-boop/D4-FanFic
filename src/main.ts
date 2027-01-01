@@ -47,7 +47,7 @@ import { loadFonts } from './ui/fonts';
 import { Controls, Action } from './ui/input';
 import { Explorer, type MapData } from './ui/map';
 import { Menus } from './ui/menus';
-import { Finder, print } from './ui/postcard';
+import { Finder, print, snapshot } from './ui/postcard';
 import { Store, restore, type SavedGame } from './ui/save';
 import { hooks } from './dev-hooks';
 import { loadSettings, saveSettings } from './ui/settings';
@@ -154,7 +154,7 @@ class Game {
   private ending() {
     this.mode = 'end'; this.speech.clear(); this.outdoors(true, CREDITS); this.curtain(false); $('hud').hidden = true; const found = TAGS.filter((t) => this.campaign.tags.includes(t.id)); let over = false, secs = 0;
     for (const t of found) { const id = 'guest.' + t.id; secs += (this.snd['voices']?.secs(id) || reading(line(id)?.text ?? '')) + 0.6; this.speech.say(id); }
-    this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.outdoors(false); this.menus.close(); this.scene('haul.bell', () => void this.title()); }, { names: found, secs, busy: () => this.speech.busy });
+    this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.outdoors(false); this.menus.close(); this.scene('haul.bell', () => { this.store.close(); void this.title(); }); }, { names: found, secs, busy: () => this.speech.busy });
   }
 
   /* ------------------------------------------------ sequences and questions */
@@ -265,7 +265,7 @@ class Game {
   /** One picture with the camera. It is copied right after it was drawn, later the browser has cleared it. */
   private shoot(dt: number) {
     const l = this.lens, f = this.finder; if (!l || !f) return; const look = this.ctl.poll(this.input); if (this.lens !== l) return; /* put away with the gamepad */ const shot = l.step(dt, this.input, look) && !this.printing; this.view.bare = !l.ship; this.view.frame(0, 0, this.s); f.show(l, (k) => this.key(k));
-    if (!shot) return; this.printing = true; this.snd.play('cine_flaps-one', 0.9, 1.5); this.g.app.once('frameend', () => { const card = print(this.g.canvas, f.cut, { c: this.id!, hall: this.hall?.name ?? null, film: l.film }); f.flash(this.s.calm); setTimeout(() => { this.printing = false; if (this.mode === 'photo') this.pack(card); }, 420); });
+    if (!shot) return; this.printing = true; this.snd.play('cine_flaps-one', 0.9, 1.5); this.g.app.once('frameend', () => { const shown = snapshot(this.g.canvas), cut = f.cut; f.flash(this.s.calm); setTimeout(async () => { const from = await shown; this.printing = false; if (this.mode !== 'photo') return; this.pack(from && print(from, cut, { c: this.id!, hall: this.hall?.name ?? null, film: l.film })); if (!from) this.menus.notice('The film is empty. This browser keeps the picture to itself.', () => this.menus.pause(this.world, this.id!)); }, 420); });
   }
   private async lobby() { if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
   async test() { this.outdoors(false); await this.lobby(); this.toy(true); this.gov.enabled = false; this.mode = 'bench'; $('hud').hidden = true; this.menus.benchmark('Preparing the test'); const run = async () => { if (this.s.fullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch { /* window */ } } await pause(400); this.resize(); this.bench = new Bench(this.g, this.data, (w) => { this.world = w; this.view.start(w); this.acc = 0; }); this.menus.benchmark(this.bench.label); }; void run(); }
