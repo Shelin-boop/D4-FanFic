@@ -38,7 +38,7 @@ export class Arms {
       if (p.hounds < 1) { w.ev.push({ t: 'empty', gun: 'hound' }); p.cool2 = 0.5; } else {
         p.hounds--; p.cool2 = GUNS.hound.interval * (w.tuned('hound') > 0 ? 0.5 : 1); w.stats.hounds++; w.stats.shots++; used.hound = (used.hound ?? 0) + GUNS.hound.interval * 2;
         const hit = from.clone().addS(f, this.aim(from, f)), r = p.q.right(), twin = w.has('twin');
-        for (const x of twin ? [-0.45, 0.45] : [0]) { const o = muzzle(S.guns.hound.clone().add(v3(x, 0, 0))), s = this.fire('hound', o, sub(hit, o).norm().addS(r, x * 0.12).norm(), true); s.target = p.lock ?? this.marked(from, f); s.speed += Math.max(0, p.v.dot(f)); } p.recoil = 0.7;
+        for (const x of twin ? [-1, 1] : [0]) { const t = S.guns.twin, o = muzzle(x ? v3(x * t.x, t.y, t.z) : S.guns.hound.clone()), s = this.fire('hound', o, sub(hit, o).norm().addS(r, x * 0.054).norm(), true); s.target = p.lock ?? this.marked(from, f); s.speed += Math.max(0, p.v.dot(f)); } p.recoil = 0.7;
       }
     }
   }

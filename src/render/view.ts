@@ -26,6 +26,7 @@ import type { Library } from './surfaces';
 import { PropItem, PropLibrary, PropSet } from './props';
 import * as Mod from './models';
 import { KINDS, PODS, Rig, buildShips, partsOf } from './own-ship';
+import { outfit, outfitKey, outfitPod } from './outfit';
 import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
@@ -64,6 +65,7 @@ export class Actor {
   private kids: Actor[] = [];
   /** part of the cockpit, see above */ snug() { for (const m of this.mis) m.setParameter('uSnug', 1); return this; }
   child(model: Model) { const k = new Actor(this.v, model, this.e); this.kids.push(k); return k; }
+  /** takes a part off again */ drop(k: Actor) { const i = this.kids.indexOf(k); if (i >= 0) this.kids.splice(i, 1); k.destroy(); }
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
   light(p: V3, dt: number, kids: Actor[] = []) {
     this.t -= dt; if (this.t > 0 && !this.fresh) return; this.t = 0.05;
@@ -177,6 +179,27 @@ export class View {
     const r = this.rigs[n]; if (this.ship !== r.ship) { this.ship?.show(false); this.cockpit?.show(false); } this.kind = n; this.ship = r.ship; this.pods = r.pods; this.cockpit = r.cockpit; this.inside = null; this.ship.fresh = this.cockpit.fresh = true;
     for (const s of this.screens) { const p = s.getLocalPosition().clone(), q = s.getLocalRotation().clone(); s.reparent(r.cockpit.e); s.setLocalPosition(p); s.setLocalRotation(q); }
   }
+  /** At the workshop: the camera walks around the ship, which stands in the right half of the picture. performance.now() of the moment the page opened, null when it is closed. */
+  parade: number | null = null; private ring: { from: number; at: number; d: number; a: number } | null = null;
+  private walk(c: V3) {
+    if (this.parade === null) { this.ring = null; return null; }
+    const w = this.w, t = (performance.now() - this.parade) / 1000, dir = (a: number) => v3(Math.sin(a) * 0.95, 0.31, Math.cos(a) * 0.95), free = (a: number) => (w.bvh.cast(c, dir(a), 9) ? w.bvh.hitT : 9);
+    if (!this.ring || this.ring.from !== this.parade) { // start where there is room, best behind the ship and a little to the side
+      const back = w.player.q.rot(v3(0.5, 0, 1)), a0 = Math.atan2(back.x, back.z); let best = a0, n = -1; for (let i = 0; i < 24; i++) { const a = a0 + (i / 24) * Math.PI * 2, r = Math.min(6.5, free(a), free(a - 0.45), free(a + 0.45)) - 0.35 * Math.abs(Math.atan2(Math.sin(a - a0), Math.cos(a - a0))); if (r > n) { n = r; best = a; } }
+      this.ring = { from: this.parade, at: best, d: 0, a: best };
+    }
+    const r = this.ring, a = r.at + Math.sin(t * 0.32) * 0.75, d = Math.max(2.6, Math.min(w.ship === 'drayhorse' ? 7.8 : 6.2, free(a) - 0.7)); r.d = r.d ? r.d + (d - r.d) * 0.06 : d;
+    const p = c.clone().addS(dir(a), r.d); return { p, q: Quat.look(c.clone().sub(p).norm()).mul(Quat.axis(0, 1, 0, 0.3)), fov: 48 };
+  }
+  /** Everything built in so far sits on the outside of the ship: [on what, part]. Made anew when something is added, which happens at a workshop. */
+  private fits: [Actor, Actor][] = []; private fitK = ''; private fitM: Model[] = [];
+  private refit() {
+    const w = this.w, k = this.kind + '|' + outfitKey(w.campaign.upgrades, w.campaign.tuned); if (k === this.fitK) return; this.fitK = k;
+    for (const [on, a] of this.fits) on.drop(a); this.fits.length = 0; for (const m of this.fitM) { const s = outlines.get(m); for (const x of s ? [...m.map((y) => y.mesh), s] : m.map((y) => y.mesh)) { const r = x as unknown as { decRefCount(): void; refCount: number }; r.decRefCount(); if (r.refCount < 1) x.destroy(); } }
+    this.fitM = [outfit(this.kind, w), outfitPod(this.kind, w)].map((x) => x.meshes(this.g.device)); for (const m of this.fitM) for (const x of m) (x.mesh as any).incRefCount();
+    const [body, pod] = this.fitM; if (body.length) this.fits.push([this.ship, this.ship.child(body)]); if (pod.length) for (const p of this.pods) this.fits.push([p, p.child(pod)]); this.ship.fresh = true; this.inside = null;
+    if (this.parade !== null) { const R = this.rng, c = w.player.p; for (let i = 0; i < 3; i++) this.effect('sparks', c.clone().add(w.player.q.rot(v3(R.range(-1.2, 1.2), R.range(-0.3, 0.6), R.range(-1, 1)))), v3(), 0.5); }
+  }
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
@@ -249,7 +272,7 @@ export class View {
     const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.extra?.(b); this.fx.step(dt); this.fx.draw(b); b.end(); this.over.begin(this.camP, this.camQ.right(), this.camQ.up()); this.over.end();
   }
   /** An object for a sequence. The caller places and destroys it. */
-  actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); for (const [part, p] of partsOf(name)) a.child(this.models[part]).place(p, new Quat()); return a; }
+  actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); const own = name === this.kind && !!this.w; if (own) { this.refit(); if (this.fitM[0].length) a.child(this.fitM[0]); } for (const [part, p] of partsOf(name)) { a.child(this.models[part]).place(p, new Quat()); if (own && this.fitM[1].length) a.child(this.fitM[1]).place(p, new Quat()); } return a; }
 
   private effect(kind: string, p: V3, d: V3, size: number) {
     const f = this.fx, R = this.rng, k = f.amount;
@@ -364,7 +387,7 @@ export class View {
     this.g.rig.setPosition(this.camP.x, this.camP.y, this.camP.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w);
     const speedFov = 1 + Math.min(0.14, Math.max(0, p.v.len() + p.push.len() - 30) * 0.003), asp = this.g.canvas.width / this.g.canvas.height;
     const vf = 2 * Math.atan((Math.tan((o.fov * Math.PI) / 360) * 9) / 16) * (180 / Math.PI) * speedFov; this.g.cam.camera!.fov = asp < 1.5 ? vf * 1.1 : vf;
-    const eye = this.eye ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
+    const eye = this.eye ?? this.walk(pos) ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
     if (eye) { this.camP.copy(eye.p); if (!w.drone || this.eye) this.camQ.copy(eye.q); else this.camQ.copy(eye.q); this.g.rig.setPosition(eye.p.x, eye.p.y, eye.p.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w); this.g.cam.camera!.fov = eye.fov; }
     // eye adaptation between bright and dark zones
     const zone = this.eye?.zone ?? w.zone, near = eye?.p ?? pos, ex = this.eye?.exp ?? w.level.zones[zone]?.exposure ?? 1; if (this.eye) this.exp = ex; else this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
@@ -372,11 +395,11 @@ export class View {
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
     this.bank.x += (clamp(lv.y * 0.008 - p.av.x * 0.06, -0.3, 0.3) - this.bank.x) * damp(7, dt); this.bank.z += (clamp(-lv.x * 0.014 - p.av.y * 0.12, -0.5, 0.5) - this.bank.z) * damp(7, dt);
-    this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
+    this.refit(); this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
     // in the cockpit view the ship is still there for the pool to mirror
     this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
     const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), pod = PODS[this.kind];
-    this.pods.forEach((d, i) => d.place(pod.at[i], Quat.axis(0, 1, 0, th.x * pod.swing).mul(Quat.axis(1, 0, 0, -th.y * pod.swing)))); this.ship.light(pos, dt, this.pods);
+    this.pods.forEach((d, i) => d.place(pod.at[i], Quat.axis(0, 1, 0, th.x * pod.swing).mul(Quat.axis(1, 0, 0, -th.y * pod.swing)))); this.ship.light(pos, dt, this.worn());
     if (inner) {
       const k = o.sway ? 1 : 0; this.sway.x += (clamp(-la.x * 0.00022, -0.02, 0.02) * k - this.sway.x) * damp(8, dt); this.sway.y += (clamp(-la.y * 0.00022, -0.02, 0.02) * k - this.sway.y) * damp(8, dt); this.sway.z += (clamp(-la.z * 0.0002, -0.025, 0.025) * k + p.recoil * 0.008 - this.sway.z) * damp(12, dt);
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
@@ -402,14 +425,15 @@ export class View {
     this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP, zone); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
+  private worn() { return this.fits.length ? [...this.pods, ...this.fits.map((x) => x[1])] : this.pods; }
   private outside(on: boolean) {
-    if (this.inside === !on) return; this.inside = !on; for (const a of [this.ship, ...this.pods]) { a.e.render!.layers = on ? this.seen : [this.g.mirrorLayer.id]; a.cast(on); }
+    if (this.inside === !on) return; this.inside = !on; for (const a of [this.ship, ...this.pods, ...this.fits.map((x) => x[1])]) { a.e.render!.layers = on ? this.seen : [this.g.mirrorLayer.id]; a.cast(on); }
   }
 
   /** Title picture: the ship waits in the atrium while the camera drifts around it. */
   title(dt: number, fov: number) {
     const w = this.w, p = v3(11.5, 4.2, 15.5); this.t += dt; this.req.length = 0; const t = this.t, bob = v3(p.x, p.y + Math.sin(t * 0.9) * 0.25, p.z);
-    this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
+    this.refit(); this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.worn());
     const a = 0.62 + Math.sin(t * 0.11) * 0.2, c = v3(p.x + Math.sin(a) * 8, p.y + 0.9 + Math.sin(t * 0.17) * 0.4, p.z + Math.cos(a) * 8), q = Quat.look(p.clone().sub(c).norm()).mul(Quat.axis(0, 1, 0, 0.4));
     this.camP.copy(c); this.camQ.copy(q); this.g.rig.setPosition(c.x, c.y, c.z); this.g.rig.setRotation(q.x, q.y, q.z, q.w); this.g.cam.camera!.fov = fov; this.exp = 1; this.g.app.scene.exposure = 1; this.lampL.enabled = false;
     this.actors(dt, 0); this.furnish(dt); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);
