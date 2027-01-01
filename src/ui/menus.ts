@@ -23,6 +23,8 @@ import { setTints } from './tints';
 
 export { h } from './el';
 type El = HTMLElement;
+/** The picture in a headset does not go through the style sheet of the page. */
+const HEADSET = typeof location !== 'undefined' && /vr\.html$/.test(location.pathname); if (HEADSET) document.body.classList.add('headset');
 export interface Tag { id: string; name: string; room: string; line: string; chapter?: string }
 export interface Choice { id: string; name: string; what: string; icon?: string }
 /** How a floor is flown again. */
@@ -210,7 +212,7 @@ export class Menus {
   /** A floor the player has finished before: what the house can do to make it different. The first time there is nothing to ask for. */
   checkIn(c: Chapter, back: () => void) {
     const st = this.store; if (!st.p.done.includes(c)) { this.a.start(c); return; }
-    const a = ABOUT[c], list = wishesFor(c), o = this.stayed, flown = this.a.flown(c), had = st.p.wishes[c] ?? [], best = st.p.best[c], open = ORDER.filter((id) => st.p.stamps[c]?.[id] === undefined); o.wishes = o.wishes.filter((id) => list.some((w) => w.id === id)); if (flown === null) o.race = false;
+    const a = ABOUT[c], list = wishesFor(c).filter((w) => w.id !== 'film' || !HEADSET), o = this.stayed, flown = this.a.flown(c), had = st.p.wishes[c] ?? [], best = st.p.best[c], open = ORDER.filter((id) => st.p.stamps[c]?.[id] === undefined); o.wishes = o.wishes.filter((id) => list.some((w) => w.id === id)); if (flown === null) o.race = false;
     const box = (id: string, name: string, text: string, on: () => boolean, flip: () => void, off = false) => { const b: El = h('button.wish' + (off ? '.shut' : ''), { role: 'checkbox', 'aria-checked': String(on()), 'aria-disabled': String(off), onclick: () => { this.a.click(); if (off) return; flip(); b.setAttribute('aria-checked', String(on())); } }, h('i'), wishArt(id), h('span', {}, h('b', {}, name), h('small', {}, text))); return b; };
     const go = this.btn('Check in', () => this.a.start(c, { wishes: [...o.wishes], race: o.race }), '.main');
     this.page(`Check in, ${a.title}`, [h('div.form', {}, h('h3', {}, 'Special requests'), h('p', {}, 'You know this floor already. Tell us how you would like it this time.'), h('div.wishes', { role: 'group' }, ...list.map((w) => box(w.id, w.name, w.text, () => o.wishes.includes(w.id), () => { o.wishes = o.wishes.includes(w.id) ? o.wishes.filter((x) => x !== w.id) : [...o.wishes, w.id]; })),
