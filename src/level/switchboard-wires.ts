@@ -115,6 +115,9 @@ export const SOCKETS: [number, number][] = (() => {
   while (l.length > 412) l.splice(rng.int(l.length), 1); return l;
 })();
 
+/** Sockets with a call lamp, x and y on the board, in the order in which they ring. Well away from discs and cables. */
+export const LINES: [number, number][] = [[6.5, 4.8], [-6.5, 5.8], [12.5, -5.2], [-12.5, -5.2], [8.5, 10.8], [-8.5, 11.8], [12.5, 7.8], [-11.5, 8.8]];
+
 /* ---------------------------------------------------------------- where the light stops */
 /** Place where the current jumps into nothing, and the direction out of the wall. null: it arrives where it should. */
 export function deadEnds(p: 'battery' | 'long' | 'board', turns: Record<string, number>, gold: boolean, aqua: boolean): { p: V3; d: V3 }[] {

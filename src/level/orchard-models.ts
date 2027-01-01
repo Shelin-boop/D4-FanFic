@@ -1,5 +1,6 @@
 import { Quat, Rng, V3, add, cross, scale, v3 } from '../core/math';
 import { Kit, type Rgb } from '../render/kit';
+import { JUICE } from './orchard-juice';
 import { CrestPiece, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-crest';
 
 const TAU = Math.PI * 2;
@@ -35,12 +36,12 @@ const shirt = (c: CrestPiece) => () => { const k = new Kit(), gold = c.i >= SHIR
 
 function apple(skin: Rgb, blush: Rgb) {
   const k = new Kit(), P: [number, number][] = [[0.0001, -0.4], [0.12, -0.44], [0.28, -0.38], [0.42, -0.18], [0.48, 0.08], [0.42, 0.3], [0.26, 0.41], [0.12, 0.38], [0.0001, 0.28]];
-  k.use('paint', skin); k.lathe(P, 18); k.use('paint', blush); k.push(v3(0, 0, 0), undefined, v3(1.006, 1.006, 1.006)); k.lathe(P.slice(2, 7), 8, 0.4, 2.7); k.pop();
+  k.use('enamel', skin); k.lathe(P, 18); k.use('enamel', blush); k.push(v3(0, 0, 0), undefined, v3(1.006, 1.006, 1.006)); k.lathe(P.slice(2, 7), 8, 0.4, 2.7); k.pop();
   k.use('paint', [0.25, 0.15, 0.07]); k.cyl(v3(0, 0.28, 0), v3(0.05, 0.6, 0.02), 0.022, 0.03, 6); leaf(k, v3(0.03, 0.46, 0), v3(0.8, 0.35, 0.3).norm(), v3(-0.3, 0.9, 0).norm(), 0.36, [0.22, 0.5, 0.12]); return k;
 }
 function tomato() {
   const k = new Kit(), P: [number, number][] = [[0.0001, -0.38], [0.22, -0.36], [0.44, -0.18], [0.5, 0.04], [0.42, 0.26], [0.2, 0.35], [0.0001, 0.3]];
-  k.use('paint', [0.86, 0.1, 0.045]); k.lathe(P, 20); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; leaf(k, v3(0, 0.33, 0), v3(Math.sin(a), 0.12, Math.cos(a)).norm(), v3(0, 1, 0), 0.34, [0.2, 0.46, 0.1]); } k.use('paint', [0.25, 0.45, 0.12]); k.cyl(v3(0, 0.3, 0), v3(0.03, 0.55, 0), 0.03, 0.03, 6); return k;
+  k.use('enamel', [0.86, 0.1, 0.045]); k.lathe(P, 20); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; leaf(k, v3(0, 0.33, 0), v3(Math.sin(a), 0.12, Math.cos(a)).norm(), v3(0, 1, 0), 0.34, [0.2, 0.46, 0.1]); } k.use('paint', [0.25, 0.45, 0.12]); k.cyl(v3(0, 0.3, 0), v3(0.03, 0.55, 0), 0.03, 0.03, 6); return k;
 }
 /** Two hedge halves that have grown shut across the path. */
 function plug() { const k = new Kit(), o: [number, number][] = [[-5, -3], [-3, -5], [3, -5], [5, -3], [5, 3], [3, 5], [-3, 5], [-5, 3]]; hedge(k, [o], 0.6, 0.85, GREEN, 77, 0.03); return k; }
@@ -57,7 +58,42 @@ function valve() {
   k.use('metal', [0.7, 0.55, 0.25]); k.cyl(v3(0, 0, -0.7), v3(0, 0, 0.16), 0.13, 0.13, 12); k.cyl(v3(0, 0, -0.08), v3(0, 0, 0.1), 0.24, 0.2, 14); return k;
 }
 
+/** A big orange with pores in its skin and two leaves. */
+function juicer() {
+  const k = new Kit(), r = new Rng(12); k.use('enamel', [1, 0.4, 0.02]); k.ball(v3(), v3(0.46, 0.44, 0.46), 24, 14); k.use('enamel', [0.86, 0.3, 0.01]); for (let i = 0; i < 70; i++) { const d = r.dir(); k.ball(v3(d.x * 0.452, d.y * 0.432, d.z * 0.452), v3(0.016, 0.016, 0.016), 5, 3); }
+  k.use('enamel', [0.16, 0.34, 0.08]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.06, 0.04, 7); for (const s of [1, -1]) leaf(k, v3(0, 0.46, 0), v3(0.9 * s, 0.25, 0.3).norm(), v3(-0.25 * s, 0.9, 0).norm(), 0.46, [0.16, 0.45, 0.1]); return k;
+}
+/** The juice seen from above and from the side: its surface is at zero, the rest hangs under it. */
+function juice() {
+  const k = new Kit(), R = JUICE.r - 0.12, r = new Rng(5), N = 12; for (let i = 0; i < N; i++) { const t = i / (N - 1); k.use('glow', [1, 0.5 - t * 0.14, 0.03]); k.cyl(v3(0, -2 * (i + 1), 0), v3(0, -2 * i, 0), R, R, 40, false); }
+  k.use('glow', [1, 0.56, 0.06]); k.lathe([[R, 0], [0.0001, 0.02]], 40); k.use('glow', [1, 0.8, 0.42]); k.torus(R - 0.14, 0.13, 40, 6); for (let i = 0; i < 46; i++) { const a = r.range(0, TAU), d = R * Math.sqrt(r.range(0.1, 0.95)), s = r.range(0.06, 0.2); k.ball(v3(Math.sin(a) * d, 0.02, Math.cos(a) * d), v3(s, s * 0.6, s), 8, 5); }
+  for (let i = 0; i < 70; i++) { const a = r.range(0, TAU), s = r.range(0.04, 0.12); k.ball(v3(Math.sin(a) * R, -(r.next() ** 1.6) * 20, Math.cos(a) * R), v3(s, s, s), 6, 4); } return k;
+}
+/** The glass of the jug: only its bright edges beside the brass ribs, so that the juice stays clear. */
+function jugglass() { const k = new Kit(), h = JUICE.rim - JUICE.foot; k.use('glass', [0.8, 0.95, 1]); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; for (const [x, w] of [[0.07, 0.022], [0.14, 0.009], [0.46, 0.014]]) k.lathe([[JUICE.r, 0.02], [JUICE.r, h]], 2, a + x - w, a + x + w); } return k; }
+/** Brass wheel of the press, turns around the foot of the jug. */
+function mill() {
+  const k = new Kit(), a0 = 4.75, a1 = 7.05, n = 18; k.use('metal', [0.72, 0.52, 0.22]); k.lathe([[a0, 0.5], [a0 + 0.3, 0.7], [a0 + 0.3, -0.6], [a0, -0.6]].map(([r, y]) => [r, y] as [number, number]), 40);
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU; k.push(v3(Math.sin(a) * ((a0 + a1) / 2), 0.1, Math.cos(a) * ((a0 + a1) / 2)), Quat.axis(0, 1, 0, a).mul(Quat.axis(0, 0, 1, 0.5))); k.use('metal', i % 3 ? [0.72, 0.52, 0.22] : [0.66, 0.34, 0.2]); k.cyl(v3(0, 0, -(a1 - a0) / 2), v3(0, 0, (a1 - a0) / 2), 0.34, 0.2, 10); for (let e = 0; e < 5; e++) k.cyl(v3(0, 0, -0.95 + e * 0.45), v3(0, 0, -0.85 + e * 0.45), 0.46 - e * 0.03, 0.46 - e * 0.03, 10); k.pop(); }
+  return k;
+}
+
+/** Paper lantern on a long cord. */
+function paperlantern() {
+  const k = new Kit(); k.use('glow', [1, 0.42, 0.1]); const P: [number, number][] = []; for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + (i / 12) * Math.PI; P.push([Math.max(0.2, Math.cos(a) * 0.72) + (i % 2 ? 0.03 : 0), Math.sin(a) * 0.62]); } k.lathe(P, 18);
+  k.use('metal', [0.2, 0.13, 0.08]); for (const y of [-0.64, 0.64]) k.cyl(v3(0, y - 0.05, 0), v3(0, y + 0.05, 0), 0.24, 0.24, 14); k.cyl(v3(0, 0.68, 0), v3(0, 26, 0), 0.012, 0.012, 4); k.use('cloth', [0.7, 0.1, 0.06]); for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; k.cyl(v3(Math.sin(a) * 0.09, -1.15, Math.cos(a) * 0.09), v3(0, -0.68, 0), 0.016, 0.022, 4); } return k;
+}
+/** Moonflower: big white petals that shine from inside. */
+function moonflower() {
+  const k = new Kit(), r = new Rng(3); k.use('enamel', [0.1, 0.26, 0.08]); k.cyl(v3(0, 0, 0), v3(0.08, 1.05, 0.03), 0.05, 0.035, 7); for (let i = 0; i < 5; i++) leaf(k, v3(0, 0.1 + i * 0.1, 0), v3(Math.sin(i * 2.4), 0.45, Math.cos(i * 2.4)).norm(), v3(0, 1, 0), 0.75, [0.1, 0.3, 0.1]);
+  const petal = (a: number, up: number, l: number, c: Rgb) => { const d = v3(Math.sin(a), up, Math.cos(a)).norm(), o = v3(0.08, 1.05, 0.03), s = cross(d, v3(0, 1, 0)).norm(), n = cross(s, d).norm(); k.use('glow', c); const at = (t: number, w: number) => add(add(add(o, scale(d, l * t)), scale(s, w * l)), scale(n, -t * t * 0.18 * l)); for (const [t0, w0, t1, w1] of [[0, 0.03, 0.35, 0.2], [0.35, 0.2, 0.72, 0.24], [0.72, 0.24, 1, 0.02]]) { const A = at(t0, -w0), B = at(t0, w0), C = at(t1, w1), D = at(t1, -w1), m = scale(n, -1); k.tri(A, B, C, n, n, n); k.tri(A, C, D, n, n, n); k.tri(A, C, B, m, m, m); k.tri(A, D, C, m, m, m); } };
+  for (let i = 0; i < 9; i++) petal((i / 9) * TAU, 0.35, 0.82, [0.62, 0.78, 1]); for (let i = 0; i < 7; i++) petal((i / 7) * TAU + 0.3, 0.9, 0.6, [0.86, 0.92, 1]); k.use('glow', [1, 0.8, 0.3]); for (let i = 0; i < 12; i++) { const a = r.range(0, TAU), q = r.range(0, 0.12); k.ball(v3(0.08 + Math.sin(a) * q, 1.22 + r.range(0, 0.1), 0.03 + Math.cos(a) * q), v3(0.03, 0.03, 0.03), 5, 3); } return k;
+}
+const firefly = () => { const k = new Kit(); k.use('glow', [0.8, 1, 0.25]); k.ball(v3(), v3(0.055, 0.055, 0.055), 7, 5); return k; };
+/** Stars just under the painted sky of the terraces, one piece. */
+function starvault() { const k = new Kit(), r = new Rng(21); for (let i = 0; i < 260; i++) { const a = r.range(0.12, Math.PI - 0.12), z = r.range(-47, 47), s = 0.03 + r.next() ** 4 * 0.09; k.use('glow', r.next() < 0.2 ? [1, 0.85, 0.65] : [0.8, 0.9, 1]); k.ball(v3(Math.cos(a) * 31.4, Math.sin(a) * 19.5, z), v3(s, s, s), 5, 3); } return k; }
+
 /** Own objects of chapter 2, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = new Kit(); k.use('paint', [0.95, 0.42, 0.04]); k.ball(v3(), v3(0.46, 0.44, 0.46), 18, 10); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
+  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = new Kit(); k.use('enamel', [0.95, 0.42, 0.04]); k.ball(v3(), v3(0.46, 0.44, 0.46), 18, 10); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
 };

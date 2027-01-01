@@ -11,10 +11,13 @@ const FADE: Record<Played, [number, number]> = { theme: [0.4, 2], fight: [0.35, 
 const REST: Record<Played, [number, number]> = { theme: [6, 12], fight: [0, 0], quiet: [2, 4], calm: [18, 40], dark: [10, 25], hotel: [4, 9], boss: [0, 0], escape: [0, 0], end: [8, 14], home: [1e9, 1e9], farewell: [1e9, 1e9] };
 /** Goes on where it stopped, however long ago. */
 const PATIENT = new Set<Played>(['boss', 'escape', 'home', 'farewell']);
+/** The first fight of each chapter has a piece that suits the place. The others follow in turn, recorded and composed pieces take turns. */
+const FIRST: Record<string, number> = { arrivals: 0, orchard: 3, laundry: 2, cold: 5, baths: 1, switchboard: 4, black: 5, haul: 0 };
 
 /** Plays finished pieces of music, one deck per mood. The files are read piece by piece while they play, not unpacked at the start. */
 export class Music {
   private decks = new Map<Played, Deck>();
+  private first: number | undefined;
 
   constructor(private c: AudioContext, private out: Partial<Record<Mood, AudioNode>> & { all: AudioNode }) { void this.open(); }
   /** One after the other, what is needed first comes first. */
@@ -22,7 +25,7 @@ export class Music {
   private add(mood: Played, files: Blob[]) {
     const list = files.map((b) => URL.createObjectURL(b)), c = this.c; if (!list.length) return;
     const el = new Audio(), g = c.createGain(); g.gain.value = 0; el.preload = 'auto'; c.createMediaElementSource(el).connect(g); g.connect(this.out[mood] ?? this.out.all);
-    const d: Deck = { el, g, list, at: mood === 'hotel' ? 0 : Math.floor(Math.random() * list.length), on: false, rest: 0, left: 0 }; el.src = list[d.at]; el.loop = list.length === 1 && !REST[mood][1]; this.decks.set(mood, d);
+    const d: Deck = { el, g, list, at: mood === 'hotel' ? 0 : mood === 'fight' && this.first !== undefined ? this.first % list.length : Math.floor(Math.random() * list.length), on: false, rest: 0, left: 0 }; el.src = list[d.at]; el.loop = list.length === 1 && !REST[mood][1]; this.decks.set(mood, d);
     el.onended = () => { const [a, b] = REST[mood]; this.next(d); d.rest = a + Math.random() * (b - a); if (d.on && !d.rest) void el.play().catch(() => {}); };
   }
   private next(d: Deck) { d.at = (d.at + 1) % d.list.length; d.el.src = d.list[d.at]; }
@@ -43,7 +46,10 @@ export class Music {
     }
   }
   /** From the beginning, for example when a level starts. */
-  rewind() { for (const d of this.decks.values()) { d.el.pause(); d.on = false; d.left = 0; d.rest = 0; this.next(d); } }
+  rewind() { for (const d of this.decks.values()) { d.el.pause(); d.on = false; d.left = 0; d.rest = 0; this.next(d); } this.opener(); }
+  /** Which chapter it is. */
+  at(chapter: string) { this.first = FIRST[chapter]; this.opener(); }
+  private opener() { const d = this.decks.get('fight'); if (d && !d.on && this.first !== undefined) { d.at = this.first % d.list.length; d.el.src = d.list[d.at]; } }
   hold() { for (const d of this.decks.values()) d.el.pause(); }
   resume() { for (const d of this.decks.values()) if (d.on && !d.rest) void d.el.play().catch(() => {}); }
 }

@@ -1,6 +1,7 @@
 import { V3, v3 } from '../core/math';
 import type { ShipKind } from '../level/types';
 import type { Flight } from './config';
+import type { TuneId } from './tuning';
 import type { UpgradeId } from './upgrades';
 
 /** How a ship differs from the Tern. The player's speed options count for every ship, these are factors on top. */
@@ -17,7 +18,7 @@ export const SHIPS: Record<ShipKind, ShipDef> = {
 };
 
 /** Flight values of a ship: the player's options, the ship, and the improvements. */
-export function fit(base: Flight, ship: ShipKind, has: (u: UpgradeId) => boolean): Flight {
+export function fit(base: Flight, ship: ShipKind, has: (u: UpgradeId) => boolean, level: (t: TuneId) => number = () => 0): Flight {
   const s = SHIPS[ship], boost = 1 + (base.boost - 1) * s.boost;
-  return { radius: s.radius, speed: base.speed * s.speed, strafe: base.strafe * s.strafe, boost, accel: s.accel, coast: s.coast, turnRate: base.turnRate * s.turn, rollRate: base.rollRate * s.turn, turnResponse: base.turnResponse, boostDrain: base.boostDrain * (has('tank') ? 0.5 : 1), boostFill: base.boostFill };
+  return { radius: s.radius, speed: base.speed * s.speed, strafe: base.strafe * s.strafe, boost, accel: s.accel, coast: s.coast, turnRate: base.turnRate * s.turn, rollRate: base.rollRate * s.turn, turnResponse: base.turnResponse, boostDrain: base.boostDrain * (has('tank') ? 0.5 : 1), boostFill: base.boostFill * (level('thrust') > 0 ? 2 : 1) };
 }

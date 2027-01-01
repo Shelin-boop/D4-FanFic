@@ -12,12 +12,12 @@ const shoot = (w: World, i: number) => { const c = CAROUSELS[i], from = v3(c.x +
 
 test('baggage carousels: shots start, overdo and stop them', () => {
   for (const i of [0, 1]) {
-    const w = newWorld(data, 1, 3 + i), C = of(w)[i], rest = of(w)[1 - i]; run(w, 1); const n = w.pickups.length, had = w.props.list.length;
+    const w = newWorld(data, 1, 3 + i), C = of(w)[i], rest = of(w)[1 - i]; run(w, 1); const n = w.pickups.length;
     const stand = w.props.list.filter((p) => Math.abs(p.p.x) < 6.3 && p.p.z < -283.5 && p.p.z > -292.5 && p.p.y < -42).map((p) => ({ p, at: p.p.clone() })); assert.ok(stand.length >= 63);
     shoot(w, i); run(w, 5); assert.equal(C.mode, 1); assert.ok(C.turn > 0.8 && C.riders.length >= 14, `${C.riders.length} pieces go around`); assert.equal(rest.w, 0);
     for (const r of C.riders) assert.ok(Math.abs(r.p.p.y - CAROUSELS[i].y - 1.75) < 0.4 && !r.p.broken);
     shoot(w, i); run(w, 9); assert.ok(C.lost >= 14, `${C.lost} pieces have flown off`); assert.ok(w.pickups.length >= n + 2, 'the full ones have burst');
-    run(w, 9); assert.equal(C.mode, 0); assert.equal(C.w, 0); assert.ok(w.props.list.every((p) => !p.held)); assert.equal(w.props.list.length, had);
+    run(w, 9); assert.equal(C.mode, 0); assert.equal(C.w, 0); assert.ok(w.props.list.every((p) => !p.held));
     for (const s of stand) assert.ok(!s.p.gone && s.p.p.dist(s.at) < 0.02, 'the sixty-three stay where they are');
     shoot(w, i); run(w, 3); shoot(w, i); run(w, 1); shoot(w, i); run(w, 1); assert.equal(C.mode, 0, 'the third hit stops it');
   }

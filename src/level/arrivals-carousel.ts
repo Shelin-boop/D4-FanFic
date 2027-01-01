@@ -53,7 +53,7 @@ const GREEN: [number, number, number] = [0.03, 0.8, 0.2], AMBER: [number, number
 
 /* ------------------------------------------------------------------ what it does */
 interface Rider { p: Prop; /** angle on the belt while that stands at zero, place and turn there */ off: V3; q: Quat; /** rad/s it can hold on to */ grip: number }
-interface Flyer { p: Prop; v: V3; t: number; free: boolean }
+interface Flyer { p: Prop; v: V3; t: number; free: boolean; /** its locks give way at the first bump, and everything lies around */ weak: boolean }
 
 /** One baggage carousel. First hit on the button: it turns. Second: far too fast, and what lies on it flies off. Third: it stops. */
 export class Carousel {
@@ -101,7 +101,7 @@ export class Carousel {
     if (out) this.riders = this.riders.filter((r) => r.p.held && !r.p.gone);
   }
   private holds(r: Rider) { return r.p.held && !r.p.gone; }
-  private free(p: Prop) { p.held = false; p.age = 0; p.still = 0.4; this.flying.push({ p, v: p.v.clone(), t: 0, free: true }); }
+  private free(p: Prop) { p.held = false; p.age = 0; p.still = 0.4; this.flying.push({ p, v: p.v.clone(), t: 0, free: true, weak: p.kind.what === 'leather' && this.rng.next() < 0.4 }); }
   /** Does the way down stay away from the sixty-three? */
   private clear(p: V3, v: V3) { for (let t = 0.1; t < 1.7; t += 0.2) if (inStand(p.x + v.x * t, p.z + v.z * t, 1.2)) return false; return true; }
 
@@ -111,7 +111,7 @@ export class Carousel {
     for (const f of this.flying) {
       const p = f.p; f.t += dt; if (p.gone || !p.awake || p.held || f.t > 8) { f.free = false; continue; } const c = p.c, v = p.v;
       if (c.y < STAND.top && inStand(c.x, c.z, 0.4)) { const l = c.x - STAND.x0, r = STAND.x1 - c.x, b = c.z - STAND.z0, t = STAND.z1 - c.z, m = Math.min(l, r, b, t); if (m === l) v.x = -Math.abs(v.x) - 0.6; else if (m === r) v.x = Math.abs(v.x) + 0.6; else if (m === b) v.z = -Math.abs(v.z) - 0.6; else v.z = Math.abs(v.z) + 0.6; f.v.copy(v); continue; }
-      const jolt = v.dist(f.v); if (jolt > 0.7 && f.t > 0.1 && this.inside.has(p)) { w.props.smash(p, f.v.clone().mul(0.4)); f.free = false; continue; } f.v.copy(v);
+      const jolt = v.dist(f.v); if (jolt > 0.7 && f.t > 0.1 && (this.inside.has(p) || f.weak)) { w.props.smash(p, f.v.clone().mul(0.4)); f.free = false; continue; } f.v.copy(v);
       if (f.t < 2.5 && v.len2() > 9) for (const e of w.enemies) if (e.hp > 0 && c.dist(e.p) < e.def.r + Math.min(0.8, p.r)) { this.struck++; e.damage(34, w.player.p, true); w.props.smash(p, v.clone().mul(0.3)); f.free = false; break; }
     }
     this.flying = this.flying.filter((f) => f.free);

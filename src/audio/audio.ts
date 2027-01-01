@@ -11,7 +11,8 @@ import { type VoicePlace, Voices } from './voices';
 /** Shortest time between two of the same, in seconds, in case a script reports something again and again. */
 const GAP: Record<string, number> = { goal: 1.5, energy: 0.08, pickup: 0.06, ring: 0.12, dead: 2, respawn: 2, reserve: 2, empty: 0.12, select: 0.06, hurt: 0.05, bump: 0.08 };
 const FAR: Record<string, number> = { boom: 30, bigboom: 60, smallboom: 20, gausshit: 30, head: 40, porter: 24, gardener: 22, servo: 11, warn: 26, bolt: 22, thorn: 22, parcel: 26, hound: 24, metal: 20, bell: 30, door: 24, mirror: 22, clank: 60, groan: 60, ice: 60, drip: 30, hum_porter: 7, hum_gardener: 6, hum_head: 14, bellhop: 26, lifeguard: 34, manager: 34, warn_bellhop: 34, warn_lifeguard: 45, lockon: 45, warn_keys: 40, warn_circle: 40, warn_dash: 40, warn_dark: 40, ward: 40, unward: 40, lights_on: 80, lights_off: 80, vanish: 50, duty_on: 26, duty_off: 20, tip: 20, buoy: 40, key: 34, hit_coin: 12, hit_buoy: 28, hit_key: 20, sparkle: 18, bounce: 22, arc: 26, hum_bellhop: 6, hum_lifeguard: 9, hum_manager: 14,
-  warn_throw: 30, warn_room: 50, lift: 22, toss: 24, hum_beam: 10, hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12 };
+  warn_throw: 30, warn_room: 50, lift: 22, toss: 24, hum_beam: 10, hum_boiler: 14, hum_cascade: 18, hum_flood: 18, hum_compressor: 12, hum_machinery: 16, hum_gramophone: 12, hum_mangle: 12, hum_dryer: 12, hum_spin: 12,
+  use_phonering: 24, use_extinguisher: 26, hum_extinguisher: 18, hum_gramophone2: 12, hum_gramophone3: 12, hum_radio1: 10, hum_radio2: 10, hum_radio3: 10, hum_leak: 14, use_sonar: 24 };
 /** Music of the sequences, by the names in src/scenes. */
 const SCENE: Record<string, Mood> = { title: 'theme', log: 'quiet', farewell: 'farewell', ending: 'home', black: 'none' };
 /** In the cold everything carries, and the machines are heard long before they are seen. */
@@ -30,6 +31,7 @@ export class Sound {
   /** Spoken lines. Null until the first click. */
   voices: Voices | null = null;
   private c!: BaseAudioContext; private bank = new Bank(); private master!: GainNode; private field!: GainNode; private sfx!: GainNode; private talk!: GainNode; private wet!: GainNode; private mus!: GainNode; private duck!: GainNode; private echoes: Record<string, GainNode> = {}; private player: Music | null = null;
+  private beams = new WeakMap<object, object>();
   private loops: Record<string, { g: GainNode; s: AudioBufferSourceNode; idle: number }> = {}; private take: Record<string, number> = {}; private last: Record<string, number> = {}; private playing = 0; private hums = new Map<object, Tone>();
   private fight = 0; private calm = 0; private busy = 0; private echo = ''; private chapter = ''; private boosting = false; private hooked = false; private odd = 6; private was: Mood = 'calm'; private big = 0; private begun = false; private over = false; private seen = new WeakMap<Enemy, { sees: boolean; next: number }>();
 
@@ -67,10 +69,12 @@ export class Sound {
     const drive = c.createWaveShaper(), curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 1.7) / Math.tanh(1.7) * 0.86; } drive.curve = curve; drive.connect(this.talk);
     const room = gain(1, this.talk), scene = gain(1, this.talk); room.connect(gain(1.7, this.wet)); scene.connect(gain(0.4, this.wet));
     this.voices = new Voices(c, { radio: band(210, 5600, drive, 0), hotel: band(280, 5000, this.talk, 3), room, cutscene: scene }, (on) => { this.play(on ? 'radio_on' : 'radio_off', 0.8, 1, this.talk); });
-    if (this.chapter) void this.voices.chapter(this.chapter);
+    if (this.chapter) { this.player.at(this.chapter); void this.voices.chapter(this.chapter); }
   }
   private endless(name: string) { const b = this.bank.get(name)?.[0]; if (!b) { if (this.bank.has(name)) void this.bank.unpack(name); return null; } const s = this.c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = LEAD; s.loopEnd = b.duration - TAIL; return s; }
   has(name: string) { return this.bank.has(name); }
+  /** The sound made for it, or the one that stands in until there is one. */
+  private pick(name: string, other: string) { return this.has(name) ? name : other; }
   /** Volume and speed of an endless sound. It starts when it is first heard and is dropped after a while in silence. */
   private loop(name: string, v: number, k = 0.1, rate = 0) {
     const t = this.c.currentTime; let l = this.loops[name];
@@ -108,7 +112,10 @@ export class Sound {
     if (on) {
       for (const e of w.enemies) if (e.hp > 0) all.push({ o: e, n: 'hum_' + e.kind, p: e.p, v: 0.75 + Math.min(0.5, e.v.len() / 24), go: e.v.len(), k: CARRY[this.chapter] ?? 1 });
       for (const h of (w.level as { hums?: { what: string; p: V3; off?: boolean }[] }).hums ?? []) if (!h.off) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
+      for (const h of w.props.gadgets.hums) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
     }
+    // one machine repairs another one
+    if (on) for (const e of w.enemies as (typeof w.enemies[number] & { mend?: object | null; mending?: boolean })[]) if (e.hp > 0 && e.mend && e.mending) { let o = this.beams.get(e); if (!o) this.beams.set(e, (o = {})); all.push({ o, n: 'hum_mend', p: e.p, v: 1, go: 0, k: 1 }); }
     if (on) for (const o of w.squad.toss.list) if (!o.fly) all.push({ o, n: 'hum_beam', p: o.p.p, v: 1, go: 0, k: 1 });
     const near = all.map((h) => ({ ...h, d: h.p.dist(w.player.p) })).filter((h) => h.d < 5 * h.k * (FAR[h.n] ?? 8) && this.has(h.n)).sort((a, b) => a.d - b.d).slice(0, 8), keep = new Set(near.map((h) => h.o));
     for (const [o, v] of this.hums) if (!keep.has(o)) { v.g.gain.setTargetAtTime(0, t, 0.06); v.s.stop(t + 0.4); this.hums.delete(o); }
@@ -152,6 +159,12 @@ export class Sound {
       case 'lights': this.at(e.on ? 'lights_on' : 'lights_off', e.p, w, 1.2); break;
       case 'vanish': this.at('vanish', e.p, w, 1.2); break;
       case 'arc': this.at('arc', e.b, w); break;
+      case 'caught': this.at(this.pick('caught', e.by === 'flare' ? 'duty_on' : 'unward'), e.p, w, 1, 1.25); break;
+      case 'squeal': this.at(this.pick('squeal', 'warn_lifeguard'), e.p, w, 1.1, 1.5); break;
+      case 'snatch': this.at(this.pick('snatch', 'pickup'), e.p, w, 0.8, 0.8); break;
+      case 'shotdown': this.at(this.pick('shotdown', 'hit_coin'), e.p, w, 1.1); break;
+      case 'parts': v(this.pick('parts', 'hit_coin'), 0.6, 0.9); break;
+      case 'jump': v(this.pick('jump', 'ring'), 0.6, 1.35); break;
       case 'bounce': this.at('bounce', e.p, w, 0.8); break;
       case 'reserve': v('reserve'); break;
       case 'dodge': this.at('servo', e.p, w, 1.6, 1.3); break;
@@ -191,7 +204,7 @@ export class Sound {
   private fresh = new Set<string>();
   private stopCue(name: string, secs: number) { const t = this.c.currentTime; this.cues = this.cues.filter((q) => { if (q.name !== name) return true; q.g.gain.setTargetAtTime(0, t, secs / 3); q.s.stop(t + secs * 1.6); return false; }); }
   /** Loads the spoken lines of a chapter. */
-  async story(chapter: string) { this.chapter = chapter; await this.voices?.chapter(chapter); }
+  async story(chapter: string) { this.chapter = chapter; this.player?.at(chapter); await this.voices?.chapter(chapter); }
   /** Says the line `id`. The promise ends with the line. Null: there is no recording, or no sound yet. */
   voice(id: string, place: VoicePlace) { return this.voices?.say(id, place) ?? null; }
   stopVoice() { this.voices?.stop(); }
