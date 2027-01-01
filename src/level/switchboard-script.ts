@@ -121,7 +121,7 @@ export class SwitchboardScript extends ChapterScript {
     for (let i = 0; i < TINY; i++) w.thing('tiny' + i).glow = this.stage >= ST.climb ? 0 : alive ? clamp((this.wave - 1.2) * 2, 0, 1) * (Math.sin(T * (2.3 + i * 0.7) + i) > -0.35 ? 0.9 : 0.15) : i < 3 ? (Math.sin(T * (0.9 + i * 0.4) + i * 2) > 0.2 ? 0.5 : 0.08) : 0;
     for (let i = 0; i < STARS; i++) w.thing('star' + i).glow = alive ? clamp((this.wave - 1.6 - i * 0.2) * 1.5, 0, 1) * (0.7 + 0.3 * Math.sin(T * 0.6 + i * 1.1)) : 0;
     for (let i = 0; i < HALOS.length; i++) if (!this.fall[i].done) w.thing('halo' + i).glow = alive ? clamp((this.wave - 0.9 - i * 0.35) * 3, 0, 1) : 0.05;
-    for (let i = 0; i < CALLS63; i++) w.thing('call' + i).glow = Math.sin(T * (this.bells.q.length ? 15 : 2.1) + i * 0.9) > 0 ? 1 : 0.06;
+    for (let i = 0; i < CALLS63; i++) w.thing('call' + i).glow = Math.sin(T * (w.props.gadgets.ringing ? 15 : 2.1) + i * 0.9) > 0 ? 1 : 0.06;
     // live lamps follow what is lit
     const lit = (id: string) => this.glow[id] ?? 0, on = (id: string, k: number) => { const l = w.lamp(id); l.on = k > 0.02; l.dim = k; }, off = this.stage >= ST.climb;
     HALOS.forEach((_, i) => { const l = w.lamp('halo' + i), t = w.thing('halo' + i); l.p.copy(t.p); l.p.y -= 1.4; on('halo' + i, this.fall[i].done ? 0 : t.glow); });
@@ -138,9 +138,7 @@ export class SwitchboardScript extends ChapterScript {
     // the dial turns up to the stop and runs back, like a real one
     if (D.go > 0) { if (D.go === 1) { D.a = Math.min(4.2, D.a + dt * 6.5); if (D.a >= 4.2) D.go = 2; } else { D.a = Math.max(0, D.a - dt * 2.6); if (D.a === 0) { D.go = 0; if (D.quiet <= 0 && !this.busy() && this.op.state !== 'talk') { D.quiet = 9; const id = DIALS.find((x) => !this.heard(x)); w.say(id ?? 'switchboard.dial'); if (id) w.campaign.facts[id] = 1; } } } }
     if (this.stage < ST.climb) w.thing('rose').q = Quat.axis(0, 0, 1, D.a);
-    // somebody bumps into a telephone: the others start to ring, the closest first, and one at the far end is the last
-    const B = this.bells; for (const q of w.props.awake) if (q.m === 'phone' && !B.seen.has(q)) { B.seen.add(q); this.ringAll(q.c); }
-    if (B.q.length && (B.wait -= dt) <= 0) { w.use('phone', B.q.shift()!); B.wait = B.q.length === 1 ? 1.5 : 0.12; }
+    w.props.gadgets.mute = this.stage >= ST.climb; // telephones answer each other in every chapter, see gadgets.ts
     // chandeliers fall when their chain is shot
     this.fall.forEach((f, i) => {
       const t = w.thing('halo' + i); if (f.done || t.hp > 0) return; const c = w.thing('chain' + i); if (c.visible) { c.visible = w.thing('link' + i).visible = false; w.use('chain', t.p); if (this.stage < ST.climb) this.once('crash', true, () => w.say('switchboard.crash')); }
@@ -155,12 +153,6 @@ export class SwitchboardScript extends ChapterScript {
     });
   }
 
-  private bells = { q: [] as V3[], wait: 0, next: 0, seen: new Set<unknown>() };
-  private ringAll(c: V3) {
-    const w = this.w, B = this.bells; if (B.q.length || w.time < B.next || w.talking || this.stage >= ST.climb || this.busy()) return; B.next = w.time + 14; B.wait = 0.25;
-    const l = w.props.list.filter((x) => x.m === 'phone' && !x.gone && x.c.dist(c) > 0.3 && x.c.dist(c) < 30).sort((a, b) => a.c.dist(c) - b.c.dist(c)), n = Math.min(26, l.length); B.q = Array.from({ length: n }, (_, i) => l[Math.round((i * (l.length - 1)) / Math.max(1, n - 1))].c.clone());
-  }
-  broke(p: { id?: string; m: string; p: V3 }) { if (p.m === 'phone') this.ringAll(p.p); }
 
   /* ---------------------------------------------------------------- be the operator */
   /** n: cords plugged in, line: the lamp that rings or is connected */

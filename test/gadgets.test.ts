@@ -18,8 +18,8 @@ test('a fire extinguisher shoots through the room once and stays in one piece', 
   for (const p of w.props.list.filter((x) => x.m === 'extinguisher' && !x.fixed)) { const at = p.c.clone(); assert.ok(tap(w, p).includes('extinguisher')); let way = 0; const last = p.c.clone(); go(w, 6, () => { way += last.dist(p.c); last.copy(p.c); assert.ok(Number.isFinite(p.c.x)); }); assert.ok(!p.gone, 'broken'); assert.ok(way > 6, `only ${way.toFixed(1)} m`); far = Math.max(far, at.dist(p.c)); n++; assert.ok(!tap(w, p).includes('extinguisher'), 'empty after that'); }
   assert.ok(n > 3 && far > 4, `${n} of them, farthest ${far.toFixed(1)} m`); assert.equal(w.props.gadgets.hums.length, 0);
 });
-test('a telephone rings, the call goes on to others and ends, a second hit takes it off the hook', () => {
-  const w = world('switchboard'), p = find(w, 'phone'); assert.deepEqual(tap(w, p), []); const rings = go(w, 40).filter((x) => x === 'phonering').length; assert.ok(rings >= 4 && rings <= 12, `${rings} rings`);
+test('a telephone rings four times and the others nearby join in, a second hit takes it off the hook', () => {
+  const w = world('switchboard'), p = find(w, 'phone'); w.talking = false; tap(w, p); const l = go(w, 20, () => { w.talking = false; }); assert.equal(l.filter((x) => x === 'phonering').length, 4); const n = l.filter((x) => x === 'phone').length; assert.ok(n >= 1 && n <= 26, `${n} others`);
   const q = w.props.list.find((x) => x.m === 'phone' && !x.gone && x.c.dist(p.c) > 20)!; tap(w, q); go(w, 1); assert.ok(tap(w, q).includes('phoneoff')); assert.ok(!go(w, 6).includes('phonering'));
 });
 test('a gramophone plays, stops, and the next flight starts as before', () => {
