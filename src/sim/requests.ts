@@ -8,11 +8,11 @@ import type { World } from './world';
 export type WishId = 'dark' | 'staff' | 'fast' | 'safe' | 'thin' | 'one' | 'film';
 export interface Wish { id: WishId; name: string; text: string }
 export const WISHES: Wish[] = [
-  { id: 'dark', name: 'Lights out', text: 'The house saves electricity. You have a headlight.' },
+  { id: 'dark', name: 'Lights out', text: 'The house is saving electricity. You have a headlight.' },
   { id: 'staff', name: 'Full staff', text: 'Every second machine brings a colleague.' },
   { id: 'fast', name: 'Staff in a hurry', text: 'The machines fly, aim and shoot faster.' },
   { id: 'safe', name: 'Weapons in the safe', text: 'Only the Cutter stays on board. The rest is kept at reception.' },
-  { id: 'thin', name: 'Thin walls', text: 'The hull takes only half as much as usual.' },
+  { id: 'thin', name: 'Thin walls', text: 'The ship has half its usual shield.' },
   { id: 'one', name: 'No spare ship', text: 'If you lose the ship, your stay starts over.' },
   { id: 'film', name: 'Newsreel', text: 'The whole stay in black and white.' },
 ];

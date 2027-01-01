@@ -29,7 +29,7 @@ export const NAMES: Record<Exclude<StampId, 'own'>, string> = { time: 'In good t
 const on = (c: Chapter) => TAGS.filter((t) => t.chapter === c);
 export const nameOf = (c: Chapter, id: StampId) => (id === 'own' ? AIMS[c].own.name : NAMES[id]);
 export function aimOf(c: Chapter, id: StampId): string {
-  const a = AIMS[c]; return { time: `Check out within ${clock(a.time)}.`, ship: 'Lose no ship.', small: `Keep the bill under ${credits(a.small)}.`, big: `Run up a bill of ${credits(a.big)} or more.`, tags: `Find all ${on(c).length} luggage tags of this floor. Earlier stays count.`, own: a.own.what, five: 'Get through round 5.', ten: 'Get through round 10.' }[id];
+  const a = AIMS[c]; return { time: `Check out within ${clock(a.time)}.`, ship: 'Lose no ship.', small: `Keep the bill under ${credits(a.small)}.`, big: `Run up a bill of ${credits(a.big)} or more.`, tags: `Find all ${on(c).length} luggage tags of this floor. The ones from earlier stays count.`, own: a.own.what, five: 'Get through round 5.', ten: 'Get through round 10.' }[id];
 }
 /** How a finished chapter did, one line for each stamp. `tags` are all tags ever found. */
 export function judge(w: any, c: Chapter, tags: string[]): StampRow[] {
