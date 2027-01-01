@@ -16,12 +16,23 @@ const ICON: Record<string, string> = {
   hound: '<path d="M14 40h58c16 0 26 5 36 8-10 3-20 8-36 8H14z"/><path d="M14 40L4 26h16l12 14M14 56L4 70h16l12-14"/><circle cx="84" cy="48" r="4"/><path d="M44 40v16"/>',
   ship: '<circle cx="60" cy="48" r="30"/><circle cx="60" cy="48" r="20"/><path d="M30 48H12m78 0h18M60 18V6"/><rect x="2" y="38" width="14" height="20" rx="4"/><rect x="104" y="38" width="14" height="20" rx="4"/><path d="M52 48a8 8 0 0 1 16 0"/>',
   flare: '<circle cx="60" cy="48" r="10"/><path d="M60 8v18M60 70v18M20 48h18M82 48h18M32 20l12 12M76 64l12 12M88 20L76 32M44 64L32 76"/>',
+  kite: '<path d="M60 10l34 32-34 32-34-32zM60 10v64M26 42h68"/><path d="M60 74c0 7-9 5-9 11"/>',
+  hull: '<path d="M60 8l36 12v26c0 20-14 32-36 42-22-10-36-22-36-42V20z"/><path d="M60 8v80M24 44h72"/><circle cx="42" cy="30" r="2.500"/><circle cx="78" cy="30" r="2.500"/><circle cx="46" cy="60" r="2.500"/><circle cx="74" cy="60" r="2.500"/>',
+  thrust: '<path d="M14 30h30l16-12v58L44 64H14z"/><path d="M62 28c20 1 34 9 44 19-10 10-24 18-44 19M62 40c10 0 17 3 22 7-5 4-12 7-22 7"/>',
   tow: '<path d="M8 20h26v22H8z"/><path d="M34 31c20 0 14 30 36 30"/><path d="M70 61a12 12 0 1 0 12-12v-9"/><circle cx="82" cy="33" r="7"/>',
 };
 export const icon = (k: string) => svg('0 0 120 94', `<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICON[k] ?? ICON.ship}</g>`, 'icon');
 /** The double line with a small diamond under every page title. */
 export const rule = () => h('div.rule', {}, h('i'));
 export const star = () => svg('0 0 40 40', '<path d="M20 3l5.2 11 12 1.6-8.800 8.300 2.200 11.900L20 30l-10.600 5.800 2.200-11.900L2.800 15.600l12-1.600z"/>', 'star');
+
+/** Small line drawings for the special requests. */
+const WISH: Record<string, string> = {
+  dark: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2M4 3l16 17', staff: 'M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6M2 20c0-4 2-7 6-7s6 3 6 7M16 11a3 3 0 1 0 0-6M17 13c3 .5 5 3 5 7', fast: 'M3 7h9M2 12h7M3 17h9M13 5l7 7-7 7',
+  safe: 'M4 4h16v15H4zM6 19v2M18 19v2M12 15a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M12 8V6.5M12 15v1.5M8.5 11.5H7M15.5 11.5H17', thin: 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6zM12 3l-2 6 4 3-2 9', one: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M10 9l2.5-2v10M10 17h5',
+  film: 'M3 6h13v12H3zM16 10l5-3v10l-5-3M6 6V3M11 6V3', race: 'M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0',
+};
+export const wishArt = (id: string, cls = '') => svg('0 0 24 24', `<path d="${WISH[id] ?? WISH.race}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`, 'wishart' + (cls ? ' ' + cls : ''));
 
 /* ------------------------------------------------ rubber stamps */
 const INK = ['#3f6f93', '#0e6a5d', '#a8322a', '#a86a08'];
@@ -46,4 +57,10 @@ export function stampArt(id: string, name: string, foot: string, diff: number, s
   // dry spots, and one side that was pressed less
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 420; i++) { g.globalAlpha = 0.2 + rnd() * 0.6; const s = rnd() ** 3 * 4 + 0.6; g.beginPath(); g.arc(rnd() * S - S / 2, rnd() * S - S / 2, s, 0, 7); g.fill(); }
   const a = rnd() * 6.3, l = g.createLinearGradient(Math.cos(a) * 120, Math.sin(a) * 120, -Math.cos(a) * 60, -Math.sin(a) * 60); l.addColorStop(0, 'rgba(0,0,0,.5)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 1; g.fillStyle = l; g.fillRect(-S / 2, -S / 2, S, S); return c;
+}
+
+/** Dust and grain of an old film, a small picture that is repeated. */
+export function grain(): string {
+  const n = 256, c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = n; const d = g.createImageData(n, n); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0);
+  g.strokeStyle = '#fff'; for (let i = 0; i < 5; i++) { const x = Math.random() * n, y = Math.random() * n; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y + Math.random() * 14, x + Math.random() * 12 - 6, y + 12); g.stroke(); } return c.toDataURL();
 }

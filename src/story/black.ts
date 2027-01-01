@@ -10,6 +10,7 @@ export const lines: Lines = {
   "black.days.1": { who: "biscuit", text: "\"Days without an accident.\" Zero.", mood: "reading a counter on the wall", place: "radio", cut: false },
   "black.days.2": { who: "juno", text: "What was it before?", mood: "looking at what they just broke", place: "radio", cut: false },
   "black.days.3": { who: "biscuit", text: "Eleven thousand two hundred and four.", mood: "very small", place: "radio", cut: false },
+  "black.told.1": { who: "biscuit", text: "It says zero now. I didn't tell it, Juno.", mood: "guilty, very quiet", place: "radio", cut: true, rank: "chat" },
   "black.darter.1": { who: "biscuit", text: "There's a ship under that sheet. A Darter. Hardly any shield, and three flares.", mood: "trying to sound cheerful", place: "radio", cut: false },
   "black.darter.2": { who: "juno", text: "Does it fly?", mood: "tired", place: "radio", cut: false },
   "black.darter.3": { who: "biscuit", text: "It was in the brochure.", mood: "honest", place: "radio", cut: false },

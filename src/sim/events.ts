@@ -3,7 +3,7 @@ import type { ShotKind } from './config';
 
 export type Speaker = 'biscuit' | 'concierge' | 'juno' | 'hollis' | 'night' | 'fink' | 'guest1' | 'guest2' | 'guest3' | 'guest4' | 'guest5' | 'guest6' | 'guest7' | 'guest8';
 export type Place = 'radio' | 'hotel' | 'room' | 'cutscene';
-export type FxKind = 'steam' | 'splash' | 'sparks' | 'dust' | 'shatter' | 'jet' | 'spray' | 'confetti';
+export type FxKind = 'steam' | 'splash' | 'sparks' | 'dust' | 'shatter' | 'jet' | 'spray' | 'bees' | 'confetti';
 /** Things that happened during a step, for sound, effects and the HUD. */
 export type Ev =
   | { t: 'fire'; kind: ShotKind; p: V3; d: V3; mine: boolean }

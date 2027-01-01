@@ -1,7 +1,8 @@
 // Shaders of the furniture: many copies at once, pictures from arrays, light from the probes around each copy.
 // WGSL: exactly one declaration per line, the engine reads them line by line.
 type Look = 'solid' | 'cut' | 'glass';
-export const PROP_W = (look: Look, broken: boolean): Record<string, string> => ({
+// hurt: up to three holes or dents, each from the direction of one side of the box. Code: side + 8 * picture + 128 * half its size in cm.
+export const PROP_W = (look: Look, broken: boolean, hurt = false): Record<string, string> => ({
   litUserDeclarationVS: `
 attribute aUv: vec2f;
 attribute aTone: vec4f;
@@ -18,7 +19,21 @@ varying vInfo: vec4f;
 varying vShR: vec4f;
 varying vShG: vec4f;
 varying vShB: vec4f;
-${broken ? 'uniform uPiece: array<vec4f, 32>;' : ''}
+${broken ? 'uniform uPiece: array<vec4f, 32>;' : ''}${hurt ? `
+attribute iHitA: vec4f;
+attribute iHitB: vec4f;
+attribute iHitC: vec4f;
+varying vHitA: vec4f;
+varying vHitB: vec4f;
+varying vHitC: vec4f;
+fn wound(h: vec4f, p: vec3f, n: vec3f) -> vec4f {
+  let c = i32(h.w + 0.5);
+  if (c < 128) { return vec4f(9.0, 9.0, 0.0, 0.5); }
+  let k = c & 7; let s = select(1.0, -1.0, (k & 1) == 1); let d = p - h.xyz; let z = 100.0 / f32(c >> 7u);
+  var r = vec4f(d.x * z, d.y * z, n.z * s, d.z * s);
+  if (k < 2) { r = vec4f(d.z * z, d.y * z, n.x * s, d.x * s); } else if (k < 4) { r = vec4f(d.x * z, d.z * z, n.y * s, d.y * s); }
+  return vec4f(r.xy, smoothstep(0.1, 0.5, r.z) * smoothstep(-0.7, -0.35, r.w), f32((c >> 3u) & 15) + 0.5);
+}` : ''}
 fn propMatrix(t: vec4f, q: vec4f) -> mat4x4f {
   let a = q.xyz + q.xyz;
   let xx = q.x * a.x; let xy = q.x * a.y; let xz = q.x * a.z; let yy = q.y * a.y; let yz = q.y * a.z; let zz = q.z * a.z; let wx = q.w * a.x; let wy = q.w * a.y; let wz = q.w * a.z;
@@ -34,7 +49,10 @@ fn getModelMatrix() -> mat4x4f {
   output.vInfo = vec4f(aInfo.x, aInfo.y * iTint.w, 0.0, 0.0);
   output.vShR = iShR;
   output.vShG = iShG;
-  output.vShB = iShB;`,
+  output.vShB = iShB;${hurt ? `
+  output.vHitA = wound(iHitA, vertex_position.xyz, vertex_normal);
+  output.vHitB = wound(iHitB, vertex_position.xyz, vertex_normal);
+  output.vHitC = wound(iHitC, vertex_position.xyz, vertex_normal);` : ''}`,
   litUserDeclarationPS: `
 varying vPuv: vec2f;
 varying vTone: vec4f;
@@ -49,18 +67,36 @@ var propNormalSampler: sampler;
 var propOrm: texture_2d_array<f32>;
 var propOrmSampler: sampler;
 var<private> propC: vec4f;
-var<private> propM: vec4f;
+var<private> propM: vec4f;${hurt ? `
+varying vHitA: vec4f;
+varying vHitB: vec4f;
+varying vHitC: vec4f;
+var scarMap: texture_2d<f32>;
+var scarMapSampler: sampler;
+var<private> propH: f32;
+` : ''}
 fn propLayer() -> i32 { return i32(vInfo.x * 255.0 + 0.5); }`,
   ...(look === 'cut' ? { opacityPS: `
 fn getOpacity() {
   propC = textureSample(propColor, propColorSampler, vPuv, propLayer());
   dAlpha = propC.a;
 }` } : {}),
-  diffusePS: `
+  diffusePS: `${hurt ? `
+fn wound(h: vec4f) {
+  let c = floor(h.w);
+  let uv = clamp(h.xy, vec2f(-1.0), vec2f(1.0)) * 0.123 + 0.125 + vec2f((c % 4.0) * 0.25, floor(c * 0.25) * 0.25);
+  let t = textureSample(scarMap, scarMapSampler, uv);
+  let a = t.a * h.z; let n = t.xy * 2.0 - 1.0;
+  var b = dAlbedo * 0.9 + 0.02;
+  if (c < 4.0) { b = dAlbedo * 0.35 + vec3f(0.34, 0.32, 0.29); } else if (c < 7.0) { b = vec3f(0.36, 0.215, 0.105); } else if (c < 11.0) { b = vec3f(0.42, 0.41, 0.4); }
+  let l = clamp(sqrt(max(0.0, 1.0 - dot(n, n))) * 0.9 + 0.1 + dot(n, vec2f(0.25, 0.75)), 0.15, 2.2);
+  dAlbedo = mix(dAlbedo, mix(vec3f(0.018, 0.016, 0.015), b, t.b) * l, a);
+  propH = max(propH, a);
+}` : ''}
 fn getAlbedo() {
   ${look === 'cut' ? '' : 'propC = textureSample(propColor, propColorSampler, vPuv, propLayer());'}
   propM = textureSample(propOrm, propOrmSampler, vPuv, propLayer());
-  dAlbedo = propC.rgb * vTone.rgb;
+  dAlbedo = propC.rgb * vTone.rgb;${hurt ? '\n  propH = 0.0;\n  wound(vHitA);\n  wound(vHitB);\n  wound(vHitC);' : ''}
 }`,
   normalMapPS: `
 fn getNormal() {
@@ -79,11 +115,11 @@ fn getNormal() {
 }`,
   metalnessPS: `
 fn getMetalness() {
-  dMetalness = ${look === 'glass' ? '0.0' : 'propM.b'};
+  dMetalness = ${look === 'glass' ? '0.0' : 'propM.b'}${hurt ? ' * (1.0 - propH)' : ''};
 }`,
   glossPS: `
 fn getGlossiness() {
-  dGlossiness = propM.g + 0.0000001;
+  dGlossiness = propM.g${hurt ? ' * (1.0 - 0.65 * propH)' : ''} + 0.0000001;
 }`,
   aoPS: `
 fn getAO() {
@@ -102,7 +138,7 @@ fn addAmbient(worldNormal: vec3f) {
 }`,
 });
 
-export const PROP_G = (look: Look, broken: boolean): Record<string, string> => ({
+export const PROP_G = (look: Look, broken: boolean, hurt = false): Record<string, string> => ({
   litUserDeclarationVS: `
 attribute vec2 aUv;
 attribute vec4 aTone;
@@ -119,7 +155,20 @@ varying vec4 vInfo;
 varying vec4 vShR;
 varying vec4 vShG;
 varying vec4 vShB;
-${broken ? 'uniform vec4 uPiece[32];' : ''}
+${broken ? 'uniform vec4 uPiece[32];' : ''}${hurt ? `
+attribute vec4 iHitA;
+attribute vec4 iHitB;
+attribute vec4 iHitC;
+varying vec4 vHitA;
+varying vec4 vHitB;
+varying vec4 vHitC;
+vec4 wound(vec4 h, vec3 p, vec3 n) {
+  int c = int(h.w + 0.5);
+  if (c < 128) return vec4(9.0, 9.0, 0.0, 0.5);
+  int k = c & 7; float s = (k & 1) == 1 ? -1.0 : 1.0; vec3 d = p - h.xyz; float z = 100.0 / float(c >> 7);
+  vec4 r = k < 2 ? vec4(d.z * z, d.y * z, n.x * s, d.x * s) : k < 4 ? vec4(d.x * z, d.z * z, n.y * s, d.y * s) : vec4(d.x * z, d.y * z, n.z * s, d.z * s);
+  return vec4(r.xy, smoothstep(0.1, 0.5, r.z) * smoothstep(-0.7, -0.35, r.w), float((c >> 3) & 15) + 0.5);
+}` : ''}
 mat4 propMatrix(vec4 t, vec4 q) {
   vec3 a = q.xyz + q.xyz;
   float xx = q.x * a.x, xy = q.x * a.y, xz = q.x * a.z, yy = q.y * a.y, yz = q.y * a.z, zz = q.z * a.z, wx = q.w * a.x, wy = q.w * a.y, wz = q.w * a.z;
@@ -135,7 +184,10 @@ mat4 getModelMatrix() {
   vInfo = vec4(aInfo.x, aInfo.y * iTint.w, 0.0, 0.0);
   vShR = iShR;
   vShG = iShG;
-  vShB = iShB;`,
+  vShB = iShB;${hurt ? `
+  vHitA = wound(iHitA, vertex_position.xyz, vertex_normal);
+  vHitB = wound(iHitB, vertex_position.xyz, vertex_normal);
+  vHitC = wound(iHitC, vertex_position.xyz, vertex_normal);` : ''}`,
   litUserDeclarationPS: `
 varying vec2 vPuv;
 varying vec4 vTone;
@@ -147,18 +199,33 @@ uniform mediump sampler2DArray propColor;
 uniform mediump sampler2DArray propNormal;
 uniform mediump sampler2DArray propOrm;
 vec4 propC;
-vec4 propM;
+vec4 propM;${hurt ? `
+varying vec4 vHitA;
+varying vec4 vHitB;
+varying vec4 vHitC;
+uniform sampler2D scarMap;
+float propH;
+` : ''}
 float propLayer() { return floor(vInfo.x * 255.0 + 0.5); }`,
   ...(look === 'cut' ? { opacityPS: `
 void getOpacity() {
   propC = texture(propColor, vec3(vPuv, propLayer()));
   dAlpha = propC.a;
 }` } : {}),
-  diffusePS: `
+  diffusePS: `${hurt ? `
+void wound(vec4 h) {
+  float c = floor(h.w);
+  vec4 t = texture2D(scarMap, clamp(h.xy, vec2(-1.0), vec2(1.0)) * 0.123 + 0.125 + vec2(mod(c, 4.0) * 0.25, floor(c * 0.25) * 0.25));
+  float a = t.a * h.z; vec2 n = t.xy * 2.0 - 1.0;
+  vec3 b = c < 4.0 ? dAlbedo * 0.35 + vec3(0.34, 0.32, 0.29) : c < 7.0 ? vec3(0.36, 0.215, 0.105) : c < 11.0 ? vec3(0.42, 0.41, 0.4) : dAlbedo * 0.9 + 0.02;
+  float l = clamp(sqrt(max(0.0, 1.0 - dot(n, n))) * 0.9 + 0.1 + dot(n, vec2(0.25, 0.75)), 0.15, 2.2);
+  dAlbedo = mix(dAlbedo, mix(vec3(0.018, 0.016, 0.015), b, t.b) * l, a);
+  propH = max(propH, a);
+}` : ''}
 void getAlbedo() {
   ${look === 'cut' ? '' : 'propC = texture(propColor, vec3(vPuv, propLayer()));'}
   propM = texture(propOrm, vec3(vPuv, propLayer()));
-  dAlbedo = propC.rgb * vTone.rgb;
+  dAlbedo = propC.rgb * vTone.rgb;${hurt ? '\n  propH = 0.0;\n  wound(vHitA);\n  wound(vHitB);\n  wound(vHitC);' : ''}
 }`,
   normalMapPS: `
 void getNormal() {
@@ -171,11 +238,11 @@ void getNormal() {
 }`,
   metalnessPS: `
 void getMetalness() {
-  dMetalness = ${look === 'glass' ? '0.0' : 'propM.b'};
+  dMetalness = ${look === 'glass' ? '0.0' : 'propM.b'}${hurt ? ' * (1.0 - propH)' : ''};
 }`,
   glossPS: `
 void getGlossiness() {
-  dGlossiness = propM.g + 0.0000001;
+  dGlossiness = propM.g${hurt ? ' * (1.0 - 0.65 * propH)' : ''} + 0.0000001;
 }`,
   aoPS: `
 void getAO() {

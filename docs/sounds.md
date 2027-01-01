@@ -252,7 +252,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [OWI_Crystalclass shatter.wav](https://freesound.org/s/542565/) | matthewHoldenSound | crystal breaks, glass breaks |
 | [Start-up Sound - U.S. Army M1A1 Tank - Gas Turbine Engine.mp3](https://freesound.org/s/542582/) | adr1911 | ship: kite, toss |
 | [Deep Metal Hull Scrape.mp3](https://freesound.org/s/543627/) | belanhud | steady noise: oven, ship: kite, toss |
-| [drone dji spark.mp3](https://freesound.org/s/545161/) | andreauomogatto | ship: kite |
+| [drone dji spark.mp3](https://freesound.org/s/545161/) | andreauomogatto | finder, ship: kite |
 | [boxing mitt punches strike thud whack.wav](https://freesound.org/s/545523/) | rsellick | hit_buoy, steady noise: oven |
 | [growler glass clink rattle.wav](https://freesound.org/s/545563/) | rsellick | steady noise: oven |
 | [Futuristic gun shot.wav by Wax_vibe](https://freesound.org/s/546625/) | Daniel-ms | Gardener shot, tip |

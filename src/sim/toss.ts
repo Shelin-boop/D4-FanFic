@@ -42,6 +42,8 @@ export class Toss {
   /** Calm Porters put furniture back where it belongs, calm Gardeners water the plants. Returns true while there is something to do. */
   job(e: Enemy) {
     const w = this.w; if (e.kind === 'gardener') return this.pour(e); if (e.kind !== 'porter' && e.kind !== 'head') return false;
+    // somebody has to answer the telephone
+    const G = w.props.gadgets, ring = G.call(e); if (ring) { if (e.p.dist(ring.c) < 7 && w.bvh.clear(e.p, this.at.copy(ring.c).add(v3(0, ring.box.h.y + 0.1, 0)))) { G.answer(ring); e.hasGoal = false; } else if (!e.hasGoal) e.visit(ring.c, 6); return true; }
     const own = this.list.find((l) => l.e === e && l.tidy); if (own) { if (e.p.dist(own.p.d.p) > 7.5 && !e.hasGoal) e.visit(own.p.d.p, 7); return true; }
     let best: Prop | null = null, bd = 34; for (const p of w.props.list) { if (!p.loose || p.awake || p.gone || p.held || p.fixed || p.soft || p.id || p.kind.hangs || p.mass > LIFT[e.kind].mass || p.mass < 1.5) continue; const l = p.c.dist(e.p); if (l < bd && (!e.post || p.d.p.dist(e.post.c) < 45) && this.moved(p) && this.stands(p) && !this.list.some((x) => x.p === p)) { bd = l; best = p; } }
     if (!best) return false; if (bd < 9 && w.bvh.clear(e.p, this.at.copy(best.c).add(v3(0, best.box.h.y * 0.5 + 0.1, 0)))) { this.grab(e, best, 9); const l = this.list[this.list.length - 1]; l.tidy = true; l.t = 25; e.hasGoal = false; } else if (!e.hasGoal) e.visit(best.c, 7); return true;

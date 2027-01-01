@@ -5,6 +5,7 @@ import { isProp } from './props';
 import type { Chapter } from './chapter';
 import { ArrivalsScript } from './arrivals-script';
 import type { EmitterDef, LampDef, LevelDef, MirrorDef, PropDef, ThingDef } from './types';
+import { COUNT } from './arrivals-carousel';
 import { BOARD, dock } from './arrivals-dock';
 import { SC, SR, beach, portalsS } from './arrivals-beach';
 import { H, HOOP, LOST, baggage, lift, pipes, staff } from './arrivals-hall';
@@ -177,7 +178,7 @@ export function buildArrivals(): LevelDef {
     rooms: {
       atrium: { c: v3(0, 5, 0), r: 34 }, solarium: { c: v3(SC.x, 4, SC.z), r: 25 }, hall: { c: v3(0, -31, -276), r: 42 },
     },
-    registry: v3(-5.2, -31.9, -298), workshop: { p: HOOP, q: Quat.look(nZ) }, tags, screens: [BOARD],
+    registry: v3(-5.2, -31.9, -298), workshop: { p: HOOP, q: Quat.look(nZ) }, tags, screens: [BOARD, COUNT],
     hums: [{ what: 'fountain', p: v3(0, Ay0 + 2, 0) }, { what: 'clock', p: v3(17.5, -8, 10.1) }, { what: 'fridge', p: BAR }],
   };
 }
