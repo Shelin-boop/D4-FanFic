@@ -9,7 +9,8 @@ import { TUNES, type TuneId, canTune, levelOf } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
 import { billRows, billSum, credits } from './bill';
 import { GROUPS, bind, defaultBinds, keylist, label, nameOf, type Fn, type Steered } from './binds';
-import { ABOUT, voiceOf } from './chapters';
+import { ABOUT, VOICES, voiceOf } from './chapters';
+import { drawFace } from './faces';
 import { printout } from './doorlog';
 import { $, h } from './el';
 import type { Device, Kind, MenuKey } from './input';
@@ -256,10 +257,15 @@ export class Menus {
   }
   /** `roll`: moves by itself after the ending, with the names of the found guests first. It closes when it has reached the end and nobody is speaking any more. */
   credits(back: () => void, roll: { names: Tag[]; secs: number; busy(): boolean } | null = null) {
-    const out: El[] = []; if (roll?.names.length) out.push(h('h3.big', {}, roll.names.length === 63 ? 'The guests, all of them' : 'Guests whose luggage you found'), ...roll.names.map((t) => h('p.guest', {}, h('b', {}, t.name), h('span', {}, 'Room ' + t.room)))); for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\((?:https?:\/\/)?([^)]+?)\/?\)/g, (_, a, b) => (a.toLowerCase() === b.toLowerCase() || roll ? a : `${a} (${b})`)).replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
+    const out: El[] = []; if (roll?.names.length) out.push(h('h3.big', {}, roll.names.length === 63 ? 'The guests, all of them' : 'Guests whose luggage you found'), ...roll.names.map((t) => h('p.guest', {}, h('b', {}, t.name), h('span', {}, 'Room ' + t.room)))); for (const block of (this.about || '# Tolliver Deep').split(/\n\s*\n/)) { const m = /^(#+)\s+(.*)/.exec(block.trim()), clean = (t: string) => t.replace(/\[([^\]]+)\]\((?:https?:\/\/)?([^)]+?)\/?\)/g, (_, a, b) => (a.toLowerCase() === b.toLowerCase() || roll ? a : `${a} (${b})`)).replace(/[*`]/g, ''); if (m) { out.push(h(m[1].length === 1 ? 'h3.big' : 'h3', {}, clean(m[2]))); const rest = block.trim().split('\n').slice(1).join('\n'); if (rest) out.push(h('p', {}, clean(rest))); } else if (!roll && out[out.length - 1]?.textContent === 'Voices' && /^\s*[-*] /.test(block)) out.push(h('div.cast', {}, ...block.trim().split('\n').map((l) => this.speaker(clean(l.replace(/^\s*[-*] /, '')))))); else if (/^\s*[-*] /.test(block)) out.push(h('ul', {}, ...block.split(/\n(?=\s*[-*] )/).map((l) => h('li', {}, clean(l.replace(/^\s*[-*] /, '').replace(/\n\s*/g, ' ')))))); else if (/^\|/.test(block.trim())) { const t = h('table'); for (const l of block.trim().split('\n')) { if (/^\|[\s:|-]+$/.test(l)) continue; t.append(h('tr', {}, ...l.replace(/^\||\|$/g, '').split('|').map((x) => h('td', {}, clean(x.trim()))))); } out.push(t); } else if (block.trim()) out.push(h('p', {}, clean(block.trim()))); }
     const e = this.page('Credits', [h('div.credits', {}, ...out)], { back, cls: roll ? '.roll' : '' }); if (roll) e.querySelector('footer button')!.textContent = 'Skip'; const box = e.querySelector('.scroll') as El;
     if (!roll) return; const guests = [...box.querySelectorAll<El>('.guest')].pop(), far = guests ? guests.offsetTop : 0, all = box.scrollHeight - box.clientHeight, v1 = far ? Math.max(18, Math.min(60, far / Math.max(8, roll.secs))) : 60; let y = 0, last = performance.now(), on = true, still = 0;
     const f = (t: number) => { if (!on) return; const d = Math.min(100, t - last) / 1000; last = t; if (Math.abs(box.scrollTop - y) > 30) y = box.scrollTop; y += d * (y < far ? v1 : 60) * (innerHeight / 900); box.scrollTop = y; if (y >= all) { still += d; if (still > 2.5 && !roll.busy()) { on = false; back(); return; } } requestAnimationFrame(f); }; requestAnimationFrame(f); this.leave = () => { on = false; };
+  }
+
+  /** One of the voices with its face, as the radio shows it. */
+  private speaker(line: string): El {
+    const [name, role = ''] = line.split(/, (.*)/), who = Object.keys(VOICES).find((k) => name.includes(VOICES[k].name.replace(/^Walburga /, ''))) ?? 'guest1', c = h('canvas') as HTMLCanvasElement; c.width = c.height = 200; drawFace(c.getContext('2d')!, who, { mouth: who === 'guest1' ? 0.5 : 0.12, t: 1.3, mood: 'ok' }); return h('div', {}, c, h('b', {}, name), h('span', {}, role));
   }
 
   /* ------------------------------------------------ map and log */
