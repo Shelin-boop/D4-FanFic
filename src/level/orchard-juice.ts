@@ -75,7 +75,7 @@ export function juiceHall(t: Tools) {
   }
   // pipes in four corners, dials between them
   for (const k of [2.5, 4.5, 7.5, 8.5]) { const e = (r: number, y: number) => at(k, r, y); deco.pipe([e(23.2, 15.8), e(23.2, -12.6)], 0.42); deco.pipe([e(22.5, 15.8), e(22.5, 11), e(21.5, 11), e(21.5, 15.8)], 0.2, M.brass); } deco.gauge(at(9, J.R - 0.1, 3.4, 3.4), dir(9).mul(-1), 1.2, 0.35); deco.gauge(at(9, J.R - 0.1, 3.4, -3.4), dir(9).mul(-1), 1.2, 0.7);
-  t.sign(at(9, J.R - 0.3, -0.05), X, 6.5, 0.8, 11, M.brass); t.sign(at(3, J.R - 0.3, -2.4), nX, 10, 1.1, 12, M.brass); t.sign(at(5, J.R - 0.3, 4.1), dir(5).mul(-1), 4, 0.6, 13, M.brass); t.sign(v3(63.4, -0.9, J.c.z), nX, 6, 0.8, 10, IRON);
+  t.sign(at(9, J.R - 0.3, -0.05), X, 6.5, 0.8, 11, M.brass); t.sign(at(3, J.R - 0.3, -2.4), nX, 10, 1.1, 12, M.brass); t.sign(at(5, J.R - 0.3, 4.1), dir(5).mul(-1), 4, 0.6, 13, M.brass); b.zone = Z.dome; t.sign(v3(63.4, -0.9, J.c.z), nX, 6, 0.8, 10, IRON); b.zone = Z.juice;
 
   /* ------------------------------------------------------------ the way of the empty bottles, out of the hall under the floor and back to the dome */
   const D = v3(38, 0, -200), d5 = dir(5), from = at(5, J.R, 8), to = add(D, scale(d5, 26)); to.y = -11;

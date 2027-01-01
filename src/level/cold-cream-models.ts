@@ -61,16 +61,16 @@ const bulbs = (odd: number) => () => { const k = new Kit(); k.use('glow', [0.95,
 function creamlever() { const k = new Kit(); k.use('metal', BRASS).ball(v3(), v3(0.14, 0.14, 0.14), 12, 8); k.use('metal', STEEL).cyl(v3(0, 0, 0), v3(0, 1, 0.5), 0.05, 0.05, 10); k.use('enamel', RED).ball(v3(0, 1.06, 0.53), v3(0.17, 0.17, 0.17), 14, 10); return k; }
 /** Waffle cone in a brass ring on wheels. Origin 1.6 above the floor, rim at 1.1. */
 function creamcone() {
-  const k = new Kit(); k.use('paint', WAFFLE).lathe([[0.06, -1.1], [0.2, -0.85], [0.68, 0.95], [0.72, 1.0], [0.74, 1.12], [0.66, 1.12], [0.6, 0.98]], 28); k.use('paint', [0.55, 0.32, 0.13]);
+  const k = new Kit(); k.uvs = 0.02; k.use('enamel', WAFFLE).lathe([[0.06, -1.1], [0.2, -0.85], [0.68, 0.95], [0.72, 1.0], [0.74, 1.12], [0.66, 1.12], [0.6, 0.98]], 28); k.use('enamel', [0.55, 0.32, 0.13]);
   for (const s of [-1, 1]) for (let n = 0; n < 9; n++) { let last: V3 | null = null; for (let j = 0; j <= 9; j++) { const u = j / 9, y = -0.85 + u * 1.78, r = 0.205 + u * 0.475, a = (n / 9) * P * 2 + s * u * 1.5, p = v3(Math.sin(a) * r, y, Math.cos(a) * r); if (last) k.cyl(last, p, 0.02, 0.02, 4, false); last = p; } }
-  k.use('metal', BRASS).at(v3(0, -0.35, 0), undefined, () => k.torus(0.4, 0.05, 28, 8)); k.lathe([[0.62, -1.2], [0.62, -1.1], [0.14, -1.04], [0.12, -0.9]], 26); for (let i = 0; i < 3; i++) { const a = (i / 3) * P * 2; k.cyl(v3(Math.sin(a) * 0.5, -1.12, Math.cos(a) * 0.5), v3(Math.sin(a) * 0.42, -0.35, Math.cos(a) * 0.42), 0.035, 0.035, 8); } return k;
+  k.uvs = 0.32; k.use('metal', BRASS).at(v3(0, -0.35, 0), undefined, () => k.torus(0.4, 0.05, 28, 8)); k.lathe([[0.62, -1.2], [0.62, -1.1], [0.14, -1.04], [0.12, -0.9]], 26); for (let i = 0; i < 3; i++) { const a = (i / 3) * P * 2; k.cyl(v3(Math.sin(a) * 0.5, -1.12, Math.cos(a) * 0.5), v3(Math.sin(a) * 0.42, -0.35, Math.cos(a) * 0.42), 0.035, 0.035, 8); } return k;
 }
 /** ice cream on its way from the nozzle, 2 long, from the origin down */
 function creamjet() { const k = new Kit(); rope(k, Array.from({ length: 9 }, (_, i) => v3(Math.sin(i * 0.9) * 0.02 + 0.001 * i, -i * 0.25, Math.cos(i * 0.9) * 0.02)), () => 0.17, (i) => i * 0.14); return k; }
 function creamcherry() { const k = new Kit(); k.use('enamel', RED).ball(v3(), v3(0.24, 0.22, 0.24), 18, 12); k.use('paint', [0.2, 0.32, 0.08]).cyl(v3(0, 0.18, 0), v3(0.06, 0.42, 0.02), 0.018, 0.014, 6).cyl(v3(0.06, 0.42, 0.02), v3(0.2, 0.62, 0.05), 0.014, 0.02, 6); return k; }
 /** snow and icicles that fall off when the machine starts */
 function creamice() {
-  const k = new Kit(); k.use('paint', FROST); for (const s of [-1, 1]) k.at(v3(s * 1.1, 7.55, -0.1), undefined, () => k.lathe([[0.9, -0.16], [0.84, 0.06], [0.5, 0.3], [0.16, 0.42], [0.01, 0.44]], 16)); k.ball(v3(0, 6.1, 0.4), v3(2.3, 0.24, 0.95), 20, 6); k.ball(v3(-0.5, 0.5, 2.3), v3(1.1, 0.24, 1), 16, 6); k.ball(v3(0, 5.36, 1.85), v3(0.4, 0.16, 0.5), 14, 6);
+  const k = new Kit(); k.uvs = 0.7; k.use('cloth', [1, 1, 1]); for (const s of [-1, 1]) k.at(v3(s * 1.1, 7.55, -0.1), undefined, () => k.lathe([[0.9, -0.16], [0.84, 0.06], [0.5, 0.3], [0.16, 0.42], [0.01, 0.44]], 16)); k.ball(v3(0, 6.1, 0.4), v3(2.3, 0.24, 0.95), 20, 6); k.ball(v3(-0.5, 0.5, 2.3), v3(1.1, 0.24, 1), 16, 6); k.ball(v3(0, 5.36, 1.85), v3(0.4, 0.16, 0.5), 14, 6);
   for (let i = 0; i < 17; i++) { const x = -2.15 + i * 0.27, l = 0.35 + ((i * 7) % 5) * 0.17; k.use('ice', [0.85, 0.97, 1]).cyl(v3(x, 6, 1.24), v3(x + 0.02, 6 - l, 1.27), 0.075, 0.006, 6, false); } for (let i = 0; i < 9; i++) { const x = -1.3 + i * 0.32; if (Math.abs(x) > 0.3) k.cyl(v3(x, 4.3, 1.5), v3(x, 4.3 - 0.3 - ((i * 5) % 4) * 0.15, 1.5), 0.06, 0.005, 6, false); } return k;
 }
 export const creamModels: Record<string, () => Kit> = { tuneboard, creamer, bulbsA: bulbs(0), bulbsB: bulbs(1), creamlever, creamcone, creamjet, creamcherry, creamice };
