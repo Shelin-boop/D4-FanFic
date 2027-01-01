@@ -12,7 +12,7 @@ export interface StampRow { id: StampId; name: string; /** what has to be done *
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 interface Aim { /** seconds */ time: number; /** the bill stays below */ small: number; /** or goes above */ big: number; own: { name: string; what: string; got: (st: any, w: any) => string; ok: (st: any, w: any) => boolean; /** out of reach for the rest of this flight */ gone?: (st: any, w: any) => boolean; /** the mark to reach, for the pause menu */ need?: string } }
-const hit = (st: any) => (st.shots ? st.hits / st.shots : 0), fired = (st: any) => (st.gauss || 0) + (st.hounds || 0) + (st.kites || 0), left = (w: any) => (w.enemies ?? []).filter((e: any) => e.hp > 0).length, bumps = (w: any) => w.campaign?.facts?.vaultBumps ?? 0;
+const hit = (st: any) => (st.shots ? st.hits / st.shots : 0), fired = (st: any) => (st.gauss || 0) + (st.hounds || 0) + (st.kites || 0) + (st.bottles || 0), left = (w: any) => (w.enemies ?? []).filter((e: any) => e.hp > 0).length, bumps = (w: any) => w.campaign?.facts?.vaultBumps ?? 0;
 /** About twice the time of the computer pilot, which knows the way. The bills were measured the same way. */
 export const AIMS: Record<Chapter, Aim> = {
   arrivals: { time: 240, small: 17500, big: 25000, own: { name: 'Express luggage', what: 'Go down the luggage chute in under 11 seconds.', got: (st) => (st.chute ? st.chute.toFixed(1) + ' s' : 'not yet'), ok: (st) => st.chute > 0 && st.chute < 11, gone: (st) => st.chute >= 11, need: '11 s allowed' } },
@@ -65,7 +65,7 @@ export function ahead(n: number): string { const r = RANKS[rankOf(n) + 1], k = r
 
 /** Everything that was ever on a bill, added up. */
 export interface Total { kills: Record<string, number>; [k: string]: number | Record<string, number> }
-const SUMS = ['gauss', 'hounds', 'kites', 'crates', 'broken', 'bumps', 'bell', 'deaths', 'shots', 'hits', 'wishes', 'stars'];
+const SUMS = ['gauss', 'hounds', 'kites', 'crates', 'broken', 'bumps', 'bell', 'deaths', 'shots', 'hits', 'wishes', 'stars', 'bottles'];
 export function addUp(t: Total, w: any, sum: number, time: number, tag: 'stays' | 'nights') {
   const st = w.stats ?? {}, n = (k: string) => (t[k] as number) || 0; for (const k of SUMS) if (st[k] > 0) t[k] = n(k) + st[k]; for (const [k, v] of Object.entries(st.kills ?? {}) as [string, number][]) t.kills[k] = (t.kills[k] ?? 0) + v;
   t.bill = n('bill') + sum; t.time = n('time') + time; t[tag] = n(tag) + 1;

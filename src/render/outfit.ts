@@ -2,11 +2,12 @@ import { Quat, V3, v3 } from '../core/math';
 import type { ShipKind } from '../level/types';
 import type { TuneId } from '../sim/tuning';
 import type { UpgradeId } from '../sim/upgrades';
+import { bottle, cork } from './champagne';
 import { tube } from './foe-models';
 import { Kit, Rgb } from './kit';
 
 /** Everything the player has built in, bolted to the outside of the ship: one model per ship, made anew when something is added. */
-export interface Fitted { has(u: UpgradeId): boolean; tuned(t: TuneId): number }
+export interface Fitted { has(u: UpgradeId): boolean; tuned(t: TuneId): number; /** the bottle of champagne */ magnum?: boolean }
 
 const ORANGE: Rgb = [0.93, 0.36, 0.1], WHITE: Rgb = [0.92, 0.9, 0.85], STEEL: Rgb = [0.55, 0.57, 0.6], GUN: Rgb = [0.24, 0.25, 0.28], BRASS: Rgb = [0.82, 0.62, 0.3], NAVY: Rgb = [0.1, 0.16, 0.25], GOLD: Rgb = [0.95, 0.72, 0.32], COPPER: Rgb = [0.8, 0.4, 0.2];
 const RED: Rgb = [0.72, 0.08, 0.07], BLACK: Rgb = [0.05, 0.05, 0.055], AMBER: Rgb = [0.95, 0.6, 0.08], GREEN: Rgb = [0.1, 0.3, 0.2], CREAM: Rgb = [0.9, 0.85, 0.72], ROPE: Rgb = [0.75, 0.64, 0.42], MUSTARD: Rgb = [0.78, 0.55, 0.12];
@@ -54,6 +55,9 @@ export function outfit(ship: ShipKind, f: Fitted) {
     });
     if (has('twin')) both((s) => launcher(v3(s * m.tube.x, m.tube.y, m.tube.z))); else launcher(m.one);
   }
+
+  // the Magnum
+  if (f.magnum && ship !== 'darter') k.at(tern ? v3(0.5, -0.62, -0.62) : v3(0.8, -1.1, -1.05), undefined, () => { bottle(true, k); k.at(v3(0, 0, -0.64), rx(-P / 2), () => cork(true, k)); k.uvs = 0.34; }, tern ? v3(0.92, 0.92, 0.92) : v3(1.2, 1.2, 1.2));
 
   // Gauss gun: glass insulators with steel balls, or a heavy muzzle
   if (m.gauss && has('jumper')) both((s) => k.at(v3(m.gauss!.x + s * 0.24, m.gauss!.y, m.gauss!.z + 0.12), rx(-P / 2), () => { for (let i = 0; i < 4; i++) k.use('glass', [0.15, 0.4, 0.5]).lathe([[0.025, -0.16 + i * 0.07], [0.062, -0.14 + i * 0.07], [0.025, -0.11 + i * 0.07]], 14); k.use('metal', STEEL).cyl(v3(0, -0.3, 0), v3(0, 0.16, 0), 0.016, 0.016, 8).ball(v3(0, 0.2, 0), v3(0.052, 0.052, 0.052), 14, 9); k.use('metal', COPPER); tube(k, [v3(0, -0.3, 0), v3(-s * 0.1, -0.34, 0)], 0.014, 6); k.use('glow', [0.35, 0.75, 1]).torus(0.03, 0.007, 14, 5); }));

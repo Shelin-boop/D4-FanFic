@@ -140,7 +140,7 @@ class Game {
   /** Black and white with grain, for the request "Newsreel". The pages between the chapters keep their colors. */
   private reel(on: boolean) { const g = $('grain'); document.documentElement.classList.toggle('film', on); this.hud.gray = on; if (on && !g.style.backgroundImage) g.style.backgroundImage = `url(${grain()})`; }
   /** Round after round in one room, apart from the story. */
-  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); this.store.equip(k); await this.story(c, k, false, null, hall); }
+  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); this.store.equip(k); if (this.store.p.game?.campaign.facts?.magnum) k.facts.magnum = 1; await this.story(c, k, false, null, hall); }
   private async again() { if (this.hall) return this.night(this.hall.id); const id = this.id!, e = this.store.p.entry[id]; if (this.store.visit) return this.visit(id, this.stay); await this.story(id, e ? Campaign.from(e) : new Campaign()); }
 
   /** After the last goal of a chapter: closing sequence, bill, next chapter. */
@@ -211,12 +211,12 @@ class Game {
     const w = (this.world = newWorld(this.data, 1)); this.view.start(w); const o = { third: false, fov: 100, sway: false, shake: false }, p = w.player, zones = this.data.level.zones, S = this.data.level.start.p; let at = 0;
     const c = v3(S.x, S.y, S.z); p.p.copy(c); p.q.copy(Quat.look(v3(0, 0, -1))); p.lamp = true; let x = -6; for (const k of ['porter', 'gardener', 'head'] as const) { const e = w.spawn(k, v3(c.x + (x += 4), c.y, c.z - 16), 'warm'); w.fire('bolt', e.p, v3(0, 0, 1), false); } w.fire('hound', v3(c.x + 1, c.y - 1, c.z - 10), v3(0, 0, -1), true); w.fire('flare', v3(c.x + 2, c.y - 1, c.z - 10), v3(0, 0, -1), true);
     for (const e of w.enemies) e.step(DT); this.view.handle({ t: 'boom', p: v3(c.x, c.y, c.z - 14), size: 2, kind: 'machine' }, false); for (const e of w.ev) this.view.handle(e, false);
-    const draw = async (third: boolean, m: string, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; await step(0.8 + 0.2 * Math.min(1, at++ / (zones.length * 2 + 6)), m); };
+    const draw = async (third: boolean, m: string, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; const k = 0.8 + 0.2 * Math.min(1, at++ / (zones.length * 3 + 10)); for (let i = 0; i < 60 && this.g.app.renderNextFrame && !document.hidden; i++) await step(k, m); /* not before it was really drawn: building shaders takes longer than a step waits */ };
     await draw(false, 'Preparing the shaders'); await draw(true, 'Preparing the shaders'); 
     // the automatic quality may switch some effects off later: those shaders too, or the switch itself would stutter
-    this.view.all(true); const was = this.gov.level, pool = this.lv!.day.above; for (const l of this.s.quality === 'auto' ? [0, 2] : [was]) { this.gov.set(l); p.p.copy(c); await draw(false, 'Preparing the shaders', true); if (pool) p.p.copy(pool); await draw(true, 'Preparing the shaders', true); }
+    this.view.all(true); const was = this.gov.level, pool = this.lv!.day.above; for (const l of this.s.quality === 'auto' ? [0, 2] : [was]) { this.gov.set(l); p.p.copy(c); await draw(false, 'Preparing the shaders', true); for (const q of [pool, zones.find((z) => z.sun)?.probe, zones.find((z) => !z.sun)?.probe]) if (q) { p.p.copy(q); w.locate(); await draw(true, 'Preparing the shaders', true); } } // with and without daylight
     this.gov.set(was); this.view.all(false); w.enemies.length = 0; w.shots.length = 0;
-    for (const z of zones) { p.p.copy(z.probe); for (const d of [v3(0, 0, -1), v3(0, 0, 1)]) { p.q.copy(Quat.look(d)); await draw(false, 'Preparing the shaders'); } }
+    for (const z of zones) { p.p.copy(z.probe); w.locate(); for (const d of [v3(0, 0, -1), v3(0, 0, 1)]) { p.q.copy(Quat.look(d)); await draw(false, 'Preparing the shaders'); } this.view.force(); await draw(false, 'Preparing the shaders'); this.view.uncull(); }
   }
 
   resize() { this.g.resize(); this.gov.goal(this.s.target); }
@@ -294,8 +294,8 @@ class Game {
     if (this.mode === 'flight' && a === 'view') s.third = !s.third;
     if (this.mode !== 'play' || this.question) return;
     switch (a) {
-      case 'gun1': w.select('cutter'); break; case 'gun2': w.select('gauss'); break;
-      case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); w.select(p.gun === 'cutter' ? 'gauss' : 'cutter'); } break;
+      case 'gun1': w.select('cutter'); break; case 'gun2': w.select(p.gun === 'gauss' ? 'magnum' : 'gauss'); break; // pressed again: the Magnum, as soon as it has been found
+      case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); const l = ['cutter', 'gauss', ...(w.arms.magnum.here ? ['magnum'] : [])] as const; w.select(l[(l.indexOf(p.gun) + (this.ctl.back ? l.length - 1 : 1)) % l.length] as typeof p.gun); } break;
       case 'view': s.third = !s.third; saveSettings(s); break; case 'lamp': p.lamp = !p.lamp; this.snd.play('select', 0.6, 0.8); break; case 'flare': w.flare(); break;
       case 'kite': this.press.alt = true; break; case 'tow': this.press.tow = true; break;
       case 'map': this.pause('map'); break; case 'log': this.pause('log'); break;
@@ -350,7 +350,7 @@ class Game {
       if (e.t === 'bump' && e.v > 9 && !this.s.third && performance.now() - this.squeak > 1500) { this.squeak = performance.now(); const G = this.store.gift; if (G === 'duck' || G === 'deskbell') this.snd.play('use_' + G, Math.min(0.5, e.v / 40)); }
       this.ctl.feel(e, w.player.p); this.hud.hear(e, w); if (e.t === 'say') this.speech.say(e.id, e.place); else if (e.t === 'ask') this.ask(e.id, (i) => w.answer(i)); else if (e.t === 'scene') { if (this.mode === 'play') this.scene(e.id, () => this.back()); else applyScene(e.id, w); } else if (e.t === 'check') { this.store.check(w, this.id!, e.name); } else if (e.t === 'dead') this.speech.clear(); else if (e.t === 'tag') { const t = TAGS.find((x) => x.id === e.id); if (t) this.hud.tag(t, w.campaign.tags.length); }
       else if (e.t === 'goal') this.hud.goal(this.hall && billSum(w) > 0 ? `${e.text}. Your bill: ${credits(billSum(w))}` : e.text); else if (e.t === 'hurt') this.hud.hurt(e.d, w.player.q, e.dmg); else if (e.t === 'empty') this.hud.note({ cutter: 'Cutter is recharging', flare: 'No flare ready' }[e.gun] ?? 'Out of ammunition');
-      else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full', kite: 'Kite +1' }[e.kind] ?? '');
+      else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full', kite: 'Kite +1', magnum: 'Magnum. Hold, then let go' }[e.kind] ?? '');
     }
   }
 }

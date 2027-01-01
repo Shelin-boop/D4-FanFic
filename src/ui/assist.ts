@@ -22,7 +22,7 @@ export class Assist {
     l.yaw += pull(yaw, i.yaw); l.pitch += pull(pitch, i.pitch); void p;
   }
   /** Where a shot has to go, seen from the ship: the machine moves on while the shot flies. */
-  private local(w: World, e: Enemy) { const p = w.player, d = e.p.dist(p.p), v = SHOTS[p.gun]?.speed ?? 200; return p.q.unrot(this.at.copy(e.p).addS(e.v, Math.min(0.6, d / v)).sub(p.p)); }
+  private local(w: World, e: Enemy) { const p = w.player, d = e.p.dist(p.p), v = SHOTS[p.gun === 'magnum' ? 'cork' : p.gun]?.speed ?? 200; return p.q.unrot(this.at.copy(e.p).addS(e.v, Math.min(0.6, d / v)).sub(p.p)); }
   private find(w: World) {
     const p = w.player, f = p.q.fwd(); let best: Enemy | null = null, bs = 0;
     for (const e of w.enemies) { if (e.hp <= 0) continue; const d = sub(e.p, p.p), n = d.len(); if (n > 95 || n < 2) continue; const c = d.dot(f) / n; if (c < Math.cos(11 * RAD)) continue; const s = c * 10 - n * 0.004 + (e === this.target ? 0.02 : 0); if (s > bs && w.bvh.clear(p.p, e.p)) { bs = s; best = e; } }

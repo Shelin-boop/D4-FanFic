@@ -10,7 +10,7 @@ import type { View } from './view';
 const NAMES: [RegExp, Stuff][] = [[/hedge|lawn/, 'leaf'], [/snow|sand|soil|gravel|straw$|mint$|vanil|choc/, 'powder'], [/ice|glass|frost/, 'glass'], [/wood|parquet|walnut|deck|case|drawers|print|mural/, 'wood'], [/cloth|carpet|terry|pile|pad$|blanket|insul|rubber/, 'soft']];
 export const stuff = (m: Mat | null): Stuff => !m ? 'metal' : m.kind === 'leaf' && m.name === 'leaf' ? 'leaf' : m.metal ? 'metal' : m.emit || m.kind ? 'glass' : (NAMES.find(([r]) => r.test(m.name))?.[1] ?? 'stone');
 /** furniture: which holes fit */ const MADE: Record<string, Stuff | undefined> = { leather: 'soft', fabric: 'soft', paper: 'soft', plant: 'soft', wood: 'wood', metal: 'metal', plastic: 'stone', porcelain: 'stone', stone: 'stone', shell: 'stone', coral: 'stone' };
-const big0 = (k: ShotKind) => k === 'gauss'; const POWER: Partial<Record<ShotKind, number>> = { cutter: 0.55, gauss: 1, hound: 2, kite: 2.4, bolt: 0.5, thorn: 0.35, spark: 0.4, parcel: 1.6, tip: 0.35, buoy: 1.4, key: 0.5 };
+const big0 = (k: ShotKind) => k === 'gauss'; const POWER: Partial<Record<ShotKind, number>> = { cutter: 0.55, gauss: 1, hound: 2, kite: 2.4, bolt: 0.5, thorn: 0.35, spark: 0.4, parcel: 1.6, tip: 0.35, buoy: 1.4, key: 0.5, cork: 0.4 };
 
 /** What flies off a wall depends on what it is made of. */
 export class Chips {

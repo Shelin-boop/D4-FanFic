@@ -110,7 +110,7 @@ export class Vr {
     P.furnish = function (this: any, dt: number, zone: number = this.w.zone) {
       if (!me.active) { furnish.call(this, dt, zone); return; } let c: any = me.cinema.camera, px = 540 / Math.tan((me.g.g.cam.camera.fov * DEG) / 2);
       if (me.theatre) me.film1(this.camP, this.camQ, me.g.g.cam.camera.fov); else { const e = me.eyeP.clone().addS(me.eyeQ.fwd(), -0.12), q = me.eyeQ; me.wideV.setTRS(new pc.Vec3(e.x, e.y, e.z), new pc.Quat(q.x, q.y, q.z, q.w), pc.Vec3.ONE).invert(); me.wideP.setPerspective(116, 1.12, 0.05, 700); me.wide.camera.viewProjectionMatrix.mul2(me.wideP, me.wideV); c = me.wide; px = 860; }
-      (this.props as PropSet).frame(dt, zone, this.camP, c, px);
+      this.scars.frame(this.camP, this.g.q.particles); (this.props as PropSet).frame(dt, zone, this.camP, c, px);
     };
     P.reticle = function (this: any, dt: number, F: V3, R: V3, U: V3) { if (me.active) me.mark(this, dt); else reticle.call(this, dt, F, R, U); };
   }
@@ -232,7 +232,7 @@ export class Vr {
     if (o.turn === 'step') { const v = x || pad.yaw; if (Math.abs(v) > 0.6 && !this.turned) { this.turned = true; this.face(this.heading - Math.sign(v) * o.angle * DEG); R.buzz(0.15, 15); } else if (Math.abs(v) < 0.3) this.turned = false; } else { spin = (x || pad.yaw) * 62 * DEG; this.heading -= spin * dt; }
     // flying: the stick is meant from the bridge, not from the hand
     const d = v3(L.x + pad.side, rise + pad.lift, L.y - pad.fwd), idle = d.len() < 0.08, carried = p.push.len() > 5; if (!idle && this.auto && d.len() > 0.5) { this.auto = false; g.hud.note('You fly.'); }
-    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const view = this.auto ? this.helper.look : null, way = view ? view.norm() : carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > (view ? 12 : 38) * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
+    let go = turnY(this.heading).rot(d); if (idle && (this.auto || carried)) { go = this.helper.steer(w, dt, carried); const view = this.auto ? this.helper.look : null, way = view ? view.norm() : carried ? p.push : go; if (Math.hypot(way.x, way.z) > 0.5 * way.len() && way.len() > 0.4 && (this.auto || carried)) { const to = Math.atan2(-way.x, -way.z), off = Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)); if (Math.abs(off) > (view && this.helper.exact ? 12 : 38) * DEG && this.now > this.autoTurn) { this.autoTurn = this.now + 0.7; this.face(this.heading + Math.sign(off) * Math.min(Math.abs(off), 60 * DEG)); } } }
     // aiming
     const a = lean(w, this.from, raw); this.on = a.on; this.aim.lerp(a.d, damp(34, dt)).norm(); const f = Math.abs(this.aim.y) > 0.995 ? Quat.look(this.aim, this.eyeQ.fwd()) : Quat.look(this.aim); p.q.copy(f).norm(); this.mine = p.q.clone(); w.camOff.copy(p.q.unrot(sub(this.from, p.p)));
     const s = p.q.unrot(go); i.side = s.x; i.lift = s.y; i.fwd = -s.z; i.boost = pad.boost || (this.auto && this.helper.boost); if (this.auto && this.helper.hook) g.press.tow = true; void l; if (p.push.len() > MAXPUSH) p.push.mul(MAXPUSH / p.push.len());
@@ -262,7 +262,7 @@ export class Vr {
   private mark(v: any, dt: number) {
     const o = v.over, w = v.w as World, p = w.player, c = this.eyeP; o.begin(c); if (p.alive && this.g.mode === 'play') {
       const D = Math.min(90, w.arms.aim(this.from, this.aim, 90)), m = this.from.clone().addS(this.aim, D - 0.15), dist = m.dist(c), s = dist * 0.021, R = o.camR as V3, U = o.camU as V3, hit = v.hitMark; v.hitMark = Math.max(0, hit - dt * 6);
-      const C = hit > 0 ? [2, 0.5, 0.12] : p.gun === 'gauss' ? [0.25, 0.9, 1.9] : [0.12, 1.3, 1], segs: [V3, V3, number, number[]][] = [], at = (x: number, y: number) => m.clone().addS(R, x).addS(U, y), g = s * (0.95 + p.recoil * 0.6), th = s * 0.2;
+      const C = hit > 0 ? [2, 0.5, 0.12] : p.gun === 'gauss' ? [0.25, 0.9, 1.9] : p.gun === 'magnum' ? [1.7, 1.25, 0.4] : [0.12, 1.3, 1], segs: [V3, V3, number, number[]][] = [], at = (x: number, y: number) => m.clone().addS(R, x).addS(U, y), g = s * (0.95 + p.recoil * 0.6), th = s * 0.2;
       for (let i = 0; i < 4; i++) { const a = p.gun === 'gauss' ? i * 1.5708 + 0.7854 : i * 1.5708, x = Math.cos(a), y = Math.sin(a); segs.push([at(x * g, y * g), at(x * (g + s * 0.9), y * (g + s * 0.9)), th, C]); }
       const L = this.on as any ?? p.lock; if (L && L.hp > 0) { const d = L.p.dist(c), q = L.def.r * 1.25 + d * 0.006, t = d * 0.0042, K = [1.9, 0.38, 0.08], y = L.p.clone().addS(U, q * 1.22), hw = q * 0.95, f = Math.max(0.02, L.hp / L.max);
         for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const k = L.p.clone().addS(R, sx * q).addS(U, sy * q); segs.push([k, k.clone().addS(R, -sx * q * 0.4), t, K], [k, k.clone().addS(U, -sy * q * 0.4), t, K]); } segs.push([y.clone().addS(R, -hw), y.clone().addS(R, -hw + 2 * hw * f), t * 1.4, K]); }
