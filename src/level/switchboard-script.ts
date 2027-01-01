@@ -264,7 +264,7 @@ export class SwitchboardScript extends ChapterScript {
       }
       case ST.log:
         w.goal('switchboard.goal.log');
-        if (w.zone === Z.log && p.z < LOG.c.z + 7 && (!w.talking || this.t < this.op.chat || (this.logT += dt) > 9)) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); } // the Night Manager's last words first
+        if (w.zone === Z.log && p.z < LOG.c.z + 7 && (!w.talking || this.t < this.op.chat || (this.logT += dt) > 15)) { this.to(ST.quiet); this.wall('doors'); w.scene('switchboard.log'); w.saveCheck('breach'); } // the Night Manager's last words first
         break;
       case ST.quiet: if (this.stageT > 3) this.breach(); break;
       case ST.climb: {
