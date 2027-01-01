@@ -11,6 +11,14 @@ export interface GfxOptions { api?: Api | 'auto'; }
  */
 export interface Quality { scale: number; bloom: boolean; msaa: number; lights: number; particles: number; sun: number; cast: number; shafts: number; mirror: number; ao: boolean }
 
+// On WebGPU the engine makes a new pipeline for every mesh size, because its key contains where each block of the vertex data begins. The card does
+// not need to know that, the blocks are bound one by one. Without it a room that comes into view needs no new pipelines any more
+const VF = pc.VertexFormat.prototype as any, hash = VF._evaluateHash, blocks = new Map<string, number>();
+VF._evaluateHash = function () {
+  hash.call(this); if (this.interleaved) return; const k = 'blocks ' + this._elements.map((e: any) => [e.name, e.dataType, e.numComponents, e.normalize, e.asInt, e.stride].join()).join('_');
+  if (!blocks.has(k)) blocks.set(k, 1e6 + blocks.size); this.renderingHashString = k; this.renderingHash = blocks.get(k);
+};
+
 /**
  * Device, camera rig and post processing.
  * The rig (a plain entity) is separate from the ship so that a headset can drive the camera later.
