@@ -118,7 +118,7 @@ export class View {
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
   private lights: pc.Entity[] = []; private lampPool: pc.Entity[] = []; private spotPool: pc.Entity[] = []; lampL!: pc.Entity; req: LightReq[] = []; rng = new Rng(5);
   /** how far the eye has opened in this room */ get exposure() { return this.exp; }
-  camP = v3(); camQ = new Quat(); private sway = v3(); private tilt = v3(); private shakeA = 0; private thirdT = 0; private camBack = 6.4; private bank = v3(); private lastV = v3(); t = 0; private exp = 1; private dashT = 0; private tracers: { a: V3; b: V3; t: number }[] = []; private emitAcc = 0;
+  camP = v3(); camQ = new Quat(); private sway = v3(); private tilt = v3(); private shakeA = 0; private thirdT = 0; private camBack = 6.4; private bank = v3(); private lastV = v3(); t = 0; private exp = 1; private dashT = 0; private dashNew = true; private tracers: { a: V3; b: V3; t: number }[] = []; private emitAcc = 0;
   hitMark = 0; flashHurt = 0; /** Christmas decorations, only for the extra on the title screen */ festive: Festive | null = null;
 
   /** layers of a normal object, and the layer that throws shadows */
@@ -443,7 +443,7 @@ export class View {
       this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.life.step(this.kind, w, dt); this.cockpit.light(pos, dt, this.life.parts(this.kind));
     }
     this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { /* in front of the nose, or the own hull would throw a shadow across the upper half of the beam, but never behind a wall */ const lp = pos.clone().addS(U, -0.35), out = 2.5; lp.addS(F, w.bvh.cast(lp, F, out + 0.4) ? Math.max(0.3, w.bvh.hitT - 0.4) : out); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); this.lampL.light!.intensity = LAMP * this.lampLevel(this.lampAim?.p ?? lp, this.lampAim?.f ?? F, R, U, dt); }
-    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.saidT -= dt; this.dash.mood = p.shield < 30 ? 'worried' : this.dash.saidT > 0 ? this.dash.said : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
+    this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.saidT -= dt; this.dash.mood = p.shield < 30 ? 'worried' : this.dash.saidT > 0 ? this.dash.said : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t)) this.dashNew = true; if (this.dashNew && inner) { this.dashNew = false; this.dashTex.upload(); } }
 
     this.hid.from(zone, this.every || !!this.monitor?.on); this.actors(dt, ahead); this.roomLamps(near);
     // quads
