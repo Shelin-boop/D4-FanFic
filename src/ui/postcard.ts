@@ -33,7 +33,13 @@ function postage(g: CanvasRenderingContext2D, x: number, y: number, no: number) 
   g.font = '600 15px "Barlow","Arial Narrow",sans-serif'; g.fillText('TOLLIVER DEEP', w / 2, 132); g.font = '600 17px "Barlow","Arial Narrow",sans-serif'; g.fillText('63 cr', w / 2, 151); g.restore();
 }
 
-/** Prints the cut of the screen on a card of the house. Call it in the same moment as the picture was drawn, the browser clears it afterwards. */
+/** True when nothing but one color is there. */
+function empty(from: CanvasImageSource, w: number, h: number) { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })!; c.width = 48; c.height = 27; g.drawImage(from, 0, 0, w, h, 0, 0, 48, 27); const d = g.getImageData(0, 0, 48, 27).data; for (let i = 4; i < d.length; i++) if (Math.abs(d[i] - d[i & 3]) > 2) return false; return true; }
+/** A copy of what the game has just drawn. Call it in the same moment, the browser clears the canvas afterwards. Some browsers hand out a WebGPU canvas as a file only, so there are two ways. null: neither of them worked. */
+export async function snapshot(from: HTMLCanvasElement): Promise<CanvasImageSource | null> {
+  const c = document.createElement('canvas'), { width: w, height: h } = from; c.width = w; c.height = h; c.getContext('2d')!.drawImage(from, 0, 0); if (!empty(c, w, h)) return c; const i = new Image(); i.src = from.toDataURL('image/jpeg', 0.96); try { await i.decode(); } catch { return null; } return empty(i, w, h) ? null : i;
+}
+/** Prints the cut of the screen on a card of the house. */
 export function print(from: CanvasImageSource, cut: Cut, o: Note): HTMLCanvasElement {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, a = ABOUT[o.c]; c.width = W; c.height = H; g.fillStyle = '#fbf3df'; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < 0.5 ? '#8a6a3a0d' : '#ffffff24'; g.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 5, 1 + Math.random() * 2); }
