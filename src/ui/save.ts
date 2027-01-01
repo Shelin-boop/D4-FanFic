@@ -1,6 +1,7 @@
 import { DIFFS } from '../sim/config';
 import { UPGRADES } from '../sim/upgrades';
 import { RANKS, type StampId, type StampRow, type Stamps, type Total, addUp, backdate, judge, rankOf } from './stamps';
+import { ride } from './bill';
 
 /** The saved game. No engine imports: the tests run this file in Node. */
 export const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'] as const;
@@ -17,12 +18,12 @@ export interface Night { bill: number; round: number; diff: number }
 export interface Said { c: Chapter; who: string; text: string; id?: string }
 interface Profile {
   v: 1; game: SavedGame | null; /** state on entering a chapter, for playing it again later */ entry: Partial<Record<Chapter, any>>;
-  open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** seconds in flight, all games together */ flown: number;
+  open: Chapter[]; done: Chapter[]; best: Partial<Record<Chapter, Best>>; stars: Partial<Record<Chapter, number>>; tags: string[]; ended: boolean; said: Said[]; /** the highest bill of an overtime in each room */ nights: Partial<Record<Chapter, Night>>; /** the best time in the fast passage of a chapter */ rides: Partial<Record<Chapter, number>>; /** seconds in flight, all games together */ flown: number;
   stamps: Partial<Record<Chapter, Stamps>>; total: Total; /** thing on the dashboard, '' for none, null for the newest one */ gift: string | null;
 }
 const STAMPS: StampId[] = ['time', 'ship', 'small', 'big', 'tags', 'own', 'five', 'ten'];
 const KEY = 'tolliver-deep-save', SAID = 900;
-const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, flown: 0, stamps: {}, total: { kills: {} }, gift: null });
+const empty = (): Profile => ({ v: 1, game: null, entry: {}, open: ['arrivals'], done: [], best: {}, stars: {}, tags: [], ended: false, said: [], nights: {}, rides: {}, flown: 0, stamps: {}, total: { kills: {} }, gift: null });
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const plain = (x: any) => JSON.parse(JSON.stringify(x ?? null));
 /** place of the running difficulty in the list */
@@ -44,7 +45,7 @@ export class Store {
     const p = empty(), list = (x: any) => (Array.isArray(x) ? [...new Set(x.filter(isChapter))] : []), g = d.game;
     if (g && isChapter(g.chapter) && typeof g.check === 'string' && g.campaign && g.hold && Number.isFinite(g.hold.shield)) p.game = { chapter: g.chapter, check: g.check, diff: Math.min(3, Math.max(0, Math.round(+g.diff || 0))), campaign: g.campaign, hold: g.hold, stats: g.stats ?? null, time: +g.time || 0, seen: String(g.seen ?? ''), at: String(g.at ?? '') };
     p.open = [...new Set<Chapter>(['arrivals', ...list(d.open), ...(p.game ? [p.game.chapter] : [])])]; p.done = list(d.done); p.ended = !!d.ended; p.flown = +d.flown || 0; p.tags = Array.isArray(d.tags) ? [...new Set<string>(d.tags.filter((t: any) => typeof t === 'string'))] : [];
-    for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; }
+    for (const c of CHAPTERS) { const b = d.best?.[c], s = d.stars?.[c]; if (b && Number.isFinite(b.time)) p.best[c] = { time: b.time, bill: +b.bill || 0, hits: +b.hits || 0, diff: +b.diff || 0 }; if (s >= 1 && s <= 5) p.stars[c] = Math.round(s); if (d.entry?.[c]) p.entry[c] = d.entry[c]; const o = d.nights?.[c]; if (o && Number.isFinite(o.bill) && Number.isFinite(o.round)) p.nights[c] = { bill: o.bill, round: o.round, diff: Math.min(3, Math.max(0, Math.round(+o.diff || 0))) }; const r = d.rides?.[c]; if (Number.isFinite(r) && r > 0) p.rides[c] = r; }
     for (const c of CHAPTERS) { const s = d.stamps ? d.stamps[c] : backdate(c, p.best[c], p.tags), o: Stamps = {}; if (s && typeof s === 'object') for (const k of STAMPS) if (Number.isFinite(s[k])) o[k] = Math.min(3, Math.max(0, Math.round(s[k]))); if (Object.keys(o).length) p.stamps[c] = o; }
     if (d.total && typeof d.total === 'object') { for (const [k, v] of Object.entries(d.total)) if (Number.isFinite(v)) p.total[k] = v as number; for (const [k, v] of Object.entries(d.total.kills ?? {})) if (Number.isFinite(v)) p.total.kills[k] = v as number; }
     if (typeof d.gift === 'string') p.gift = d.gift;
@@ -84,6 +85,7 @@ export class Store {
   done(w: any, c: Chapter, bill = 0): boolean {
     this.collect(w); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = level(w); if (!this.p.done.includes(c)) this.p.done.push(c);
     const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
+    const r = ride(st), old = this.p.rides[c]; if (r) { st.rideBest = old ?? 0; if (!old || r < old) this.p.rides[c] = r; }
     this.stamp(c, judge(w, c, this.p.tags), d); addUp(this.p.total, w, bill, time, 'stays');
     const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
   }
