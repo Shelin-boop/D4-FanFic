@@ -48,3 +48,10 @@ test('laundry: lost socks. Two that match fold into a pair, two others go back, 
   for (let n = 0; n < 4; n++) { const a = k.indexOf(n), b = k.lastIndexOf(n); assert.ok(a < 4 && b > 3, 'one on each line'); hit(a); run(0.2); hit(b); run(3.2); assert.equal(s.found, n + 1); assert.equal(w.thing('psock' + a).visible, false); assert.ok(w.thing('spair' + n).p.x < -61); }
   run(2); assert.ok(s.open > 0); assert.equal(w.pickups.length, drops + 4); hit(0); run(3); assert.equal(w.pickups.length, drops + 4);
 });
+
+test('laundry: shots into the pigeonholes of Dispatch knock washing out, and the line under the ceiling keeps moving', () => {
+  const w = newWorld(load('laundry'), 0), p = w.player, s = w.thing('holes02'); w.script.jump('out'); w.enemies.length = 0; p.p.copy(s.p).add(v3(0, 1, 8)); p.q.copy(Quat.look(v3(0, 0, -1))); p.v.set(0, 0, 0); w.locate();
+  const n = w.props.list.length, a = w.thing('hang3').p.clone(); for (let i = 0; i < 120 * 4; i++) { w.step(1 / 120, { ...noInput(), fire: true }); p.inv = 9; }
+  const out = w.props.list.slice(n); assert.ok(out.length > 3, `only ${out.length} pieces came out`); for (const o of out) assert.ok(o.c.y > -14.5 && Math.abs(o.c.z - s.p.z) < 40, `${o.m} left the room`);
+  assert.ok(w.thing('hang3').p.dist(a) > 3); for (const t of w.things) assert.ok(Number.isFinite(t.p.x + t.q.x + t.q.w), `${t.id} has no place`);
+});

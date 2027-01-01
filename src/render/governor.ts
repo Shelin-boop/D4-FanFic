@@ -15,10 +15,13 @@ export const LADDER: Quality[] = [
   { ...PLAIN, scale: 0.45, msaa: 2, lights: 8, particles: 0.5, sun: 1024, bloom: false },
 ];
 
+/** When the processor is too slow: how many particles, pieces of rubble, broken parts and small things are left, see View.frame. */
+const LEAN = [1, 0.7, 0.5, 0.35];
+
 /** Watches the frame times and lowers the quality when the target frame rate is not reached. */
 export class Governor {
-  level = 0; enabled = true; refresh = 60; fps = 60; ms = 16.7; worst = 16.7; gpu = 0; cpu = 0; target = 60;
-  private win: number[] = []; private all: number[] = []; private bad = 0; private good = 0; private wait = 8; private hold = 1.5; private failed = -1; private t = 0;
+  level = 0; /** step for the processor, 0: everything */ lean = 0; enabled = true; refresh = 60; fps = 60; ms = 16.7; worst = 16.7; gpu = 0; cpu = 0; target = 60;
+  private win: number[] = []; private all: number[] = []; private bad = 0; private good = 0; private wait = 8; private hold = 1.5; private failed = -1; /** the processor was too slow once */ private tired = 0; private t = 0;
   constructor(private g: Gfx) {}
 
   /** Refresh rate from the shortest typical frame distance. */
@@ -26,7 +29,7 @@ export class Governor {
 
   goal(set: number) { const px = this.g.canvas.width * this.g.canvas.height, want = set || (px > 6e6 ? 90 : 120); this.target = Math.max(60, Math.min(this.refresh, want)); }
 
-  set(level: number) { this.level = Math.max(0, Math.min(LADDER.length - 1, level)); Object.assign(this.g.q, LADDER[this.level]); this.g.apply(); this.hold = 1.2; this.bad = this.good = 0; this.win.length = 0; }
+  set(level: number) { this.level = Math.max(0, Math.min(LADDER.length - 1, level)); const q = LADDER[this.level]; Object.assign(this.g.q, q, { particles: q.particles * LEAN[this.lean] }); this.g.apply(); this.hold = 1.2; this.bad = this.good = 0; this.win.length = 0; }
 
   /** ms: distance to the previous frame, cpu and gpu: work per frame (gpu is 0 when the browser does not tell). */
   frame(ms: number, cpu: number, gpu: number) {
@@ -40,11 +43,14 @@ export class Governor {
     const s = this.win.sort((a, b) => a - b), mean = s.reduce((a, b) => a + b, 0) / s.length, goal = 1000 / this.target, p80 = s[Math.floor(s.length * 0.8)]; this.win = [];
     const late = mean > goal * 1.07 || p80 > goal * 1.35, alarm = mean > 17.6, span = (mean * s.length) / 1000;
     const cpuBound = this.gpu > 0 && this.gpu < goal * 0.55 && this.cpu > goal * 0.75;
-    if (late && !cpuBound) {
+    if (late && cpuBound) { // a coarser picture would not help. Shadows are two thirds of what the processor has to hand over, so they go first, then the small things
+      this.good = 0; this.bad += alarm ? 2 : 1; if (this.bad >= 2 && (this.level < 2 || this.lean < LEAN.length - 1)) { this.tired = this.wait = Math.min(120, this.wait * 1.3); if (this.level < 2) { this.failed = this.level; this.set(2); } else { this.lean++; this.set(this.level); } }
+    } else if (late) {
       this.good = 0; this.bad += alarm ? 2 : 1;
       if (this.bad >= 2 && this.level < LADDER.length - 1) { this.failed = this.level; this.wait = Math.min(120, this.wait * 1.8); const over = this.gpu > 0 ? this.gpu / goal : mean / goal; this.set(this.level + (over > 1.7 ? 3 : over > 1.3 ? 2 : 1)); }
     } else {
-      this.bad = 0; this.good += span; if (this.level === 0) return;
+      this.bad = 0; this.good += span; const easy = this.cpu < goal * 0.5;
+      if (this.lean > 0) { if (easy && this.good > this.wait) { this.lean--; this.set(this.level); } return; } if (this.level === 0 || (this.tired > 0 && !easy)) return;
       const up = LADDER[this.level - 1], cur = LADDER[this.level], cost = (up.scale / cur.scale) ** 2 * (up.shafts > cur.shafts ? 1.35 : 1);
       // step back up only when the measured GPU time leaves room for it
       const room = this.gpu > 0 ? this.gpu * cost < goal * 0.78 : this.good > this.wait * 2; if (this.good > (this.level - 1 === this.failed ? this.wait : 4) && room) this.set(this.level - 1);
