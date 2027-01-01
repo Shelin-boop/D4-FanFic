@@ -1,4 +1,5 @@
 import { Quat, V3, add, clamp, cross, damp, scale, sub, v3 } from '../core/math';
+import { Pairs } from './laundry-socks';
 import type { Enemy } from '../sim/enemy';
 import { Kite, launchKite } from '../sim/kite';
 import type { Input, Shot, Thing, World } from '../sim/world';
@@ -22,10 +23,10 @@ export class LaundryScript extends ChapterScript {
   private way = { i: 0, s: 0, off: 0 }; private foam = -60; private part = 0; private hitT = 0; private dead = false; private down: number[] = HAZ.map(() => -1); private wind: number[] = HAZ.map(() => 0);
   private calm = 0; private pt = 0; private slam = PRESSES.map(() => 0); private sack = 0; private pressed = new Set<string>();
 
-  private loads: Record<string, Load[]> = {}; private needle = -2.1; private needleV = 0;
+  readonly pairs: Pairs; private loads: Record<string, Load[]> = {}; private needle = -2.1; private needleV = 0;
 
   constructor(w: World) {
-    super(w);
+    super(w); this.pairs = new Pairs(w);
     for (const m of WASHERS) this.loads[m.id] = Array.from({ length: 8 }, (_, j) => ({ t: w.thing(`load_${m.id}_${j}`), x: 2.6 + ((j * 5) % 11), a: 0, r: 8 - (j % 3) * 0.9, y: 0, z: 0, vy: 0, vz: 0, up: false, w: v3(Math.sin(j * 2.3), Math.cos(j * 1.7), Math.sin(j * 5.1)).norm(), rest: (j - 3.5) * 0.13 }));
     for (let i = 0; i < TOWELS; i++) this.towels.push({ t: w.thing('towel' + i), v: v3(), w: v3(), life: 0 });
     for (const m of WASHERS) this.spin[m.id] = { a: m.c.z, v: 0, run: 0 };
@@ -84,7 +85,8 @@ export class LaundryScript extends ChapterScript {
   retreats() { this.once('ret', true, () => this.w.say('common.retreat')); }
   hit(t: Thing, s: Shot) {
     const w = this.w; if (!s.mine) return;
-    if (t.id.startsWith('start_')) this.press(t.id.slice(6), t);
+    if (t.id.startsWith('psock') || t.id === 'grandtill') this.pairs.hit(t, s.d);
+    else if (t.id.startsWith('start_')) this.press(t.id.slice(6), t);
     else if (t.id.startsWith('towel')) { const k = this.towels[Number(t.id.slice(5))]; k.v.addS(s.d, 9).add(v3(0, 4, 0)); }
     else if (t.id.startsWith('sack') || t.id.startsWith('bin')) {
       if (t.hp > 0) { t.data.swing = 1; w.use('sack-hit', t.p); return; }
@@ -268,7 +270,7 @@ export class LaundryScript extends ChapterScript {
   step(dt: number) {
     const w = this.w, p = w.player, z = w.zone;
     this.once('init', true, () => { w.spawnGroup('gate'); w.spawnGroup('bells1'); });
-    this.machines(dt); this.fly(dt);
+    this.machines(dt); this.fly(dt); this.pairs.step(dt, z === Z.socks || z === Z.sorting);
     this.once('socks', z === Z.socks, () => w.say('laundry.socks'));
     switch (this.stage) {
       case 0: {
