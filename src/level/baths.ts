@@ -77,8 +77,12 @@ function things(r: Rooms): ThingDef[] {
   for (const s of [-1, 1]) for (const z of [-21, -14.5, 3.5, 10, 21, 27.5]) { drift('deck', s * 13.6, z, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2, 1.25, 0.9, -0.15); }
   for (const [x, z] of [[5, 24], [-6, -18], [7, -12], [-5, 2], [3, -26], [-8, 28]] as const) drift('swimring', x, z, -0.8, rng.range(0, 6), 1.9, 0.8, -0.12);
   // aquarium
+  // the feeder on the roof of the glass tunnel, its ring hangs inside
+  { const g = r.paths.glass.pts, p = g.reduce((a, q) => (Math.abs(q.x - 76.5) < Math.abs(a.x - 76.5) ? q : a)).clone().add(v3(0, 4, 0)); T.push({ id: 'feeder', p, shape: { h: v3(0.5, 0.7, 0.5) }, solid: false, model: 'feeder' }, { id: 'feedring', p: p.clone().add(v3(0, -0.6, 0)), shape: ball(0.95), solid: false, model: 'feedring', glow: 1, data: { at: p.clone().add(v3(0, -0.6, 0)) } });
+    for (let i = 0; i < 6; i++) T.push({ id: 'food' + i, p: p.clone(), shape: { h: v3(0.1, 0.1, 0.1) }, solid: false, model: 'food', visible: false });
+    for (let i = 0; i < 4; i++) T.push({ id: 'sardines' + i, p: v3(80, 11, -26.5), shape: { h: v3(0.1, 0.1, 0.1) }, solid: false, model: 'sardines' + i }); }
   const c = v3(81, 0, -24), fish = (m: string, scale: number, a: number, b: number, y: number, h: number, s: number, o: number, off = v3(), w = 0.6) => T.push({ id: 'fish' + n++, p: c.clone(), shape: ball(0.5), solid: false, model: m, scale, tint: [1.7, 1.7, 1.7], data: { swim: { a, b, y, h, s, o, c, off, w }, flat: m === 'manta' } });
-  fish('whaleshark', 1.35, 23, 13.5, 6.5, 15.5, 0.115, 0.4, v3(), 0.8); fish('hammerhead', 1.5, 27, 14, 4, 18, -0.2, 2.1); fish('manta', 1.1, 20, 12.5, 11, 11.5, 0.17, 3.9, v3(), 1.4); fish('manta', 0.85, 25, 14, 15, 7, 0.19, 5.2, v3(), 1); fish('sunfish', 1.25, 26, 14.5, 13, 9, -0.09, 0.2); fish('fishWrasse', 1.6, 24, 11, 3, 17, 0.24, 1.2);
+  fish('whaleshark', 1.65, 19.8, 12.6, 6.8, 14.4, 0.115, 0.4, v3(), 0.8); fish('hammerhead', 1.5, 27, 14, 4, 18, -0.2, 2.1); fish('manta', 1.1, 20, 12.5, 11, 11.5, 0.17, 3.9, v3(), 1.4); fish('manta', 0.85, 25, 14, 15, 7, 0.19, 5.2, v3(), 1); fish('sunfish', 1.25, 26, 14.5, 13, 9, -0.09, 0.2); fish('fishWrasse', 1.6, 24, 11, 3, 17, 0.24, 1.2);
   const kinds = ['fishTang', 'fishYellow', 'fishRegal', 'fishButterfly', 'fishSnapper', 'fishBat'];
   for (let k = 0; k < 6; k++) { const a = rng.range(19, 27), b = rng.range(10.5, 14.5), y = rng.range(3, 9), s = rng.range(0.16, 0.3) * (k % 2 ? 1 : -1), o = rng.range(0, 6), h = Math.max(0, 20 - y); for (let i = 0; i < 8; i++) fish(kinds[k], rng.range(2.2, 3.1), a, b, y, h, s, o + rng.range(-0.07, 0.07), v3(rng.range(-1.6, 1.6), rng.range(-1.3, 1.3), rng.range(-1.4, 1.4)), 0.4); }
   // the machine in the quiet room, and a loose grille in the steam bath
@@ -96,6 +100,7 @@ function lamps(): LampDef[] {
   for (const k of [1, 3, 5, 7]) { const a = (k * Math.PI) / 4; L.push({ id: 'ember' + k, p: v3(-64 + Math.sin(a) * 14.5, 6.6, -30 + Math.cos(a) * 14.5), color: [1, 0.42, 0.14], power: 9, range: 10 }); }
   // light that falls into the sea from above, on both sides of the glass
   for (const [i, [x, z]] of ([[62, -36], [80, -12], [98, -36]] as const).entries()) L.push({ id: 'sea' + i, p: v3(x, 27, z), color: [0.35, 0.85, 1], power: 90, range: 30, spot: v3(0.06, -1, i % 2 ? 0.05 : -0.05), angle: 16, beam: 0.7 });
+  L.push({ id: 'belly', p: v3(80, 16, -26.5), color: [0.55, 0.9, 1], power: 9, range: 17, spot: v3(0, 1, 0), angle: 74, on: false });
   L.push({ id: 'top', p: v3(130, 57, -20), color: [1, 0.72, 0.45], power: 26, range: 14 }, { id: 'lobby', p: v3(130, 13, -23), color: [1, 0.78, 0.55], power: 18, range: 13 });
   // reading lamps in the quiet room, and the sea that shines through its window
   for (const [i, [x, z]] of ([[36.4, 12.2], [48.2, 0.6], [60.8, 0.6]] as const).entries()) L.push({ id: 'read' + i, p: v3(x, 13.6, z), color: [1, 0.68, 0.36], power: 6, range: 11 });
@@ -110,6 +115,7 @@ function emitters(r: Rooms): EmitterDef[] {
   for (const s of [-1, 1]) for (const z of [-30, 0, 30]) E.push({ kind: 'steam', p: v3(s * 6, -0.4, z), rate: 0.35, size: 2.2 });
   for (const x of [-138, -123, -98]) E.push({ kind: 'drip', p: v3(x, 11.5, x === -123 ? 23 : 13), rate: 1 });
   for (const [x, z] of [[62, -34], [75, -11], [92, -38], [104, -12]]) E.push({ kind: 'bubbles', p: v3(x, -1, z), d: v3(0, 1, 0), rate: 1 });
+  E.push({ id: 'feed', kind: 'bubbles', p: v3(76.5, 16.4, -25), d: v3(0, 1, 0), rate: 5, size: 2, on: false });
   E.push({ kind: 'drip', p: v3(-98, 11, 55) }, { kind: 'steam', p: v3(-130, 7.5, -50), rate: 0.6, size: 1.6 }, { kind: 'leaves', p: v3(18, 18, 0), rate: 0.2 });
   return E;
 }
