@@ -261,3 +261,5 @@ html.film .reel #c{filter:grayscale(1) sepia(.28) contrast(1.16) brightness(1.04
 img.postcard{display:block;max-width:100%;max-height:62vh;margin:0 auto;box-shadow:0 1rem 3rem #000c;transform:rotate(-.6deg)}
 .album{display:grid;grid-template-columns:repeat(4,1fr);gap:1.3rem 1.2rem;padding:.6rem}.album button{padding:0;border:0;background:none;border-radius:.1rem;box-shadow:0 .5rem 1.6rem #000a;line-height:0;transition:transform .12s}.album button:nth-child(3n+1){transform:rotate(-1deg)}.album button:nth-child(3n){transform:rotate(1.2deg)}.album button:focus{transform:scale(1.05);outline:3px solid var(--gold);background:none}.album img{width:100%}
 @media (max-width:1100px),(max-aspect-ratio:13/10){.album{grid-template-columns:repeat(2,1fr)}}
+/* stamps in the pause menu */
+.slip .still:has(+.standing){margin-bottom:.5rem}.standing .gone{opacity:.5;text-decoration:line-through}.standing .done,.standing .held{color:#0e6a5d}

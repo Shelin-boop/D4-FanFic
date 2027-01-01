@@ -4,7 +4,7 @@ import { TAGS } from '../src/story/hotel';
 import { billSum } from '../src/ui/bill';
 import { LEDGER, climbed, nth, placeOf } from '../src/ui/ledger';
 import { CHAPTERS, Store } from '../src/ui/save';
-import { AIMS, ALL, ORDER, RANKS, account, ahead, aimOf, judge, nameOf, rankOf } from '../src/ui/stamps';
+import { standing, AIMS, ALL, ORDER, RANKS, account, ahead, aimOf, judge, nameOf, rankOf } from '../src/ui/stamps';
 
 const shelf = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 const world = (stats: any = {}, o: any = {}) => ({ time: 200, diffIndex: 1, enemies: [], player: {}, campaign: { tags: [], facts: {} }, stats: { start: 0, end: 200, shots: 100, hits: 70, kills: {}, deaths: 0, ...stats }, ...o });
@@ -47,4 +47,9 @@ test('a new rank puts its present on the dashboard, and the player can choose an
 test('the ledger: every bill counts, and the bill tells about a better place', () => {
   for (let i = 1; i < LEDGER.length; i++) assert.ok(LEDGER[i].bill < LEDGER[i - 1].bill); assert.equal(placeOf(0), 0); assert.equal(placeOf(50), 12); assert.equal(placeOf(1e7), 1); assert.deepEqual([1, 2, 3, 4, 11, 12, 21].map(nth), ['1st', '2nd', '3rd', '4th', '11th', '12th', '21st']); assert.equal(climbed(5, 5), null);
   const a = new Store(shelf()); a.done(world(), 'cold', 5000); assert.equal(a.news.climbed, 'You are now the 10th most expensive guest this house has ever had.'); a.done(world(), 'cold', 10); assert.equal(a.news.climbed, null); a.done(world(), 'cold', 9e5); assert.match(a.news.climbed!, /now the most expensive/);
+});
+test('the pause menu tells how the stamps stand in the middle of a flight', () => {
+  const now = (st: any, o: any = {}, card = {}, d = 1) => Object.fromEntries(standing(world(st, o), 'cold', [], card, d).map((r) => [r.name, r.state + ': ' + r.text]));
+  assert.deepEqual(now({}), { 'In good time': 'open: 3:20 of 3:30', 'One ship was enough': 'open: none lost', 'Model guest': 'open: 0 of 5,000 cr', Redecorated: 'open: 0 of 8,500 cr', 'Lost property': now({})['Lost property'], 'Not a scratch': 'open: 0 times, 12 allowed' });
+  const bad = now({ deaths: 1, bumps: 30, broken: 400, end: 900 }); for (const k of ['In good time', 'One ship was enough', 'Model guest', 'Not a scratch']) assert.match(bad[k], /^gone/, k); assert.match(bad.Redecorated, /^done/); assert.match(now({}, {}, { time: 1, ship: 0 }, 1)['In good time'], /^held/); assert.match(now({}, {}, { ship: 0 }, 1)['One ship was enough'], /^open/);
 });
