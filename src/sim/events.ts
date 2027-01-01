@@ -13,11 +13,19 @@ export type Ev =
   | { t: 'bump'; p: V3; n: V3; v: number }
   | { t: 'pickup'; kind: string; p: V3 }
   /** an attack is coming in `time` seconds. move: which one (Night Manager), to: end of a dash */
-  | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark' | 'throw' | 'room'; to?: V3 }
+  | { t: 'warn'; p: V3; kind: string; time?: number; move?: 'keys' | 'circle' | 'dash' | 'dark' | 'throw' | 'room' | 'volley'; to?: V3 }
   /** a machine lifts a piece of furniture, and throws it. what: material as in knock and break, size: radius in m */
   | { t: 'lift' | 'toss'; p: V3; what: string; size: number }
   /** a machine has lost its hat, half of its strength is gone */
   | { t: 'hat'; p: V3; kind: string }
+  /** spare parts from a broken machine or a tag. why: kinds of weapons that hit it */
+  | { t: 'parts'; p: V3; n: number; total: number; why: string[] }
+  /** a hit broke off an attack, or a flare dazzled a machine */
+  | { t: 'caught'; p: V3; kind: string; by: 'heavy' | 'flare' | 'case' | 'pass' }
+  /** a parcel or a key was shot out of the air */
+  | { t: 'shotdown'; p: V3; kind: string }
+  /** the jump at the start of a boost */
+  | { t: 'jump'; p: V3 }
   /** the aim line of the Lifeguard stands still now */
   | { t: 'lockon'; p: V3 }
   /** a guard wakes up because the ship is close to its door, or calms down again */

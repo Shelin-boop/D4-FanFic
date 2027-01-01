@@ -71,6 +71,8 @@ export class Sound {
   }
   private endless(name: string) { const b = this.bank.get(name)?.[0]; if (!b) { if (this.bank.has(name)) void this.bank.unpack(name); return null; } const s = this.c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = LEAD; s.loopEnd = b.duration - TAIL; return s; }
   has(name: string) { return this.bank.has(name); }
+  /** The sound made for it, or the one that stands in until there is one. */
+  private pick(name: string, other: string) { return this.has(name) ? name : other; }
   /** Volume and speed of an endless sound. It starts when it is first heard and is dropped after a while in silence. */
   private loop(name: string, v: number, k = 0.1, rate = 0) {
     const t = this.c.currentTime; let l = this.loops[name];
@@ -152,6 +154,10 @@ export class Sound {
       case 'lights': this.at(e.on ? 'lights_on' : 'lights_off', e.p, w, 1.2); break;
       case 'vanish': this.at('vanish', e.p, w, 1.2); break;
       case 'arc': this.at('arc', e.b, w); break;
+      case 'caught': this.at(this.pick('caught', e.by === 'flare' ? 'duty_on' : 'unward'), e.p, w, 1, 1.25); break;
+      case 'shotdown': this.at(this.pick('shotdown', 'hit_coin'), e.p, w, 1.1); break;
+      case 'parts': v(this.pick('parts', 'hit_coin'), 0.6, 0.9); break;
+      case 'jump': v(this.pick('jump', 'ring'), 0.6, 1.35); break;
       case 'bounce': this.at('bounce', e.p, w, 0.8); break;
       case 'reserve': v('reserve'); break;
       case 'dodge': this.at('servo', e.p, w, 1.6, 1.3); break;

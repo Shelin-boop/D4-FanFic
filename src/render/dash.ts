@@ -7,6 +7,7 @@ export interface DashKeys { gun1: string; gun2: string; fire2: string; kite: str
 export class Dash {
   c: HTMLCanvasElement; g: CanvasRenderingContext2D; w = 2048; h = 400; private key = ''; talk = 0; /** 0 to 1 while Biscuit speaks */ mouth = 0; mood: Mood = 'ok'; /** face of the line that is being said, and how long it stays */ said: Mood = 'ok'; saidT = 0; /** false after Biscuit has left the ship */ aboard = true; /** he calls from a coffee machine */ coffee = false;
   keys: DashKeys = { gun1: '1', gun2: '2', fire2: 'Right mouse', kite: 'G', tow: 'T', flare: 'F' };
+  /** spare parts that have just come in, and until when to show that */ gain = 0; gainT = 0;
   constructor() { this.c = document.createElement('canvas'); this.c.width = this.w; this.c.height = this.h; this.g = this.c.getContext('2d')!; }
 
   /** Returns true when something changed and the texture needs an update. */
@@ -14,7 +15,7 @@ export class Dash {
     const p = w.player as World['player'] & { kites?: number }, x = w as any, mouth = this.talk > 0 ? Math.round(this.mouth * 6) / 6 : 0, blink = t % 4.1 < 0.12, spin = Math.floor(t * 6), ship: string = x.ship ?? 'tern', max = Math.max(50, p.max ?? 100);
     const kite = x.kite as { fuel: number } | null | undefined, tow = x.tow as { hooked?: boolean; near?: boolean; strain?: number } | null | undefined, seen: number = typeof x.seen === 'number' ? x.seen : 0, guard: string | null = (w.enemies.find((e) => e.hp > 0 && (e as any).ward) as any)?.ward ?? null;
     const blips = w.enemies.filter((e) => e.hp > 0 && (e.sees || e.p.dist(p.p) < 45)).slice(0, 16), tight = tow?.hooked ? Math.round((tow.strain ?? 0) * 20) : -1;
-    const key = [Math.ceil(p.shield), p.energy | 0, p.boost | 0, p.ammo, p.hounds, p.kites, p.flares, Math.round(p.flareT * 10), p.gun, mouth, blink, this.mood, p.lock ? 1 : 0, blips.length || p.v.len2() > 1 ? spin : 0, this.talk > 0, this.aboard, this.coffee, ship, guard, kite ? Math.round(kite.fuel * 30) : -1, tight, !!tow?.near, Math.round(seen * 24), ...Object.values(this.keys)].join();
+    const key = [Math.ceil(p.shield), p.energy | 0, p.boost | 0, p.ammo, p.hounds, p.kites, p.flares, Math.round(p.flareT * 10), p.gun, mouth, blink, this.mood, p.lock ? 1 : 0, blips.length || p.v.len2() > 1 ? spin : 0, x.campaign?.parts ?? 0, this.gainT > t ? 1 : 0, this.talk > 0, this.aboard, this.coffee, ship, guard, kite ? Math.round(kite.fuel * 30) : -1, tight, !!tow?.near, Math.round(seen * 24), ...Object.values(this.keys)].join();
     if (key === this.key) return false; this.key = key;
     const g = this.g, W = this.w, H = this.h; g.clearRect(0, 0, W, H);
     const F = '"Barlow","Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif', teal = '#7ff3e2', dim = '#3d8a82', hot = '#ff7a3a', amber = '#ffc066';
@@ -23,7 +24,7 @@ export class Dash {
     const bar = (x0: number, y: number, w2: number, h2: number, v: number, col: string, n: number) => { const s = w2 / n; for (let i = 0; i < n; i++) { g.fillStyle = i < Math.ceil(v * n) ? col : '#0b3532'; g.fillRect(x0 + i * s, y, s - 5, h2); } };
     // left: ship
     panel(0, 660); const low = p.shield < max * 0.3, sc = low ? hot : teal;
-    text('SHIELD', 44, 66, 34, dim); text(String(Math.ceil(p.shield)), 40, 178, 128, sc); bar(270, 96, 346, 74, Math.min(1, p.shield / max), sc, 14); if (p.shield > max) bar(270, 78, 346 * Math.min(1, (p.shield / max - 1) * 2), 12, 1, '#fff1c8', 8);
+    text('SHIELD', 44, 66, 34, dim); { const n = x.campaign?.parts ?? 0, on = this.gainT > t; if (n || on) text(on ? `+${this.gain}  PARTS ${n}` : `PARTS ${n}`, 616, 62, 34, on ? amber : dim, 'right'); } text(String(Math.ceil(p.shield)), 40, 178, 128, sc); bar(270, 96, 346, 74, Math.min(1, p.shield / max), sc, 14); if (p.shield > max) bar(270, 78, 346 * Math.min(1, (p.shield / max - 1) * 2), 12, 1, '#fff1c8', 8);
     text('ENERGY', 44, 256, 34, dim); bar(210, 228, 406, 34, p.energy / 100, amber, 20); text('BOOST', 44, 334, 34, dim); bar(210, 306, 406, 34, p.boost / 100, '#6fb7ff', 20);
     // centre: tactical ball and Biscuit
     panel(660, 728); const cx = 860, cy = 200, R = 160; g.strokeStyle = '#14544f'; g.lineWidth = 3; for (const r of [1, 0.66, 0.33]) { g.beginPath(); g.arc(cx, cy, R * r, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
@@ -38,10 +39,10 @@ export class Dash {
     if (ship === 'darter') { row(22, 88, true, '', 'CUTTER', cut, 'weak, for emergencies'); row(116, 88, false, K.flare, 'FLARE', String(Math.floor(p.flares)), p.flares < 3 ? `next one ${Math.round(p.flareT * 100)}%` : 'ready'); text('NOTICED', 1440, 250, 34, dim); bar(1440, 266, 556, 50, seen, seen > 0.66 ? hot : seen > 0.33 ? amber : teal, 24); text(seen > 0.95 ? 'They have found you' : seen > 0.66 ? 'They are looking for you' : seen > 0.33 ? 'Something heard you' : 'Nobody knows you are here', 1440, 362, 34, seen > 0.66 ? hot : '#8fd8cf', 'left', 400); }
     else if (kite) { text('KITE', 1440, 92, 60, '#eafffb'); text('steer it, fire makes it burst', 1440, 134, 30, '#8fd8cf', 'left', 400); text('FUEL', 1440, 214, 34, dim); bar(1440, 236, 556, 74, kite.fuel, kite.fuel < 0.25 ? hot : amber, 24); }
     else {
-      const extra = (p.kites ?? 0) > 0, hooked = !!tow?.hooked, n = 3 + (extra ? 1 : 0) + (hooked ? 1 : 0), hh = (H - 40) / n - 8; let y = 24; const next = () => { const v = y; y += hh + 8; return v; }, small = n > 3;
+      const extra = (p.kites ?? 0) > 0, hooked = !!tow?.hooked, n = 4 + (extra ? 1 : 0) + (hooked ? 1 : 0), hh = (H - 40) / n - 8; let y = 24; const next = () => { const v = y; y += hh + 8; return v; }, small = n > 4;
       row(next(), hh, !gauss, K.gun1, 'CUTTER', cut, prot('cutter') ? 'has no effect right now' : small ? '' : 'energy, recharges', prot('cutter')); row(next(), hh, gauss, K.gun2, 'GAUSS GUN', String(p.ammo), prot('gauss') ? 'has no effect right now' : small ? '' : 'heavy slugs', prot('gauss'));
       const hy = next(); row(hy, hh, false, K.fire2, 'HOUND', String(p.hounds), prot('hound') ? 'has no effect right now' : small ? '' : p.lock ? 'target locked' : 'homing missile', prot('hound')); if (p.lock) { g.strokeStyle = hot; g.lineWidth = 5; g.beginPath(); g.roundRect(1416, hy, 604, hh, 14); g.stroke(); }
-      if (extra) row(next(), hh, false, K.kite, 'KITE', String(p.kites), ''); if (hooked) { const ty = next(), s = tow!.strain ?? 0; text('TOW LINE', 1440, ty + hh / 2 + 14, 40, '#eafffb'); bar(1660, ty + hh / 2 - 14, 336, 32, s, s > 0.8 ? hot : s > 0.55 ? amber : teal, 16); }
+      row(next(), hh, false, K.flare, 'FLARE', '', small ? '' : 'dazzles and marks a machine'); if (extra) row(next(), hh, false, K.kite, 'KITE', String(p.kites), ''); if (hooked) { const ty = next(), s = tow!.strain ?? 0; text('TOW LINE', 1440, ty + hh / 2 + 14, 40, '#eafffb'); bar(1660, ty + hh / 2 - 14, 336, 32, s, s > 0.8 ? hot : s > 0.55 ? amber : teal, 16); }
     }
     return true;
   }

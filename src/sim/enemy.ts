@@ -1,7 +1,9 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import type { EnemyKind, SpawnDef } from '../level/types';
 import { ENEMIES, EnemyDef, GUARD, SHOTS, ShotKind, pace, HEAT } from './config';
+import { SHIPS } from './ships';
 import { Toss } from './toss';
+import { PARTS } from './tuning';
 import type { Door, World } from './world';
 
 export type Mode = 'idle' | 'fight' | 'search' | 'retreat' | 'leave';
@@ -22,7 +24,9 @@ export class Enemy {
   /** the door it defends, null: attacks everywhere */
   post: Door | null = null; onDuty = true; angryT = -99; private dutyT = -99;
   /** seconds: covered in foam, blinded by a flare */
-  foam = 0; blind = 0; /** has lost its hat */ bare = false; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
+  foam = 0; blind = 0; /** marked by a flare, on fire, still out of breath: time until it can be stunned again */ lit = 0; burn = 0; private steadyT = -99; private dazzleT = -99; /** kinds of weapons that have hit it */ by = new Set<string>(); /** has lost its hat */ bare = false; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
+
+  /** a damaged machine this one stands in front of, or mends. mending: close enough, the beam is on */ cover: Enemy | null = null; mend: Enemy | null = null; mending = false;
 
   constructor(protected w: World, public kind: EnemyKind, p: V3, public group: string, public spec: Partial<SpawnDef> = {}) {
     this.def = ENEMIES[kind]; this.p = p.clone(); this.home = p.clone(); this.max = this.hp = this.def.hp * w.diff.hp;
@@ -47,22 +51,39 @@ export class Enemy {
   anger() { for (const e of this.w.enemies) if (e.post && e.hp > 0 && (e === this || (e.group === this.group && e.p.dist(this.p) < 70))) e.angryT = this.w.time + GUARD.anger; }
 
   hear(p: V3, delay: number) { if (this.post && !this.onDuty) return; if (this.w.time - this.heardT < 0.8) return; this.heardT = this.w.time + delay; this.known.copy(p).add(v3(this.w.rng.range(-3, 3), this.w.rng.range(-2, 2), this.w.rng.range(-3, 3))); if (this.mode === 'idle') { this.mode = 'search'; this.goalT = delay; this.seenT = Math.max(this.seenT, this.w.time - 1); } }
-  forget() { this.mode = 'idle'; this.seenT = -99; this.sees = false; this.token = false; this.notice = 0; this.hasGoal = false; this.burst = 0; this.warnT = 0; }
+  forget() { this.cover = this.mend = null; this.mending = false; this.mode = 'idle'; this.seenT = -99; this.sees = false; this.token = false; this.notice = 0; this.hasGoal = false; this.burst = 0; this.warnT = 0; }
 
   damage(d: number, from: V3, byShot: boolean, kind?: ShotKind) {
-    if (this.hp <= 0 || this.mode === 'leave') return; if (byShot && this.post) { this.anger(); this.duty(); } void kind;
+    if (this.hp <= 0 || this.mode === 'leave') return; if (byShot && this.post) { this.anger(); this.duty(); }
+    if (this.lit > 0) d *= this.w.tuned('flare') > 1 ? 1.4 : 1.2; this.by.add(kind === 'spark' ? 'hound' : kind ?? (byShot ? 'thing' : 'ram'));
     this.hp -= d; this.hitT = 0.12;
     if (byShot && !this.sees) { this.known.copy(from); this.seenT = this.w.time - 0.1; if (this.mode === 'idle') this.mode = 'fight'; this.hasGoal = false; }
     if (this.hp <= 0) this.die();
     else if (!this.bare && this.hp < this.max * 0.5) { this.bare = true; this.w.ev.push({ t: 'hat', p: this.p.clone(), kind: this.kind }); if (!this.warnT && !this.burst) this.fireT = Math.max(this.fireT, 0.8); }
   }
-  hitCase(c: Case, d: number) { if (this.post) this.anger(); c.hp -= d; if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
+  /** Loses its balance for some seconds. An attack that has just begun is broken off. */
+  stagger(s: number, by: 'heavy' | 'case' | 'pass') {
+    const w = this.w; if (this.hp <= 0 || this.mode === 'leave' || this.kind === 'manager') return; const busy = this.warnT > 0 || this.burst > 0 || w.squad.toss.loads(this) > 0; if (w.time < this.steadyT && !(busy && w.time > this.steadyT - 2.5)) return;
+    this.steadyT = w.time + 5; this.blind = Math.max(this.blind, s * (busy ? 1.5 : 1) * (this.kind === 'head' ? 0.6 : 1)); this.breakOff(); w.ev.push({ t: 'caught', p: this.p.clone(), kind: this.kind, by }); if (busy && by === 'heavy') w.learn('caught');
+  }
+  /** A flare has hit it: dazzled for a moment, and marked for a while. */
+  mark() {
+    const w = this.w; this.lit = 8; if (this.hp <= 0 || this.mode === 'leave' || this.kind === 'manager' || w.time < this.dazzleT) return; this.dazzleT = w.time + 9;
+    this.blind = Math.max(this.blind, (w.tuned('flare') > 0 ? 3 : 1.5) * (this.kind === 'head' ? 0.6 : 1)); this.breakOff(); w.ev.push({ t: 'caught', p: this.p.clone(), kind: this.kind, by: 'flare' }); w.learn('dazzled');
+  }
+  protected breakOff() { this.warnT = 0; this.burst = 0; this.token = false; this.fireT = Math.max(this.fireT, 0.9); }
+
+  hitCase(c: Case, d: number, kind?: ShotKind) { if (this.post) this.anger(); if (kind) this.by.add(kind); c.hp -= d; if (c.hp <= 0) this.stagger(1.2, 'case'); if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
   protected die() {
     const w = this.w; this.hp = 0; this.token = false; w.stats.kills[this.kind] = (w.stats.kills[this.kind] ?? 0) + 1;
     w.ev.push({ t: 'boom', p: this.p.clone(), size: { porter: 1.9, gardener: 1.4, head: 4, bellhop: 0.8, lifeguard: 1.9, manager: 4.5 }[this.kind], kind: 'machine' });
     // ammunition is generous on every level: most machines drop some
     const r = w.rng.next(); if (this.kind !== 'bellhop' || r < 0.34) w.drop(r < 0.5 ? 'ammo' : r < 0.75 ? 'shield' : 'hound', this.p);
     const big = this.kind === 'head' || this.kind === 'manager'; if ((w.player.shield < 45 && this.kind !== 'bellhop') || big) w.drop('shield', this.p); if ((w.player.ammo < 150 && this.kind !== 'bellhop') || big) w.drop('ammo', this.p);
+    // Kites are common once the Laundry has shown what they are for. Lifeguards always have one
+    const known = w.chapter.no > 3 || w.player.kites > 0 || w.stats.kites > 0; if (known && SHIPS[w.ship].hounds && w.player.kites < 4 && this.kind !== 'bellhop' && (big || this.kind === 'lifeguard' || w.rng.next() < 0.1)) w.drop('kite', this.p);
+    // the more kinds of weapons, the more of it can be used again
+    const why = [...this.by].filter((x) => x !== 'parcel'); w.gain(PARTS[this.kind] + Math.max(0, why.length - 1), this.p, why);
     w.script.killed(this);
   }
 
@@ -96,6 +117,7 @@ export class Enemy {
       if (this.hp > this.max * 0.7) { this.mode = 'search'; this.hasGoal = false; }
       return;
     }
+    if ((this.cover || this.mend) && (this.mode === 'fight' || this.mode === 'search')) { const g = this.aid()!; if (!w.bvh.clear(this.p, g) && (!this.hasGoal || this.goal.dist(g) > 9)) this.go(this.nearNode(g, 0, 6)); return; }
     if (this.mode === 'fight' && t - this.seenT > 1.6) { this.mode = 'search'; this.hasGoal = false; }
     if (this.mode === 'search') {
       if (t < this.heardT) return;
@@ -119,6 +141,17 @@ export class Enemy {
     if (this.goalT <= 0 || (!this.hasGoal && w.rng.next() < 0.6)) { this.position(); this.goalT = w.rng.range(1.1, 2.4) * (0.7 + D.react); }
   }
 
+  /** Where it has to be to help: between the ship and a damaged machine, or right behind that one. */
+  private post2 = v3();
+  private aid(): V3 | null {
+    const m = this.cover ?? this.mend; if (!m) return null; const o = this.post2.copy(this.known).sub(m.p), l = o.len() || 1;
+    if (this.cover) return o.mul(Math.min(l * 0.5, m.def.r + this.def.r + 1.8) / l).add(m.p); o.mul(-4.5 / l).add(m.p); o.y += 1.5; return this.w.bvh.clear(m.p, o) ? o : o.copy(m.p).add(v3(0, m.def.r + this.def.r + 1.2, 0));
+  }
+  /** Behind the next corner, after an attack. */
+  private duck() {
+    const w = this.w, nav = w.nav, c: number[] = []; nav.around(this.p, 15, (i) => { if (nav.clear[i] >= this.clearR) c.push(i); }); let best = -1, bd = 1e9;
+    for (let k = 0; k < Math.min(10, c.length); k++) { const i = c[w.rng.int(c.length)], d = nav.p[i].dist(this.p); if (d < bd && !w.bvh.clear(nav.p[i], this.known)) { bd = d; best = i; } } if (best >= 0) { this.go(best); this.goalT = 1.7; }
+  }
   /** Chooses a place to fight from: scored by role, sight, distance and the player's line of fire. */
   protected position() {
     const w = this.w, D = w.diff, pl = this.known, pf = w.player.q.fwd(), d = this.def, nav = w.nav; let best = -1, bs = -1e9;
@@ -159,12 +192,12 @@ export class Enemy {
 
   step(dt: number) {
     if (this.hp <= 0) { this.goneT -= dt * 4; return; }
-    const w = this.w, D = w.diff, d = this.def; this.hitT -= dt; this.phase += dt; this.foam -= dt; this.blind -= dt;
+    const w = this.w, D = w.diff, d = this.def; this.hitT -= dt; this.phase += dt; this.foam -= dt; this.blind -= dt; this.lit -= dt; if (this.burn > 0) { this.burn -= dt; if (((this.burn / dt) | 0) % 30 === 0) { this.damage(2, this.known, false, 'cutter'); if (this.hp <= 0) return; } }
     if (w.has('flash')) for (const s of w.shots) if (s.kind === 'flare' && s.mine && s.id > this.flashId && s.p.dist(this.p) < 14 + this.def.r && w.bvh.clear(this.p, s.p)) { this.flashId = s.id; this.blind = 4; this.notice = 0; this.sees = false; this.token = false; this.warnT = 0; this.burst = 0; }
     this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = D.think * w.rng.range(0.85, 1.2) * (this.p.dist(w.player.p) > 90 ? 3 : 1); this.think(); }
     // movement
     const want = this.a.set(0, 0, 0); let speed = d.speed * (this.mode === 'idle' ? 0.35 : this.mode === 'retreat' ? 1.15 : 1) * (0.85 + D.flank * 0.25) * pace(w.flight);
-    if (this.steer(dt, want, speed)) { /* a kind with its own way of moving */ } else if (this.hasGoal) {
+    const help = this.aid(); if (this.steer(dt, want, speed)) { /* a kind with its own way of moving */ } else if (help && w.bvh.clear(this.p, help)) { this.hasGoal = false; want.copy(help).sub(this.p); const l = want.len(); want.mul(Math.min(speed * 1.35, l * 3) / (l || 1)); } else if (this.hasGoal) {
       const nav = w.nav;
       // cut corners: head for the furthest point of the path that is in sight
       if (((w.time * 120) | 0) % 10 === (this.phase * 7 | 0) % 10) while (this.pi < this.path.length - 1 && w.bvh.clear(this.p, nav.p[this.path[this.pi + 1]]) && this.p.dist(nav.p[this.path[this.pi + 1]]) < 16) this.pi++;
@@ -226,22 +259,22 @@ export class Enemy {
       const f = this.q.fwd(), o = this.p.clone().addS(f, d.r + 0.2), pl = w.player, sp = SHOTS[d.shot].speed * D.shotSpeed * pace(w.flight);
       const tgt = (this.sees ? pl.p : this.known).clone(), l = tgt.dist(o); if (this.sees) tgt.addS(pl.v, (l / sp) * D.lead).addS(pl.push, (l / sp) * D.lead);
       const dir = sub(tgt, o).norm(); if (dir.dot(f) < 0.55) { this.burst = 0; return; }
-      const err = D.aimErr * (this.firstShot && D.react >= 0.5 ? 3.2 : 1); if (this.burst === 0) this.firstShot = false;
+      if (this.burst === 0 && (D.team ?? 0) > 2 && !this.post && w.rng.next() < 0.75) this.duck(); const err = D.aimErr * (this.firstShot && D.react >= 0.5 ? 3.2 : 1); if (this.burst === 0) this.firstShot = false;
       const r = this.q.right(), u = this.q.up();
       const put = (x: number, y: number) => w.fire(d.shot, o, dir.clone().addS(r, x + w.rng.range(-err, err)).addS(u, y + w.rng.range(-err, err)).norm(), false, this);
       if (d.shot === 'thorn') { put(-0.07, 0); put(0, 0.03); put(0.07, 0); } else if (this.kind === 'head') { const a = this.burst * 1.05; put(Math.sin(a) * 0.09, Math.cos(a) * 0.09); if (this.burst === 0 && w.rng.next() < 0.7) w.fire('parcel', this.p.clone().addS(u, d.r), u.clone().addS(dir, 0.6).norm(), false, this); } else put(0, 0);
       return;
     }
-    if (this.fireT <= 0 && this.token && this.sees && this.mode === 'fight') {
-      const to = sub(w.player.p, this.p), l = to.len();
-      if (l < 85 && to.dot(this.q.fwd(this.a)) / l > 0.8) { if ((this.kind === 'porter' || this.kind === 'head') && l > 8 && w.squad.toss.one(this)) { this.fireT = d.fire * 1.4; return; } this.warnT = d.warn; this.fireT = d.fire * w.rng.range(0.8, 1.25); w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: d.warn }); }
+    if (this.fireT <= 0 && this.token && this.sees && this.mode === 'fight' && !this.cover && !this.mend) {
+      const to = sub(w.player.p, this.p), l = to.len(), warn = d.warn * (D.react > 0.7 ? 1.5 : 1);
+      if (l < 85 && to.dot(this.q.fwd(this.a)) / l > 0.8) { if ((this.kind === 'porter' || this.kind === 'head') && l > 8 && w.squad.toss.one(this)) { this.fireT = d.fire * 1.4; return; } this.warnT = warn; this.fireT = d.fire * w.rng.range(0.8, 1.25); w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: warn }); }
     }
   }
 }
 
 /** Shares sightings within a group and decides who may attack. */
 export class Squad {
-  budget = 1; toss: Toss; /** ring of the Bellhops: axis, angle, time until the next dive */ ring = { axis: v3(0, 0, -1), a: 0, next: 0, diving: 0 }; private t = 0; private turnT = 0; private calls: { e: Enemy; at: number; p: V3 }[] = [];
+  budget = 1; toss: Toss; /** ring of the Bellhops: axis, angle, time until the next dive */ ring = { axis: v3(0, 0, -1), a: 0, next: 0, diving: 0 }; private t = 0; private turnT = 0; /** several have agreed to fire at the same moment: who, and seconds until then */ volley: { who: Enemy[]; t: number; time: number } | null = null; private volleyAt = 0; private calls: { e: Enemy; at: number; p: V3 }[] = [];
   private lost = 0; private streak = 0; private spot = v3();
   constructor(private w: World) { this.toss = new Toss(w); }
 
@@ -257,14 +290,14 @@ export class Squad {
   step(dt: number) {
     const w = this.w; if (w.stats.deaths > this.lost) { this.lost = w.stats.deaths; this.streak = this.spot.dist(w.check.p) < 1 ? this.streak + 1 : 1; this.spot.copy(w.check.p); } this.budget = Math.min(1, this.budget + dt * 50); this.toss.step(dt);
     for (let i = this.calls.length - 1; i >= 0; i--) if (this.calls[i].at <= w.time) { const c = this.calls[i]; this.calls.splice(i, 1); if (c.e.hp > 0) { c.e.hear(c.p, 0); if (c.e.mode === 'search') c.e.hasGoal = false; } }
-    this.bells(dt); this.t -= dt; this.turnT -= dt; if (this.t > 0) return; this.t = 0.25;
+    this.help(dt); this.bells(dt); this.t -= dt; this.turnT -= dt; if (this.t > 0) return; this.t = 0.25;
     const f = w.enemies.filter((e) => e.hp > 0 && e.mode === 'fight' && e.kind !== 'bellhop');
     if (this.turnT <= 0) { this.turnT = w.rng.range(2.2, 4); for (const e of f) if (!e.warnT && !e.burst && !this.toss.loads(e)) e.token = false; }
     let n = 0; for (const e of w.enemies) if (e.token && e.hp > 0) { if (e.mode !== 'fight') e.token = false; else n++; }
     // whoever sees the player, is close and has waited longest gets the next turn
     const wait = f.filter((e) => !e.token && e.sees).sort((a, b) => a.fireT - b.fireT + (a.p.dist(w.player.p) - b.p.dist(w.player.p)) * 0.03);
     while (n < this.attackers && wait.length) { wait.shift()!.token = true; n++; }
-    let press = f.some((e) => e.role === 'press');
+    this.pairs(); this.signal(f); let press = f.some((e) => e.role === 'press');
     for (const e of f) {
       const old = e.role;
       if (e.kind === 'gardener' && f.length > 1 && (old === 'flank' || (old === 'none' && w.rng.next() < w.diff.flank))) e.role = 'flank';
@@ -272,6 +305,34 @@ export class Squad {
       if (e.role !== old) e.goalT = 0;
     }
     for (const e of w.enemies) if (e.mode !== 'fight') e.role = 'none';
+  }
+
+  /** Porters with luggage step in front of a machine that is running away or aiming from afar, Gardeners mend it. */
+  private pairs() {
+    const w = this.w, T = w.diff.team ?? 0; if (!T) return; const able = (e: Enemy) => e.hp > 0 && (e.mode === 'fight' || e.mode === 'search') && e.blind <= 0 && !e.post;
+    for (const e of w.enemies) { if (e.cover && (!able(e) || !this.needs(e.cover, true) || !(e.cases[0]?.hp > 0) || e.p.dist(e.cover.p) > 50)) e.cover = null; if (e.mend && (!able(e) || !this.needs(e.mend, false) || e.p.dist(e.mend.p) > 55)) { e.mend = null; e.mending = false; } if (e.mend) e.mending = e.p.dist(e.mend.p) < 9 && w.bvh.clear(e.p, e.mend.p); }
+    let n = 0, k = 0; const plain = (e: Enemy) => e.p.dist(w.player.p) < 60 && w.bvh.clear(w.player.p, e.p); for (const e of w.enemies) { if (e.cover) { n++; if (plain(e) && plain(e.cover)) w.learn('cover'); } if (e.mend) { k++; if (e.mending && plain(e)) w.learn('mend'); } }
+    for (const m of w.enemies) {
+      if (n < T && this.needs(m, true) && !w.enemies.some((e) => e.cover === m)) { const c = this.near(m, 32, (e) => e.kind === 'porter' && able(e) && e.cases[0]?.hp > 0 && e.warnT <= 0 && !e.burst && !this.toss.loads(e)); if (c) { c.cover = m; c.token = false; n++; } }
+      if (k < T && this.needs(m, false) && !w.enemies.some((e) => e.mend === m)) { const c = this.near(m, 40, (e) => e.kind === 'gardener' && able(e) && e.warnT <= 0 && !e.burst && e.hp > e.max * 0.5); if (c) { c.mend = m; c.token = false; k++; } }
+    }
+  }
+  private needs(m: Enemy, cover: boolean) { return m.hp > 0 && (m.mode === 'retreat' || (cover && m.kind === 'lifeguard' && m.warnT > 0 && (this.w.diff.team ?? 0) > 1)); }
+  private near(m: Enemy, r: number, ok: (e: Enemy) => boolean) { let b: Enemy | null = null; for (const e of this.w.enemies) if (e !== m && !e.cover && !e.mend && ok(e)) { const d = e.p.dist(m.p); if (d < r) { r = d; b = e; } } return b; }
+  /** The beam of a Gardener. A hit on either of them interrupts it. */
+  private help(dt: number) {
+    const w = this.w; if (this.volley && (this.volley.t -= dt) <= 0) this.volley = null;
+    for (const e of w.enemies) if (e.mend && e.mending && e.hp > 0 && e.blind <= 0 && e.hitT <= 0 && e.mend.hitT <= 0) { const m = e.mend; m.hp = Math.min(m.max * 0.8, m.hp + m.max * (0.05 + 0.035 * (w.diff.team ?? 0)) * dt); }
+  }
+  /** From VIP on: everybody who has a clear view charges at the same time and fires on one signal. Afterwards nobody is ready for a while. */
+  private signal(f: Enemy[]) {
+    const w = this.w; if ((w.diff.team ?? 0) < 2 || w.time < this.volleyAt || !w.player.alive) return;
+    const can = f.filter((e) => e.sees && e.blind <= 0 && !e.cover && !e.mend && (e.kind === 'porter' || e.kind === 'gardener') && e.p.dist(w.player.p) < 70); if (can.length < 2) return;
+    // it is time: nobody starts an attack of his own until two are free
+    for (const e of can) e.fireT = Math.max(e.fireT, 0.5); const free = can.filter((e) => e.warnT <= 0 && !e.burst && !this.toss.loads(e)); if (free.length < 2) return;
+    const who = free.sort((a, b) => a.p.dist(w.player.p) - b.p.dist(w.player.p)).slice(0, Math.max(2, this.attackers)); for (const e of f) e.token = who.includes(e);
+    this.volleyAt = w.time + w.rng.range(7, 10); this.volley = { who, t: 0.95, time: 0.95 }; for (const e of who) { e.warnT = 0.95; e.fireT = e.def.fire * 1.5; } for (const e of f) if (!who.includes(e)) e.fireT = Math.max(e.fireT, 1.8);
+    w.ev.push({ t: 'warn', p: who[0].p.clone(), kind: who[0].kind, time: 0.95, move: 'volley' }); w.learn('signal');
   }
 
   /** Bellhops share one ring in front of the ship, on the harder levels all around it, and leave it one after the other. */
