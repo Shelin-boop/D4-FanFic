@@ -7,7 +7,7 @@ import type { Upgrade } from './upgrades';
  * The big improvements of the workshops (one of two, once per chapter) are in upgrades.ts. The Gauss gun has no steps, on purpose.
  * The effects are in arms.ts, enemy.ts, kite.ts, ships.ts and world.ts, always through w.tuned(id).
  */
-export type TuneId = 'cutter' | 'hound' | 'kite' | 'flare' | 'hull' | 'thrust';
+export type TuneId = 'cutter' | 'hound' | 'kite' | 'flare' | 'hull' | 'thrust' | 'magnum';
 export interface Tune { id: TuneId; name: string; icon: Upgrade['icon']; steps: { what: string; cost: number }[] }
 
 const COST = [10, 20, 34], steps = (...what: string[]) => what.map((t, i) => ({ what: t, cost: COST[i] }));
@@ -18,7 +18,10 @@ export const TUNES: Tune[] = [
   { id: 'flare', name: 'Flares', icon: 'flare', steps: steps('A machine that is hit stays dazzled for 3 seconds instead of 1.5.', 'Everything hits a marked machine 40% harder instead of 20%.', 'Shots that pass within 10 m of a flare turn towards it.') },
   { id: 'hull', name: 'Hull', icon: 'ship', steps: steps('20 more shield.', 'After 6 seconds without a hit, the shield repairs itself up to half.', 'Another 30 shield, and bumping into walls no longer hurts.') },
   { id: 'thrust', name: 'Thrusters', icon: 'ship', steps: steps('The boost tank fills up twice as fast.', 'Nothing can hit you in the first half second of a boost.', 'Boost past a machine at less than 5 m, and it loses sight of you.') },
+  { id: 'magnum', name: 'Magnum', icon: 'cutter', steps: steps('Full pressure in half the time.', 'Corks bounce five times and lose no speed.', 'After a bounce, corks turn towards the nearest machine.') },
 ];
+/** What can be improved on this ship: the Magnum only once it has been found. */
+export const tunesOf = (c: Campaign) => TUNES.filter((t) => t.id !== 'magnum' || !!c.facts?.magnum);
 
 /** What a broken machine leaves behind. Every further kind of weapon that hit it adds one. */
 export const PARTS: Record<EnemyKind, number> = { bellhop: 0, gardener: 1, porter: 1, lifeguard: 2, head: 8, manager: 15, finder: 10, keeper: 2 };

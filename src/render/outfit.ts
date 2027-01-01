@@ -57,7 +57,10 @@ export function outfit(ship: ShipKind, f: Fitted) {
   }
 
   // the Magnum
-  if (f.magnum && ship !== 'darter') k.at(tern ? v3(0.5, -0.62, -0.62) : v3(0.8, -1.1, -1.05), undefined, () => { bottle(true, k); k.at(v3(0, 0, -0.64), rx(-P / 2), () => cork(true, k)); k.uvs = 0.34; }, tern ? v3(0.92, 0.92, 0.92) : v3(1.2, 1.2, 1.2));
+  if (f.magnum && ship !== 'darter') k.at(tern ? v3(0.5, -0.62, -0.62) : v3(0.8, -1.1, -1.05), undefined, () => { bottle(true, k); k.at(v3(0, 0, -0.64), rx(-P / 2), () => cork(true, k)); k.uvs = 0.34; const l = T('magnum'); // tuned: a motor that shakes, spare corks in a belt, a small brass telescope
+    if (l > 0) { k.use('enamel', ORANGE).cyl(v3(-0.2, -0.12, 0.3), v3(-0.2, -0.12, 0.08), 0.075, 0.075, 18); k.use('metal', STEEL).cyl(v3(-0.2, -0.12, 0.08), v3(-0.2, -0.12, 0.0), 0.022, 0.022, 10); k.at(v3(-0.2, -0.12, 0.02), rx(P / 2), () => k.torus(0.045, 0.014, 18, 6)); }
+    if (l > 1) { k.use('hide', BLACK).at(v3(0, 0, 0.09), rx(P / 2), () => k.torus(0.183, 0.014, 26, 6)); for (let i = 0; i < 7; i++) { const a = P * 0.62 + i * 0.3; k.at(v3(Math.sin(a) * 0.225, Math.cos(a) * 0.225, 0.09), rx(-P / 2), () => cork(false, k)); } k.uvs = 0.34; }
+    if (l > 2) { k.use('metal', BRASS).cyl(v3(0.13, 0.17, 0.0), v3(0.13, 0.17, -0.3), 0.032, 0.042, 16); k.use('glass', [0.1, 0.3, 0.4]).ball(v3(0.13, 0.17, -0.3), v3(0.038, 0.038, 0.012), 14, 6); } }, tern ? v3(0.92, 0.92, 0.92) : v3(1.2, 1.2, 1.2));
 
   // Gauss gun: glass insulators with steel balls, or a heavy muzzle
   if (m.gauss && has('jumper')) both((s) => k.at(v3(m.gauss!.x + s * 0.24, m.gauss!.y, m.gauss!.z + 0.12), rx(-P / 2), () => { for (let i = 0; i < 4; i++) k.use('glass', [0.15, 0.4, 0.5]).lathe([[0.025, -0.16 + i * 0.07], [0.062, -0.14 + i * 0.07], [0.025, -0.11 + i * 0.07]], 14); k.use('metal', STEEL).cyl(v3(0, -0.3, 0), v3(0, 0.16, 0), 0.016, 0.016, 8).ball(v3(0, 0.2, 0), v3(0.052, 0.052, 0.052), 14, 9); k.use('metal', COPPER); tube(k, [v3(0, -0.3, 0), v3(-s * 0.1, -0.34, 0)], 0.014, 6); k.use('glow', [0.35, 0.75, 1]).torus(0.03, 0.007, 14, 5); }));
@@ -112,6 +115,7 @@ export const outfitKey = (up: readonly string[], tuned: Record<string, number>) 
 export function seenFrom(was: string, now: string, twin: boolean): [number, number] | null {
   const a = was.split('|'), b = now.split('|'), old = new Set([...(a[1] ?? '').split(','), ...(a[2] ?? '').split(',')]), n = [...b[1].split(','), ...b[2].split(',')].filter((x) => x && !old.has(x)).pop(); if (a[0] !== b[0] || !n) return null;
   const id = n.replace(/\d+$/, ''), front = -0.55, back = Math.PI - 0.5;
+  if (/^magnum/.test(id)) return [-0.5, -0.35];
   if (/^(cutter|skipper|barrel|heatsink|jumper|breaker)/.test(id)) return [front, -0.3];
   if (/^(hound|twin|firecracker|foamer)/.test(id)) return [front, twin ? 0.42 : -0.35];
   if (/^(kite|rope)/.test(id)) return [back, -0.3];

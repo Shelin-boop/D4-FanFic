@@ -130,7 +130,7 @@ export class Arms {
         const q = raySphere(s.p, s.d, pl.p, w.flight.radius * 0.92 + def.r, t); if (q < t) { t = q; thing(() => { this.impact(s, 'ship', n); if (pl.inv < 1) w.hurt(s.dmg, sub(s.p, pl.p).addS(s.d, -4)); }); }
       }
       s.p.addS(s.d, t);
-      if (hit && wall && s.bounce > 0) { s.bounce--; s.d.addS(n, -2 * s.d.dot(n)).norm(); s.p.addS(n, 0.08); if (s.kind === 'cork') { s.speed *= 0.82; s.dmg *= 0.85; } w.ev.push({ t: 'bounce', p: s.p.clone(), n: n.clone(), kind: s.kind }); keep.push(s); continue; }
+      if (hit && wall && s.bounce > 0) { s.bounce--; s.d.addS(n, -2 * s.d.dot(n)).norm(); s.p.addS(n, 0.08); if (s.kind === 'cork') this.magnum.bounced(s); w.ev.push({ t: 'bounce', p: s.p.clone(), n: n.clone(), kind: s.kind }); keep.push(s); continue; }
       if (hit) { const had = s.through?.length ?? 0; (hit as () => void)(); if (s.stuck || (s.through?.length ?? 0) > had) keep.push(s); } else keep.push(s);
     }
     this.shots = keep.filter((s) => !s.dead).concat(this.shots);

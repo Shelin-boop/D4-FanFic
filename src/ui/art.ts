@@ -15,6 +15,7 @@ const ICON: Record<string, string> = {
   gauss: '<path d="M8 36h28v20H8zM36 40h70v12H36z"/><path d="M46 34v24M58 34v24M70 34v24M82 34v24M94 34v24"/><path d="M16 56l-5 18h14l4-18"/>',
   hound: '<path d="M14 40h58c16 0 26 5 36 8-10 3-20 8-36 8H14z"/><path d="M14 40L4 26h16l12 14M14 56L4 70h16l12-14"/><circle cx="84" cy="48" r="4"/><path d="M44 40v16"/>',
   ship: '<circle cx="60" cy="48" r="30"/><circle cx="60" cy="48" r="20"/><path d="M30 48H12m78 0h18M60 18V6"/><rect x="2" y="38" width="14" height="20" rx="4"/><rect x="104" y="38" width="14" height="20" rx="4"/><path d="M52 48a8 8 0 0 1 16 0"/>',
+  magnum: '<path d="M10 34h46c10 0 14 6 22 8h20v14H78c-8 2-12 8-22 8H10z"/><path d="M22 34v30M46 34v30M98 40h10v18H98M78 42v14"/><path d="M112 30l6-8M116 49h10M112 68l6 8"/>',
   flare: '<circle cx="60" cy="48" r="10"/><path d="M60 8v18M60 70v18M20 48h18M82 48h18M32 20l12 12M76 64l12 12M88 20L76 32M44 64L32 76"/>',
   kite: '<path d="M60 10l34 32-34 32-34-32zM60 10v64M26 42h68"/><path d="M60 74c0 7-9 5-9 11"/>',
   hull: '<path d="M60 8l36 12v26c0 20-14 32-36 42-22-10-36-22-36-42V20z"/><path d="M60 8v80M24 44h72"/><circle cx="42" cy="30" r="2.500"/><circle cx="78" cy="30" r="2.500"/><circle cx="46" cy="60" r="2.500"/><circle cx="74" cy="60" r="2.500"/>',
