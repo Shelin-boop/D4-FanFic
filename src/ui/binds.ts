@@ -61,7 +61,7 @@ export const keyFor = (b: Binds, fn: Fn, pad = false) => label((pad && b[fn][2])
 
 /** What is steered at the moment instead of the ship: a Kite that explodes, a Kite inside pipes, or Juno on foot. */
 export type Steered = 'kite' | 'pipe' | 'walk';
-export interface ListOptions { pad?: boolean; /** functions the ship or the chapter does not have */ hide?: Fn[]; steer?: Steered | null }
+export interface ListOptions { pad?: boolean; /** functions the ship or the chapter does not have */ hide?: Fn[]; steer?: Steered | null; /** the third gun has been found */ magnum?: boolean }
 /** The list next to the picture while playing. */
 export function keylist(b: Binds, o: ListOptions = {}): [string, string][] {
   const pad = !!o.pad, code = (f: Fn) => (pad ? b[f][2] || b[f][0] || b[f][1] : b[f][0] || b[f][1] || b[f][2]), one = (f: Fn) => label(code(f)) || '?', k = (...f: Fn[]) => f.map(one);
@@ -77,7 +77,7 @@ export function keylist(b: Binds, o: ListOptions = {}): [string, string][] {
     [k('up', 'down').join(' / '), 'Up / down'], [k('rollL', 'rollR').join(' / '), 'Roll'], [one('boost'), 'Boost'], [one('fire'), 'Fire'],
   ];
   if (has('fire2')) out.push([one('fire2'), 'Hound missile']);
-  if (has('gun2')) out.push([(pad && b.cycle[2] ? k('cycle') : [...k('gun1', 'gun2'), ...wheel]).join(' / '), 'Cutter / Gauss gun']);
+  if (has('gun2')) out.push([(pad && b.cycle[2] ? k('cycle') : [...k('gun1', 'gun2'), ...wheel]).join(' / '), o.magnum ? 'Cutter / Gauss / Magnum' : 'Cutter / Gauss gun']);
   if (has('kite')) out.push([one('kite'), 'Kite']); if (has('tow')) out.push([one('tow'), 'Tow line']);
   for (const f of ['view', 'lamp', 'flare', 'crumbs', 'map'] as Fn[]) if (has(f)) out.push([one(f), f === 'view' ? 'Cockpit / outside' : nameOf(f)]);
   if (!pad || b.help[2]) out.push([one('help'), 'Hide this list']); out.push(pause);

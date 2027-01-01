@@ -307,7 +307,7 @@ class Game {
   /** Key list and instruments only name what this ship has. */
   private keyList() {
     const w = this.world, D = this.view.dash, S = SHIPS[w.ship], hide: Fn[] = []; if (!S.gauss) hide.push('gun2', 'cycle'); if (!S.hounds) hide.push('fire2'); if (!w.player.kites) hide.push('kite'); if (!(w as any).tow) hide.push('tow');
-    const d = w.drone, steer = !d ? null : d instanceof Kite ? (d.free ? 'pipe' : 'kite') : 'walk', now = [w.ship, steer, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); const off = w.muted.has(BISCUIT); D.aboard = !this.hud.coffee && !off; D.coffee = this.hud.coffee && !off; if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.steer = steer; this.menus.help();
+    const d = w.drone, steer = !d ? null : d instanceof Kite ? (d.free ? 'pipe' : 'kite') : 'walk', magnum = !!w.campaign.facts.magnum, now = [w.ship, steer, magnum, ...hide, this.ctl.device, JSON.stringify(this.s.binds)].join(); const off = w.muted.has(BISCUIT); D.aboard = !this.hud.coffee && !off; D.coffee = this.hud.coffee && !off; if (now === this.keysShown) return; this.keysShown = now; this.menus.hide = hide; this.menus.steer = steer; this.menus.magnum = magnum; this.menus.help();
     const pad = this.ctl.device === 'pad', gun = (f: Fn) => (pad && !this.s.binds[f][2] ? this.key('cycle') : this.key(f)); D.keys = { gun1: gun('gun1'), gun2: gun('gun2'), fire2: this.key('fire2'), kite: this.key('kite'), tow: this.key('tow'), flare: this.key('flare') };
   }
   /** Place in the picture in CSS pixels, null behind the camera or the instruments. */

@@ -46,7 +46,7 @@ const SENS: (keyof Settings)[] = ['sens', 'sensY', 'invert', 'invertX', 'mouseRo
 
 export class Menus {
   private root = $('screen'); private back: (() => void) | null = null; private device: Device = 'mouse'; private tabStep: ((d: number) => void) | null = null; private stick: ((x: number, y: number, z: number, dt: number) => void) | null = null; private leave: (() => void) | null = null;
-  nav = new Nav(this.root); /** table of the luggage tags and the text of the credits, filled in by the story */ tags: Tag[] = []; about = ''; hide: Fn[] = []; steer: Steered | null = null;
+  nav = new Nav(this.root); /** table of the luggage tags and the text of the credits, filled in by the story */ tags: Tag[] = []; about = ''; hide: Fn[] = []; steer: Steered | null = null; magnum = false;
   constructor(private s: Settings, private a: MenuActions, private store: Store) {
     this.help(); this.look(); this.nav.onMove = () => a.tick(); document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach((b) => { b.textContent = this.fullText(); }));
     addEventListener('keydown', (e) => {
@@ -59,7 +59,7 @@ export class Menus {
   /** Text size, colors and other things the style sheet decides. */
   look() { const r = document.documentElement, s = this.s; r.style.setProperty('--text', String(s.text)); r.style.setProperty('--sub', String(s.subSize)); r.style.setProperty('--subback', String(s.subBack)); r.classList.toggle('calm', s.calm); setTints(s.colors); }
   /** The list beside the picture shows the keys as they are set now. */
-  help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide, steer: this.steer }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
+  help() { $('help').replaceChildren(...keylist(this.s.binds, { pad: this.device === 'pad', hide: this.hide, steer: this.steer, magnum: this.magnum }).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
   use(d: Device) { this.device = d; document.body.dataset.in = d; this.help(); document.querySelectorAll('.hints').forEach((e) => this.hints(e as El)); if (d === 'pad' && this.open && !this.nav.at) this.focusFirst(); }
   get open() { return this.root.childElementCount > 0; }
   close() { this.leave?.(); this.leave = null; this.root.replaceChildren(); this.back = null; this.tabStep = null; this.stick = null; }
