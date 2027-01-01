@@ -125,7 +125,7 @@ class Game {
   /** One chapter from the key board. The saved story is not touched. */
   private async visit(c: ChapterId) { this.store.visit = true; const e = this.store.p.entry[c]; await this.story(c, e ? Campaign.from(e) : new Campaign()); }
   /** Round after round in one room, apart from the story. */
-  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; await this.story(c, new Campaign(), false, null, hall); }
+  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); await this.story(c, k, false, null, hall); }
   private async again() { if (this.hall) return this.night(this.hall.id); const id = this.id!, e = this.store.p.entry[id]; await this.story(id, e ? Campaign.from(e) : new Campaign()); }
 
   /** After the last goal of a chapter: closing sequence, bill, next chapter. */

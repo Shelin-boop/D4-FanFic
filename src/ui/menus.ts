@@ -157,7 +157,7 @@ export class Menus {
   /** The rooms for playing without the story, with the highest bill of each. */
   overtime(back: () => void) {
     const st = this.store, me = () => this.overtime(back);
-    this.page('Overtime', [h('p', {}, 'The doors are locked and you have one ship. The machines come round after round, a few more each time. Whatever you break goes on the bill, and the highest bill wins.'),
+    this.page('Overtime', [h('p', {}, 'The doors are locked and you have one ship. The machines come round after round, a few more each time. Whatever you break goes on the bill, and the highest bill wins. What you have built into your ship in the workshops comes along.'),
       h('div.list', {}, ...HALLS.map((x, i) => { const b = st.p.nights[x.id], open = st.isOpen(x.id); return this.item(open ? x.name : `Chapter ${ABOUT[x.id].no}`, () => { if (open) this.a.night(x.id); else this.notice(`This room opens with chapter ${ABOUT[x.id].no}.`, me); }, open ? (b ? `${credits(b.bill)}, round ${b.round}, ${DIFFS[b.diff].name}` : 'no bill yet') : 'not open yet', i ? '' : '.main'); })),
       h('p.fine', {}, `Difficulty: ${DIFFS[this.s.diff].name}. You can change it in the options.`)], { back });
   }

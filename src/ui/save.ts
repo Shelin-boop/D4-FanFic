@@ -1,4 +1,5 @@
 import { DIFFS } from '../sim/config';
+import { UPGRADES } from '../sim/upgrades';
 
 /** The saved game. No engine imports: the tests run this file in Node. */
 export const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'] as const;
@@ -71,6 +72,8 @@ export class Store {
   }
   /** An overtime is over. Returns true when the bill is the highest so far in this room. */
   night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.write(); return better; }
+  /** Improvements built in during the running story, they come along into overtime. */
+  built(): string[] { const known = Object.values(UPGRADES).flat().map((u) => u.id as string); const all = [...Object.values(this.p.entry), this.p.game?.campaign].flatMap((c: any) => (Array.isArray(c?.upgrades) ? c.upgrades : [])); return [...new Set<string>(all.filter((u) => known.includes(u)))]; }
   rate(c: Chapter, stars: number) { this.p.stars[c] = stars; this.write(); }
   say(l: Said) { const s = this.p.said, last = s[s.length - 1]; if (last && last.text === l.text && last.c === l.c) return; s.push(l); if (s.length > SAID) s.splice(0, s.length - SAID); }
 

@@ -23,5 +23,6 @@ for (const h of HALLS) test(`overtime: rounds follow each other and end with the
 test('overtime: the highest bill of a room is kept and survives a broken file', () => {
   const kept = new Map<string, string>(), shelf = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }, s = new Store(shelf), w = { time: 100, diffIndex: 2, campaign: { tags: [] } };
   assert.equal(s.night(w, 'arrivals', 4, 5000), true); assert.equal(s.night(w, 'arrivals', 3, 4000), false); assert.deepEqual(new Store(shelf).p.nights.arrivals, { bill: 5000, round: 4, diff: 2 });
+  s.p.entry.orchard = { upgrades: ['skipper', 'nonsense'] }; s.p.entry.laundry = { upgrades: ['skipper', 'magnet'] }; assert.deepEqual(s.built(), ['skipper', 'magnet']); s.p.entry = {};
   assert.equal(s.p.game, null); assert.deepEqual(Store.read(s.text().replace('"bill":5000', '"bill":"x"'))!.nights, {});
 });
