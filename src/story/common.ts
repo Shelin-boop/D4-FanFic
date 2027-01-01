@@ -67,6 +67,9 @@ export const lines: Lines = {
   "common.star.baths.1": { who: "biscuit", text: "When that lifeguard whistles, the bellhops come running. Somebody should interrupt it. A Hound, maybe?", mood: "quick, thinking", place: "radio", cut: true, rank: "hint" },
   "common.star.switchboard.1": { who: "biscuit", text: "That's the supervisor. The others are tougher while it's watching, so let's send it home first.", mood: "quick, sure of itself", place: "radio", cut: true, rank: "hint" },
   "common.star.got.1": { who: "concierge", text: "I shall have to choose another employee of the month. The list is getting short.", mood: "composed, a little short of staff", place: "hotel", cut: true, rank: "chat" },
+  "common.keeper.first.1": { who: "biscuit", text: "It's a vacuum cleaner, and it's swallowing our shots! They all go in that bag on its back.", mood: "alarmed, then curious", place: "radio", cut: true, rank: "hint" },
+  "common.keeper.burst.1": { who: "biscuit", text: "I think the bag was full.", mood: "after a pause, matter-of-fact", place: "radio", cut: true, rank: "chat" },
+  "common.keeper.got.1": { who: "concierge", text: "That was the only one who could have cleaned this up.", mood: "looking at the dust", place: "hotel", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {

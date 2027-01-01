@@ -6,7 +6,7 @@ import { h } from './el';
 
 /** What is printed under the picture. */
 export const GREETINGS: Record<Chapter, string> = {
-  arrivals: 'Arrived in one piece. They took our ticket very seriously.',
+  arrivals: 'The beach is indoors. All the loungers are reserved.',
   orchard: 'The oranges are included. The gardeners are armed.',
   laundry: 'Everything here comes back clean and one size smaller.',
   cold: 'Forty below. The ice cream is fine.',

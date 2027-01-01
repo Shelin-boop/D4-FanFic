@@ -25,7 +25,8 @@ export type Ev =
   /** a parcel or a key was shot out of the air */
   | { t: 'shotdown'; p: V3; kind: string }
   /** the Lost and Found has been seen and runs, and it puts something into its bag */
-  | /** Employee of the Month: seen for the first time, beaten, and what its trick does */ { t: 'star'; p: V3; what: 'seen' | 'won' | 'clank' | 'soft' | 'crack' | 'thaw' | 'whistle'; name: string }
+  | /** Employee of the Month: seen for the first time, beaten, and what its trick does */ { t: 'star'; p: V3; how: 'seen' | 'won' | 'clank' | 'soft' | 'crack' | 'thaw' | 'whistle'; name: string }
+  | /** the Housekeeper: starts to suck, swallows a shot, is blocked by the ship, empties its bag, its bag bursts */ { t: 'keeper'; p: V3; how: 'suck' | 'gulp' | 'burp' | 'blow' | 'burst' }
   | { t: 'squeal' | 'snatch'; p: V3 }
   /** the jump at the start of a boost */
   | { t: 'jump'; p: V3 }
