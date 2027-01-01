@@ -291,7 +291,7 @@ export class Vr {
     } this.inner.light(this.at, dt);
 
     // menus and questions
-    const ask = !!g.question, root = $('screen').childElementCount > 0 ? $('screen') : null; this.page.show(root); this.page.frame(now, load); this.page.e.setLocalPosition(0, eye + (ask ? 0.3 : 0.04), -2.2); { const z = ask ? 1.25 : 1; this.page.e.setLocalScale(z, z, z); }
+    const ask = !!g.question, root = $('screen').childElementCount > 0 ? $('screen') : null; this.page.show(root); this.page.frame(now, load); { const z = ask ? 1.25 : 1, y = ask ? 0.3 : 0.04, s = this.room(this.roomP, !!root && g.mode !== 'title' && g.mode !== 'gate', v3(0, y, -2.2), (this.page.w * z) / 2, (this.page.h * z) / 2, 0); this.page.e.setLocalPosition(0, eye + y * s, -2.2 * s); this.page.e.setLocalScale(z * s, z * s, z * s); }
     this.dot.e.enabled = !!root && this.reach > 0 && (!play || ask); this.ray.e.enabled = !!root && this.t.hands[this.aimHand].on; if (this.ray.e.enabled) { const l = this.reach || 1.4, q = Quat.look(this.aim); this.ray.e.setLocalPosition(this.from.x, this.from.y, this.from.z); this.ray.e.setLocalRotation(q.x, q.y, q.z, q.w); this.ray.e.setLocalScale(1, 1, l); this.ray.light(this.at, dt); } if (this.dot.e.enabled) { const p = this.from.clone().addS(this.aim, this.reach - 0.01); this.dot.e.setPosition(p.x, p.y, p.z); }
 
     this.texts(play, cine, !!root, eye);
@@ -301,14 +301,28 @@ export class Vr {
     this.red = Math.max(0, Math.max(this.red - dt * 2, ((this.view as any).flashHurt ?? 0) * 0.55)); this.shade.ink(this.red); this.shade.set(Math.max(this.dark, Math.min(1, this.blink * 1.4)), play && !dead ? Math.max(this.edge, this.red) : 0, 47 - this.edge * 13); this.shade.place(this.eyeP, this.eyeQ.fwd());
   }
 
+  private roomP = { l: [1, 1, 1, 1, 1], i: 0, s: 1, on: false }; private roomW = { l: [1, 1, 1, 1, 1], i: 0, s: 1, on: false };
+  /**
+   * Walls and furniture must not cut into a board. 1: it hangs at its usual place. Smaller: it comes closer to the eyes and
+   * shrinks with the distance, so it looks the same. c: its center seen from the eyes, w, h: half its size. One ray per picture, the middle and the corners in turn.
+   */
+  private room(k: { l: number[]; i: number; s: number; on: boolean }, on: boolean, c: V3, w: number, h: number, yaw: number) {
+    const W = this.g.world as World | null, first = on && !k.on; k.on = on; if (!on || !W?.player) return (k.s = 1); const M = this.base.getWorldTransform(), eye = this.eye, n = v3();
+    for (let j = 0; j < (first ? 5 : 1); j++) {
+      const i = (k.i = (k.i + 1) % 5), x = i ? (i & 1 ? -w : w) : 0, y = i ? (i < 3 ? -h : h) : 0, q = M.transformPoint(new pc.Vec3(c.x + Math.cos(yaw) * x, eye + c.y + y, c.z - Math.sin(yaw) * x)), d = v3(q.x, q.y, q.z).sub(this.eyeP), l = d.len(); d.mul(1 / (l || 1));
+      let t = l + 0.3; if (W.bvh.cast(this.eyeP, d, t)) t = W.bvh.hitT; for (const o of W.things) if (o.visible) t = Math.min(t, o.ray(this.eyeP, d, t, 0, n)); t = Math.min(t, W.props.ray(this.eyeP, d, t, 0, n)?.t ?? t); k.l[i] = Math.min(1, (t - 0.15) / l);
+    }
+    const want = Math.max(0.42, Math.min(...k.l)); return (k.s = first ? want : k.s + (want - k.s) * damp(want < k.s ? 14 : 2.5, this.dt));
+  }
+
   /** Subtitles, goal, hints. The words come from the page of the flat game, so nothing is written twice. */
   private texts(play: boolean, cine: boolean, menu: boolean, eye: number) {
     const text = (id: string) => $(id).textContent ?? '', hud = !$('hud').hidden, F = '"Bahnschrift","DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif', serif = getComputedStyle(document.body).fontFamily || 'sans-serif', size = this.g.s.subSize as number;
     const H = this.g.hud, say = H.now && $('say').classList.contains('on') ? [text('who'), text('line')] : null, pull = hud && $('prompt').classList.contains('on') ? text('prompt') : '', note = hud && $('note').classList.contains('on') ? text('note') : pull ? this.hint(pull) : '', dead = hud && !$('dead').hidden; const lines = dead ? ['', 'Ship lost. A replacement is on its way.'] : say, who = say ? getComputedStyle($('say')).getPropertyValue('--who') : '';
     // subtitles follow the head slowly when it turns far away from them
     const yaw = yawOf(turnY(-this.heading).mul(this.eyeQ)), off = Math.atan2(Math.sin(yaw - this.wordYaw), Math.cos(yaw - this.wordYaw)); if (Math.abs(off) > 0.42) this.wordYaw += (off - Math.sign(off) * 0.34) * damp(3, this.dt); if (cine) this.wordYaw = 0;
-    const W = this.words, r = cine ? 3.5 : 2.2, k = cine ? 1.75 : 1; W.e.enabled = !!(lines || note) && (!menu || cine || !!this.g.question); if (W.e.enabled) {
-      W.e.setLocalPosition(-Math.sin(this.wordYaw) * r, eye - (cine ? 1.42 : 0.5), -Math.cos(this.wordYaw) * r); W.e.setLocalEulerAngles(cine ? -14 : -14, (this.wordYaw * 180) / Math.PI, 0); W.e.setLocalScale(k, k, k);
+    const W = this.words; W.e.enabled = !!(lines || note) && (!menu || cine || !!this.g.question); const sy = Math.sin(this.wordYaw), cy = Math.cos(this.wordYaw), s = this.room(this.roomW, W.e.enabled && !cine, v3(-sy * 2.2, -0.5, -cy * 2.2), W.w * 0.42, W.h / 2, this.wordYaw), r = cine ? 3.5 : 2.2 * s, k = cine ? 1.75 : s; if (W.e.enabled) {
+      W.e.setLocalPosition(-sy * r, eye - (cine ? 1.42 : 0.5 * s), -cy * r); W.e.setLocalEulerAngles(cine ? -14 : -14, (this.wordYaw * 180) / Math.PI, 0); W.e.setLocalScale(k, k, k);
       const c = W.paint([lines?.join('|'), note, size].join('#')); if (c) {
         let y = W.ph - 14; if (lines) { const px = Math.round(58 * size); c.font = `600 ${px}px ${serif}`; const l = wrap(c, lines[1], W.pw - 130), lh = px * 1.26, h = l.length * lh + (lines[0] ? px * 0.86 : 0) + 34, w = Math.min(W.pw - 8, Math.max(...l.map((x) => c.measureText(x).width), 260) + 84); this.box = { w: w / W.pw, y: 0.5 - (y - h / 2) / W.ph }; c.fillStyle = 'rgba(3,12,12,.9)'; c.beginPath(); c.roundRect((W.pw - w) / 2, y - h, w, h, 18); c.fill(); let b = y - h + 14; c.textAlign = 'center'; if (lines[0]) { c.fillStyle = who || '#ffc066'; c.font = `600 ${Math.round(px * 0.66)}px ${serif}`; b += px * 0.72; c.fillText(lines[0], W.pw / 2, b); } c.fillStyle = '#ffffff'; c.font = `600 ${px}px ${serif}`; for (const x of l) { b += lh; c.fillText(x, W.pw / 2, b - px * 0.12); } y -= h + 14; }
         if (note && y > 60) { c.textAlign = 'center'; c.font = `600 40px ${serif}`; const w = c.measureText(note).width + 60; c.fillStyle = 'rgba(3,12,12,.7)'; c.beginPath(); c.roundRect((W.pw - w) / 2, y - 62, w, 62, 14); c.fill(); c.fillStyle = '#ffd99a'; c.fillText(note, W.pw / 2, y - 18); } W.sent();
