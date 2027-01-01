@@ -191,7 +191,7 @@ export class PropSet {
   frame(dt: number, zone: number, cam: V3, camera: pc.CameraComponent, px: number) {
     const w = this.w; if (!w) return; const list = w.props.list;
     for (let i = this.of.length; i < list.length; i++) { this.adopt(list[i], i); this.blockOf[i] = null; }
-    for (const p of w.props.awake) this.moving.add(list.indexOf(p));
+    for (const p of w.props.awake) this.moving.add(p.index);
     for (let i = 0; i < list.length; i++) { const p = list[i]; if (this.revs[i] === p.rev) continue; this.revs[i] = p.rev; const it = this.of[i]; it.show(!p.gone); if (!p.gone) { it.place(p.p, p.q, p.s); it.light(p.p, p.awake ? dt : 1); } this.touch(i); }
     for (const i of this.moving) if (!list[i].awake) { this.moving.delete(i); this.relight(this.of[i]); this.touch(i); }
     this.crumble(dt);

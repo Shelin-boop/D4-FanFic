@@ -56,9 +56,11 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Ice Crack 7.wav](https://freesound.org/s/177215/) | ecfike | ice cracks, ship: kite |
 | [CrashingMetalAndGlass.wav](https://freesound.org/s/177959/) | Sclolex | ship: kite |
 | [Coin Spill](https://freesound.org/s/184372/) | clairinski | coins breaks, steady noise: fridge |
+| [submarine.mp3](https://freesound.org/s/185589/) | Squeeb | warn_volley |
 | [Heavy metal light switch, flipping.wav](https://freesound.org/s/188194/) | SpliceSound | steady noise: oven, switch is used, warn_volley |
 | [Basement Water Pump.flac](https://freesound.org/s/189314/) | qubodup | steady noise: oven |
 | [Vending machine.wav](https://freesound.org/s/191457/) | Simply_Marta | vending is used |
+| [coffee maker from hell.WAV](https://freesound.org/s/197740/) | parabolix | warn_volley |
 | [Tractor Beam / Power Generator Loop](https://freesound.org/s/200463/) | wubitog | lift, toss |
 | [AMBLM wind interior howling soft.wav](https://freesound.org/s/202518/) | LudwigMueller | ship: kite, toss |
 | [AMBLM wind interior howling stronger.wav](https://freesound.org/s/202519/) | LudwigMueller | room: wind, manager |
@@ -98,6 +100,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [metal-gate-slam](https://freesound.org/s/335976/) | newagesoup | steady noise: oven, ship: kite, vanish |
 | [Doerener Tunnel 01.wav by BeatsBasteln](https://freesound.org/s/345345/) | prodepha | echo in other sounds, recorded echo: tube |
 | [Winding Toy 2.wav](https://freesound.org/s/346185/) | VSokorelos | warn_circle |
+| [curtain.wav](https://freesound.org/s/347237/) | BraveFrog | warn_volley |
 | [Switch Light 07.wav](https://freesound.org/s/348223/) | tbrook | ship: kite, menu click |
 | [Water Flowing Through Close Rapids 6](https://freesound.org/s/349067/) | Yoyodaman234 | steady noise: oven |
 | [Tilt Train Door Open 3A](https://freesound.org/s/349139/) | Yoyodaman234 | door, ship: kite, toss |
@@ -126,7 +129,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Tea Cups Clinking_loud.wav](https://freesound.org/s/406718/) | tlcolbe | steady noise: oven |
 | [36.Chandelier_trembling.wav](https://freesound.org/s/408608/) | miguelab1998 | crystal breaks, crystal is bumped |
 | [amb int air installation ventilation system drone loud](https://freesound.org/s/413268/) | corkob | room: duct |
-| [Finger Snap 2.wav](https://freesound.org/s/418727/) | Lynx_5969 | warn_dark |
+| [Finger Snap 2.wav](https://freesound.org/s/418727/) | Lynx_5969 | warn_dark, warn_volley |
 | [Spooky Vending Machine Hum](https://freesound.org/s/418793/) | jbierfeldt | steady noise: tubes, steady noise: vending, ship: kite, warn_volley |
 | [1. Cutting a bush with scissors.wav](https://freesound.org/s/419608/) | 14GPanskaMacakova_Anna | steady noise: oven |
 | [MetalGrowlEQuarter.wav](https://freesound.org/s/424345/) | milesperhour425 | Head Porter calls, manager |
@@ -154,6 +157,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Flyby](https://freesound.org/s/442955/) | qubodup | toss |
 | [Robot moves his arm.wav](https://freesound.org/s/448375/) | Audionauten | Gardener calls, ship: kite |
 | [Bolt Lock 3](https://freesound.org/s/448410/) | LordForklift | ship: kite |
+| [handbell_a#.flac](https://freesound.org/s/448500/) | Faranta | warn_volley |
 | [Squeaky Toy 4.wav](https://freesound.org/s/448823/) | arc241 | duck is bumped, toss |
 | [flare fire into sky with tail.wav](https://freesound.org/s/450833/) | kyles | flare, steady noise: oven, ship: kite |
 | [ice cracks big.flac](https://freesound.org/s/452244/) | kyles | ice cracks |
@@ -181,6 +185,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Knuckles Bone Crack 1_1](https://freesound.org/s/477635/) | Joao_Janz | coral breaks |
 | [Knuckles Bone Crack 1_2](https://freesound.org/s/477640/) | Joao_Janz | coral breaks |
 | [Automatic watering system.wav](https://freesound.org/s/477853/) | joltin_joe_castaldo | fruit is bumped |
+| [bubbles.loop.ogg](https://freesound.org/s/478652/) | xUMR | warn_volley |
 | [Gong_Rolls_SS_TC1_HQ.wav](https://freesound.org/s/478942/) | SkibkaMusic | chapter done |
 | [R19-39-Steam Hiss.wav](https://freesound.org/s/479296/) | craigsmith | warn_volley |
 | [R27-12-Heavy Splashing in Water.wav](https://freesound.org/s/480852/) | craigsmith | ship: kite |
@@ -194,7 +199,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Wooden Desk Hit 3_10](https://freesound.org/s/485235/) | Joao_Janz | fruit is bumped, wood is bumped, ship: kite, warn_volley |
 | [Coin Drop - 4](https://freesound.org/s/485720/) | SpaceJoe | parts, shotdown, tag |
 | [Coins Drop - 6](https://freesound.org/s/485755/) | SpaceJoe | hit_coin, steady noise: fridge, tip |
-| [squeaky toy](https://freesound.org/s/486956/) | nathanmanaker | steady noise: oven, duck is used |
+| [squeaky toy](https://freesound.org/s/486956/) | nathanmanaker | steady noise: oven, duck is used, warn_volley |
 | [Refrigerator _02.wav](https://freesound.org/s/487860/) | BenDrain | ship: kite |
 | [bathroom room tone with vent D100 ORTF.wav](https://freesound.org/s/488749/) | Archos | room: vent |
 | [Creaking Metal.wav](https://freesound.org/s/489442/) | Soapuel | steady noise: oven |
@@ -235,7 +240,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Clothesline metallic squeak](https://freesound.org/s/530036/) | AlexLane | ship: kite, warn_volley |
 | [Wrench Clanking](https://freesound.org/s/530074/) | magnuswaker | steady noise: fridge |
 | [POOL CANONBALL DIVE 4](https://freesound.org/s/530152/) | tbsounddesigns | water breaks, steady noise: oven |
-| [Chik-Chak 1 (Gun Slide)](https://freesound.org/s/530225/) | magnuswaker | lockon, pickup, gun change |
+| [Chik-Chak 1 (Gun Slide)](https://freesound.org/s/530225/) | magnuswaker | lockon, pickup, gun change, warn_volley |
 | [Elevator ride](https://freesound.org/s/530308/) | GreatCorn | room: lift |
 | [Grinding Gears and Steady Clinking.wav](https://freesound.org/s/535021/) | Ted_Erski | Gardener calls, ship: kite |
 | [Locking Metal Deadbolt on Wood Door](https://freesound.org/s/537740/) | steeltowngaming | steady noise: fridge, steady noise: oven, ship: kite, toss, ward |
@@ -261,7 +266,7 @@ Cut, pitched and layered from recordings on [Freesound](https://freesound.org). 
 | [Rotary Phone Pick up and Hang up Hard by cookies+policy](https://freesound.org/s/556492/) | cookies+policy | steady noise: oven, warn_volley |
 | [Power Switch Off by cookies+policy](https://freesound.org/s/556626/) | cookies+policy | ship: kite, toss |
 | [Wheelchair Hydraulic 1.wav](https://freesound.org/s/557323/) | maxlacaria | ship: kite |
-| [Dropping Bag.wav](https://freesound.org/s/557381/) | JakeEaton | leather breaks, leather is bumped, ship: kite, swing is used |
+| [Dropping Bag.wav](https://freesound.org/s/557381/) | JakeEaton | leather breaks, leather is bumped, ship: kite, swing is used, warn_volley |
 | [Mech Power-up](https://freesound.org/s/557593/) | Breviceps | energy pickup, reserve, new ship, puzzle solved, toss |
 | [Deep Whoosh #5](https://freesound.org/s/558827/) | Kinoton | speed ring |
 | [Fluorescent Lightbulb Break.wav](https://freesound.org/s/558969/) | sandb1ns | lamp breaks |
@@ -342,7 +347,7 @@ The hotel has a waltz of its own. It was written for this game by Claude (Anthro
 | `mus_quiet` | sequences and conversations |
 | `mus_hotel.0`, `mus_end`, `hum_gramophone` | the band in the hotel bar: loudspeakers, the bill, the old record |
 | `mus_boss` | the Night Manager |
-| `mus_fight.1`, `mus_fight.3`, `mus_fight.5` | fights, in turn with the three recorded pieces. 3 is for the bright chapters, 5 for the cold and dark ones |
+| `mus_fight.3` | fights, next to the three recorded pieces |
 | `mus_escape` | the way out |
 | `mus_home` | the ending |
 | `mus_farewell` | the farewell in chapter 7 |

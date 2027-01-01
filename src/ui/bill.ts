@@ -3,7 +3,7 @@ import { ENEMIES } from '../sim/config';
 export type Row = [what: string, count: string, credits: number];
 const names: Record<string, string> = {};
 /** Fast passages with a clock: field in World.stats (seconds) and the line on the bill. `rideBest` is the best time before this one, see Store.done. */
-const RIDES: Record<string, string> = { chute: 'Luggage Express, one way', slide: 'Water slide, one way' };
+const RIDES: Record<string, string> = { chute: 'Luggage Express, one way', slide: 'Water slide, one way', flight: 'Full wash, one way' };
 export const ride = (st: any): number => { for (const k in RIDES) if (st?.[k] > 0) return st[k]; return 0; };
 /** The hotel bill of one chapter. Only reads numbers, so it works for every chapter and in the tests. */
 export function billRows(w: any): Row[] {
