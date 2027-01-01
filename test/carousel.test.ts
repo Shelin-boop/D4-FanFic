@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { v3 } from '../src/core/math';
-import { CAROUSELS, type Carousel } from '../src/level/arrivals-carousel';
+import { CAROUSELS, countText, type Carousel, type Stand } from '../src/level/arrivals-carousel';
 import { newWorld } from '../src/sim/create';
+import type { Prop } from '../src/sim/props';
 import { noInput, type World } from '../src/sim/world';
 import { load } from './play';
 
@@ -28,4 +29,9 @@ test('baggage carousels: steady fire on the button counts once, and what stops l
 test('baggage carousels: a suitcase in the air knocks a machine about', () => {
   let struck = 0; for (let seed = 1; seed < 6; seed++) { const w = newWorld(data, 1, seed), C = of(w)[0]; w.spawnGroup('hall'); run(w, 0.5); C.push(); run(w, 1); C.push(); run(w, 9, () => { w.enemies.forEach((e, k) => { const a = (k / w.enemies.length) * 6.28; e.hp = Math.max(e.hp, 60); e.p.set(CAROUSELS[0].x + Math.sin(a) * 10.5, CAROUSELS[0].y + 2.6, CAROUSELS[0].z + Math.cos(a) * 10.5); }); }); struck += C.struck; }
   assert.ok(struck > 5, `${struck} hits`);
+});
+test('the board in front of the sixty-three counts along', () => {
+  const w = newWorld(data, 1, 4), s = w.screens.pieces, st = (w.script as unknown as { pieces: Stand }).pieces; run(w, 0.1); assert.equal(st.all, 63); assert.equal(s.lines[0].trim(), '63 PIECES. NONE MISSING');
+  const bags = (st as unknown as { bags: Prop[] }).bags; w.props.smash(bags[0], v3()); run(w, 1); assert.equal(s.lines[0].trim(), '62 PIECES. ONE MISSING');
+  for (const p of bags.slice(1, 23)) w.props.smash(p, v3()); run(w, 1); assert.equal(s.lines[0].trim(), '40 PIECES. 23 MISSING'); for (let n = 0; n < 64; n++) assert.equal(countText(n).length, 27);
 });
