@@ -105,7 +105,7 @@ interface Wreck { mi: pc.MeshInstance; node: pc.Entity; vb: pc.VertexBuffer; pie
 
 /** Everything drawn of the furniture of one chapter. */
 export class PropSet {
-  root = new pc.Entity('props'); private groups = new Map<string, Group>(); private items: PropItem[] = []; private of: PropItem[] = []; private revs: number[] = []; private wrecks: Wreck[] = []; private w: World | null = null; private sh = new Float32Array(12); private rng = new Rng(9); private blocks: Block[] = []; private blockOf: (Block | null)[] = []; private slot: number[] = []; private moving = new Set<number>(); drawn = 0;
+  root = new pc.Entity('props'); private groups = new Map<string, Group>(); private items: PropItem[] = []; private of: PropItem[] = []; private revs: number[] = []; private wrecks: Wreck[] = []; private w: World | null = null; private sh = new Float32Array(12); private rng = new Rng(9); private blocks: Block[] = []; private blockOf: (Block | null)[] = []; private slot: number[] = []; private moving = new Set<number>(); /** in the air, its shadow is already gone: nothing to write until it lies still */ private air: boolean[] = []; drawn = 0;
   constructor(public lib: PropLibrary, private g: Gfx, private lv: LevelView) { g.app.root.addChild(this.root); g.app.root.addChild(this.outer); }
 
   /** For the loading screen: one copy of everything in both levels of detail, and one broken thing of each kind, wherever they are. */
@@ -133,7 +133,7 @@ export class PropSet {
 
   /** A new game: everything stands in its place again. */
   start(w: World) {
-    this.w = w; for (const it of [...this.of]) if (it) this.drop(it); this.of = []; this.revs = []; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; this.moving.clear(); for (const b of this.blocks) b.destroy(); this.blocks = []; this.blockOf = []; this.slot = [];
+    this.w = w; for (const it of [...this.of]) if (it) this.drop(it); this.of = []; this.revs = []; this.air = []; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; this.moving.clear(); for (const b of this.blocks) b.destroy(); this.blocks = []; this.blockOf = []; this.slot = [];
     const cells = new Map<string, number[]>(); w.props.list.forEach((p, i) => { this.adopt(p, i); const k = [p.c.x, p.c.y, p.c.z].map((v) => Math.floor(v / BLOCK)).join(','); const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); });
     for (const l of cells.values()) { const b = new Block(this.lib, this.g, this.root, l.map((i) => w.props.list[i])); this.blocks.push(b); l.forEach((i, k) => { this.blockOf[i] = b; this.slot[i] = k; }); }
   }
@@ -168,7 +168,7 @@ export class PropSet {
     const w = this.w; if (!w) return; const list = w.props.list;
     for (let i = this.of.length; i < list.length; i++) { this.adopt(list[i], i); this.blockOf[i] = null; }
     for (const p of w.props.awake) this.moving.add(list.indexOf(p));
-    for (let i = 0; i < list.length; i++) { const p = list[i]; if (this.revs[i] === p.rev) continue; this.revs[i] = p.rev; const it = this.of[i]; it.show(!p.gone); if (!p.gone) { it.place(p.p, p.q, p.s); it.light(p.p, p.awake ? dt : 1); } this.touch(i); }
+    for (let i = 0; i < list.length; i++) { const p = list[i]; if (this.revs[i] === p.rev) continue; this.revs[i] = p.rev; const it = this.of[i]; it.show(!p.gone); if (!p.gone) { it.place(p.p, p.q, p.s); it.light(p.p, p.awake ? dt : 1); } const up = p.awake && !p.gone; if (!up || !this.air[i]) this.touch(i); this.air[i] = up; }
     for (const i of this.moving) if (!list[i].awake) { this.moving.delete(i); this.relight(this.of[i]); this.touch(i); }
     this.crumble(dt);
     const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? this.vp.mul2(camera.projectionMatrix, fresh(camera).viewMatrix).data, P = this.planes;
