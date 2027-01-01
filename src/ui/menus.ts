@@ -83,6 +83,8 @@ export class Menus {
     const bar = h('i'), txt = h('div.step', {}, 'Loading'), a = c && ABOUT[c]; this.show(a ? h('div.load.floor', {}, fob(a.no, 'open'), h('div', {}, h('p', {}, `Chapter ${a.no}`), h('h1', {}, a.title), rule(), h('p.where', {}, a.place), h('div.bar', {}, bar), txt)) : h('div.load', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('div.bar', {}, bar), txt), null, false); return (t: number, m: string) => { bar.style.width = Math.round(t * 100) + '%'; txt.textContent = m; };
   }
   fail(msg: string) { this.show(h('div.veil', {}, h('div.page', {}, h('header', {}, h('h2', {}, 'The game could not start'), rule()), h('div.scroll', {}, h('p', {}, 'Try a current version of Chrome or Edge, and check that hardware acceleration is turned on in the browser settings.'), h('p.fine.err', {}, msg)))), null, false); }
+  /** The driver restarted the graphics card: everything on it is gone, the saved game is not. */
+  lost(again: () => void) { this.page('The graphics card restarted', [h('p', {}, 'Windows or the driver has restarted the graphics card, and the picture went with it. Your saved game is fine. Load the page again and choose Continue.')], { foot: [this.btn('Load again', again)] }); }
   /** First page: the browser allows sound and full screen only after a click or a key. */
   gate(done: () => void) {
     const p = h('p.press', {}, 'Click or press any key'), e = h('div.gate', {}, h('div.sign', {}, h('h1', {}, 'Tolliver Deep'), rule(), h('p', {}, 'Spa and Conference Hotel. Open all year.')), p); let over = false;
