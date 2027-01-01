@@ -1,6 +1,7 @@
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { Kit, type Rgb } from '../render/kit';
-import { ARCH, BAY, GAL, FLOOR, HZ, SIDE } from './switchboard-rooms';
+import { ARCH, BAY, GAL, FLOOR, HZ, SIDE, WELL, WY1 } from './switchboard-rooms';
+import { GRAND, PEARLS, STEP as STAIR, pearl, pictures, step } from './switchboard-stairs';
 import { CALLS63, JACKS, STARS, TINY, spoke } from './switchboard-things';
 import { phonePlaces } from './switchboard-furniture';
 import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, DRUM_IN, DRUM_OUT, FIXED, LINES, RING, RINGS, RING_IN, RING_OUT, Rotor, SOCKETS, STEPS, contact, drumX, ringY } from './switchboard-wires';
@@ -31,6 +32,8 @@ models['battery-ring'] = () => {
 };
 for (const [parts, r, h, s, thick] of [[RINGS, RING.r + 0.03, RING.h - 0.14, 1, 0.1], [DRUMS, BAR.r - 0.62, BAR.half - 0.1, -1, 0.17]] as [Rotor[], number, number, number, number][])
   for (const p of parts) p.wires.forEach(([a, c], i) => wire(`${p.id}w${i}`, thick, () => wrap(a, c - a, r, h, s, 24)));
+
+models.cornice = () => { const k = new Kit(), R = 17, w = R * Math.tan(Math.PI / 12) + 0.06; for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, d = v3(Math.sin(a), 0, Math.cos(a)); k.at(scale(d, R - 0.07), Quat.look(d), () => { k.use('enamel', [0.05, 0.085, 0.085]).box(v3(0, 0.36, 0), v3(w, 0.74, 0.06), 0); k.use('metal', BRASS); for (const y of [-0.34, 0.5]) k.box(v3(0, y, 0.1), v3(w, 0.08, 0.08), 0.03); }); } return k; };
 
 /* ---------------------------------------------------------------- the barrel, seen from inside */
 models.drum = () => {
@@ -145,4 +148,55 @@ models.cabin = () => {
   const k = new Kit(); k.use('metal', BRASS); for (const y of [-2.2, 2.2]) k.box(v3(0, y, 0), v3(1.7, 0.14, 1.7), 0.05); for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) k.box(v3(x, 0, z), v3(0.1, 2.2, 0.1), 0.03);
   k.use('paint', [0.3, 0.09, 0.06]).box(v3(0, -1.3, 0), v3(1.55, 0.8, 1.55), 0.05); k.use('metal', STEEL); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { k.cyl(v3(-1.3 + i * 0.52, -0.5, s * 1.55), v3(-1.3 + i * 0.52, 2.1, s * 1.55), 0.03, 0.03, 6); k.cyl(v3(s * 1.55, -0.5, -1.3 + i * 0.52), v3(s * 1.55, 2.1, -1.3 + i * 0.52), 0.03, 0.03, 6); }
   k.use('glow', [1, 0.7, 0.35]).box(v3(0, 2, 0), v3(0.7, 0.06, 0.7), 0.02); k.use('metal', STEEL).cyl(v3(0, 2.3, 0), v3(0, 3.2, 0), 0.3, 0.12, 12); return k;
+};
+
+/* ---------------------------------------------------------------- the grand staircase */
+const DRESS = v3(WELL.x, 188, WELL.z);
+models.stairdress = () => { // red runner over every step, held by brass rods, and the cups of the lamps on the rail
+  const k = new Kit(), o = scale(DRESS, -1);
+  for (let i = 0; i < STAIR.n; i++) { const s = step(i), q = Quat.look(s.d), c = add(o, v3(WELL.x + s.d.x * STAIR.r, s.y - 0.16, WELL.z + s.d.z * STAIR.r)); k.use('cloth', i % 2 ? [0.4, 0.025, 0.03] : [0.36, 0.02, 0.028]).box(c, v3(0.835, 0.178, 0.92), 0); for (const e of [-0.8, 0.8]) k.use('cloth', [0.55, 0.36, 0.1]).box(add(c, scale(s.d, e)), v3(0.838, 0.181, 0.05), 0); }
+  for (let g = 0; g < PEARLS; g++) for (const p of pearl(g)) k.use('metal', BRASS).cyl(v3(p.x, p.y - DRESS.y - 0.2, p.z), v3(p.x, p.y - DRESS.y - 0.1, p.z), 0.05, 0.13, 8);
+  return k;
+};
+for (let g = 0; g < PEARLS; g++) models['pearl' + g] = () => { const k = new Kit(); k.use('glow', WHITE); for (const p of pearl(g)) k.ball(v3(p.x, p.y - 190, p.z), v3(0.17, 0.17, 0.17), 10, 6); return k; };
+GRAND.forEach((g, i) => { models['gchain' + i] = () => { const k = new Kit(), n = Math.floor((WY1 - g.y) / 0.6); k.use('metal', BRASS).lathe([[0.02, -0.5], [0.3, -0.42], [0.55, -0.1], [0.6, 0]], 16); for (let j = 0; j < n; j++) k.at(v3(0, -0.5 - j * 0.6, 0), Quat.axis(0, 1, 0, j % 2 ? 0 : Math.PI / 2).mul(rx(Math.PI / 2)), () => k.torus(0.17, 0.045, 8, 4, undefined, 0, TAU), v3(1, 1, 1.9)); return k; }; });
+
+/* paintings: flat colors like the posters of the time, a few layers in front of each other. Width 2, height 2, middle at 0 */
+type Brush = { box: (x: number, y: number, w: number, h: number, c: Rgb, a?: number) => void; disc: (x: number, y: number, rx: number, ry: number, c: Rgb, n?: number, a0?: number, a1?: number) => void; poly: (p: [number, number][], c: Rgb) => void };
+const SKIN: Rgb = [0.72, 0.47, 0.33], DUSK: Rgb = [0.1, 0.1, 0.17];
+const sitter = (b: Brush, back: Rgb, coat: Rgb) => { b.box(0, 0, 1, 1, back); b.disc(0, 0.25, 0.75, 0.8, [back[0] * 1.5, back[1] * 1.5, back[2] * 1.5], 28); b.disc(0, -1.02, 0.72, 0.72, coat, 24, 0, Math.PI); b.box(0, -1.2, 0.72, 0.19, coat); b.poly([[-0.17, -0.36], [0.17, -0.36], [0, -0.85]], [0.8, 0.76, 0.66]); b.box(0, -0.25, 0.1, 0.16, SKIN); };
+const MOTIFS: ((b: Brush) => void)[] = [
+  // the sun goes into the sea
+  (b) => { b.box(0, 0.3, 1, 0.7, [0.75, 0.3, 0.1]); b.box(0, 0.66, 1, 0.34, [0.42, 0.13, 0.13]); b.disc(0.2, -0.05, 0.46, 0.46, [0.95, 0.72, 0.3], 28, 0, Math.PI); b.box(0, -0.55, 1, 0.5, [0.04, 0.15, 0.2]); for (let i = 0; i < 6; i++) b.box(0.2, -0.12 - i * 0.14, 0.44 - i * 0.06, 0.025, [0.9, 0.6, 0.25]); b.poly([[-0.8, -0.1], [-0.36, -0.1], [-0.56, 0.32]], [0.85, 0.8, 0.7]); b.poly([[-0.86, -0.12], [-0.3, -0.12], [-0.4, -0.22], [-0.76, -0.22]], [0.2, 0.07, 0.05]); },
+  // the first manager: a mustache
+  (b) => { sitter(b, [0.1, 0.17, 0.14], [0.08, 0.08, 0.12]); b.disc(0, 0.12, 0.27, 0.34, SKIN, 24); b.disc(0, 0.3, 0.29, 0.2, [0.1, 0.07, 0.05], 20, 0, Math.PI); for (const e of [-1, 1]) { b.disc(e * 0.1, -0.02, 0.13, 0.055, [0.1, 0.07, 0.05], 12); b.disc(e * 0.1, 0.15, 0.03, 0.025, [0.05, 0.04, 0.04], 8); } },
+  // the liner
+  (b) => { b.box(0, 0, 1, 1, [0.46, 0.62, 0.62]); b.disc(-0.45, 0.5, 0.2, 0.2, [0.9, 0.85, 0.68], 20); b.box(0, -0.75, 1, 0.25, [0.06, 0.26, 0.3]); b.poly([[-0.72, 0.02], [0.84, 0.16], [0.6, -0.56], [-0.6, -0.56]], [0.07, 0.07, 0.09]); b.poly([[-0.62, -0.47], [0.63, -0.47], [0.6, -0.57], [-0.6, -0.57]], [0.5, 0.08, 0.05]); b.box(0, 0.16, 0.56, 0.09, [0.85, 0.82, 0.74]); b.box(-0.02, 0.3, 0.42, 0.06, [0.8, 0.76, 0.68]); for (const x of [-0.28, 0.02, 0.32]) { b.box(x, 0.53, 0.08, 0.19, [0.6, 0.12, 0.06]); b.box(x, 0.68, 0.08, 0.05, [0.07, 0.07, 0.09]); } },
+  // the second manager: a hat and a veil
+  (b) => { sitter(b, [0.2, 0.11, 0.09], [0.3, 0.05, 0.1]); b.disc(0, 0.1, 0.24, 0.31, SKIN, 24); b.disc(0, 0.14, 0.33, 0.33, [0.22, 0.09, 0.04], 24, 0.25, Math.PI - 0.25); b.poly([[-0.62, 0.3], [0.5, 0.42], [0.56, 0.5], [-0.58, 0.4]], [0.06, 0.06, 0.08]); b.disc(0, 0.42, 0.28, 0.24, [0.06, 0.06, 0.08], 20, 0, Math.PI); b.poly([[0.1, 0.5], [0.22, 0.9], [0.3, 0.52]], [0.6, 0.45, 0.2]); b.box(0, -0.06, 0.07, 0.022, [0.6, 0.06, 0.06]); for (const e of [-1, 1]) b.disc(e * 0.095, 0.15, 0.03, 0.022, [0.05, 0.04, 0.04], 8); },
+  // the hotel at night
+  (b) => { b.box(0, 0, 1, 1, [0.035, 0.05, 0.11]); b.disc(0.52, 0.6, 0.18, 0.18, [0.85, 0.82, 0.66], 20); b.poly([[-1, -1], [1, -1], [1, -0.7], [0.3, -0.5], [-0.4, -0.58], [-1, -0.76]], [0.02, 0.03, 0.04]); b.box(-0.1, -0.1, 0.27, 0.56, DUSK); b.box(-0.1, 0.5, 0.17, 0.12, DUSK); b.box(-0.1, 0.76, 0.02, 0.15, [0.6, 0.45, 0.2]); b.box(-0.55, -0.34, 0.2, 0.32, DUSK); b.box(0.35, -0.3, 0.2, 0.36, DUSK); for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) if ((i * 5 + j * 3) % 7 > 1) b.box(-0.28 + j * 0.12, -0.56 + i * 0.15, 0.035, 0.045, [0.95, 0.7, 0.3]); for (let i = 0; i < 4; i++) for (const x of [-0.64, -0.46, 0.26, 0.44]) if ((i + x * 50) % 3 > 0.6) b.box(x, -0.56 + i * 0.13, 0.035, 0.04, [0.9, 0.62, 0.26]); },
+  // the third manager: half of the face is brass already
+  (b) => { sitter(b, [0.1, 0.14, 0.2], [0.16, 0.17, 0.19]); b.disc(0, 0.12, 0.26, 0.33, SKIN, 24); b.disc(0, 0.12, 0.27, 0.34, [0.62, 0.45, 0.18], 24, -Math.PI / 2, Math.PI / 2); b.disc(0.1, 0.16, 0.085, 0.085, [0.16, 0.12, 0.06], 16); b.disc(0.1, 0.16, 0.05, 0.05, [0.3, 0.85, 0.8], 14); b.disc(-0.1, 0.15, 0.03, 0.025, [0.05, 0.04, 0.04], 8); b.disc(0, 0.36, 0.25, 0.13, [0.3, 0.29, 0.28], 18, 0, Math.PI); b.box(0, -0.06, 0.08, 0.016, [0.35, 0.14, 0.1]); },
+  // lighthouse in a storm
+  (b) => { b.box(0, 0, 1, 1, [0.1, 0.14, 0.17]); b.poly([[0.1, 0.52], [-1, 0.9], [-1, 0.42]], [0.55, 0.5, 0.32]); b.poly([[0.1, 0.52], [1, 0.72], [1, 0.4]], [0.42, 0.4, 0.28]); b.poly([[-0.14, -0.5], [0.34, -0.5], [0.22, 0.42], [-0.02, 0.42]], [0.8, 0.76, 0.68]); b.poly([[-0.11, -0.28], [0.31, -0.28], [0.28, -0.02], [-0.08, -0.02]], [0.55, 0.09, 0.06]); b.box(0.1, 0.52, 0.09, 0.1, [0.95, 0.8, 0.4]); b.poly([[-0.04, 0.62], [0.24, 0.62], [0.1, 0.78]], [0.4, 0.07, 0.05]); for (let i = 0; i < 4; i++) b.poly([[-1, -1], [1, -1], [1, -0.72 - i * 0.07 + (i % 2) * 0.16], [0.2, -0.5 - i * 0.12], [-0.4, -0.62 - i * 0.08], [-1, -0.42 - i * 0.12]], [0.03 + i * 0.015, 0.13 + i * 0.035, 0.16 + i * 0.035]); },
+  // the fourth manager: a bowler hat on a machine
+  (b) => { sitter(b, [0.19, 0.15, 0.09], [0.07, 0.09, 0.11]); b.box(0, 0.1, 0.25, 0.27, [0.55, 0.4, 0.17]); b.box(0, 0.14, 0.2, 0.11, [0.03, 0.06, 0.07]); for (const e of [-1, 1]) b.disc(e * 0.09, 0.14, 0.055, 0.055, [0.35, 0.95, 0.85], 14); for (let i = 0; i < 5; i++) b.box(-0.12 + i * 0.06, -0.07, 0.012, 0.05, [0.12, 0.09, 0.04]); b.disc(0, 0.38, 0.27, 0.27, [0.05, 0.05, 0.06], 22, 0, Math.PI); b.box(0, 0.38, 0.4, 0.035, [0.05, 0.05, 0.06]); },
+];
+models.stairart = () => {
+  const k = new Kit(), list = pictures(), o = scale(DRESS, -1);
+  for (const t of list) k.at(add(o, t.p), t.m < 0 ? t.q.clone().mul(rz(0.16)) : t.q, () => {
+    const { w, h } = t; let z = 0.03; k.use('hide', [0.05, 0.035, 0.025]).box(v3(0, 0, 0), v3(w, h, 0.02), 0);
+    k.use('metal', [0.7, 0.5, 0.2]); for (const e of [-1, 1]) { k.box(v3(0, e * (h + 0.06), 0.05), v3(w + 0.14, 0.09, 0.07), 0.035); k.box(v3(e * (w + 0.06), 0, 0.05), v3(0.09, h + 0.14, 0.07), 0.035); }
+    if (t.m < 0) return;
+    const X = (x: number) => Math.max(-1, Math.min(1, x)) * w, V = (y: number) => Math.max(-1, Math.min(1, y)) * h, n = v3(0, 0, 1), u = w / Math.min(w, h), v = h / Math.min(w, h); // figures keep their shape in wide frames
+    const fan = (p: [number, number][], c: Rgb) => { z += 0.0022; k.use('cloth', [Math.min(1, c[0] * 1.9 + 0.01), Math.min(1, c[1] * 1.9 + 0.01), Math.min(1, c[2] * 1.9 + 0.01)]); for (let i = 1; i < p.length - 1; i++) { const [a, b, d] = [p[0], p[i], p[i + 1]].map(([x, y]) => v3(X(x / u), V(y / v), z)); if ((b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x) > 0) k.tri(a, b, d, n, n, n); else k.tri(a, d, b, n, n, n); } };
+    const wide = (x: number) => (Math.abs(x) > 0.99 ? x * 9 : x), b: Brush = {
+      box: (x, y, a, c, col) => fan([[wide(x - a), wide(y - c)], [wide(x + a), wide(y - c)], [wide(x + a), wide(y + c)], [wide(x - a), wide(y + c)]], col),
+      disc: (x, y, rx, ry, col, s = 24, a0 = 0, a1 = TAU) => { const p: [number, number][] = []; for (let i = 0; i <= s; i++) { const a = a0 + ((a1 - a0) * i) / s; p.push([x + Math.cos(a) * rx, y + Math.sin(a) * ry]); } fan(p, col); },
+      poly: (p, col) => fan(p.map(([x, y]) => [wide(x), wide(y)] as [number, number]), col),
+    };
+    MOTIFS[t.m](b);
+  });
+  return k;
 };
