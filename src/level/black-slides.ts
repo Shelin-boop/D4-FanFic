@@ -114,5 +114,8 @@ function worklamp() {
   for (const s of [-1, 1]) k.use('metal', DARK).box(v3(s * 0.47, 1.66, 0), v3(0.02, 0.16, 0.04), 0.01); k.box(v3(0, 1.5, 0), v3(0.48, 0.02, 0.04), 0.01); return k.pop();
 }
 
+/** Light of a tube under the ceiling, 3 m long. */
+function tubelight() { const k = new Kit(); k.use('glow', [1, 0.9, 0.7]).box(v3(0, 0, 0), v3(1.42, 0.035, 0.05), 0.015); return k; }
+
 export const SLIDES = 5;
-export const slideModels: Record<string, () => Kit> = { slide0: arrival, slide1: core, slide2: table, slide3: hooks, slide4: window, 'slide-screen': screen, 'slide-projector': projector, worklamp };
+export const slideModels: Record<string, () => Kit> = { slide0: arrival, slide1: core, slide2: table, slide3: hooks, slide4: window, 'slide-screen': screen, 'slide-projector': projector, worklamp, tubelight };
