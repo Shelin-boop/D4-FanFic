@@ -3,6 +3,7 @@ import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { props } from './laundry-furniture';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { Bands, Prof, TAU, X, Y, collar, heap, holed, nX, nZ, pZ, part, plumbing, room, round, sheet, sweep, wall, frameAt } from './laundry-build';
+import { dispatchThings } from './laundry-dispatch';
 import { BASKET, BOIL, BOIL_R, CUT, DRUM, END, HALL, HAZ, NODES, NODE_H, PIPES, PIPE_R, PRESSES, ROBES, ROBE_R, RUN, SORT, WASH, WASHERS, Z, atDrum, railAt, wayAt, VALVE } from './laundry-route';
 import { UP } from './laundry-robes';
 import type { Chapter } from './chapter';
@@ -357,7 +358,7 @@ function build(): LevelDef {
   });
   thing('heap', add(BASKET, v3(0, UP, 0)), { r: 4 }, 'robeHeap');
   thing('foam', RUN.pts[0].clone(), { r: 1 }, 'foam', { visible: false });
-  sockThings(thing);
+  dispatchThings(thing, built('robeHook')); sockThings(thing);
   for (let i = 0; i < 48; i++) thing('towel' + i, v3(0, -200, 0), { h: v3(0.02, 0.02, 0.02) }, 'towel' + (i % 4), { visible: false });
 
   /* ------------------------------------------------------------ live lamps, steam, noises */

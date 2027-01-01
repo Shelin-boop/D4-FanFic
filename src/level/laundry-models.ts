@@ -1,4 +1,5 @@
 import { Quat, Rng, V3, cross, scale, sub, v3 } from '../core/math';
+import { dispatchModels } from './laundry-dispatch';
 import { robeHeap } from './laundry-robes';
 import { sockModels } from './laundry-sock-models';
 import { Kit, type Rgb } from '../render/kit';
@@ -181,4 +182,4 @@ models.foam = () => {
   const N = k.bufs.foam!.nrm; for (let i = 0; i < N.length; i += 3) { const n = v3(N[i], N[i + 1] + 0.45, N[i + 2] - 0.75).norm(); N[i] = n.x; N[i + 1] = n.y; N[i + 2] = n.z; } return k;
 };
 models.robeHeap = () => robeHeap([[-0.45, -0.28, 0.12], [-0.3, -0.14, 0.06], [-0.55, -0.08, 0.045], [-0.36, -0.46, 0.036], [-0.16, -0.24, 0.03]]);
-Object.assign(models, sockModels);
+Object.assign(models, sockModels, dispatchModels);

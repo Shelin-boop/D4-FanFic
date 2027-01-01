@@ -1,3 +1,4 @@
+import { dispatchHit, dispatchStep } from './laundry-dispatch';
 import { Quat, V3, add, clamp, cross, damp, scale, sub, v3 } from '../core/math';
 import { Pairs } from './laundry-socks';
 import type { Enemy } from '../sim/enemy';
@@ -87,6 +88,7 @@ export class LaundryScript extends ChapterScript {
     const w = this.w; if (!s.mine) return;
     if (t.id.startsWith('psock') || t.id === 'grandtill') this.pairs.hit(t, s.d);
     else if (t.id.startsWith('start_')) this.press(t.id.slice(6), t);
+    else if (t.id.startsWith('holes') || t.id.startsWith('hang')) dispatchHit(w, t, s.p, this.t);
     else if (t.id.startsWith('towel')) { const k = this.towels[Number(t.id.slice(5))]; k.v.addS(s.d, 9).add(v3(0, 4, 0)); }
     else if (t.id.startsWith('sack') || t.id.startsWith('bin')) {
       if (t.hp > 0) { t.data.swing = 1; w.use('sack-hit', t.p); return; }
@@ -134,7 +136,7 @@ export class LaundryScript extends ChapterScript {
       const p = w.player, dx = (p.p.x - m.side * WASH.front) * m.side; if (d.v > 1 && dx > 0.5 && dx < DRUM.len && Math.abs(p.p.z - m.c.z) < DRUM.r) { const y = p.p.y - m.c.y, z = p.p.z - m.c.z; p.v.y -= z * d.v * m.side * dt * 2.2; p.v.z += y * d.v * m.side * dt * 2.2; }
     }
     if (here === Z.wash || here === Z.workshop || here === Z.gallery || here === Z.gate || here === Z.belt || here === Z.press) for (const m of WASHERS) if (Math.abs(w.player.p.z - m.c.z) < 75) this.tumble(m, dt);
-    if (here === Z.belt || here === Z.sorting || here === Z.wash) this.robeLine(dt);
+    if (here === Z.belt || here === Z.sorting || here === Z.wash) this.robeLine(dt); if (here === Z.lines || here === Z.out) dispatchStep(w, this.t);
     if (here === Z.boiler || here === Z.gallery) {
       // the gauge over the hatch: nearly nothing, and with the valve open more than enough
       const to = on ? 1.35 + 0.05 * Math.sin(this.t * 9) : -1.75 + 0.03 * Math.sin(this.t * 2.2); this.needleV += ((to - this.needle) * 26 - this.needleV * 2.6) * dt; this.needle = clamp(this.needle + this.needleV * dt, -2.2, 2.2);
