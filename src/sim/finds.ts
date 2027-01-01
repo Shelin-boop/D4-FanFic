@@ -20,6 +20,7 @@ export class Finds {
   /** Call once per frame while playing. Returns true when the workshop has to open. */
   step(dt: number): boolean {
     this.t += dt; const w = this.w, p = w.player, reach = w.flight.radius + 1.3; if (!p.alive || w.drone) return false;
+    if ((w.script as any).night?.chased) (w.stats as any).caught = 1; // for the stamp of chapter 7
     for (const x of this.tags) {
       if (x.got) continue; const d = x.t.p.dist(p.p); if (d > 60) continue; x.t.q = Quat.axis(0, 1, 0, this.t * 1.1 + x.t.p.x).mul(Quat.axis(0, 0, 1, Math.sin(this.t * 1.7 + x.t.p.z) * 0.12));
       if (d < 45 && !x.seen) x.seen = w.bvh.clear(p.p, x.t.p); if (d > reach) continue; x.got = true; x.t.visible = false; w.campaign.tags.push(x.id); w.ev.push({ t: 'tag', id: x.id, p: x.t.p.clone() }); w.fx('confetti', x.t.p, { size: 0.5 });
