@@ -191,7 +191,7 @@ export class BlackScript extends ChapterScript {
   private days = { dayH: { n: 11204, at: 11204, left: 0, z: 0, in: 0 }, dayC: { n: 11204, at: 11204, left: 0, z: 4, in: 0 } };
   private count(dt: number) {
     const w = this.w; for (const [id, c] of Object.entries(this.days)) {
-      if (w.zone === c.z && !w.drone) { c.in += dt; let whole = 0; for (const p of w.props.list) if (!p.gone && this.at(c.z, p.p)) whole++; if (c.left && whole < c.left && c.n) { c.n = 0; w.use('switch', w.thing(id + '2').p); } c.left = whole; if (c.n && c.in > 40 && c.n < 11205) { c.n++; w.use('switch', w.thing(id + '2').p); } }
+      if (w.zone === c.z && !w.drone) { c.in += dt; let whole = 0; for (const p of w.props.list) if (!p.gone && this.at(c.z, p.p)) whole++; if (c.left && whole < c.left && c.n) { c.n = 0; w.use('switch', w.thing(id + '2').p); this.once('days', true, () => w.say('black.days')); } c.left = whole; if (c.n && c.in > 40 && c.n < 11205) { c.n++; w.use('switch', w.thing(id + '2').p); } }
       // the drums run after the number, the last one fastest
       for (let i = 0; i < 5; i++) { const t = w.thing(id + i), goal = Math.floor(c.n / 10 ** (4 - i)), d = t.data; d.v ??= goal; const step = (goal - d.v) as number; if (Math.abs(step) > 1e-4) { const m = step % 10 || step; d.v = Math.abs(m) < 1e-3 ? goal : goal - m + m * Math.exp(-dt * (2 + i * 0.5)); } t.q.copy(Quat.axis(0, 1, 0, d.yaw as number)).mul(Quat.axis(1, 0, 0, ((d.v as number) % 10) * Math.PI * 0.2)); }
     }

@@ -57,6 +57,9 @@ export const lines: Lines = {
   "common.caught.1": { who: "biscuit", text: "It was about to attack, and the Hound talked it out of it.", mood: "impressed", place: "radio", cut: true, rank: "chat" },
   "common.parcel.1": { who: "biscuit", text: "You shot a parcel out of the air. I didn't know that was allowed.", mood: "amazed", place: "radio", cut: true, rank: "chat" },
   "common.kites.1": { who: "biscuit", text: "Another Kite. You steer it yourself, like the one in the pipes.", mood: "happy", place: "radio", cut: true, rank: "hint" },
+  "common.finder.1": { who: "biscuit", text: "That carpet bag's stealing ammunition! After it, it must be stuffed by now.", mood: "indignant, quick", place: "radio", cut: true, rank: "hint" },
+  "common.finder.got.1": { who: "biscuit", text: "We've got everything back. Also a pile of spare parts, and somebody's teeth.", mood: "delighted, going through it", place: "radio", cut: true, rank: "chat" },
+  "common.finder.lost.1": { who: "biscuit", text: "It got away. Somewhere in this hotel there's a very large pile of our things.", mood: "out of breath, sulky", place: "radio", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {

@@ -2,15 +2,17 @@ import { Quat, v3 } from '../core/math';
 import type { ChapterId } from '../level/types';
 import { TAGS } from '../story/hotel';
 import { TAG_PARTS } from './tuning';
+import { Kept } from './kept';
 import { UPGRADES, type Upgrade } from './upgrades';
 import type { Thing, World } from './world';
 
 /** Things to find in every chapter: luggage tags and the workshop. Made of ordinary things, so scripts and pilot do not need to know them. */
 export class Finds {
-  tags: { id: string; t: Thing; got: boolean; seen: boolean }[] = []; shop: Thing | null = null; private away = true; private t = 0; private called = false;
+  tags: { id: string; t: Thing; got: boolean; seen: boolean }[] = []; shop: Thing | null = null; private away = true; private t = 0; private called = false; private kept: Kept;
   constructor(private w: World, public chapter: ChapterId) {
     const L = w.level, places = L.tags ?? [], mine = TAGS.filter((t) => t.chapter === chapter), n = Math.min(places.length, mine.length);
     for (let i = 0; i < n; i++) { const id = mine[i].id, p = places[Math.floor((i * places.length) / n)], got = w.campaign.tags.includes(id); this.tags.push({ id, got, seen: false, t: w.addThing({ id: 'tag-' + id, p, shape: { r: 0.5 }, solid: false, model: 'tag', visible: !got }) }); }
+    this.kept = new Kept(w, chapter);
     if (L.workshop) this.shop = w.addThing({ id: 'workshop', p: L.workshop.p, q: L.workshop.q, shape: { r: 0.4 }, solid: false, model: 'bench', glow: this.used ? 0.06 : 1 });
   }
   get used() { return !!this.w.campaign.facts['workshop.' + this.chapter]; }
@@ -20,7 +22,7 @@ export class Finds {
 
   /** Call once per frame while playing. Returns true when the workshop has to open. */
   step(dt: number): boolean {
-    this.t += dt; const w = this.w, p = w.player, reach = w.flight.radius + 1.3; if (!p.alive || w.drone) return false;
+    this.t += dt; const w = this.w, p = w.player, reach = w.flight.radius + 1.3; if (!p.alive || w.drone) return false; this.kept.step(dt);
     if ((w.script as any).night?.chased) (w.stats as any).caught = 1; // for the stamp of chapter 7
     for (const x of this.tags) {
       if (x.got) continue; const d = x.t.p.dist(p.p); if (d > 60) continue; x.t.q = Quat.axis(0, 1, 0, this.t * 1.1 + x.t.p.x).mul(Quat.axis(0, 0, 1, Math.sin(this.t * 1.7 + x.t.p.z) * 0.12));
