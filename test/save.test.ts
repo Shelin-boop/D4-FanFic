@@ -62,3 +62,7 @@ test('a game from before there were spare parts gets some for its improvements',
   const p = Store.read(JSON.stringify({ v: 1, game: { chapter: 'laundry', check: 'boiler', campaign: { tags: [], upgrades: ['skipper', 'magnet'] }, hold: { shield: 50 } } }))!; assert.deepEqual(p.garage, { parts: 50, tuned: {} });
   assert.deepEqual(Store.read('{"v":1,"garage":{"parts":"x","tuned":{"hull":9,"moon":2,"kite":-1}}}')!.garage, { parts: 0, tuned: { hull: 3 } });
 });
+test('after the ending there is nothing to continue, and nothing that was built is forgotten', () => {
+  const s = shelf(), a = new Store(s), w = world({ campaign: { tags: [], upgrades: ['skipper', 'magnet'], facts: {}, parts: 4 } }); a.enter('haul', { upgrades: ['skipper'] }); a.check(w, 'haul', 'shaft'); a.close(); assert.equal(a.game!.check, 'shaft', 'not before the story has ended');
+  a.done(w, 'haul'); a.visit = true; a.close(); assert.ok(a.game, 'a visit leaves the running story alone'); a.visit = false; a.close(); assert.equal(new Store(s).game, null); assert.deepEqual(new Store(s).built(), ['skipper', 'magnet']);
+});

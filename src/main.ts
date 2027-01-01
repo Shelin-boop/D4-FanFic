@@ -154,7 +154,7 @@ class Game {
   private ending() {
     this.mode = 'end'; this.speech.clear(); this.outdoors(true, CREDITS); this.curtain(false); $('hud').hidden = true; const found = TAGS.filter((t) => this.campaign.tags.includes(t.id)); let over = false, secs = 0;
     for (const t of found) { const id = 'guest.' + t.id; secs += (this.snd['voices']?.secs(id) || reading(line(id)?.text ?? '')) + 0.6; this.speech.say(id); }
-    this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.outdoors(false); this.menus.close(); this.scene('haul.bell', () => void this.title()); }, { names: found, secs, busy: () => this.speech.busy });
+    this.menus.credits(() => { if (over) return; over = true; this.speech.clear(); this.outdoors(false); this.menus.close(); this.scene('haul.bell', () => { this.store.close(); void this.title(); }); }, { names: found, secs, busy: () => this.speech.busy });
   }
 
   /* ------------------------------------------------ sequences and questions */
