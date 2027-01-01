@@ -5,6 +5,7 @@ import { LevelBuilder, Path, oct, tunnel } from './builder';
 import type { Chapter } from './chapter';
 import { ColdScript, TONE_TINT } from './cold-script';
 import { coldStock } from './cold-stock';
+import { waveDefs } from './cold-waves';
 import { M, MATS, SIGNS, addMat } from './materials';
 import type { EmitterDef, LampDef, LevelDef, PropDef, ThingDef } from './types';
 
@@ -370,7 +371,7 @@ function build(): LevelDef {
   lamp('end1', v3(0, -70.6, -300), [0.3, 1, 0.9], 2, 12); lamp('end2', v3(0, -70.6, -288), [0.3, 0.7, 1], 1.4, 10);
   for (const [k, a] of [[6, 0], [7, 0]]) { b.lathe(v3(k === 6 ? -2 : 1.5, -78.44, -296 - k * 1.2), [[2.2, 0], [0.02, 0.01]], 14, C.clear, { collide: false, flat: true }); void a; }
 
-  const frozen = frozenDefs(), cream = creamDefs(), stock = coldStock(); things.push(...frozen.things, ...cream.things, ...stock.things); props.push(...frozen.props, ...stock.props); lamps.push(...cream.lamps, ...stock.lamps);
+  const frozen = frozenDefs(), cream = creamDefs(), stock = coldStock(); things.push(...frozen.things, ...cream.things, ...stock.things, ...waveDefs()); props.push(...frozen.props, ...stock.props); lamps.push(...cream.lamps, ...stock.lamps);
 
   b.pack();
   const door = (id: string, name: string, c: V3, axis: V3, h: Hole, mode: 'staff' | 'locked' | 'auto') => ({ id, name, c, q: Quat.look(axis), hw: h.hw, hh: h.hh, mode });
