@@ -252,9 +252,10 @@ export class World {
     }
   }
 
+  /** factor on the damage from walls and moving obstacles, set by a chapter for narrow and fast places */ padding = 1;
   hurt(dmg: number, from: V3, soft = false) {
     const p = this.player; if (!p.alive || this.done || this.drone) return;
-    if (soft) { if (p.inv > 0) return; p.inv = 0.35; }
+    if (soft) { if (p.inv > 0) return; p.inv = 0.35; dmg *= this.padding; }
     if (this.has('plating')) dmg *= 0.8; p.shield -= dmg; this.stats.taken += dmg;
     this.ev.push({ t: 'hurt', p: p.p.clone(), d: from.clone().norm(), dmg });
     if (p.shield <= 0 && this.reserve && this.has('reserve')) { this.reserve = false; p.shield = p.max * 0.5; p.inv = 1.5; this.ev.push({ t: 'reserve' }); return; }
