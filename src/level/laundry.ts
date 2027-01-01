@@ -4,6 +4,7 @@ import { props } from './laundry-furniture';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { Bands, Prof, TAU, X, Y, collar, heap, holed, nX, nZ, pZ, part, plumbing, room, round, sheet, sweep, wall, frameAt } from './laundry-build';
 import { BASKET, BOIL, BOIL_R, CUT, DRUM, END, HALL, HAZ, NODES, NODE_H, PIPES, PIPE_R, PRESSES, ROBES, ROBE_R, RUN, SORT, WASH, WASHERS, Z, atDrum, railAt, wayAt, VALVE } from './laundry-route';
+import { UP } from './laundry-robes';
 import type { Chapter } from './chapter';
 import { M, MATS, type Mat, SIGNS, addMat } from './materials';
 import { sockThings } from './laundry-socks';
@@ -354,6 +355,7 @@ function build(): LevelDef {
     if (h.kind === 'brush') for (const k of [-1, 1]) thing(`haz${i}_${k < 0 ? 0 : 1}`, w.p.clone().addS(w.r, h.k + k * 5.7), { r: 1.9 }, 'brush' + (i % 3), { q });
     else thing('haz' + i, w.p.clone(), { r: h.kind === 'paddle' ? 8.6 : 2.3 }, h.kind === 'sheet' ? 'sheet' + (i % 4) : h.kind, { q, glow: h.kind === 'iron' ? 0.5 : 0 });
   });
+  thing('heap', add(BASKET, v3(0, UP, 0)), { r: 4 }, 'robeHeap');
   thing('foam', RUN.pts[0].clone(), { r: 1 }, 'foam', { visible: false });
   sockThings(thing);
   for (let i = 0; i < 48; i++) thing('towel' + i, v3(0, -200, 0), { h: v3(0.02, 0.02, 0.02) }, 'towel' + (i % 4), { visible: false });

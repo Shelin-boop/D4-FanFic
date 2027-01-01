@@ -1,4 +1,5 @@
 import { Quat, Rng, V3, cross, scale, sub, v3 } from '../core/math';
+import { robeHeap } from './laundry-robes';
 import { sockModels } from './laundry-sock-models';
 import { Kit, type Rgb } from '../render/kit';
 
@@ -170,4 +171,5 @@ models.foam = () => {
   for (let i = 0; i < 120; i++) { const a = r.range(0, TAU), d = Math.sqrt(r.next()) * 7.2, s = r.range(0.7, 2.3) * (1.15 - d * 0.04), z = -r.range(-1, 3.4) + d * 0.28; k.use('enamel', mix([0.92, 0.95, 1], [0.6, 0.78, 0.9], r.range(0, 0.55))).ball(v3(Math.sin(a) * d, Math.cos(a) * d * 0.88, z), v3(s, s, s), 12, 8); }
   k.use('enamel', [0.75, 0.86, 0.95]).at(v3(0, 0, 1.6), rx(Math.PI / 2), () => k.lathe([[9, -0.05], [0.0001, -0.05]], 24)); k.at(v3(0, 0, 1.6), rx(-Math.PI / 2), () => k.lathe([[9, 0], [0.0001, 0]], 24)); return k;
 };
+models.robeHeap = () => robeHeap([[-0.45, -0.28, 0.12], [-0.3, -0.14, 0.06], [-0.55, -0.08, 0.045], [-0.36, -0.46, 0.036], [-0.16, -0.24, 0.03]]);
 Object.assign(models, sockModels);
