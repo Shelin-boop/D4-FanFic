@@ -279,8 +279,8 @@ export class Squad {
   private lost = 0; private streak = 0; private spot = v3();
   constructor(private w: World) { this.toss = new Toss(w); }
 
-  /** Damage of the machines right now: difficulty, chapter, and a little less for somebody who keeps losing ships at the same checkpoint. No Refunds means what it says. */
-  get damage() { const w = this.w, h = w.heat?.[0] ?? HEAT[w.chapter.id]?.[0] ?? 1; return w.diff.damage * h * (w.diff.attackers > 4 ? 1 : Math.max(0.55, 1 - 0.15 * Math.max(0, this.streak - 1))); }
+  /** Damage of the machines right now: difficulty, chapter, and a little less for somebody who keeps losing ships at the same checkpoint. No Refunds waits for the fourth loss and gives less, but nobody is stuck there forever. */
+  get damage() { const w = this.w, h = w.heat?.[0] ?? HEAT[w.chapter.id]?.[0] ?? 1; return w.diff.damage * h * (w.diff.attackers > 4 ? Math.max(0.65, 1 - 0.12 * Math.max(0, this.streak - 3)) : Math.max(0.55, 1 - 0.15 * Math.max(0, this.streak - 1))); }
   get attackers() { return this.w.heat?.[1] ?? Math.min(this.w.diff.attackers, HEAT[this.w.chapter.id]?.[1] ?? 9); }
 
   /** Lines that come a moment after something has happened, and wait up to `keep` seconds if somebody is speaking. */

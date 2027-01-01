@@ -36,7 +36,7 @@ interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: num
 
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
-  private foes = new Map<Enemy, Foe>(); private keyPool: Actor[] = []; private corkPool: Actor[] = []; private used = 0; private n = 0;
+  private foes = new Map<Enemy, Foe>(); private keyPool: Actor[] = []; private corkPool: Actor[] = []; private corks = new Map<number, { p: V3; v: V3; on: boolean }>(); private used = 0; private n = 0;
   private arcs: { a: V3; b: V3; t: number }[] = []; /** spare parts on their way to the ship */ private bits: { a: V3; side: V3; t: number; life: number; n: number }[] = []; private marks: { p: V3; t: number; max: number }[] = []; private shells: { p: V3; t: number; c: C3 }[] = [];
   constructor(private v: View) {}
 
@@ -44,7 +44,7 @@ export class FoeView {
   /** The frame of the chapter's Employee of the Month, built while the chapter loads. */
   enter(id: ChapterId) { const s = STARS[id], v = this.v; if (!s) return; v.put('star', F.portrait(s.trick)); if (s.trick === 'starch') v.put('star-suit', F.starch()); if (s.trick === 'ice') { v.put('star-suit', F.icecube()); v.put('star-bit', F.icecube(true)); } }
   private drop(e: Enemy, f: Foe) { f.a.destroy(); for (const x of [...f.cases, ...f.keys]) x.destroy(); this.foes.delete(e); }
-  clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of [...this.keyPool, ...this.corkPool]) a.destroy(); this.keyPool = []; this.corkPool = []; this.arcs = []; this.marks = []; this.shells = []; }
+  clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of [...this.keyPool, ...this.corkPool]) a.destroy(); this.keyPool = []; this.corkPool = []; this.corks.clear(); this.arcs = []; this.marks = []; this.shells = []; }
 
   private make(e: Enemy): Foe {
     const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[(worn ? 'manager-worn' : e.kind) + (e.bare ? '-bare' : '')], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], bare: e.bare, waves: 0, swing: 0, kick: 0, bow: 0, next: 0 };
@@ -88,9 +88,9 @@ export class FoeView {
     // thrown keys spin
     let i = 0; for (const s of w.shots) if (s.kind === 'key' && i < 36) { const a = (this.keyPool[i] ??= new Actor(v, v.models.key, v.root)); i++; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d).mul(Quat.axis(0, 0, 1, t * 5 + s.id)).mul(Quat.axis(1, 0, 0, t * 13 + s.id * 2))); a.e.setLocalScale(1.15, 1.15, 1.15); a.light(s.p, dt); }
     for (this.used = i; i < this.keyPool.length; i++) this.keyPool[i].show(false);
-    // corks tumble
-    let c = 0; for (const s of w.shots) if (s.kind === 'cork' && c < 40) { const a = (this.corkPool[c] ??= new Actor(v, v.models.cork, v.root)); c++; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d).mul(Quat.axis(1, 0, 0, t * 17 + s.id * 2)).mul(Quat.axis(0, 0, 1, s.id))); a.e.setLocalScale(1.5, 1.5, 1.5); a.light(s.p, dt); }
-    for (; c < this.corkPool.length; c++) this.corkPool[c].show(false);
+    // corks tumble, and half of them lie around afterwards
+    let c = 0; for (const x of this.corks.values()) x.on = false; for (const s of w.shots) if (s.kind === 'cork' && c < 40) { const o = this.corks.get(s.id); if (o) { o.on = true; o.p.copy(s.p); o.v.copy(s.d).mul(s.speed * 0.25); } else if (s.id % 2) this.corks.set(s.id, { p: s.p.clone(), v: s.d.clone().mul(s.speed * 0.25), on: true }); const a = (this.corkPool[c] ??= new Actor(v, v.models.cork, v.root)); c++; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d).mul(Quat.axis(1, 0, 0, t * 17 + s.id * 2)).mul(Quat.axis(0, 0, 1, s.id))); a.e.setLocalScale(1.5, 1.5, 1.5); a.light(s.p, dt); }
+    for (; c < this.corkPool.length; c++) this.corkPool[c].show(false); for (const [id, x] of this.corks) if (!x.on) { this.corks.delete(id); v.wreck.add('cork', x.p, Quat.look(v.rng.dir()), x.v, 0.07, { s: 1.5, spin: 12, life: 15 }); }
   }
 
   /** The hat flies off. */

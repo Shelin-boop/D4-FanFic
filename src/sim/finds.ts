@@ -1,7 +1,7 @@
 import { Quat, v3 } from '../core/math';
 import type { ChapterId } from '../level/types';
 import { TAGS } from '../story/hotel';
-import { TAG_PARTS, TUNES, canTune } from './tuning';
+import { TAG_PARTS, canTune, tunesOf } from './tuning';
 import { Kept } from './kept';
 import { UPGRADES, type Upgrade } from './upgrades';
 import type { Thing, World } from './world';
@@ -19,7 +19,7 @@ export class Finds {
   /** The choice of this floor, null once it is made. In a second story with the old ship only what is not built in yet. Tuning with spare parts goes on. */
   get two(): Upgrade[] | null { const l = this.used ? [] : UPGRADES[this.chapter].filter((u) => !this.w.has(u.id)); return l.length ? l : null; }
   /** Something at the bench can be paid right now. */
-  get rich() { return TUNES.some((t) => canTune(this.w.campaign, t.id) === 'ok'); }
+  get rich() { return tunesOf(this.w.campaign).some((t) => canTune(this.w.campaign, t.id) === 'ok'); }
   /** The choice in the workshop. */
   take(id: string) { const w = this.w, u = this.two?.find((x) => x.id === id); if (!u) return; w.campaign.facts['workshop.' + this.chapter] = 1; w.improve(u.id); if (this.shop) { w.fx('sparks', this.shop.p, { size: 1.4 }); w.use('workshop', this.shop.p); } }
 
