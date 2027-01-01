@@ -52,9 +52,9 @@ function snug<T extends pc.StandardMaterial>(m: T) {
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
+  /** 0..1: takes only little of the color of the light, because foam has to stay white in an orange tunnel */ private pale = 0; private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
-    for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
+    for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); if (m.part === 'foam') this.pale = 0.7; }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
     const s = shadow ? outline(model) : null; if (s) { const c = new pc.MeshInstance(s, v.dark, this.e); c.castShadows = true; this.solid = [c]; }
     for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
@@ -69,7 +69,7 @@ export class Actor {
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
   light(p: V3, dt: number, kids: Actor[] = []) {
     this.t -= dt; if (this.t > 0 && !this.fresh) return; this.t = 0.05;
-    const z = this.v.lv.sample(p, this.sh, this.fresh ? 1 : 0.35); this.fresh = false;
+    const z = this.v.lv.sample(p, this.sh, this.fresh ? 1 : 0.35); this.fresh = false; if (this.pale) for (let i = 0; i < 27; i += 3) { const s = this.sh, l = s[i] * 0.3 + s[i + 1] * 0.55 + s[i + 2] * 0.15, k = this.pale; s[i] += (l - s[i]) * k; s[i + 1] += (l - s[i + 1]) * k; s[i + 2] += (l - s[i + 2]) * k; }
     if (this.v.lv.dim[z] === undefined) return;
     for (const k of [this, ...kids]) {
       if (k !== this) k.sh.set(this.sh);
