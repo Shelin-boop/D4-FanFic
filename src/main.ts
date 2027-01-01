@@ -117,7 +117,7 @@ class Game {
     this.snd.again(); this.campaign = campaign; if (!from) this.store.enter(id, campaign);
     const w = (this.world = newWorld(hall ? overtime(this.data, hall) : this.data, this.s.diff, 1 + Math.floor(Math.random() * 1e6), this.flying(), campaign)); w.clock = () => Date.now(); this.speech.world = w; this.map = new Explorer(this.data.solid.bvh, this.data.solid.zone, from?.seen ?? '');
     this.hud.reset(); this.hud.coffee = id === 'haul'; if (from) { applyScene(id + '.intro', w); restore(w, from); w.ev.length = 0; this.hud.goal(w.goalText); }
-    this.finds = new Finds(w, id);
+    this.finds = hall ? null : new Finds(w, id); $('dead').lastElementChild!.textContent = hall ? 'Your bill is being printed.' : 'A replacement is on its way.';
     w.locate(); this.view.start(w); this.quality(); this.acc = 0; this.endT = 0; this.starting = false; const intro = id + '.intro';
     this.curtain(false); if (!from && !hall && SCENES.has(intro)) { this.menus.close(); this.scene(intro, () => void this.go()); } else void this.go();
   }

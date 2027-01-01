@@ -10,7 +10,7 @@ export function billRows(w: any): Row[] {
   add('Doors opened without asking', st.doors, 80); add('Scratched brass', st.bumps, 15); add('Reception bell', st.bell, 1);
   if (st.chute > 0) rows.push([`Luggage Express, one way (${st.chute.toFixed(1)} s)`, '1', 25]);
   add('Wreck removal', st.deaths, 800);
-  const left = (w.enemies ?? []).filter((e: any) => e.hp > 0).length; if (left > 0) rows.push(['Discount for staff left in working order', String(left), -left * 90]);
+  const left = w.heat /* overtime: the bill is the score and never goes down */ ? 0 : (w.enemies ?? []).filter((e: any) => e.hp > 0).length; if (left > 0) rows.push(['Discount for staff left in working order', String(left), -left * 90]);
   return rows;
 }
 export const billSum = (w: any) => billRows(w).reduce((a, r) => a + r[2], 0);

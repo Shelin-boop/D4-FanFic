@@ -10,10 +10,11 @@ import { Store } from '../src/ui/save';
 
 const DT = 1 / 120;
 for (const h of HALLS) test(`overtime: rounds follow each other and end with the ship, ${h.id}`, () => {
-  const data = overtime(loadLevel(h.id), h), w = newWorld(data, 1, 5, FLIGHT, new Campaign()), s = w.script as Overtime, pilot = new Pilot(w, false), home = new Set(h.zones); let most = 0, outside = 0, at = 0; const starts: number[] = [];
+  const data = overtime(loadLevel(h.id), h), w = newWorld(data, 1, 5, FLIGHT, new Campaign()), s = w.script as Overtime, pilot = new Pilot(w, false), home = new Set(h.zones); let most = 0, outside = 0, at = 0, bill = 0; const starts: number[] = [];
   for (let n = 0; n < 120 * 600 && !w.done; n++) {
     if (s.round < 6) w.player.shield = Math.max(w.player.shield, 60); // the first rounds are safe here, the test wants to see them
     w.step(DT, pilot.steer(DT)); for (const e of w.ev) assert.notEqual(e.t, 'check', 'no saved game'); w.ev.length = 0; if (s.round > at) { at = s.round; starts.push(Math.round(w.time)); }
+    if (n % 30 === 0) { const b = billSum(w); assert.ok(b >= bill, 'the bill never goes down'); bill = b; }
     most = Math.max(most, w.enemies.filter((e) => e.hp > 0).length); if (!home.has(w.zone)) outside++;
   }
   console.log(h.id, 'round', s.round, 'starts', starts.join(' '), 'end', Math.round(w.time), 'most at once', most, 'outside', (outside / 120).toFixed(0) + ' s', 'bill', billSum(w), 'left', w.enemies.filter((e) => e.hp > 0).map((e) => e.kind + ':' + e.mode).join(' '));
