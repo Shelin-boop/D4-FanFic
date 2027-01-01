@@ -68,7 +68,7 @@ export const lines: Lines = {
   "switchboard.op.4": { who: "guest2", text: "Thank you for holding. You are number four hundred and thirteen in line. Would you like to hear the waltz again?", mood: "on an old telephone, bright", place: "room", cut: true, rank: "chat" },
   "switchboard.op.5": { who: "guest5", text: "Um, good morning. Your wake-up call was for six thirty. It's nine now. You looked so peaceful.", mood: "on an old telephone, shy", place: "room", cut: true, rank: "chat" },
   "switchboard.op.hint.1": { who: "biscuit", text: "One of the lamps is blinking. Somebody's on the line. Hit it, I want to know who.", mood: "curious", place: "radio", cut: true, rank: "hint" },
-  "switchboard.op.done.1": { who: "concierge", text: "Every call answered. That has not happened in eleven years. Please take the tip, Miss Marr.", mood: "touched", place: "hotel", cut: true, rank: "chat" },
+  "switchboard.op.done.1": { who: "concierge", text: "Every call answered. I did not think I would see that again. Please take the tip, Miss Marr.", mood: "touched", place: "hotel", cut: true, rank: "chat" },
   "switchboard.halo.1": { who: "biscuit", text: "Look up! Those chandeliers hang on chains. Shoot a chain while it's underneath.", mood: "urgent, has an idea", place: "radio", cut: true, rank: "hint" },
   "switchboard.crash.1": { who: "concierge", text: "That chandelier had four hundred bulbs. We changed every one of them by hand.", mood: "a small sigh", place: "hotel", cut: true, rank: "chat", set: "switchboard.crash" },
   "switchboard.crash.2": { who: "concierge", text: "Half a ton of brass, Miss Marr. I shall put it on your bill.", mood: "dry", place: "hotel", cut: true, rank: "chat", set: "switchboard.crash" },
