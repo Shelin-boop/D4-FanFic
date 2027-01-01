@@ -138,7 +138,7 @@ class Game {
   /** Black and white with grain, for the request "Newsreel". The pages between the chapters keep their colors. */
   private reel(on: boolean) { const g = $('grain'); document.documentElement.classList.toggle('film', on); this.hud.gray = on; if (on && !g.style.backgroundImage) g.style.backgroundImage = `url(${grain()})`; }
   /** Round after round in one room, apart from the story. */
-  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); this.store.equip(k); await this.story(c, k, false, null, hall); }
+  private async night(c: ChapterId) { const hall = HALLS.find((h) => h.id === c); if (!hall) return; this.store.visit = true; const k = new Campaign(); k.upgrades = this.store.built(); this.store.equip(k); if (this.store.p.game?.campaign.facts?.magnum) k.facts.magnum = 1; await this.story(c, k, false, null, hall); }
   private async again() { if (this.hall) return this.night(this.hall.id); const id = this.id!, e = this.store.p.entry[id]; if (this.store.visit) return this.visit(id, this.stay); await this.story(id, e ? Campaign.from(e) : new Campaign()); }
 
   /** After the last goal of a chapter: closing sequence, bill, next chapter. */
