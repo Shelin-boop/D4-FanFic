@@ -211,12 +211,12 @@ class Game {
     const w = (this.world = newWorld(this.data, 1)); this.view.start(w); const o = { third: false, fov: 100, sway: false, shake: false }, p = w.player, zones = this.data.level.zones, S = this.data.level.start.p; let at = 0;
     const c = v3(S.x, S.y, S.z); p.p.copy(c); p.q.copy(Quat.look(v3(0, 0, -1))); p.lamp = true; let x = -6; for (const k of ['porter', 'gardener', 'head'] as const) { const e = w.spawn(k, v3(c.x + (x += 4), c.y, c.z - 16), 'warm'); w.fire('bolt', e.p, v3(0, 0, 1), false); } w.fire('hound', v3(c.x + 1, c.y - 1, c.z - 10), v3(0, 0, -1), true); w.fire('flare', v3(c.x + 2, c.y - 1, c.z - 10), v3(0, 0, -1), true);
     for (const e of w.enemies) e.step(DT); this.view.handle({ t: 'boom', p: v3(c.x, c.y, c.z - 14), size: 2, kind: 'machine' }, false); for (const e of w.ev) this.view.handle(e, false);
-    const draw = async (third: boolean, m: string, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; const k = 0.8 + 0.2 * Math.min(1, at++ / (zones.length * 3 + 10)); for (let i = 0; i < 60 && this.g.app.renderNextFrame && !document.hidden; i++) await step(k, m); /* not before it was really drawn: building shaders takes longer than a step waits */ };
+    const draw = async (third: boolean, m: string, all = false) => { this.view.frame(1 / 60, 0, { ...o, third }); if (all) this.view.force(); this.g.app.renderNextFrame = true; const k = 0.8 + 0.2 * Math.min(1, at++ / (zones.length + 10)); for (let i = 0; i < 60 && this.g.app.renderNextFrame && !document.hidden; i++) await step(k, m); /* not before it was really drawn: building shaders takes longer than a step waits */ };
     await draw(false, 'Preparing the shaders'); await draw(true, 'Preparing the shaders'); 
     // the automatic quality may switch some effects off later: those shaders too, or the switch itself would stutter
     this.view.all(true); const was = this.gov.level, pool = this.lv!.day.above; for (const l of this.s.quality === 'auto' ? [0, 2] : [was]) { this.gov.set(l); p.p.copy(c); await draw(false, 'Preparing the shaders', true); for (const q of [pool, zones.find((z) => z.sun)?.probe, zones.find((z) => !z.sun)?.probe]) if (q) { p.p.copy(q); w.locate(); await draw(true, 'Preparing the shaders', true); } } // with and without daylight
     this.gov.set(was); this.view.all(false); w.enemies.length = 0; w.shots.length = 0;
-    for (const z of zones) { p.p.copy(z.probe); w.locate(); for (const d of [v3(0, 0, -1), v3(0, 0, 1)]) { p.q.copy(Quat.look(d)); await draw(false, 'Preparing the shaders'); } this.view.force(); await draw(false, 'Preparing the shaders'); this.view.uncull(); }
+    p.q.copy(Quat.look(v3(0, 0, -1))); for (const z of zones) { p.p.copy(z.probe); w.locate(); await draw(false, 'Preparing the shaders', true); this.view.uncull(); }
   }
 
   resize() { this.g.resize(); this.gov.goal(this.s.target); }

@@ -1,4 +1,4 @@
-import { LAMPS, lampCorners, lampGlass } from './lamp-glass';
+import { LAMPS, LampGlass, lampCorners, lampGlass } from './lamp-glass';
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS, SIGN_ROWS } from '../level/materials';
@@ -55,6 +55,7 @@ export class LevelView {
   /** brightness of the baked light per zone, kept up to date by update() */ dim: Float32Array;
   private junk: { destroy(): void }[] = []; private leaves: pc.MeshInstance[] = [];
   /** walls of flaps, clocks, signs that change */ private screens!: Screens;
+  /** lamps in the walls, and where they were shot out */ glass = new LampGlass();
   /** rooms that a water surface mirrors */ mirrored = new Set<number>();
   sh: Float32Array; private count: number;
 
@@ -113,8 +114,8 @@ export class LevelView {
         idx.push(remap[v]);
       }
       const mesh = new pc.Mesh(device);
-      mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); const lamp = LAMPS.test(MATS[mi].name); if (shade || lamp) mesh.setColors(lamp ? lampCorners(pos, nrm, idx) : col); mesh.update(pc.PRIMITIVE_TRIANGLES);
-      const mat = this.material(zone, mi, sign, leaf), inst = new pc.MeshInstance(mesh, mat); inst.setParameter('uPower', 1);
+      mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); const lamp = LAMPS.test(MATS[mi].name), glass: Parameters<typeof lampCorners>[3] = []; if (shade || lamp) mesh.setColors(lamp ? lampCorners(pos, nrm, idx, glass) : col); mesh.update(pc.PRIMITIVE_TRIANGLES);
+      const mat = this.material(zone, mi, sign, leaf), inst = new pc.MeshInstance(mesh, mat); inst.setParameter('uPower', 1); if (lamp) this.glass.add(inst, glass!);
       if (MATS[mi].kind === 'water') { const bb = mesh.aabb, c = bb.center, h = bb.halfExtents; this.pools.push({ mat, y: c.y, lo: v3(c.x - h.x - 1, c.y, c.z - h.z - 1), hi: v3(c.x + h.x + 1, c.y + 40, c.z + h.z + 1), mi: inst }); }
       inst.castShadows = false;
       const e = new pc.Entity(MATS[mi].name + zone);
@@ -198,7 +199,7 @@ export class LevelView {
   private lastDim = new Map<number, number>(); private lastZone = -2;
   /** Water, dimmed rooms, and which rooms can be seen from here. */
   update(t: number, w?: World, eye?: V3, zone = w?.zone ?? -1) {
-    this.ripple.frame(t, w, eye);
+    this.ripple.frame(t, w, eye); this.glass.frame(t);
     for (const p of this.pools) {
       const m = p.mat; m.normalMapOffset.set((t * 0.012) % 1, (t * 0.02) % 1); m.update();
       if (p.def && w) { const s = w.waters.find((x) => x.id === p.def!.id); if (s) { p.y = s.y; p.mi!.node.setLocalPosition(0, s.y, 0); } }
