@@ -5,6 +5,7 @@ import { ChapterScript } from './chapter';
 import { CLAPPER, CREST, CrestPiece, GATE, Picture, RAIL, SHIRT, crestAt, pieceAt } from './orchard-crest';
 import { Fruit } from './orchard-fruit';
 import { Weather } from './orchard-weather';
+import { Seeds } from './orchard-seeds';
 import { JUICE, Meeting, Press } from './orchard-juice';
 
 const Z = { shed: 0, terraces: 1, walk: 2, pumps: 3, dome: 4, library: 5, nursery: 6, sluice: 7, duct: 8, juice: 9, chute: 10, gnomes: 11 };
@@ -88,7 +89,7 @@ export class OrchardScript extends ChapterScript {
 
   /** Gnomes that broke anywhere outside their meeting are counted, their seats stay empty. */
   broke(p: { id?: string; m: string; p: V3 }) { if (p.m === 'gnome' && !p.id?.startsWith('seat') && p.id !== 'chair') { const f = this.w.campaign.facts; f.gnomes = (f.gnomes ?? 0) + 1; this.meeting?.empty(f.gnomes); } }
-  hit(t: Thing, s: Shot) { if (!s.mine) return; if (t.model === 'plug') this.cut(t); else if (t.model === 'valve') this.turn(t); else if (t.id === 'sun') this.sunset(); else this.fruit?.shot(t, s.d); }
+  hit(t: Thing, s: Shot) { if (!s.mine) return; if (t.model === 'plug') this.cut(t); else if (t.model === 'valve') this.turn(t); else if (t.id === 'sun') this.sunset(); else if (!this.seeds?.shot(t)) this.fruit?.shot(t, s.d); }
   /** Hedges across the way burst when something touches them. */
   private cut(t: Thing) { if (!t.visible) return; t.visible = false; for (let i = 0; i < 5; i++) this.w.fx('shatter', t.p.clone().add(this.w.rng.dir().mul(3)), { size: 1.6 }); this.w.ev.push({ t: 'break', what: 'plant', p: t.p.clone(), size: 3 }); }
 
@@ -99,14 +100,14 @@ export class OrchardScript extends ChapterScript {
   }
   /** Somebody shot the sun: the next weather. */
   private sunset() { if (this.sky().next()) this.once('sun', true, () => this.w.say('orchard.sun')); }
-  private weather: Weather | null = null; private sky() { return (this.weather ??= new Weather(this.w)); }
+  private weather: Weather | null = null; private seeds: Seeds | null = null; private sky() { return (this.weather ??= new Weather(this.w)); }
 
   step(dt: number) {
     const w = this.w, p = w.player.p, L = w.level, R = L.rooms!;
     this.once('scene', !this.w.checkName, () => w.scene('orchard.intro'));
     this.once('own', true, () => { for (const t of w.things) if (t.model === 'valve') t.data = { ...t.data }; }); // the level is loaded once, every new game turns its own valves
     this.fights(); (this.fruit ??= new Fruit(w)).step(dt); this.valves(dt); this.juice(dt);
-    this.sky().step(dt);
+    this.sky().step(dt); (this.seeds ??= new Seeds(w)).step(dt);
     this.once('apple', this.fruit.picked > 2, () => w.say('orchard.apple'));
     for (const t of w.things) if (t.model === 'plug' && t.visible && w.touching(t, 0)) this.cut(t);
     { const g = w.thing('grille'); if (g.visible && (g.hp <= 0 || (w.touching(g, 0.3) && w.player.boosting))) { g.visible = false; g.solid = false; w.ev.push({ t: 'break', what: 'metal', p: g.p.clone(), size: 2 }); } }
