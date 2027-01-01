@@ -21,6 +21,7 @@ test('baths: the water stands higher on every visit, and two doors open between 
   const seen: Record<number, number> = {}, doors: Record<number, number> = {}; const w = finish('baths', { each: (w) => { const s = w.script.stage; seen[s] = w.water('hall').y; doors[s] = w.campaign.doors.length; } });
   assert.ok(seen[1] < 0 && Math.abs(seen[4] - HALL_WATER[1]) < 0.1 && Math.abs(seen[7] - HALL_WATER[2]) < 0.1 && Math.abs(seen[9] - HALL_WATER[3]) < 0.1, JSON.stringify(seen));
   assert.equal(doors[7] - doors[3], 2, w.campaign.doors.map((d) => d.id).join());
+  const t = (w.stats as any).slide; assert.ok(t > 3 && t < 40, 'time on the slide ' + t);
 });
 
 test('baths: tags and workshop can be reached, lamps and furniture stay inside the budget', () => {

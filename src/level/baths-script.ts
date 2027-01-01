@@ -15,7 +15,7 @@ export class BathsScript extends ChapterScript {
   /** measures of water in the three glass columns, and the height shown right now */
   level: number[] = [...TUBE_START]; private shown = TUBE_START.map((k) => TUBE_Y[k] as number); private busy = 0; private tried = 0; private quiet = 0; private puzzleT = 0; solved = false; private okT = 0;
   private spin = [0, 0, 0]; private rng = new Rng(55); private n = v3(); private tick2 = 0; private under = 0; private wet = false; private splashT = 0; private crushT = 0;
-  goals = 0; private ballOut = 0; private relax = 0; private bell = new Set<string>(); private floats: Thing[] = []; shoal: Shoal;
+  goals = 0; private slideT = 0; private ballOut = 0; private relax = 0; private bell = new Set<string>(); private floats: Thing[] = []; shoal: Shoal;
   private boss: Enemy | null = null; private bossT = 0;
 
   constructor(w: World) {
@@ -107,8 +107,8 @@ export class BathsScript extends ChapterScript {
         break;
       case S.tower:
         w.goal('baths.goal.slide'); this.once('slide', this.stageT > 1 && (p.y > 40 || this.stageT > 25), () => w.say('baths.slide'));
-        this.once('go', z === ZONE.slide, () => { w.use('slide', p); });
-        if (this.did('go') && z === ZONE.bath) { this.to(S.third); w.shake(0.5); this.splash(p, 2.2); }
+        this.once('go', z === ZONE.slide, () => { w.use('slide', p); }); this.slideT = z === ZONE.tower ? 0 : this.slideT + dt;
+        if (this.did('go') && z === ZONE.bath) { (w.stats as any).slide = this.slideT; this.to(S.third); w.shake(0.5); this.splash(p, 2.2); }
         break;
       case S.third:
         w.goal('baths.goal.out'); this.once('third', this.stageT > 1.2, () => { w.saveCheck('third'); w.say('baths.third'); });
