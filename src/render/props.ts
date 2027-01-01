@@ -16,7 +16,7 @@ import { picture } from './surfaces';
 /** Model of the furniture file: one index range each for near, far and shadow. */
 interface Model { name: string; v: number; n: number; i: [number, number][]; lo: number[]; hi: number[]; ulo: number[]; uhi: number[]; p: number[][]; /** box of each part: half its size, and its middle */ ext: number[][]; cut: number; glass: number; lod: pc.Mesh[]; c: V3; r: number }
 type Look = 'solid' | 'cut' | 'glass';
-const W = 19, INST = 24, HURT = 36, NEAR = 85, GONE = 1.6, BLOCK = 18, MAX_PIECES = 16, MAX_WRECKS = 70;
+const W = 19, INST = 24, HURT = 36, NEAR = 85, GONE = 1.6, BLOCK = 18, MAX_PIECES = 16, MAX_WRECKS = 70, MAX_HURT = 90;
 
 /** Models, pictures and materials of the furniture. Loaded once, used by all chapters. */
 export class PropLibrary {
@@ -142,7 +142,10 @@ export class PropSet {
   outside(it: PropItem, env: pc.Texture) { this.outEnv = env; if (it.zone !== OUT) this.move(it, OUT); for (const [k, g] of this.groups) if (g.zone === OUT && k) for (const mi of g.mis) mi?.setParameter('texture_envAtlas', env); }
   private move(it: PropItem, zone: number) { this.leave(it); it.zone = zone; const k = it.m.name + ':' + zone + (it.hurt ? 'h' : ''); let g = this.groups.get(k); if (!g) this.groups.set(k, (g = new Group(this, it.m, zone, it.hurt))); g.items.push(it); it.group = g; }
   /** After its first hole a piece of furniture is drawn with another material. */
-  regroup(it: PropItem) { if (it.group) this.move(it, it.zone); }
+  /** things with holes, each kind of them is drawn apart from the whole ones */ private sick: PropItem[] = [];
+  regroup(it: PropItem) { if (it.group) this.move(it, it.zone); if (it.hurt) this.sick.push(it); else { const i = this.sick.indexOf(it); if (i >= 0) this.sick.splice(i, 1); } }
+  /** No more broken parts and things with holes than the automatic quality allows. Of the older ones the farthest goes first. */
+  private thin(cam: V3) { const k = this.g.q.particles; if (this.wrecks.length > MAX_WRECKS * k) this.junk(this.wrecks.shift()!); if (this.sick.length > MAX_HURT * k) { let far = 0; for (let i = 1; i < this.sick.length / 2; i++) if (this.sick[i].c.dist(cam) > this.sick[far].c.dist(cam)) far = i; this.sick[far].heal(); } }
   /** A shot hits furniture at p. cells: pictures of fitting holes for a kind of material. Returns what was hit. */
   hit(p: V3, n: V3, size: number, cells: (what: string) => number[]): Prop | null {
     const w = this.w; if (!w) return null; let best: Prop | null = null, bd = 0.25; w.props.around(p, 0.3, (q) => { const l = q.box.q.unrot(sub(p, q.c)), h = q.box.h, d = Math.hypot(Math.max(0, Math.abs(l.x) - h.x), Math.max(0, Math.abs(l.y) - h.y), Math.max(0, Math.abs(l.z) - h.z)); if (d < bd) { bd = d; best = q; } });
@@ -156,7 +159,7 @@ export class PropSet {
 
   /** A new game: everything stands in its place again. */
   start(w: World) {
-    this.w = w; for (const it of [...this.of]) if (it) this.drop(it); this.of = []; this.revs = []; this.air = []; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; this.moving.clear(); for (const b of this.blocks) b.destroy(); this.blocks = []; this.blockOf = []; this.slot = [];
+    this.w = w; for (const it of [...this.of]) if (it) this.drop(it); this.of = []; this.revs = []; this.air = []; for (const x of this.wrecks) this.junk(x); this.wrecks.length = 0; this.sick.length = 0; this.moving.clear(); for (const b of this.blocks) b.destroy(); this.blocks = []; this.blockOf = []; this.slot = [];
     const cells = new Map<string, number[]>(); w.props.list.forEach((p, i) => { this.adopt(p, i); const k = [p.c.x, p.c.y, p.c.z].map((v) => Math.floor(v / BLOCK)).join(','); const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); });
     for (const l of cells.values()) { const b = new Block(this.lib, this.g, this.root, l.map((i) => w.props.list[i])); this.blocks.push(b); l.forEach((i, k) => { this.blockOf[i] = b; this.slot[i] = k; }); }
   }
@@ -207,7 +210,7 @@ export class PropSet {
     for (const p of w.props.awake) this.moving.add(p.index);
     for (let i = 0; i < list.length; i++) { const p = list[i]; if (this.revs[i] === p.rev) continue; this.revs[i] = p.rev; const it = this.of[i]; it.show(!p.gone); if (!p.gone) { it.place(p.p, p.q, p.s); it.light(p.p, p.awake ? dt : 1); } const up = p.awake && !p.gone; if (!up || !this.air[i]) this.touch(i); this.air[i] = up; }
     for (const i of this.moving) if (!list[i].awake) { this.moving.delete(i); this.relight(this.of[i]); this.touch(i); }
-    this.crumble(dt);
+    this.crumble(dt); this.thin(cam);
     const vp = (camera as any).camera.viewProjectionMatrix?.data as Float32Array | undefined ?? this.vp.mul2(camera.projectionMatrix, fresh(camera).viewMatrix).data, P = this.planes;
     for (let k = 0; k < 6; k++) { const s = k & 1 ? -1 : 1, a = k >> 1, x = vp[3] + s * vp[a], y = vp[7] + s * vp[4 + a], z = vp[11] + s * vp[8 + a], d = vp[15] + s * vp[12 + a], l = 1 / (Math.hypot(x, y, z) || 1); P[k * 4] = x * l; P[k * 4 + 1] = y * l; P[k * 4 + 2] = z * l; P[k * 4 + 3] = d * l; }
     if (this.every) { for (const g of this.groups.values()) if (g.zone !== OUT && g.items.length) { g.fill(0, g.items, 1); g.fill(1, g.items, 1); } for (const x of this.wrecks) x.mi.visible = true; return; }

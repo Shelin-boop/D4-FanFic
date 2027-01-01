@@ -3,6 +3,7 @@ import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { props } from './laundry-furniture';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import { Bands, Prof, TAU, X, Y, collar, heap, holed, nX, nZ, pZ, part, plumbing, room, round, sheet, sweep, wall, frameAt } from './laundry-build';
+import { dispatchThings } from './laundry-dispatch';
 import { BASKET, BOIL, BOIL_R, CUT, DRUM, END, HALL, HAZ, NODES, NODE_H, PIPES, PIPE_R, PRESSES, ROBES, ROBE_R, RUN, SORT, WASH, WASHERS, Z, atDrum, railAt, wayAt, VALVE } from './laundry-route';
 import { UP } from './laundry-robes';
 import type { Chapter } from './chapter';
@@ -258,7 +259,7 @@ function build(): LevelDef {
     const y0 = -18, y1 = 4, R = ROBE_R, SS = 2 * R * Math.tan(Math.PI / 12), sfr = R / Math.cos(Math.PI / 12) + 0.1, G = v3(ROBES.x, 0, ROBES.z);
     for (let k = 0; k < 12; k++) {
       const { d, u } = side(k), o = add(G, scale(d, R)).addS(u, -SS / 2), h = k === 0 ? [hole(SS / 2, -7 - y0, { hw: 4.4, hh: 4.4, c: 1.6 })] : k === 6 ? [hole(SS / 2, -6 - y0, { hw: 4.5, hh: 5, c: 1.8 })] : [];
-      wall(b, add(o, v3(0, y0, 0)), u, Y, SS, y1 - y0, [[0, M.wood], [3.2, C.copper], [3.4, M.wallpaper], [19, M.wood], [19.6, C.enamel]], h);
+      wall(b, add(o, v3(0, y0, 0)), u, Y, SS, y1 + 1.6 - y0 /* up into the dome, which is higher in the middle of a wall than in its corners */, [[0, M.wood], [3.2, C.copper], [3.4, M.wallpaper], [19, M.wood], [19.6, C.enamel]], h);
       const a = ((k + 0.5) * Math.PI) / 6, cd = v3(Math.sin(a), 0, Math.cos(a)); b.push(add(G, scale(cd, sfr - 0.3)), Quat.look(cd)); b.box(v3(0, (y0 + y1) / 2, 0), v3(0.45, (y1 - y0) / 2, 0.5), M.wood, { faces: 'xXZ' }); b.pop();
       if (k % 6) { // shelves with folded towels
         b.push(add(G, scale(d, R)), Quat.look(d)); for (let j = 0; j < 4; j++) { const y = -13.4 + j * 2.6; b.box(v3(0, y, 0.75), v3(3.5, 0.1, 0.75), M.wood); }
@@ -357,7 +358,7 @@ function build(): LevelDef {
   });
   thing('heap', add(BASKET, v3(0, UP, 0)), { r: 4 }, 'robeHeap');
   thing('foam', RUN.pts[0].clone(), { r: 1 }, 'foam', { visible: false });
-  sockThings(thing);
+  dispatchThings(thing, built('robeHook')); sockThings(thing);
   for (let i = 0; i < 48; i++) thing('towel' + i, v3(0, -200, 0), { h: v3(0.02, 0.02, 0.02) }, 'towel' + (i % 4), { visible: false });
 
   /* ------------------------------------------------------------ live lamps, steam, noises */
