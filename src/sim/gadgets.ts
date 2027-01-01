@@ -47,7 +47,7 @@ export class Gadgets {
       case 'walker': if (busy) return true; w.use('washer-start', p.c); this.hums.push({ what: 'washer', p: p.c }); this.start(p, k, 5, Y); return true;
       // a hole: the air goes out and it flies around the room
       case 'leak': if (!hard) { return true; } if (this.spent.has(p)) return true; this.spent.add(p); p.hp += 60; w.use(k, p.c); this.hums.push({ what: 'leak', p: p.c }); this.start(p, k, r.range(2.2, 3), sub(p.c, w.player.p).norm()); return true;
-      case 'water': if (!this.spent.has(p) && hard) { this.spent.add(p); w.use('splash', p.c); w.fx('splash', p.c, { size: 0.9 }); } return true;
+      case 'water': if (!this.spent.has(p) && hard) { this.spent.add(p); w.use('splash', p.c); w.fx('splash', p.c, { size: 0.3 }); } return true;
       case 'sparks': p.nextUse = w.time + 0.6; w.use('short', p.c); for (let i = 0; i < 3; i++) w.fx('sparks', p.c, { size: 0.7 * p.s }); return true;
       case 'sonar': if (busy) return true; w.use(k, p.c); this.start(p, k, 2.6, Y); return true;
       default: return false;
