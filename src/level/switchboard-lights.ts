@@ -1,4 +1,5 @@
 import { Rng, V3, add, scale, v3 } from '../core/math';
+import { GMID, GRAND, INN } from './switchboard-stairs';
 import type { Rooms } from './switchboard-rooms';
 import { HALOS } from './switchboard-things';
 import { BAR, BAT, DRUMS, drumX } from './switchboard-wires';
@@ -32,7 +33,8 @@ export function lamps(R: Rooms): LampDef[] {
   put('out', v3(0, 15, 58), [1, 0.8, 0.55], 220, 60, { on: false, spot: v3(0, -0.42, -0.9), angle: 26, beam: 0.9 });
   const every = (id: string, path: 'riser' | 'floor' | 'main', step: number, from: number, up: number, color: RGB, power: number, flicker: number) => { const c = R.paths[path]; for (let s = from, i = 0; s < c.len - 4; s += step, i++) { const a = c.at(s); put(id + i, add(a.p, v3(0, up, 0)), color, power, 12, { flicker: i % 3 === 1 ? flicker : 0 }); } };
   every('riser', 'riser', 17, 12, 3, AMBER, 16, 0.9); every('floor', 'floor', 24, 14, 2.4, WARM, 14, 1); every('main', 'main', 42, 16, 2, SKY, 14, 0.8);
-  for (let i = 0; i < 5; i++) put('stairs' + i, v3(70 + (i % 2 ? 6 : -6), 160 + i * 16, 84), i % 2 ? AMBER : WARM, 26, 12, { flicker: i % 2 ? 0.8 : 0 });
+  // the staircase: one lamp at each end, and one in every chandelier
+  for (const [i, y] of [[0, 161], [4, 226]]) put('stairs' + i, v3(64, y, 84), WARM, 26, 12); for (const g of GRAND) put(g.lamp, v3(g.x, g.y - GMID, g.z), AMBER, 34, 15); put('stairs5', v3(71, 146.5, 84), WARM, 40, 16); put('gallery', add(INN.at(11).p, v3(0, 1.5, 0)), WARM, 5, 13);
   for (const s of [-1, 1]) { put('lock' + (s < 0 ? 0 : 1), v3(66 + s * 8, 328, -8), RED, 22, 12, { flicker: 0.9 }); put('lockA' + (s < 0 ? 0 : 1), v3(66 + s * 9, 326, 12), AMBER, 16, 12); }
   return l;
 }

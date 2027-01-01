@@ -60,6 +60,13 @@ export const lines: Lines = {
   "common.finder.1": { who: "biscuit", text: "That carpet bag's stealing ammunition! After it, it must be stuffed by now.", mood: "indignant, quick", place: "radio", cut: true, rank: "hint" },
   "common.finder.got.1": { who: "biscuit", text: "We've got everything back. Also a pile of spare parts, and somebody's teeth.", mood: "delighted, going through it", place: "radio", cut: true, rank: "chat" },
   "common.finder.lost.1": { who: "biscuit", text: "It got away. Somewhere in this hotel there's a very large pile of our things.", mood: "out of breath, sulky", place: "radio", cut: true, rank: "chat" },
+  "common.star.arrivals.1": { who: "biscuit", text: "That one's got a golden frame. Employee of the month! We'll have to get through its luggage first.", mood: "impressed, then practical", place: "radio", cut: true, rank: "hint" },
+  "common.star.orchard.1": { who: "biscuit", text: "That gardener with the frame mends itself as soon as we look away. So let's not look away.", mood: "suspicious", place: "radio", cut: true, rank: "hint" },
+  "common.star.laundry.1": { who: "biscuit", text: "That porter's been starched. Nothing gets through the front, but I don't think they did the back.", mood: "fascinated", place: "radio", cut: true, rank: "hint" },
+  "common.star.cold.1": { who: "biscuit", text: "It's frozen into a block of ice, and it still came to work. We'd need something hot.", mood: "amazed", place: "radio", cut: true, rank: "hint" },
+  "common.star.baths.1": { who: "biscuit", text: "When that lifeguard whistles, the bellhops come running. Somebody should interrupt it. A Hound, maybe?", mood: "quick, thinking", place: "radio", cut: true, rank: "hint" },
+  "common.star.switchboard.1": { who: "biscuit", text: "That's the supervisor. The others are tougher while it's watching, so let's send it home first.", mood: "quick, sure of itself", place: "radio", cut: true, rank: "hint" },
+  "common.star.got.1": { who: "concierge", text: "I shall have to choose another employee of the month. The list is getting short.", mood: "composed, a little short of staff", place: "hotel", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {

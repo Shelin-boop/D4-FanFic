@@ -4,6 +4,7 @@ import { ENEMIES, EnemyDef, GUARD, SHOTS, ShotKind, pace, HEAT } from './config'
 import { SHIPS } from './ships';
 import { Toss } from './toss';
 import { PARTS } from './tuning';
+import type { Star } from './stars';
 import type { Door, World } from './world';
 
 export type Mode = 'idle' | 'fight' | 'search' | 'retreat' | 'leave';
@@ -22,7 +23,7 @@ export class Enemy {
   fireT = 1.5; warnT = 0; burst = 0; burstT = 0; aim = v3(); firstShot = true; open = 0;
   dodgeT = 0; jink = v3(); repairs = 0; hitT = 0; goneT = 1; home: V3; token = false; phase: number; clearR: number;
   /** the door it defends, null: attacks everywhere */
-  post: Door | null = null; onDuty = true; angryT = -99; private dutyT = -99;
+  post: Door | null = null; onDuty = true; /** Employee of the Month */ star: Star | null = null; angryT = -99; private dutyT = -99;
   /** seconds: covered in foam, blinded by a flare */
   foam = 0; blind = 0; /** marked by a flare, on fire, still out of breath: time until it can be stunned again */ lit = 0; burn = 0; private steadyT = -99; private dazzleT = -99; /** kinds of weapons that have hit it */ by = new Set<string>(); /** has lost its hat */ bare = false; /** place in the ring of the Bellhops */ slot = 0; slots = 1; diving = false; gone = false; protected sinceT = 0; protected a = v3(); protected b = v3(); private lastD = 0; private leg = 0; private restT = 0; private jobT = 3;
 
@@ -55,7 +56,7 @@ export class Enemy {
 
   damage(d: number, from: V3, byShot: boolean, kind?: ShotKind) {
     if (this.hp <= 0 || this.mode === 'leave') return; if (byShot && this.post) { this.anger(); this.duty(); }
-    if (this.lit > 0) d *= this.w.tuned('flare') > 1 ? 1.4 : 1.2; this.by.add(kind === 'spark' ? 'hound' : kind ?? (byShot ? 'thing' : 'ram'));
+    d *= this.w.stars.cover(this); if (this.star) d = this.star.hit(d, from, kind); if (this.lit > 0) d *= this.w.tuned('flare') > 1 ? 1.4 : 1.2; this.by.add(kind === 'spark' ? 'hound' : kind ?? (byShot ? 'thing' : 'ram'));
     this.hp -= d; this.hitT = 0.12;
     if (byShot && !this.sees) { this.known.copy(from); this.seenT = this.w.time - 0.1; if (this.mode === 'idle') this.mode = 'fight'; this.hasGoal = false; }
     if (this.hp <= 0) this.die();
@@ -68,10 +69,10 @@ export class Enemy {
   }
   /** A flare has hit it: dazzled for a moment, and marked for a while. */
   mark() {
-    const w = this.w; this.lit = 8; if (this.hp <= 0 || this.mode === 'leave' || this.kind === 'manager' || w.time < this.dazzleT) return; this.dazzleT = w.time + 9;
+    const w = this.w; this.lit = 8; this.star?.flare(); if (this.hp <= 0 || this.mode === 'leave' || this.kind === 'manager' || w.time < this.dazzleT) return; this.dazzleT = w.time + 9;
     this.blind = Math.max(this.blind, (w.tuned('flare') > 0 ? 3 : 1.5) * (this.kind === 'head' ? 0.6 : 1)); this.breakOff(); w.ev.push({ t: 'caught', p: this.p.clone(), kind: this.kind, by: 'flare' }); w.learn('dazzled');
   }
-  protected breakOff() { this.warnT = 0; this.burst = 0; this.token = false; this.fireT = Math.max(this.fireT, 0.9); }
+  protected breakOff() { this.star?.broken(); this.warnT = 0; this.burst = 0; this.token = false; this.fireT = Math.max(this.fireT, 0.9); }
 
   hitCase(c: Case, d: number, kind?: ShotKind) { if (this.post) this.anger(); if (kind) this.by.add(kind); c.hp -= d; if (c.hp <= 0) this.stagger(1.2, 'case'); if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
   protected die() {
@@ -84,7 +85,7 @@ export class Enemy {
     const known = w.chapter.no > 3 || w.player.kites > 0 || w.stats.kites > 0; if (known && SHIPS[w.ship].hounds && w.player.kites < 4 && this.kind !== 'bellhop' && (big || this.kind === 'lifeguard' || w.rng.next() < 0.1)) w.drop('kite', this.p);
     // the more kinds of weapons, the more of it can be used again
     const why = [...this.by].filter((x) => x !== 'parcel'); w.gain(PARTS[this.kind] + Math.max(0, why.length - 1), this.p, why);
-    w.script.killed(this);
+    this.star?.won(); w.script.killed(this);
   }
 
   private look() {
@@ -191,7 +192,7 @@ export class Enemy {
   }
 
   step(dt: number) {
-    if (this.hp <= 0) { this.goneT -= dt * 4; return; }
+    if (this.hp <= 0) { this.goneT -= dt * 4; return; } this.star?.step(dt);
     const w = this.w, D = w.diff, d = this.def; this.hitT -= dt; this.phase += dt; this.foam -= dt; this.blind -= dt; this.lit -= dt; if (this.burn > 0) { this.burn -= dt; if (((this.burn / dt) | 0) % 30 === 0) { this.damage(2, this.known, false, 'cutter'); if (this.hp <= 0) return; } }
     if (w.has('flash')) for (const s of w.shots) if (s.kind === 'flare' && s.mine && s.id > this.flashId && s.p.dist(this.p) < 14 + this.def.r && w.bvh.clear(this.p, s.p)) { this.flashId = s.id; this.blind = 4; this.notice = 0; this.sees = false; this.token = false; this.warnT = 0; this.burst = 0; }
     this.thinkT -= dt; if (this.thinkT <= 0) { this.thinkT = D.think * w.rng.range(0.85, 1.2) * (this.p.dist(w.player.p) > 90 ? 3 : 1); this.think(); }
@@ -245,7 +246,7 @@ export class Enemy {
   protected placeCases(dt: number) {
     const k = this.kind; this.open += ((this.warnT > 0 || this.burst > 0 || (this.kind !== 'bellhop' && this.w.squad.toss.loads(this)) ? 1 : 0) - this.open) * damp(9, dt);
     for (const c of this.cases) {
-      if (k === 'porter') { c.off.set(this.open * 1.55, -0.1 - this.open * 0.25, -this.def.r - 0.35 + this.open * 0.5); c.box.q.copy(this.q).mul(Quat.axis(0, 1, 0, -this.open * 0.75)); this.q.rot(c.off, c.box.c).add(this.p); } else {
+      if (k === 'porter' && !this.star?.rings) { c.off.set(this.open * 1.55, -0.1 - this.open * 0.25, -this.def.r - 0.35 + this.open * 0.5); c.box.q.copy(this.q).mul(Quat.axis(0, 1, 0, -this.open * 0.75)); this.q.rot(c.off, c.box.c).add(this.p); } else {
         c.a += dt * (0.9 + (1 - this.hp / this.max) * 1.3); const r = this.def.r + 0.9 + this.open * 0.5; c.off.set(Math.sin(c.a) * r, -0.2, Math.cos(c.a) * r); c.box.q.copy(this.q).mul(Quat.axis(0, 1, 0, c.a)); this.q.rot(c.off, c.box.c).add(this.p);
       }
     }

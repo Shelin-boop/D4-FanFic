@@ -1,6 +1,7 @@
 import { Quat, Rng, V3, add, scale, v3 } from '../core/math';
 import { isProp } from './props';
 import type { Rooms } from './switchboard-rooms';
+import { stairProps } from './switchboard-stairs';
 import type { PropDef } from './types';
 
 // Furniture of chapter 6. Names and sizes: src/level/props.json. The front of a model looks along +z, yaw turns it.
@@ -114,7 +115,7 @@ export function props(R: Rooms): PropDef[] {
     if (no % 7 === 2) { at('side', -2.2, 0, 0.6); at('vaseB', -2.2, 0.57, 0.6, { s: 0.6 }); } else if (no % 7 === 4) { at('coffee', -2, 0, 0.8); at('cloche', -2.1, 0.44, 0.8); at('bottle1', -1.7, 0.44, 0.9); } else if (no % 7 === 6) { at('case2', -1.9, 0, 0.5); at('hatbox', -2.5, 0, 0.6); } else if (no % 7 === 0) at('poster' + (1 + (no % 4)), -2.4, 3, 0.05, { fixed: true });
   }
   /* ---------------------------------------------- staircase and lock */
-  for (let i = 0; i < 8; i++) { const a = i * PI / 4 + PI / 8; if (i % 2) put('poster' + (1 + (i >> 1)), 70 + Math.sin(a) * 13.4, 168 + i * 6, 84 + Math.cos(a) * 13.4, a + PI, { fixed: true, s: 1.8 }); }
+  l.push(...stairProps());
   for (const s of [-1, 1]) { put('extinguisher', 66 + s * 12.2, 313, 20, -s * PI / 2); put('cart', 66 + s * 9.5, 313, -8, s); put('helmet', 66 + s * 9.2, 313, 2, 1); put('trunk', 66 + s * 10, 313, 12, s * 0.6); put('case1', 66 + s * 8.8, 313, 13, 2); }
   return l.filter((d) => isProp(d.m)); // own models appear as soon as they are in the shared file
 }
