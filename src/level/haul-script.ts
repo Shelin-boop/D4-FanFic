@@ -362,7 +362,7 @@ export class HaulScript extends ChapterScript {
     if (this.stage < 5 || (this.stage === 5 && !t.hooked)) { const n = this.ease.reduce((a, b) => a + b, 0); this.load.p.set(Math.sin(this.t * 0.9) * 0.05 * n, -0.12 * n + Math.sin(this.t * 1.3) * 0.04 * n, Math.cos(this.t * 0.8) * 0.05 * n); }
     else if (this.stage === 5 && this.load.p.y < -1.2) { this.load.p.y = -1.2; this.load.v.y = Math.max(0, this.load.v.y); }
     if (this.stage >= 8) { this.load.p.lerp(add(this.P.pad, v3(0, 5.45, 0)), damp(5, dt)); this.load.q.slerp(new Quat(), damp(4, dt)); }
-    const v = w.thing('vault'); v.p.copy(this.load.p); v.q.copy(this.load.q);
+    const v = w.thing('vault'); v.p.copy(this.load.p); v.q.copy(this.load.q); const g = w.thing('guests'); g.p.copy(v.p); g.q.copy(v.q);
     // the hatch is part of the vault, the light of its windows goes with it, and so does the shine of the water
     const h = w.thing('hatch'); this.hatch += ((v.data?.hatch ? 1 : 0) - this.hatch) * damp(1.6, dt); v.q.rot(HINGE, h.p).add(v.p); h.q = v.q.clone().mul(Quat.axis(0, 0, 1, this.hatch * 1.72));
     w.lamp('vault').p.copy(v.p).add(v3(-1.5, -7.2, 0)); const sea = w.water('sea'), sl = w.lamp('sea'); sl.p.set(this.load.p.x, sea.y + 3.4, this.load.p.z); sl.on = this.stage === 6; this.dark(sea.y); this.taps(dt);
