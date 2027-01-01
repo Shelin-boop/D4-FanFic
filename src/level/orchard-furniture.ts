@@ -1,5 +1,6 @@
 import { Quat, Rng, V3, v3 } from '../core/math';
 import { CREST, SHIRT } from './orchard-crest';
+import { BOARDS, JUICE, MEETING, SEATS, TREES, at } from './orchard-juice';
 import { KINDS, isProp } from './props';
 import type { EmitterDef, LampDef, PropDef } from './types';
 
@@ -55,6 +56,17 @@ export function furniture(): PropDef[] {
   for (const a of [0.5, 2.4, 3.9, 5.2]) put('gardenbench', 38 + Math.sin(a) * 17.6, -16, -200 + Math.cos(a) * 17.6, a + P, 1.35);
   for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU; for (const q of [-0.9, 0, 0.9]) put('vine', 38 + Math.sin(a) * 25.9 + Math.cos(a) * q, -16, -200 + Math.cos(a) * 25.9 - Math.sin(a) * q, a + P, 1.9 + (q ? 0 : 0.8), { fixed: true, tint: [1.5, 1.5, 1.35] }); }
 
+  /* ------------------------------------------------ juice hall */
+  const jam: [number, number, number][] = [[1.5, 0.75, 0.25], [1.7, 0.5, 0.12], [1.6, 1, 0.3], [1.3, 0.35, 0.1]];
+  for (const [k, y] of BOARDS) for (let i = 0; i < 11; i++) { const m = y < -5 ? ['bottle4', 'bottle2', 'bottle4', 'jug'][(i + k) % 4] : ['bottle1', 'bottle3', 'bottle1', 'bottle2'][(i + k) % 4]; if (i === 5 && y > -5) { put(k % 4 ? 'applebasket' : 'claypots', 0, 0, 0, undefined, 1.6); o[o.length - 1].p = at(k, 23.1, y + 0.12, 0); continue; } o.push({ m, p: at(k, 23.15 + r.range(-0.15, 0.15), y + 0.12, -4.4 + i * 0.88), yaw: r.range(0, TAU), s: m === 'bottle4' ? r.range(5, 5.6) : m === 'jug' ? 3.6 : r.range(3.6, 4.2), tint: m === 'jug' ? undefined : jam[(i + k) % 4] }); }
+  for (const [k, y] of TREES) for (const q of [-1.1, 1.1]) o.push({ m: 'marigolds', p: at(k, 19.3 - Math.abs(q) * 0.4, y + 1.5, q), yaw: r.range(0, TAU), s: 1.3 });
+
+  /* ------------------------------------------------ gnomes, and the empties in the chute */
+  SEATS.forEach(([x, z], i) => o.push({ m: 'gnome', id: 'seat' + i, p: v3(x, MEETING.y0, z), yaw: 0, s: 1.35 + (i % 3) * 0.12 }));
+  o.push({ m: 'gnome', id: 'chair', p: MEETING.stand.clone(), yaw: P, s: 2.1 }); put('beanbox', 104.2, 5, -155.3, P, 1.5); put('gramophone', 109, 4.5, -155.6, P, 1.7); put('banker', 107.3, 5, -155.2, P, 1.3);
+  for (const s of [-1, 1]) { put('torch', 106 + s * 5.4, 4, -154.6, undefined, 1.5); put('orangetree', 106 + s * 7.6, 4, -155, undefined, 1.4); put('applebasket', 106 + s * 8, 4, -167.4, undefined, 1.5); put('curtain', 106 + s * 2.2, 5, -153.3, P, 1.45); }
+  put('wheelbarrow', 99.2, 4, -166.6, 0.6, 1.5); put('rug', 106, 4, -161.8, P / 2, 2.6);
+
   /* ------------------------------------------------ nursery */
   put('gardenbench', SHIRT.eye.x, -10.9, SHIRT.eye.z + 1.6, P, 1.5); put('gnome', SHIRT.eye.x - 1.9, -10.9, SHIRT.eye.z + 1.2, P, 1.5); put('wateringcan', SHIRT.eye.x + 1.9, -10.9, SHIRT.eye.z + 1.3, 1, 1.5);
   // shelves: one kind of plant per bay of 8 m, every level starts with another one, pots and cans at the posts
@@ -98,12 +110,12 @@ export function lamps(): LampDef[] {
   [[4.5, -9, -84], [-4.5, -9, -96], [4.5, -9, -166], [-4.5, -9, -178]].forEach(([x, y, z], i) => o.push({ id: 'court' + i, p: v3(x, y, z), color: W, power: 5, range: 11 }));
   o.push({ id: 'pumpkin', p: v3(38, 4.6, -264), color: [1, 0.86, 0.62], power: 14, range: 20, spot: v3(0, -1, 0), angle: 24, cast: true, beam: 0.35 }, { id: 'beans', p: v3(-53, 11.6, 4), color: [1, 0.82, 0.55], power: 12, range: 18, spot: v3(0, -1, 0), angle: 21, cast: true, beam: 0.4 });
   o.push({ id: 'basin', p: v3(60, 7.6, -14), color: [0.55, 0.85, 1], power: 14, range: 28, spot: v3(0, -1, 0), angle: 26, beam: 0.35 }, { id: 'tankA', p: v3(73.4, -5, -26), color: W, power: 5, range: 11 }, { id: 'tankB', p: v3(73.4, -5, -2), color: W, power: 5, range: 11 });
-  o.push({ id: 'stage', p: v3(CREST.eye.x, CREST.eye.y + 1.4, CREST.eye.z + 2.6), color: [1, 0.86, 0.62], power: 24, range: 60, spot: CREST.F.clone(), angle: 20 }, { id: 'gate', p: v3(38, 2.6, -211), color: [1, 0.8, 0.55], power: 12, range: 26, spot: v3(0, -0.52, -0.85), angle: 34 }); o.push({ id: 'exit', p: v3(38, 0.4, -346), color: [1, 0.4, 0.25], power: 2.4, range: 11 }); return o;
+  o.push({ id: 'stage', p: v3(CREST.eye.x, CREST.eye.y + 1.4, CREST.eye.z + 2.6), color: [1, 0.86, 0.62], power: 24, range: 60, spot: CREST.F.clone(), angle: 20 }, { id: 'gate', p: v3(38, 2.6, -211), color: [1, 0.8, 0.55], power: 12, range: 26, spot: v3(0, -0.52, -0.85), angle: 34 }); o.push({ id: 'jug', p: v3(JUICE.c.x, 23.2, JUICE.c.z), color: [1, 0.93, 0.78], power: 60, range: 48, spot: v3(0, -1, 0), angle: 17, cast: true, beam: 0.3 }, { id: 'speaker', p: v3(106, 12.4, -158.4), color: [1, 0.84, 0.6], power: 14, range: 16, spot: v3(0, -0.92, 0.38), angle: 20, cast: true, beam: 0.3 }); o.push({ id: 'exit', p: v3(38, 0.4, -346), color: [1, 0.4, 0.25], power: 2.4, range: 11 }); return o;
 }
 export function emitters(): EmitterDef[] {
-  const o: EmitterDef[] = [{ id: 'tree', kind: 'leaves', p: v3(0, 3, -14), size: 6, rate: 1.6 }, { kind: 'dust', p: v3(-4, 2, 8), size: 14 }, { id: 'valveA', kind: 'drip', p: v3(61, 0.2, -9), rate: 26, size: 1.6 }, { id: 'valveA', kind: 'steam', p: v3(61, -15.8, -9), rate: 0.5, size: 2.2 }, { id: 'valveC', kind: 'steam', p: v3(76.4, 5.6, -26), rate: 0.5, size: 1.6 }];
+  const o: EmitterDef[] = [{ id: 'tree', kind: 'leaves', p: v3(0, 3, -14), size: 6, rate: 1.6 }, { kind: 'dust', p: v3(-4, 2, 8), size: 14 }, { kind: 'steam', p: v3(112.3, -19.4, -200), rate: 0.35, size: 1.5 }, { kind: 'steam', p: v3(102.8, -19.4, -205.5), rate: 0.35, size: 1.5 }, { id: 'valveA', kind: 'drip', p: v3(61, 0.2, -9), rate: 26, size: 1.6 }, { id: 'valveA', kind: 'steam', p: v3(61, -15.8, -9), rate: 0.5, size: 2.2 }, { id: 'valveC', kind: 'steam', p: v3(76.4, 5.6, -26), rate: 0.5, size: 1.6 }];
   for (const [x, y, z, s] of [[0, -9.6, -90, 0.92], [38, -11.7, -200, 1.15]]) for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; o.push({ kind: 'drip', p: v3(x + Math.sin(a) * 1.6 * s, y - 1.2 * s, z + Math.cos(a) * 1.6 * s), rate: 6 }); }
   for (const x of [56, 63, 70]) for (const z of [-30, -18, -2]) o.push({ id: 'valveB', kind: 'drip', p: v3(x, 7.8, z), rate: 9, on: false });
   for (const x of [30, 34, 42, 46]) for (const z of [-331, -343]) o.push({ id: 'sprinkler', kind: 'drip', p: v3(x, 1.7, z), rate: 7 }); for (const s of [-1, 1]) o.push({ kind: 'steam', p: v3(38 + s * 12, 1.5, -270), rate: 0.25, size: 2 }); return o;
 }
-export const HUMS = [{ what: 'fountain', p: v3(0, -10, -90) }, { what: 'fountain', p: v3(38, -12.5, -200) }, { what: 'cascade', p: v3(61, -14, -9) }, { what: 'pump', p: v3(78, -8, -14) }, { what: 'birds', p: v3(17, 9, 24) }, { what: 'birds', p: v3(-20, 12, -24) }, { what: 'bees', p: v3(30, -2, 37) }, { what: 'bees', p: v3(-30, -2, -35) }, { what: 'growlamp', p: v3(38, 4, -262) }, { what: 'drip', p: v3(38, -6, -338) }, { what: 'clock', p: v3(-41, -1, -7.6) }];
+export const HUMS = [{ what: 'fountain', p: v3(0, -10, -90) }, { what: 'fountain', p: v3(38, -12.5, -200) }, { what: 'cascade', p: v3(61, -14, -9) }, { what: 'pump', p: v3(78, -8, -14) }, { what: 'birds', p: v3(17, 9, 24) }, { what: 'birds', p: v3(-20, 12, -24) }, { what: 'bees', p: v3(30, -2, 37) }, { what: 'bees', p: v3(-30, -2, -35) }, { what: 'growlamp', p: v3(38, 4, -262) }, { what: 'drip', p: v3(38, -6, -338) }, { what: 'clock', p: v3(-41, -1, -7.6) }, { what: 'pump', p: v3(106, -21, -200) }, { what: 'drip', p: v3(90, -7, -245) }, { what: 'clock', p: v3(106, 6, -155) }];

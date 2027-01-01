@@ -54,17 +54,41 @@ for (const i of [1, 3]) test(`orchard: the quiet way works without a shot, ${DIF
   const w = newWorld(load('orchard'), i, 7); (w.script as OrchardScript).quiet = true; const said = sneak(w);
   assert.ok(w.done, `stuck in stage ${w.script.stage} at ${w.player.p.x.toFixed(0)}, ${w.player.p.y.toFixed(0)}, ${w.player.p.z.toFixed(0)}`);
   assert.equal(w.stats.shots, 0); assert.ok(said.filter((x) => x === 'common.past').length >= 3, 'remarks: ' + said.join());
-  assert.ok(!w.campaign.doors.some((d) => ['walk', 'arbor', 'laundry'].includes(d.id)), 'a guarded door was opened');
+  assert.ok(!w.campaign.doors.some((d) => ['walk', 'arbor', 'laundry'].includes(d.id)), 'a guarded door was opened'); assert.ok(w.campaign.facts['past.juice'], 'the chute is no way around the guards of the juice hall');
 });
 
 for (const [name, p] of [['terraces', new V3(0, 0, 40)], ['walk', new V3(0, -7, -84)], ['crest', new V3(16, -7, -200)], ['nursery', new V3(38, -5, -243)], ['out', new V3(38, -7, -320)]] as const)
   test(`orchard: a saved game continues at "${name}"`, () => { finish('orchard', { jump: { name, p } }); });
 
+test('orchard: the jug: oranges lift the clapper, it stays with the ship in a saved game, and the bell needs it', () => {
+  const L = load('orchard'), run = (w: World, s: number, hold?: () => void) => { for (let i = 0; i < s * 120; i++) { hold?.(); w.step(DT, noInput()); w.ev.length = 0; } }, clap = (w: World) => w.thing('crest12');
+  const w = newWorld(L, 0, 5); w.script.jump('crest'); w.enemies.length = 0; const bench = () => { w.player.p.copy(CREST.eye); w.player.v.set(0, 0, 0); w.player.q.copy(CREST.q); };
+  run(w, 5, bench); assert.equal(w.script.stage, 2, 'the bell rings without its clapper'); assert.equal(w.goalId, 'orchard.goal.clapper');
+  const sit = () => { w.player.p.set(118, 9, -200); w.player.v.set(0, 0, 0); }; run(w, 1, sit); assert.equal(w.goalId, 'orchard.goal.juice'); assert.ok(clap(w).p.y < -17);
+  // every orange that is knocked off ends in the press
+  const all = w.things.filter((t) => t.id.startsWith('fruitJ')); assert.ok(all.length >= 30); for (const t of all.slice(0, 26)) w.hitThing(t, { mine: true, d: new V3(0, -1, 0), dmg: 1 } as any); run(w, 20, sit); assert.ok(clap(w).p.y > 1.5, `the clapper is at ${clap(w).p.y.toFixed(1)}`);
+  run(w, 1, () => { w.player.p.set(106, 6, -200); w.player.v.set(0, 0, 0); }); assert.equal(w.campaign.facts.clapper, 1); run(w, 2, () => { w.player.p.set(106, 12, -190); w.player.v.set(0, 0, 0); }); assert.ok(clap(w).p.dist(w.player.p) < 9, 'it does not follow');
+  const again = newWorld(L, 0, 5); again.campaign.facts.clapper = 1; again.script.jump('crest'); again.enemies.length = 0; run(again, 6, () => { again.player.p.copy(CREST.eye); again.player.v.set(0, 0, 0); again.player.q.copy(CREST.q); }); assert.equal(again.script.stage, 3, 'a saved game forgets the clapper');
+  // nobody has to understand it: after two minutes the oranges fall by themselves
+  const late = newWorld(L, 0, 5); late.script.jump('crest'); late.enemies.length = 0; run(late, 240, () => { late.player.p.set(118, 9, -200); late.player.v.set(0, 0, 0); }); assert.ok(clap(late).p.y > 1.5);
+});
+
+test('orchard: the gnomes turn around when nobody looks, and broken ones are missing', () => {
+  const w = newWorld(load('orchard'), 0, 5), L = w.props.list.filter((p) => p.id?.startsWith('seat')); assert.ok(L.length > 20); w.script.jump('crest'); w.enemies.length = 0; w.campaign.facts.gnomes = 0;
+  const look = (x: number, z: number, s: number) => { for (let i = 0; i < s * 120; i++) { w.player.p.set(106, 9, -166); w.player.v.set(0, 0, 0); w.player.q.copy(Quat.look(new V3(x, -0.3, z).norm())); w.step(DT, noInput()); w.ev.length = 0; } };
+  const q = L.map((p) => p.q.clone()); look(0, 1, 1); assert.ok(L.every((p, i) => p.q.w === q[i].w), 'they move while somebody looks'); look(0, -1, 1); const f = L.filter((p) => p.q.rot(new V3(0, 0, 1)).dot(sub(w.player.p, p.p).norm()) > 0.5); assert.ok(f.length > 20, `${f.length} look at us`);
+  for (const p of w.props.list.filter((p) => p.m === 'gnome' && !p.id).slice(0, 3)) w.script.broke(p); assert.equal(L.filter((p) => p.hidden).length, 3);
+});
+
+for (const k of [2, 3]) test(`orchard: can be finished in the ${['', '', 'night', 'rain'][k]}`, () => { let n = 0; finish('orchard', { diff: 1, each: (w) => { if (n < k && w.time > 2 + n * 2) { n++; w.hitThing(w.thing('sun'), { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any); } } }); });
+
 test('orchard: fruit falls, floats or comes to rest, valves and the sun answer', () => {
-  const w = newWorld(load('orchard'), 1, 3), fruit = w.things.filter((t) => t.id.startsWith('fruit')); assert.ok(fruit.length > 20);
+  const w = newWorld(load('orchard'), 1, 3), fruit = w.things.filter((t) => t.id.startsWith('fruit') && !t.id.startsWith('fruitJ')); assert.ok(fruit.length > 20);
   w.player.p.set(0, 2, 30); w.step(DT, noInput()); for (const t of fruit) w.hitThing(t, { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any);
   for (let i = 0; i < 30 * 120; i++) { w.step(DT, noInput()); w.ev.length = 0; }
   for (const t of fruit) { assert.ok(t.p.y < -10 && t.p.y > -17, `${t.id} hangs at ${t.p.y.toFixed(1)}`); assert.equal(t.data.on, 'rest', `${t.id} is still moving at ${t.p.x.toFixed(1)}, ${t.p.y.toFixed(1)}, ${t.p.z.toFixed(1)}`); }
   const valve = w.thing('valveB'), rain = w.emitters.filter((e) => e.id === 'valveB'); assert.ok(rain.length && rain.every((e) => !e.on)); w.hitThing(valve, { mine: true, d: new V3(1, 0, 0), dmg: 1 } as any); for (let i = 0; i < 240; i++) w.step(DT, noInput()); assert.ok(rain.every((e) => e.on));
-  const sun = w.sun.v; w.hitThing(w.thing('sun'), { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any); for (let i = 0; i < 240; i++) w.step(DT, noInput()); assert.ok(w.sun.v < sun * 0.3); for (let i = 0; i < 12 * 120; i++) w.step(DT, noInput()); assert.ok(w.sun.v > 0.99);
+  // the sun is a switch: evening, night, rain, day, and everything works in every weather
+  const shoot = () => { w.hitThing(w.thing('sun'), { mine: true, d: new V3(0, 0, -1), dmg: 1 } as any); for (let i = 0; i < 6 * 120; i++) { w.step(DT, noInput()); w.ev.length = 0; } return [w.sun.v, w.dim[1].v, w.lamp('paper0').on, w.emitters.some((e) => e.id === 'rain' && e.on)] as [number, number, boolean, boolean]; };
+  w.player.p.set(0, 2, 30); const n = w.pickups.length, [a, b, c, d] = [shoot(), shoot(), shoot(), shoot()]; assert.ok(a[0] < 0.1 && a[2] && !a[3]); assert.ok(b[1] < 0.2 && b[2]); assert.ok(!c[2] && c[3]); assert.deepEqual(d, [1, 1, false, false]); assert.equal(w.pickups.length, n + 2, 'the moonflower keeps something');
 });
