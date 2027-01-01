@@ -1,7 +1,9 @@
 import { Quat, Rng, V3, sub, v3 } from '../core/math';
 import type { Enemy } from '../sim/enemy';
+import type { Prop } from '../sim/props';
 import type { Shot, Thing } from '../sim/world';
 import { BAR, GUEST } from './arrivals-atrium';
+import { Carousel } from './arrivals-carousel';
 import { BOARD } from './arrivals-dock';
 import { ChapterScript } from './chapter';
 
@@ -54,7 +56,16 @@ export class ArrivalsScript extends ChapterScript {
     this.once('bar', calm && this.did('w2') && p.dist(BAR) < 9.5, () => w.say('arrivals.bar'));
     this.once('room', calm && p.dist(GUEST) < 8.5 && p.y > GUEST.y - 1, () => w.say('arrivals.room'));
   }
-  still() { this.board(); this.swim(); }
+  /** The two baggage carousels in the last hall, see arrivals-carousel.ts. */
+  private belts: Carousel[] | null = null;
+  get carousels() { return (this.belts ??= [0, 1].map((i) => new Carousel(this.w, i))); }
+  private baggage(dt: number) {
+    for (const c of this.carousels) c.step(dt); const w = this.w, calm = !w.talking && !w.enemies.some((e) => e.hp > 0 && e.sees), sum = (k: 'lost' | 'struck') => this.carousels.reduce((a, c) => a + c[k], 0);
+    // the first line answers "Please do not touch the luggage."
+    this.once('ca1', calm && (this.stage > 5 || (this.stage === 5 && this.stageT > 14)) && this.carousels.some((c) => c.mode > 0), () => w.say('arrivals.carousel')); this.once('ca2', !w.talking && sum('lost') > 2, () => w.say('arrivals.carousel.fast')); this.once('ca3', !w.talking && sum('struck') > 0, () => w.say('arrivals.carousel.hit'));
+  }
+  broke(p: Prop) { for (const c of this.carousels) c.broke(p); }
+  still(dt: number) { this.board(); this.swim(); for (const c of this.carousels) c.still(dt); }
 
   target(): V3 | null {
     const w = this.w, L = w.level, R = L.rooms!;
@@ -96,12 +107,12 @@ export class ArrivalsScript extends ChapterScript {
   }
   retreats() { this.once('ret', true, () => this.w.say('common.retreat')); }
   hit(t: Thing, s: Shot) {
-    if (t.id !== 'bell' || !s.mine) return; const w = this.w; w.stats.bell++; w.ev.push({ t: 'bell', p: t.p.clone() });
+    if (this.carousels.some((c) => c.hit(t, s))) return; if (t.id !== 'bell' || !s.mine) return; const w = this.w; w.stats.bell++; w.ev.push({ t: 'bell', p: t.p.clone() });
     this.once('bell', true, () => w.say('arrivals.bell')); this.once('bell5', w.stats.bell > 4, () => w.say('arrivals.bell2'));
   }
 
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level, st = w.stats; w.padding = w.zone === 2 && w.diff.id !== 'norefunds' ? 0.5 : 1; this.board(); this.mixUp(dt); this.swim(); this.aside();
+    const w = this.w, p = w.player.p, L = w.level, st = w.stats; w.padding = w.zone === 2 && w.diff.id !== 'norefunds' ? 0.5 : 1; this.board(); this.mixUp(dt); this.swim(); this.aside(); this.baggage(dt);
     switch (this.stage) {
       case 0:
         w.goal('arrivals.goal.dock'); this.once('a', this.t > 1, () => w.say('arrivals.dock'));
