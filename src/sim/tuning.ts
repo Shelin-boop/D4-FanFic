@@ -21,7 +21,7 @@ export const TUNES: Tune[] = [
 ];
 
 /** What a broken machine leaves behind. Every further kind of weapon that hit it adds one. */
-export const PARTS: Record<EnemyKind, number> = { bellhop: 0, gardener: 1, porter: 1, lifeguard: 2, head: 8, manager: 15, finder: 10 };
+export const PARTS: Record<EnemyKind, number> = { bellhop: 0, gardener: 1, porter: 1, lifeguard: 2, head: 8, manager: 15, finder: 10, keeper: 2 };
 /** For a luggage tag, and for a game from before there were parts: for every improvement already built in. */
 export const TAG_PARTS = 3, OLD_PARTS = 25;
 

@@ -13,6 +13,7 @@ import { DIFFS } from '../src/sim/config';
 import { loadLevel, newWorld } from '../src/sim/create';
 import { Finder } from '../src/sim/finder';
 import { Bellhop, Lifeguard, Manager } from '../src/sim/foes';
+import { BAG, KEEPERS, Keeper } from '../src/sim/keeper';
 import { Pilot } from '../src/sim/pilot';
 import { STARS, STAR_PARTS, type Trick } from '../src/sim/stars';
 import { TUNES, canTune, levelOf } from '../src/sim/tuning';
@@ -198,4 +199,24 @@ test('the Employee of the Month of every chapter is in its group, and comes back
     const w = newWorld(loadLevel(id), 1, 3); w.enemies.length = 0; w.stars.done = false; w.spawnGroup(s.group); const e = w.enemies.find((x) => x.star); assert.ok(e, id); assert.equal(e!.kind, s.kind); assert.equal(w.enemies.filter((x) => x.star).length, 1); w.spawnGroup(s.group); assert.equal(w.enemies.filter((x) => x.star).length, 1);
     w.enemies.length = 0; w.spawnGroup(s.group); const again = w.enemies.find((x) => x.star)!; assert.ok(again, id + ' again'); again.star!.ice = 0; again.star!.stiff = false; again.damage(99999, w.player.p, true, 'gauss'); w.enemies.length = 0; w.spawnGroup(s.group); assert.ok(!w.enemies.some((x) => x.star), id + ' beaten');
   }
+});
+
+test('the Housekeeper swallows shots from the front, and bursts when it has had enough', () => {
+  const ready = (diff = 1, z = -18, more: [EnemyKind, number, number, number][] = []) => { const w = world(diff), l = group(w, [['keeper', 0, 0, z], ...more]), e = l[0] as Keeper; w.player.p.set(0, 0, 0); w.player.q.copy(Quat.look(v3(0, 0, -1))); w.player.v.set(0, 0, 0); for (const x of l) x.q = Quat.look(sub(w.player.p, x.p).norm()); (e as any).think = () => {}; e.mode = 'fight'; e.sees = true; e.known.copy(w.player.p); return { w, e, l }; };
+  { // warning first, then it sucks: shots that would miss bend into the nozzle, and the ship is pulled
+    const { w, e } = ready(); e.token = true; e.fireT = 0; let warn = 0, suck = 0; for (let i = 0; i < 240 && !suck; i++) { w.step(DT, noInput()); for (const x of w.ev) { if (x.t === 'warn') warn = w.time; if (x.t === 'keeper' && x.how === 'suck') suck = w.time; } w.ev.length = 0; } assert.ok(warn && suck - warn > 0.7, 'a warning of ' + (suck - warn));
+    const hp = e.hp; for (let i = 0; i < 5; i++) w.fire('cutter', v3(i - 2, 1, -2), v3(0, 0.03, -1).norm(), true); run(w, 0.3); assert.equal(e.hp, hp); assert.ok(Math.abs(e.bag - (5 * 13) / BAG.size / w.diff.hp) < 0.02, 'bag ' + e.bag); run(w, 0.8); assert.ok(w.player.p.z < -0.8, 'pulled ' + w.player.p.z); assert.ok(w.player.v.len() < 21); }
+  { // half full: blows it out again, and is empty
+    const { w, e } = ready(); e.suck = 0.2; e.bag = 0.5; let n = 0; for (let i = 0; i < 300; i++) { w.step(DT, noInput()); for (const x of w.ev) if (x.t === 'fire' && !x.mine && x.kind === 'tip') n++; w.ev.length = 0; } assert.ok(n >= 3 && n <= 8, n + ' coins'); assert.equal(e.bag, 0); }
+  { // full: gone, and whoever is next to it is hurt
+    const { w, e, l } = ready(1, -18, [['gardener', 5, 0, -18]]), o = l[1]; (o as any).think = () => {}; const h = o.hp; e.suck = 3; for (const x of [-1, 1]) w.fire('hound', v3(x, 0, -6), v3(0, 0, -1), true); w.fire('flare', v3(0, 0, -5), v3(0, 0, -1), true); run(w, 1.2); assert.ok(e.hp <= 0, 'bursts'); assert.ok(o.hp < h - 50 || o.hp <= 0); assert.ok(w.campaign.parts >= 2); }
+  { // from behind it swallows nothing and is soft
+    const { w, e } = ready(); e.suck = 3; const h = e.hp; w.fire('cutter', v3(0, 0, -24), v3(0, 0, 1), true); w.step(DT, noInput()); run(w, 0.2); assert.equal(e.bag, 0); w.ev.length = 0; e.q = Quat.look(v3(0, 0, -1)); e.damage(10, w.player.p, true, 'cutter'); assert.ok(h - e.hp >= 15); }
+  { // the ship in the nozzle: a little damage, and both are free again
+    const { w, e } = ready(1, -6); e.suck = 3; const s = w.player.shield; run(w, 1.5); assert.equal(e.suck, 0); assert.ok(w.player.shield > s - 12 && w.player.shield < s); assert.ok(w.player.p.z > -1); }
+  for (const [i, d] of DIFFS.entries()) { const w = world(i); group(w, [['keeper', 15, 0, 0], ['porter', 10, 0, 5]]); const r = fight(w); assert.ok(w.enemies.every((e) => e.hp <= 0), d.name); if (process.env.SHOW) console.log(d.name, r); }
+});
+
+test('Housekeepers take the place of one machine in their groups', () => {
+  for (const [id, g] of Object.entries(KEEPERS) as [ChapterId, Record<string, number>][]) for (const k of Object.keys(g)) { const w = newWorld(loadLevel(id), 1, 3); w.enemies.length = 0; const n = w.level.groups![k].length; w.spawnGroup(k); const l = w.enemies.filter((e) => e.kind === 'keeper'); assert.equal(w.enemies.length, n); assert.equal(l.length, 1, id + ' ' + k); assert.ok(!l[0].star); if (STARS[id]!.group === k) assert.ok(w.enemies.some((e) => e.star), id + ' keeps its Employee of the Month'); }
 });

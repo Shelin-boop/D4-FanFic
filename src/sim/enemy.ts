@@ -77,7 +77,7 @@ export class Enemy {
   hitCase(c: Case, d: number, kind?: ShotKind) { if (this.post) this.anger(); if (kind) this.by.add(kind); c.hp -= d; if (c.hp <= 0) this.stagger(1.2, 'case'); if (c.hp <= 0) this.w.ev.push({ t: 'boom', p: c.box.c.clone(), size: 0.8, kind: 'case' }); }
   protected die() {
     const w = this.w; this.hp = 0; this.token = false; w.stats.kills[this.kind] = (w.stats.kills[this.kind] ?? 0) + 1;
-    w.ev.push({ t: 'boom', p: this.p.clone(), size: { porter: 1.9, gardener: 1.4, head: 4, bellhop: 0.8, lifeguard: 1.9, manager: 4.5, finder: 1.3 }[this.kind], kind: 'machine' });
+    w.ev.push({ t: 'boom', p: this.p.clone(), size: { porter: 1.9, gardener: 1.4, head: 4, bellhop: 0.8, lifeguard: 1.9, manager: 4.5, finder: 1.3, keeper: 2 }[this.kind], kind: 'machine' });
     // ammunition is generous on every level: most machines drop some
     const r = w.rng.next(); if (this.kind !== 'bellhop' || r < 0.34) w.drop(r < 0.5 ? 'ammo' : r < 0.75 ? 'shield' : 'hound', this.p);
     const big = this.kind === 'head' || this.kind === 'manager'; if ((w.player.shield < 45 && this.kind !== 'bellhop') || big) w.drop('shield', this.p); if ((w.player.ammo < 150 && this.kind !== 'bellhop') || big) w.drop('ammo', this.p);
@@ -283,6 +283,8 @@ export class Squad {
   get damage() { const w = this.w, h = w.heat?.[0] ?? HEAT[w.chapter.id]?.[0] ?? 1; return w.diff.damage * h * (w.diff.attackers > 4 ? 1 : Math.max(0.55, 1 - 0.15 * Math.max(0, this.streak - 1))); }
   get attackers() { return this.w.heat?.[1] ?? Math.min(this.w.diff.attackers, HEAT[this.w.chapter.id]?.[1] ?? 9); }
 
+  /** Lines that come a moment after something has happened, and wait a little if somebody is speaking. */
+  soon(s: number, what: string) { this.says.push({ at: this.w.time + s, what }); } private says: { at: number; what: string }[] = [];
   noise(p: V3, r: number) { for (const e of this.w.enemies) if (e.hp > 0 && e.mode === 'idle' && e.p.dist(p) < r && (e.p.dist(p) < r * 0.5 || this.w.bvh.clear(e.p, p))) e.hear(p, this.w.diff.react + 0.2); }
   alert(by: Enemy) { const k = this.w.diff.talk; if (!k) return; for (const e of this.w.enemies) if (e !== by && e.hp > 0 && e.mode !== 'fight' && e.p.dist(by.p) < 60) this.calls.push({ e, at: this.w.time + k, p: this.w.player.p.clone() }); }
   retreat(e: Enemy) { this.w.script.retreats(e); this.alert(e); }
@@ -290,6 +292,7 @@ export class Squad {
 
   step(dt: number) {
     const w = this.w; if (w.stats.deaths > this.lost) { this.lost = w.stats.deaths; this.streak = this.spot.dist(w.check.p) < 1 ? this.streak + 1 : 1; this.spot.copy(w.check.p); } this.budget = Math.min(1, this.budget + dt * 50); this.toss.step(dt);
+    if (this.says.length) this.says = this.says.filter((x) => { if (w.time < x.at) return true; w.learn(x.what); return !w.campaign.facts['first.' + x.what] && w.time < x.at + 20; });
     for (let i = this.calls.length - 1; i >= 0; i--) if (this.calls[i].at <= w.time) { const c = this.calls[i]; this.calls.splice(i, 1); if (c.e.hp > 0) { c.e.hear(c.p, 0); if (c.e.mode === 'search') c.e.hasGoal = false; } }
     this.help(dt); this.bells(dt); this.t -= dt; this.turnT -= dt; if (this.t > 0) return; this.t = 0.25;
     const f = w.enemies.filter((e) => e.hp > 0 && e.mode === 'fight' && e.kind !== 'bellhop');

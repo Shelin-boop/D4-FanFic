@@ -219,3 +219,50 @@ export function icecube(part = false) {
   k.use('glass', [0.1, 0.17, 0.21]).box(v3(0, 0.1, 0), v3(1.28, 1.55, 1.22), 0.14); k.use('ice', [0.24, 0.38, 0.47]); for (let i = 0; i < 9; i++) { const a = (i / 9) * P * 2, u = r(i) * 2.4 - 1.1; k.at(v3(Math.cos(a) * 1.2, u, Math.sin(a) * 1.15), ry(-a).mul(rz(r(i + 20) * 1.2)), () => k.box(v3(), v3(0.3 + r(i + 40) * 0.22, 0.34 + r(i + 60) * 0.3, 0.32), 0.09)); }
   for (let i = 0; i < 7; i++) k.cyl(v3(-0.9 + i * 0.3, -1.4, 0.5 - (i % 3) * 0.5), v3(-0.9 + i * 0.3, -1.85 - r(i) * 0.5, 0.5 - (i % 3) * 0.5), 0.09, 0.008, 7); return k;
 }
+/** The Housekeeper: a canister vacuum cleaner with a maid's cap, an apron and a feather duster. The nozzle and the bag are parts of their own. */
+export function keeper() {
+  const k = new Kit(); k.uvs = 0.5; const BLUE: Rgb = [0.3, 0.5, 0.64], CREAM: Rgb = [0.86, 0.8, 0.68], ROSE: Rgb = [0.8, 0.36, 0.36];
+  // the canister lies on its runners
+  k.at(v3(0, -0.35, 0.1), rx(-P / 2), () => {
+    k.use('enamel', BLUE).lathe([[0.001, -0.95], [0.3, -0.93], [0.5, -0.82], [0.6, -0.6], [0.63, -0.2], [0.63, 0.35], [0.58, 0.6], [0.44, 0.78], [0.27, 0.86], [0.14, 0.87]], 30); k.use('metal', STEEL); for (const [y, r] of [[-0.58, 0.61], [0.42, 0.63], [0.84, 0.28]]) k.at(v3(0, y, 0), undefined, () => k.torus(r, 0.026, 36, 7));
+    // apron around the belly, with a hem and a pocket
+    const a0 = P * 0.3, a1 = P * 1.7; k.use('cloth', WHITE).lathe([[0.645, -0.42], [0.652, -0.1], [0.65, 0.2], [0.644, 0.34]], 30, a0, a1); k.lathe(([[0.644, 0.34], [0.65, 0.2], [0.652, -0.1], [0.645, -0.42]] as Prof).map(([r, y]) => [r - 0.01, y]), 30, a0, a1);
+    for (let i = 0; i <= 22; i++) { const a = a0 + ((a1 - a0) * i) / 22; k.ball(v3(Math.sin(a) * 0.655, -0.44, Math.cos(a) * 0.655), v3(0.05, 0.045, 0.05), 8, 5); }
+  });
+  for (const s of [-1, 1]) k.at(v3(s * 0.17, 0.3, 0.14), rz(-s * 0.5), () => { k.use('cloth', WHITE).ball(v3(s * 0.11, 0.02, 0), v3(0.15, 0.075, 0.1), 12, 7); k.box(v3(s * 0.1, -0.05, 0.16), v3(0.045, 0.012, 0.16), 0.008, rx(0.2)); }); k.use('cloth', WHITE).ball(v3(0, 0.29, 0.14), v3(0.06, 0.055, 0.06), 10, 6);
+  k.use('enamel', ROSE).cyl(v3(0.5, -0.62, -0.05), v3(0.62, -0.28, -0.05), 0.075, 0.07, 14).cyl(v3(0.62, -0.28, -0.05), v3(0.635, -0.235, -0.05), 0.03, 0.03, 8); k.use('metal', GOLD).box(v3(0.64, -0.2, -0.09), v3(0.035, 0.03, 0.07), 0.01); k.use('cloth', [0.9, 0.72, 0.2]).box(v3(-0.63, -0.38, -0.02), v3(0.03, 0.12, 0.13), 0.012, rz(-0.2));
+  // runners like a sled, the jets that carry it
+  for (const s of [-1, 1]) { k.use('metal', STEEL); tube(k, [v3(s * 0.42, -0.86, -0.92), v3(s * 0.42, -1.04, -0.78), v3(s * 0.42, -1.1, -0.5), v3(s * 0.42, -1.1, 0.75), v3(s * 0.42, -1.0, 0.95)], 0.045, 9); for (const z of [-0.35, 0.55]) k.cyl(v3(s * 0.36, -0.82, z), v3(s * 0.42, -1.1, z), 0.035, 0.035, 8); k.use('metal', BRASS).cyl(v3(s * 0.2, -0.88, 0.1), v3(s * 0.22, -1.08, 0.1), 0.1, 0.14, 16, false); k.use('glow', [1, 0.55, 0.15]).ball(v3(s * 0.22, -1.03, 0.1), v3(0.1, 0.03, 0.1), 12, 5); }
+  // hose in front, ring for the bag at the back
+  k.use('hide', [0.1, 0.1, 0.12]).cyl(v3(0, -0.35, -0.74), v3(0, -0.35, -1.5), 0.17, 0.15, 16); for (let i = 0; i < 9; i++) k.at(v3(0, -0.35, -0.8 - i * 0.082), rx(P / 2), () => k.torus(0.175 - i * 0.002, 0.03, 14, 5)); k.use('metal', GOLD).at(v3(0, 0.1, 0.72), rx(0.75), () => k.torus(0.2, 0.05, 22, 8)); k.use('metal', GUN).cyl(v3(0, -0.15, 0.55), v3(0, 0.1, 0.72), 0.19, 0.17, 16);
+  // head: round, with cheeks, a neat row of slots for a mouth, and glasses
+  k.use('metal', STEEL).cyl(v3(0, 0.2, -0.3), v3(0, 0.4, -0.34), 0.13, 0.16, 16); k.use('enamel', CREAM).ball(v3(0, 0.68, -0.38), v3(0.4, 0.37, 0.38), 28, 16);
+  for (const s of [-1, 1]) {
+    k.at(v3(s * 0.155, 0.72, -0.715), ry(-s * 0.3), () => { k.use('metal', GOLD).at(v3(), rx(P / 2), () => k.torus(0.115, 0.02, 22, 6)); k.use('glow', [1, 0.5, 0.12]).ball(v3(0, 0, -0.005), v3(0.085, 0.085, 0.03), 14, 6); k.use('glass', [0.3, 0.12, 0.04]).ball(v3(0, 0, -0.01), v3(0.105, 0.105, 0.05), 16, 6); k.use('hide', BLACK); for (let i = -1; i <= 1; i++) k.cyl(v3(i * 0.05 + s * 0.02, 0.115, 0), v3(i * 0.085 + s * 0.045, 0.185, -0.045), 0.012, 0.003, 5); });
+    k.use('enamel', [0.86, 0.42, 0.38]).ball(v3(s * 0.27, 0.57, -0.645), v3(0.06, 0.045, 0.03), 12, 6); k.use('metal', GOLD).ball(v3(s * 0.4, 0.6, -0.36), v3(0.03, 0.05, 0.03), 8, 6); k.use('hide', [0.2, 0.1, 0.05]).ball(v3(s * 0.33, 0.8, -0.24), v3(0.11, 0.16, 0.2), 12, 8);
+  }
+  k.use('metal', GOLD).box(v3(0, 0.735, -0.752), v3(0.05, 0.012, 0.012), 0.005); k.use('hide', BLACK); for (let i = -2; i <= 2; i++) k.box(v3(i * 0.042, 0.52 + Math.abs(i) * 0.008, -0.725 + Math.abs(i) * 0.006), v3(0.011, 0.032, 0.014), 0.004); k.use('hide', [0.2, 0.1, 0.05]).ball(v3(0, 0.78, 0.0), v3(0.2, 0.19, 0.16), 16, 9);
+  // cap with two rows of frills and a ribbon
+  k.at(v3(0, 0.98, -0.36), rx(-0.16), () => { k.use('cloth', WHITE).lathe([[0.33, -0.02], [0.34, 0.05], [0.3, 0.16], [0.18, 0.24], [0.001, 0.26]], 28); for (const [R, y, n, h] of [[0.36, 0.0, 20, 0.085], [0.33, 0.09, 18, 0.07]]) for (let i = 0; i < n; i++) { const a = (i / n) * P * 2; k.at(v3(Math.sin(a) * R, y, Math.cos(a) * R), ry(a).mul(rx(0.35)), () => k.ball(v3(0, h * 0.5, 0), v3(0.06, h, 0.022), 7, 5)); } k.use('cloth', WINE).at(v3(0, 0.075, 0), undefined, () => k.torus(0.347, 0.02, 30, 6)); });
+  // left arm with the feather duster, right arm on the hose
+  k.use('enamel', BLUE).ball(v3(-0.62, 0.02, -0.38), v3(0.15, 0.15, 0.15), 14, 8).ball(v3(0.62, 0.02, -0.38), v3(0.15, 0.15, 0.15), 14, 8); k.use('metal', STEEL); tube(k, [v3(-0.64, 0.02, -0.4), v3(-0.95, 0.06, -0.5), v3(-0.98, 0.34, -0.82)], 0.055, 9); tube(k, [v3(0.64, 0.02, -0.4), v3(0.78, -0.22, -0.75), v3(0.24, -0.3, -1.18)], 0.055, 9); k.use('cloth', WHITE).ball(v3(-0.98, 0.36, -0.84), v3(0.085, 0.085, 0.085), 12, 7).ball(v3(0.22, -0.3, -1.19), v3(0.09, 0.1, 0.1), 12, 7);
+  k.use('hide', WOOD).cyl(v3(-0.98, 0.2, -0.78), v3(-0.99, 0.72, -0.98), 0.03, 0.026, 9); for (let i = 0; i < 46; i++) { const a = i * 2.39996, u = (i % 23) / 23, r = Math.sin((0.15 + u * 0.85) * P * 0.62); k.use('cloth', i % 3 ? [0.85, 0.42, 0.14] : [0.93, 0.62, 0.3]); const b = v3(-0.99, 0.68 + u * 0.34, -0.97 - u * 0.13); k.cyl(b, b.clone().add(v3(Math.cos(a) * 0.25 * r, 0.1 + u * 0.1, Math.sin(a) * 0.25 * r)), 0.045, 0.006, 5); }
+  return k;
+}
+/** Opening towards -Z, 0.6 m in front of its root. */
+export function nozzle() {
+  const k = new Kit(); k.uvs = 1; const A = (x: number, y: number, z: number) => [v3(-x, y, z), v3(x, y, z), v3(x, -y, z), v3(-x, -y, z)], ring = (a: V3[], b: V3[]) => { for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.quad(a[i], a[j], b[j], b[i]); } };
+  const o = [A(0.17, 0.15, 0.02), A(0.2, 0.16, -0.12), A(0.5, 0.2, -0.42), A(0.56, 0.23, -0.58)], flip = (l: V3[]) => l.slice().reverse();
+  k.use('metal', STEEL).cyl(v3(0, 0, 0.2), v3(0, 0, -0.04), 0.155, 0.165, 18); k.use('enamel', [0.5, 0.07, 0.09]); for (let i = 0; i < 3; i++) ring(o[i], o[i + 1]); k.use('enamel', [0.03, 0.03, 0.035]); for (let i = 0; i < 3; i++) ring(flip(o[i].map((p) => v3(p.x * 0.94, p.y * 0.88, p.z))), flip(o[i + 1].map((p) => v3(p.x * 0.95, p.y * 0.9, p.z))));
+  k.use('metal', GOLD); for (const y of [-1, 1]) k.box(v3(0, y * 0.225, -0.575), v3(0.57, 0.016, 0.022), 0.006); for (const x of [-1, 1]) k.box(v3(x * 0.555, 0, -0.575), v3(0.016, 0.235, 0.022), 0.006); k.use('hide', [0.5, 0.36, 0.17]); for (let i = 0; i < 26; i++) for (const y of [-1, 1]) k.cyl(v3(-0.52 + i * 0.0416, y * 0.205, -0.58), v3(-0.53 + i * 0.0424, y * 0.215, -0.69 - (i % 3) * 0.012), 0.014, 0.005, 4);
+  k.use('metal', GUN).cyl(v3(-0.42, -0.24, -0.34), v3(-0.34, -0.24, -0.34), 0.07, 0.07, 14).cyl(v3(0.34, -0.24, -0.34), v3(0.42, -0.24, -0.34), 0.07, 0.07, 14); return k;
+}
+/** Cloth bag with stripes and patches. Root at the ring, grows along +Y, 1 wide and 1.5 long when it is neither empty nor full. */
+export function dustbag() {
+  const k = new Kit(); k.uvs = 1.4; const C: Rgb = [0.78, 0.7, 0.55], S: Rgb = [0.46, 0.12, 0.15], prof: Prof = [[0.17, -0.03], [0.19, 0.06], [0.3, 0.18], [0.45, 0.36], [0.55, 0.6], [0.57, 0.85], [0.5, 1.12], [0.34, 1.34], [0.14, 1.45], [0.001, 1.47]], n = 18;
+  for (let i = 0; i < n; i++) { const a = (i / n) * P * 2, b = ((i + 1) / n) * P * 2; k.use('cloth', i % 3 === 0 ? S : C).lathe(prof.map(([r, y]) => [r * (1 + 0.02 * Math.sin(i * 2.3)), y] as [number, number]), 3, a, b); }
+  k.use('hide', ROPE); k.at(v3(0, 0.07, 0), undefined, () => k.torus(0.2, 0.028, 22, 6)); k.at(v3(0, 1.43, 0), undefined, () => k.torus(0.13, 0.022, 16, 6));
+  for (const [a, y, r, c] of [[0.5, 0.75, 0.57, [0.25, 0.4, 0.5]], [2.5, 1.0, 0.545, [0.75, 0.5, 0.2]], [4.4, 0.6, 0.55, [0.35, 0.45, 0.25]]] as [number, number, number, Rgb][]) k.at(v3(Math.sin(a) * r, y, Math.cos(a) * r), ry(a).mul(rz(0.3)), () => { k.use('cloth', c).box(v3(0, 0, 0), v3(0.13, 0.11, 0.022), 0.015); k.use('hide', WHITE); for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) k.box(v3(i * 0.05, s * 0.11, 0.022), v3(0.006, 0.022, 0.005), 0.002).box(v3(s * 0.13, i * 0.042, 0.022), v3(0.022, 0.006, 0.005), 0.002); });
+  k.use('metal', GOLD).at(v3(0, 0.95, 0.58), rz(0.5), () => { k.cyl(v3(-0.1, 0, 0.01), v3(0.1, 0, 0.01), 0.009, 0.009, 6).cyl(v3(-0.1, 0.035, 0.01), v3(0.1, 0.035, 0.01), 0.009, 0.009, 6); k.ball(v3(0.1, 0.018, 0.01), v3(0.03, 0.03, 0.014), 10, 5); });
+  return k;
+}
