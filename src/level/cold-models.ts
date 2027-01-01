@@ -1,5 +1,6 @@
 import { Quat, Rng, V3, sub, v3 } from '../core/math';
 import { Kit, type Rgb } from '../render/kit';
+import { creamModels } from './cold-cream-models';
 import { FROZEN, type Frozen } from './cold-ice';
 
 const P = Math.PI, rx = (a: number) => Quat.axis(1, 0, 0, a), ry = (a: number) => Quat.axis(0, 1, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
@@ -152,6 +153,6 @@ export const models: Record<string, () => Kit> = {
   side: () => side(), ham: () => ham(), tuna: () => tuna(), links: () => links(), sideD: () => side(true), hamD: () => ham(true), tunaD: () => tuna(true), linksD: () => links(true), icicle0: () => icicle(3, 0.36, 4), icicle1: () => icicle(5, 0.52, 8), tube: () => tube(0), tubehung: () => tube(11), icewall, grille, bolt, bigfan, slip, drawing, teddy,
   bell0: () => bell(0), bell1: () => bell(1), bell2: () => bell(2), bell3: () => bell(3), shape0: () => shape(0), shape1: () => shape(1), shape2: () => shape(2), shape3: () => shape(3),
   tub0: () => tub([0.95, 0.5, 0.62], [0.7, 0.12, 0.2]), tub1: () => tub([0.96, 0.9, 0.68], [0.35, 0.2, 0.1]), tub2: () => tub([0.55, 0.88, 0.72], [0.16, 0.09, 0.05]), tub3: () => tub([0.3, 0.17, 0.1], [0.85, 0.7, 0.5]),
-  rubble,
+  rubble, ...creamModels,
 };
 FROZEN.forEach((f, i) => { models['frost' + i] = () => frost(f, i + 1); models['crack' + i] = () => cracks(f, i + 1); });

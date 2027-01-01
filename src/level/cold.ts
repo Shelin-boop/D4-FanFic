@@ -1,3 +1,4 @@
+import { creamDefs } from './cold-cream';
 import { frozenDefs } from './cold-ice';
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
@@ -368,7 +369,7 @@ function build(): LevelDef {
   lamp('end1', v3(0, -70.6, -300), [0.3, 1, 0.9], 2, 12); lamp('end2', v3(0, -70.6, -288), [0.3, 0.7, 1], 1.4, 10);
   for (const [k, a] of [[6, 0], [7, 0]]) { b.lathe(v3(k === 6 ? -2 : 1.5, -78.44, -296 - k * 1.2), [[2.2, 0], [0.02, 0.01]], 14, C.clear, { collide: false, flat: true }); void a; }
 
-  const frozen = frozenDefs(); things.push(...frozen.things); props.push(...frozen.props);
+  const frozen = frozenDefs(), cream = creamDefs(); things.push(...frozen.things, ...cream.things); props.push(...frozen.props); lamps.push(...cream.lamps);
 
   b.pack();
   const door = (id: string, name: string, c: V3, axis: V3, h: Hole, mode: 'staff' | 'locked' | 'auto') => ({ id, name, c, q: Quat.look(axis), hw: h.hw, hh: h.hh, mode });

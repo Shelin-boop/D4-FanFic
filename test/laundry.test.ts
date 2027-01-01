@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { v3 } from '../src/core/math';
+import { Quat, sub, v3 } from '../src/core/math';
 import { HAZ, KWAY, RUN, wayAt } from '../src/level/laundry-route';
+import type { LaundryScript } from '../src/level/laundry-script';
 import { newWorld } from '../src/sim/create';
 import { Pilot } from '../src/sim/pilot';
+import { noInput } from '../src/sim/world';
 import { chapterTests, load, settle } from './play';
 
 // geometry, light, way to the exit and a complete run by the computer pilot on all difficulties
@@ -34,4 +36,15 @@ for (const [name, at] of starts) test('laundry: checkpoint ' + name + ' leads to
   while (!w.done && w.time < 420) { const i = p.steer(1 / 120); w.step(1 / 120, i); settle(w); }
   assert.ok(w.done, `stuck in stage ${w.script.stage} at ${w.player.p.x | 0}, ${w.player.p.y | 0}, ${w.player.p.z | 0}`);
   const t = (w.stats as any).flight; if (name === 'run3' || name === 'out') assert.equal(t, undefined, 'a part of the flight has no time'); else assert.ok(t > 25 && t < 240, `last flight ${t} s`);
+});
+
+test('laundry: lost socks. Two that match fold into a pair, two others go back, and at four pairs the cash register pays once', () => {
+  const w = newWorld(load('laundry'), 0), s = (w.script as LaundryScript).pairs, run = (t: number) => { for (let i = 0; i < t * 120; i++) s.step(1 / 120, true); };
+  w.player.p.set(-48, -11, 12); w.locate(); for (const e of w.enemies) e.hp = 0;
+  // a real shot from the ship takes a sock down
+  const first = w.thing('psock0'), p = w.player; p.p.set(-41, -10, 9); p.q.copy(Quat.look(sub(first.p, p.p).norm())); w.locate(); for (let i = 0; i < 60; i++) w.step(1 / 120, { ...noInput(), fire: i < 4 }); assert.ok(first.p.x < -47.5, 'sock 0 still hangs at ' + first.p.x);
+  const hit = (i: number) => s.hit(w.thing('psock' + i), v3(-1, 0, 0)), k = s.kinds, other = k.findIndex((x) => x !== k[0]), drops = w.pickups.length;
+  hit(other); run(3); assert.equal(s.found, 0); assert.ok(Math.abs(first.p.x + 46.5) < 0.3 && first.visible, 'back on the line');
+  for (let n = 0; n < 4; n++) { const a = k.indexOf(n), b = k.lastIndexOf(n); assert.ok(a < 4 && b > 3, 'one on each line'); hit(a); run(0.2); hit(b); run(3.2); assert.equal(s.found, n + 1); assert.equal(w.thing('psock' + a).visible, false); assert.ok(w.thing('spair' + n).p.x < -61); }
+  run(2); assert.ok(s.open > 0); assert.equal(w.pickups.length, drops + 4); hit(0); run(3); assert.equal(w.pickups.length, drops + 4);
 });
