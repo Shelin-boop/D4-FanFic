@@ -67,5 +67,5 @@ export abstract class ChapterScript {
   protected to(stage: number) { this.stage = stage; this.stageT = 0; }
   protected near(room: string, factor = 1) { const r = this.w.level.rooms![room]; return this.w.player.p.dist(r.c) < r.r * factor; }
   /** The closest living machine, for target(). */
-  protected foe(): V3 | null { let b: V3 | null = null, bd = 1e9; for (const e of this.w.enemies) if (e.hp > 0) { const d = e.p.dist(this.w.player.p); if (d < bd) { bd = d; b = e.p; } } return b; }
+  protected foe(): V3 | null { let b: V3 | null = null, bd = 1e9; for (const e of this.w.enemies) if (e.hp > 0 && e.kind !== 'finder') { const d = e.p.dist(this.w.player.p); if (d < bd) { bd = d; b = e.p; } } return b; }
 }

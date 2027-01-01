@@ -2,6 +2,7 @@ import { Quat, Rng, V3, v3 } from '../core/math';
 import { Kit, Rgb } from '../render/kit';
 import { darter } from '../render/ships';
 import { models as told } from '../scenes/models';
+import { slideModels } from './black-slides';
 
 const P = Math.PI, rx = (a: number) => Quat.axis(1, 0, 0, a), ry = (a: number) => Quat.axis(0, 1, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 const IRON: Rgb = [0.2, 0.21, 0.21], STEEL: Rgb = [0.52, 0.54, 0.55], BRASS: Rgb = [0.8, 0.6, 0.28], GREEN: Rgb = [0.09, 0.2, 0.15], RED: Rgb = [0.42, 0.05, 0.04], CREAM: Rgb = [0.72, 0.68, 0.55], BLACK: Rgb = [0.04, 0.04, 0.045], HAZ: Rgb = [0.75, 0.48, 0.08], RUST: Rgb = [0.36, 0.17, 0.08];
@@ -138,6 +139,7 @@ function flywheel() {
 
 /** Own objects of chapter 7, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
+  ...slideModels,
   lighter, eye, 'lighthouse-lens': lens, oldlamp, switch: lampSwitch, hatch, icecore0: () => icecore(3), icecore1: () => icecore(8), icecore2: () => icecore(21), station, sheet, darter, gate, lever, socket, wheel, flywheel, biscuit: told.biscuit, 'face-brave': told['face-brave'],
   ...Object.fromEntries(FLOORS.map((_, i) => ['floor' + i, () => stationFloor(i)])),
 };

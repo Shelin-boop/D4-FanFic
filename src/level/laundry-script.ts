@@ -1,4 +1,5 @@
 import { Quat, V3, add, clamp, cross, damp, scale, sub, v3 } from '../core/math';
+import { Pairs } from './laundry-socks';
 import type { Enemy } from '../sim/enemy';
 import { Kite, launchKite } from '../sim/kite';
 import type { Input, Shot, Thing, World } from '../sim/world';
@@ -22,10 +23,10 @@ export class LaundryScript extends ChapterScript {
   private way = { i: 0, s: 0, off: 0 }; private foam = -60; private part = 0; private hitT = 0; private dead = false; private down: number[] = HAZ.map(() => -1); private wind: number[] = HAZ.map(() => 0);
   private calm = 0; private pt = 0; private slam = PRESSES.map(() => 0); private sack = 0; private pressed = new Set<string>();
 
-  private loads: Record<string, Load[]> = {}; private needle = -2.1; private needleV = 0;
+  readonly pairs: Pairs; private loads: Record<string, Load[]> = {}; private needle = -2.1; private needleV = 0;
 
   constructor(w: World) {
-    super(w);
+    super(w); this.pairs = new Pairs(w);
     for (const m of WASHERS) this.loads[m.id] = Array.from({ length: 8 }, (_, j) => ({ t: w.thing(`load_${m.id}_${j}`), x: 2.6 + ((j * 5) % 11), a: 0, r: 8 - (j % 3) * 0.9, y: 0, z: 0, vy: 0, vz: 0, up: false, w: v3(Math.sin(j * 2.3), Math.cos(j * 1.7), Math.sin(j * 5.1)).norm(), rest: (j - 3.5) * 0.13 }));
     for (let i = 0; i < TOWELS; i++) this.towels.push({ t: w.thing('towel' + i), v: v3(), w: v3(), life: 0 });
     for (const m of WASHERS) this.spin[m.id] = { a: m.c.z, v: 0, run: 0 };
@@ -84,7 +85,8 @@ export class LaundryScript extends ChapterScript {
   retreats() { this.once('ret', true, () => this.w.say('common.retreat')); }
   hit(t: Thing, s: Shot) {
     const w = this.w; if (!s.mine) return;
-    if (t.id.startsWith('start_')) this.press(t.id.slice(6), t);
+    if (t.id.startsWith('psock') || t.id === 'grandtill') this.pairs.hit(t, s.d);
+    else if (t.id.startsWith('start_')) this.press(t.id.slice(6), t);
     else if (t.id.startsWith('towel')) { const k = this.towels[Number(t.id.slice(5))]; k.v.addS(s.d, 9).add(v3(0, 4, 0)); }
     else if (t.id.startsWith('sack') || t.id.startsWith('bin')) {
       if (t.hp > 0) { t.data.swing = 1; w.use('sack-hit', t.p); return; }
@@ -268,7 +270,7 @@ export class LaundryScript extends ChapterScript {
   step(dt: number) {
     const w = this.w, p = w.player, z = w.zone;
     this.once('init', true, () => { w.spawnGroup('gate'); w.spawnGroup('bells1'); });
-    this.machines(dt); this.fly(dt);
+    this.machines(dt); this.fly(dt); this.pairs.step(dt, z === Z.socks || z === Z.sorting);
     this.once('socks', z === Z.socks, () => w.say('laundry.socks'));
     switch (this.stage) {
       case 0: {
@@ -309,11 +311,12 @@ export class LaundryScript extends ChapterScript {
         const near = p.p.dist(BASKET) < 13.5; this.once('robes', (near && !w.talking) || this.stageT > 14, () => { w.scene('laundry.robes'); this.stageT = 0; });
         this.once('start', this.did('robes') && (this.stageT > 8 || (this.stageT > 3 && p.p.z < BASKET.z - 7)), () => { w.say('laundry.start'); w.goal('laundry.goal.run'); w.use('machinery-start', w.door('line').c); w.shake(0.35); this.stageT = 0; });
         if (this.did('start')) this.once('open', this.stageT > 5, () => { w.door('line').want = true; w.shake(0.5); });
-        if (this.did('open') && z === Z.rinse && p.p.z < RUN.pts[0].z - 14) { this.to(6); this.foam = -70; this.way = onWay(p.p, 0); w.saveCheck('run'); w.goal('laundry.goal.run'); }
+        if (this.did('open') && z === Z.rinse && p.p.z < RUN.pts[0].z - 14) { this.to(6); (w.stats as any).flight0 = w.time; this.foam = -70; this.way = onWay(p.p, 0); w.saveCheck('run'); w.goal('laundry.goal.run'); }
         break;
       }
       case 6:
         this.run(dt); if (p.p.x < END.x - 9 && this.way.s > RUN.len - 40) {
+          const t0 = (w.stats as any).flight0; if (t0 >= 0) (w.stats as any).flight = w.time - t0; // for the bill, lost ships included
           this.to(7); w.door('stop').mode = 'locked'; w.door('stop').want = false; w.saveCheck('out'); w.goal('laundry.goal.exit'); this.throwTowels(v3(END.x - 16, 4, END.z), 26, 15); w.shake(0.8); w.use('foam-stop', END);
         }
         break;

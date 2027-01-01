@@ -1,6 +1,7 @@
 import { Obb, Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import { KINDS, sizeOf, type PropKind } from '../level/props';
 import type { PropDef, RGB } from '../level/types';
+import { Gadgets } from './gadgets';
 import type { World } from './world';
 
 const CELL = 4, G = 9.8, key = (x: number, y: number, z: number) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512, at = (v: number) => Math.floor(v / CELL);
@@ -8,7 +9,7 @@ const CELL = 4, G = 9.8, key = (x: number, y: number, z: number) => (x + 512) * 
 /** One piece of furniture. p is its origin like in the level file, c the middle of its box. */
 export class Prop {
   m: string; id?: string; kind: PropKind; p: V3; q: Quat; s: number; tint?: RGB; box: Obb; hp: number; mass: number;
-  /** middle of the box seen from the origin */ off: V3; v = v3(); av = v3(); awake = false; broken = false; /** taken out of the game by a script */ hidden = false; fixed: boolean; soft: boolean;
+  /** middle of the box seen from the origin */ off: V3; v = v3(); av = v3(); awake = false; broken = false; /** place in the list */ index = 0; /** taken out of the game by a script */ hidden = false; fixed: boolean; soft: boolean;
   /** stands on this one */ on: Prop | null = null; riders: Prop[] = []; /** goes up with every change of place, for the picture */ rev = 0;
   /** a machine has it in its hands, see toss.ts */ held = false; still = 0; last = v3(1e9); lastQ = new Quat(); age = 0; loose = false; nextUse = 0; r: number; cells: number[] = []; mark = 0;
   constructor(public d: PropDef) {
@@ -25,7 +26,7 @@ export class Prop {
 
 /** All furniture of a chapter: stands around, is pushed over, falls and breaks. Only what moves costs time. */
 export class Props {
-  list: Prop[] = []; awake: Prop[] = []; private grid = new Map<number, Prop[]>(); private stamp = 0; private byId = new Map<string, Prop>(); private n = v3(); private n2 = v3(); private a = v3(); private knocks = 0; private tick = 0;
+  list: Prop[] = []; awake: Prop[] = []; private grid = new Map<number, Prop[]>(); private stamp = 0; private byId = new Map<string, Prop>(); private n = v3(); private n2 = v3(); private a = v3(); private knocks = 0; private tick = 0; /** what furniture does after it was hit */ gadgets: Gadgets;
   constructor(private w: World, defs: PropDef[]) {
     for (const d of defs) this.add(d);
     // what stands on something falls when that is gone
@@ -34,8 +35,9 @@ export class Props {
       let best: Prop | null = null, bd = 0.06; this.around(v3(p.p.x, p.p.y - 0.1, p.p.z), 0.3, (o) => { if (o === p || o.soft || o.r < p.r * 0.7) return; const l = o.q.unrot(sub(p.p, o.c)); if (Math.abs(l.x) > o.box.h.x || Math.abs(l.z) > o.box.h.z || l.y > o.box.h.y + 0.06 || l.y < -o.box.h.y + 0.05) return; const e = Math.abs(l.y - o.box.h.y); if (e < bd || !best) { bd = Math.min(bd, e); best = o; } });
       if (best) { p.on = best; (best as Prop).riders.push(p); }
     }
+    this.gadgets = new Gadgets(w, this);
   }
-  add(d: PropDef) { const p = new Prop(d); this.list.push(p); if (p.id) this.byId.set(p.id, p); this.enter(p); return p; }
+  add(d: PropDef) { const p = new Prop(d); p.index = this.list.length; this.list.push(p); if (p.id) this.byId.set(p.id, p); this.enter(p); return p; }
   get(id: string) { return this.byId.get(id); }
   /** Takes it away without breaking it, for example because somebody carries it. */
   hide(p: Prop, on = true) { p.hidden = on; p.rev++; }
@@ -61,8 +63,8 @@ export class Props {
   private release(p: Prop, v?: V3) { for (const r of [...p.riders]) { this.wake(r); r.v.copy(v ?? r.v); r.v.y += 0.6; r.av.addS(this.w.rng.dir(), 1.5); } p.riders.length = 0; }
   private knock(p: Prop, v: number, what = p.kind.knock ?? p.kind.what) { if (v < 0.9 || this.knocks > 5) return; this.knocks++; this.w.ev.push({ t: 'knock', what, p: p.c.clone(), v }); }
   /** Things that answer. */
-  use(p: Prop) {
-    const w = this.w, k = p.kind.use; if (!k || w.time < p.nextUse || p.broken) return; p.nextUse = w.time + (k === 'vending' ? 0.5 : 0.35); w.use(k, p.c); if (k === 'bell') w.stats.bell++;
+  use(p: Prop, hard = false) {
+    const w = this.w, k = p.kind.use; if (!k || w.time < p.nextUse || p.broken) return; p.nextUse = w.time + (k === 'vending' ? 0.5 : 0.35); if (this.gadgets.use(p, hard)) return; w.use(k, p.c); if (k === 'bell') w.stats.bell++;
     if (k === 'vending' && this.cans < 24) { this.cans++; const f = p.q.rot(v3(0, 0, 1), v3()), c = this.add({ m: ['bottle1', 'bottle2', 'bottle3', 'bottle4'][this.cans % 4], p: p.p.clone().addS(f, p.box.h.z * 1.4).add(v3(0, 0.5, 0)) }); this.wake(c); c.hp = 4; c.v.copy(f).mul(3.5).add(v3(0, 1.5, 0)); c.av.copy(w.rng.dir()).mul(6); }
   }
   private cans = 0;
@@ -75,14 +77,14 @@ export class Props {
 
   /** Damage and a push. */
   hit(p: Prop, dmg: number, d: V3, push: number) {
-    if (p.gone) return; this.use(p); p.hp -= dmg; const v = Math.min(14, (push * 22) / Math.max(1.5, p.mass));
+    if (p.gone) return; this.use(p, true); p.hp -= dmg; const v = Math.min(14, (push * 22) / Math.max(1.5, p.mass));
     if (p.hp <= 0) { this.smash(p, d.clone().mul(Math.min(12, 2 + push * 0.5))); return; } if (p.fixed || (p.soft && p.kind.hangs)) { this.knock(p, 2 + dmg * 0.05); return; }
     this.wake(p); this.release(p); p.v.addS(d, v); p.v.y += Math.min(2.2, v * 0.35); p.av.add(cross(v3(0, 1, 0), d).mul(Math.min(7, v * 1.2))).addS(this.w.rng.dir(), Math.min(3, v * 0.5)); this.knock(p, Math.min(9, 1.5 + v));
   }
   smash(p: Prop, v: V3) {
     if (p.broken) return; p.broken = true; p.rev++; const w = this.w, size = Math.min(3, p.r * 1.1); w.stats.broken++;
-    w.ev.push({ t: 'break', what: p.kind.what, p: p.c.clone(), size, m: p.m, i: this.list.indexOf(p), v: v.clone() }); this.release(p, v.clone().mul(0.3));
-    if (p.id) { const l = w.lamps.find((x) => x.id === p.id); if (l) l.on = false; } if (p.kind.use === 'coins') w.use('coins', p.c); w.script.broke(p);
+    w.ev.push({ t: 'break', what: p.kind.what, p: p.c.clone(), size, m: p.m, i: p.index, v: v.clone() }); this.release(p, v.clone().mul(0.3));
+    if (p.id) { const l = w.lamps.find((x) => x.id === p.id); if (l) l.on = false; } if (p.kind.use === 'coins') w.use('coins', p.c); this.gadgets.broke(p); w.script.broke(p);
   }
   blast(c: V3, r: number, dmg: number) {
     const hit: [Prop, number][] = []; this.around(c, r, (p) => { const d = Math.max(0, p.c.dist(c) - p.r * 0.5); if (d < r) hit.push([p, 1 - d / r]); });
@@ -103,16 +105,19 @@ export class Props {
   brush(p: V3, v: V3, r: number) { this.around(p, r, (x) => { if (x.soft || x.fixed || x.held || x.mass > 60) return; const n = this.n, e = x.box.sphere(p, r * 0.8, n); if (e <= 0) return; if (!x.awake) this.knock(x, 2); this.wake(x); this.release(x); x.v.addS(n, -Math.max(0, 1.5 + v.len() * 0.4 + x.v.dot(n))); }); }
 
   step(dt: number) {
-    this.knocks = Math.max(0, this.knocks - dt * 14); if (!this.awake.length) return; const odd = ++this.tick & 1; let out = false;
+    this.gadgets.step(dt); this.knocks = Math.max(0, this.knocks - dt * 14); if (!this.awake.length) return; const odd = ++this.tick & 1; let out = false;
     // every other step is enough for things that tumble around
     for (let i = 0; i < this.awake.length; i++) { const p = this.awake[i]; if ((i & 1) === odd && this.awake.length > 6) continue; const h = this.awake.length > 6 ? dt * 2 : dt; this.move(p, h); if (!p.awake || p.gone) out = true; }
     if (out) this.awake = this.awake.filter((p) => { if (p.awake && !p.gone) return true; p.awake = false; this.enter(p); return false; });
   }
   private move(p: Prop, dt: number) {
     if (p.gone) return; if (p.held) { p.back(); if (this.tick % 5 === 0) this.enter(p); return; } if (p.age < 3 && this.tick % 5 === 0) this.enter(p); const w = this.w, { c, h } = p.box, float = this.depth(c) > 0; p.age += dt; p.v.y -= G * dt * (float ? (p.kind.what === 'wood' || p.kind.what === 'plastic' || p.kind.what === 'leather' ? -0.5 : 0.35) : 1); const drag = float ? 2.4 : p.kind.what === 'fabric' || p.kind.what === 'paper' ? 1.6 : 0.12; p.v.mul(1 - damp(drag, dt)); p.av.mul(1 - damp(drag + 0.4, dt));
-    const sp = p.v.len(); if (sp > 30) p.v.mul(30 / sp); c.addS(p.v, dt); const a = p.av.len(); if (a > 1e-3) { const k = Math.min(a, 16); if (a > 16) p.av.mul(16 / a); const u = p.av; const t = Quat.axis(u.x / k, u.y / k, u.z / k, k * dt); p.q.copy(t.mul(p.q)).norm(); }
+    const sp = p.v.len(); if (sp > 30) p.v.mul(30 / sp); let hits = 0, worst = 0; const thin = Math.min(h.x, h.y, h.z), go = Math.min(30, sp) * dt, e = p.kind.bounce ?? 0.18;
+    // thin or fast things would be on the other side of a floor within one step
+    if (go > thin * 0.6 && w.bvh.ray(c.x, c.y, c.z, p.v.x * dt / go, p.v.y * dt / go, p.v.z * dt / go, go + thin) && !w.bvh.hitBack) { const n = this.n.copy(w.bvh.hitN), vn = p.v.dot(n); c.addS(p.v, (dt * Math.max(0, w.bvh.hitT - thin)) / go); if (vn < 0) { hits++; worst = -vn; p.v.addS(n, -vn * (1 + (vn < -1 ? e : 0))).mul(0.94); } } else c.addS(p.v, dt);
+    const a = p.av.len(); if (a > 1e-3) { const k = Math.min(a, 16); if (a > 16) p.av.mul(16 / a); const u = p.av; const t = Quat.axis(u.x / k, u.y / k, u.z / k, k * dt); p.q.copy(t.mul(p.q)).norm(); }
     // contacts: from the middle to every corner, and along the way that was flown
-    let hits = 0, worst = 0; const inv = 1 / Math.max(0.02, 0.45 * (h.len2() / 3 + 0.01)), e = p.kind.bounce ?? 0.18, r = v3();
+    const inv = 1 / Math.max(0.02, 0.45 * (h.len2() / 3 + 0.01)), r = v3();
     for (let i = 0; i < 8; i++) {
       p.q.rot(r.set(i & 1 ? h.x : -h.x, i & 2 ? h.y : -h.y, i & 4 ? h.z : -h.z), r); const l = r.len(); if (!w.bvh.ray(c.x, c.y, c.z, r.x / l, r.y / l, r.z / l, l) || w.bvh.hitBack) continue;
       const n = this.n.copy(w.bvh.hitN), deep = (l - w.bvh.hitT) * -(r.dot(n) / l); if (deep <= 0) continue; hits++; c.addS(n, Math.min(0.12, deep) * 0.55);

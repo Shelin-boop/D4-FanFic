@@ -1,9 +1,10 @@
 import { TINT } from '../ui/tints';
 import { Quat, V3, add, scale, v3 } from '../core/math';
-import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, FIXED, RING, RINGS, STEPS, drumX, ringY } from './switchboard-wires';
+import { BAR, BAT, BOARD_Z, DISCS, DISC_R, DRUMS, FIXED, LINES, RING, RINGS, STEPS, drumX, ringY } from './switchboard-wires';
 import type { RGB, ThingDef } from './types';
 
 // Everything in chapter 6 that moves, lights up or can be shot at.
+/** a line that rings: no cable and no socket has this color */ export const CALL: RGB = [0.12, 1, 0.22];
 export const GOLD: RGB = [1, 0.4, 0.05], AQUA: RGB = [0.06, 0.62, 1], IDLE: RGB = [0.85, 0.8, 0.7];
 /** The two currents have the colors of the options page, deeper, because glowing glass looks paler than paint. */
 export function tones() { const k = (c: RGB, t: RGB, g: number) => { for (let i = 0; i < 3; i++) c[i] = Math.pow(t[i], 2.4) * (i === 1 ? g : 1); }; k(GOLD, TINT.gold, 0.88); k(AQUA, TINT.aqua, 0.75); }
@@ -35,6 +36,9 @@ export function things(): ThingDef[] {
   }
   for (const f of FIXED) ghost(f.id, 'fix.' + f.id, v3(0, 0, BOARD_Z), { tint: IDLE, glow: 0.02 });
   ghost('lampL', 'masterL', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.04 }); ghost('lampR', 'masterR', v3(0, 18.4, BOARD_Z + 0.3), { tint: IDLE, glow: 0.04 });
+  // be the operator: lamps of the lines, and the cord that hangs there once a call has been put through
+  ghost('linerims', 'linerims', v3(0, 0, BOARD_Z)); LINES.forEach(([x, y], i) => { l.push({ id: 'line' + i, model: 'linelamp', p: v3(x, y, BOARD_Z + 0.2), shape: { r: 0.8 }, solid: false, tint: CALL, glow: 0.03, data: { line: i } }); ghost('cord' + i, 'cord' + i, v3(0, 0, 0), { tint: i % 2 ? [0.9, 0.36, 0.05] : [0.75, 0.07, 0.03], glow: 0.14, visible: false }); });
+  ghost('linehalo', 'linehalo', v3(0, 0, BOARD_Z + 0.5), { tint: CALL, glow: 0, visible: false });
   // lines from room to room
   ghost('batIn', 'line.batIn', BAT, { tint: GOLD, glow: 0.5 }); ghost('batOut', 'line.batOut', BAT, { tint: GOLD, glow: 0.03 }); ghost('batLamp', 'bigLamp', v3(BAT.x + 14.6, -5.6, BAT.z), { tint: GOLD, glow: 0.1, data: { tint: 'gold' } });
   ghost('longIn', 'line.longIn', v3(BAR.x0, BAR.y, BAR.z), { tint: AQUA, glow: 0.5 }); ghost('longOut', 'line.longOut', v3(drumX(3) + BAR.half, BAR.y, BAR.z), { tint: AQUA, glow: 0.03 }); ghost('longLamp', 'bigLamp', v3(drumX(3) + BAR.half + 1.6, BAR.y + BAR.r - 1.1, BAR.z), { tint: AQUA, glow: 0.1, data: { tint: 'aqua' } });

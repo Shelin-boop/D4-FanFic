@@ -2,6 +2,7 @@ import { V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import type { EnemyKind, SpawnDef } from '../level/types';
 import { SHOTS, ShotKind, Weapon, pace, weaponOf } from './config';
 import { Enemy } from './enemy';
+import { Finder } from './finder';
 import type { World } from './world';
 
 /* Machines of the later chapters. They share sight, hearing, paths and collisions with Enemy and only bring their own way of moving and attacking. */
@@ -44,6 +45,7 @@ export class Bellhop extends Enemy {
     const f = this.q.fwd(), o = this.p.clone().addS(f, this.def.r + 0.1), sp = SHOTS.tip.speed * w.diff.shotSpeed * pace(w.flight), t = pl.p.clone().addS(pl.v, (l / sp) * w.diff.lead), e = w.diff.aimErr * (this.firstShot && w.diff.react >= 0.5 ? 3 : 1.4);
     if (this.shotsLeft === 0) this.firstShot = false; w.fire('tip', o, sub(t, o).norm().addS(w.rng.dir(), e).norm(), false, this);
   }
+  protected breakOff() { super.breakOff(); this.phaseD = 'ring'; this.diving = false; }
   forget() { super.forget(); this.phaseD = 'ring'; this.diving = false; }
 }
 
@@ -86,6 +88,7 @@ export class Lifeguard extends Enemy {
     }
     if (this.fireT <= 0 && this.token && this.sees && this.mode === 'fight') { const l = pl.p.dist(this.p); if (l > 12 && l < 110) { this.dir.copy(this.q.fwd()); this.warnT = d.warn * (0.75 + D.react * 0.5); this.line = this.p.clone(); this.locked = false; this.hasGoal = false; w.ev.push({ t: 'warn', p: this.p.clone(), kind: this.kind, time: this.warnT }); } }
   }
+  protected breakOff() { super.breakOff(); this.line = null; this.locked = false; }
   forget() { super.forget(); this.line = null; }
 }
 
@@ -110,9 +113,9 @@ export class Manager extends Enemy {
     const w = this.w, to = this.spec.exit ?? this.post?.c; this.mode = 'leave'; this.token = false; this.move = null; this.warnT = 0; this.light(false); this.leaveT = 9; w.ev.push({ t: 'ward', p: this.p.clone(), kind: null }); w.script.leaves(this);
     if (to) { w.squad.budget = 1; this.go(w.nav.nearest(to)); } else this.pickCover();
   }
-  private lit: [number, number] | null = null;
+  private roomLit: [number, number] | null = null;
   private light(off: boolean) {
-    const w = this.w; if (off === !!this.lit) return; if (off) { this.lit = [w.zone, w.dim[w.zone].to]; this.dark = 5; w.power(w.zone, 0.12 * this.lit[1], 0.35); } else { w.power(this.lit![0], this.lit![1], 0.8); this.lit = null; this.dark = 0; }
+    const w = this.w; if (off === !!this.roomLit) return; if (off) { this.roomLit = [w.zone, w.dim[w.zone].to]; this.dark = 5; w.power(w.zone, 0.12 * this.roomLit[1], 0.35); } else { w.power(this.roomLit![0], this.roomLit![1], 0.8); this.roomLit = null; this.dark = 0; }
     w.ev.push({ t: 'lights', on: !off, p: this.p.clone() });
   }
   protected die() { this.light(false); super.die(); }
@@ -161,5 +164,5 @@ export class Manager extends Enemy {
 }
 
 export function makeEnemy(w: World, kind: EnemyKind, p: V3, group: string, spec: Partial<SpawnDef> = {}): Enemy {
-  return kind === 'bellhop' ? new Bellhop(w, kind, p, group, spec) : kind === 'lifeguard' ? new Lifeguard(w, kind, p, group, spec) : kind === 'manager' ? new Manager(w, p, group, spec) : new Enemy(w, kind, p, group, spec);
+  return kind === 'finder' ? new Finder(w, p, group, spec) : kind === 'bellhop' ? new Bellhop(w, kind, p, group, spec) : kind === 'lifeguard' ? new Lifeguard(w, kind, p, group, spec) : kind === 'manager' ? new Manager(w, p, group, spec) : new Enemy(w, kind, p, group, spec);
 }
