@@ -279,7 +279,7 @@ export class Menus {
     const rows = TUNES.map((t) => { const l = levelOf(c, t.id), can = canTune(c, t.id), s = t.steps[l]; return h('button.tune' + (can === 'ok' ? '' : '.' + can) + (t.id === first ? '.main' : ''), { 'aria-disabled': String(can !== 'ok'), onclick: () => { if (!build(t.id)) { this.a.tick(); return; } this.a.sound('use_workshop', 0.8); this.tuning(c, build, done, back, t.id); } },
       icon(t.id), h('span', {}, h('b', {}, t.name, h('i.steps', { 'aria-label': `step ${l} of ${t.steps.length}` }, ...t.steps.map((_, i) => h('i' + (i < l ? '.on' : ''))))), h('small', {}, s ? s.what : 'Nothing left to do here.')), h('em', {}, s ? `${s.cost} parts` : 'done')); });
     const go = this.btn(back, done, first ? '' : '.main');
-    this.page('Workshop', [h('div.form', {}, h('h3', {}, 'Small jobs', h('em', {}, `${c.parts} ${c.parts === 1 ? 'part' : 'parts'} in the crate`)), h('p', {}, 'Machines leave spare parts behind, and more of them if different weapons have hit them.'), h('div.tunes', {}, ...rows),
+    this.page('Workshop', [h('div.form', {}, h('h3', {}, 'Small jobs', h('em', {}, `${c.parts} ${c.parts === 1 ? 'part' : 'parts'} in the crate`)), h('p', {}, 'Machines leave spare parts behind. Hit one with different weapons, and it leaves more.'), h('div.tunes', {}, ...rows),
       h('p.fine', {}, `${mine.length ? `Built in: ${mine.map((u) => u.name).join(', ')}. ` : ''}The Gauss gun is finished. Nothing to improve.`))], { cls: '.shop', foot: [go], esc: done });
   }
   /** The end of a chapter: the hotel bill, then the stars. */
