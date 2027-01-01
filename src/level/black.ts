@@ -4,6 +4,7 @@ import type { Chapter } from './chapter';
 import { M, MATS, SIGNS, addMat } from './materials';
 import type { LampDef, LevelDef, PropDef, ThingDef } from './types';
 import { BlackScript, WATCH } from './black-script';
+import { SLIDES } from './black-slides';
 
 const TAU = Math.PI * 2, X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
 export const ZB = { hangar: 0, gallery: 1, pumps: 2, culvert: 3, mess: 4, lab: 5, well: 6, lock: 7, runner: 8, vault: 9 } as const;
@@ -44,6 +45,8 @@ export const AT = {
 function build(): LevelDef {
   const b = new LevelBuilder(), rng = new Rng(4040), zones: LevelDef['zones'] = [];
   const things: ThingDef[] = [], lamps: LampDef[] = [], props: PropDef[] = [], emitters: NonNullable<LevelDef['emitters']> = [], hums: NonNullable<LevelDef['hums']> = [];
+  /** Work lamp on three legs, dark until somebody shoots or pushes it. */
+  const work = (id: string, foot: V3, yaw: number) => { const p = add(foot, v3(0, 1.7, 0)), d = v3(Math.sin(yaw), -0.16, Math.cos(yaw)).norm(); things.push({ id, p, q: Quat.axis(0, 1, 0, yaw), shape: { r: 0.8 }, model: 'worklamp', solid: true, glow: 0.07 }); lamps.push({ id, p: p.clone().addS(d, 0.3), color: [1, 0.84, 0.6], power: 11, range: 20, on: false, spot: d, angle: 48, beam: 0.16 }); };
   const prop = (m: string, x: number, y: number, z: number, yaw = 0, o: Partial<PropDef> = {}) => props.push({ m, p: v3(x, y, z), yaw, ...o });
 
   const shaftWays: Path[] = [];
@@ -257,6 +260,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
       pipe([v3(sx, sy + 1.9, sz), v3(sx, 3, sz)], 0.07, M.rubber, 5, false);
     });
     WATCH.forEach((k) => { const p = k.post?.p ?? k.route![0]; things.push({ id: k.id, p: p.clone(), shape: { r: 1.5 }, model: 'lighter', solid: true, glow: 1 }, { id: k.id + 'eye', p: p.clone(), shape: { r: 0.1 }, model: 'eye', solid: false, glow: 1 }); lamps.push({ id: k.id, p: p.clone(), color: [1, 0.93, 0.76], power: 34, range: 40, spot: v3(0, 0, -1), angle: 16, beam: 0.8 }); });
+    work('work', v3(2, P.y0, -66), 2.4);
     emitters.push({ kind: 'drip', p: v3(-2, 3, -60) }, { kind: 'drip', p: v3(18, 3, -84) }, { kind: 'drip', p: v3(-28, 3, -90) }, { kind: 'steam', p: v3(18.5, -14, -63), d: v3(0.3, 1, 0), rate: 0.6 }, { kind: 'steam', p: v3(-26.5, -13, -87), d: v3(-0.2, 1, 0.3), rate: 0.6 });
     things.push({ id: 'grate', p: v3(P.x0 + 0.15, -20.6, -62), shape: { h: v3(0.15, 2.95, 2.95) }, model: 'hatch', hp: 24, solid: true });
   }
@@ -280,7 +284,7 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
     b.box(v3(-14, F + 0.95, -121), v3(1.2, 0.07, 5), M.wood, { dens: 5 }); for (const z of [-125.4, -121, -116.6]) b.box(v3(-14, F + 0.44, z), v3(0.9, 0.44, 0.08), S.iron, { faces: 'xXzZ' });
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const z = -124.6 + i * 2.4; prop('sidechair', -14 + s * 2, F, z, s > 0 ? -Math.PI / 2 : Math.PI / 2); prop('coupe', -14 + s * 0.75, F + 1.02, z - 0.3); prop('cloche', -14 + s * 0.7, F + 1.02, z + 0.15); }
     prop('sidechair', -14, F, -114.8, Math.PI); counter('dayC', v3(-23, -18.4, z1 - 0.12), nZ); hood(v3(-23, -15.9, z1), nZ, S.bulb, 0.8); prop('bottle1', -14, F + 1.02, -120.2); prop('bottle3', -13.8, F + 1.02, -122.6); prop('tablelamp', -14, F + 1.02, -118.6); prop('cake', -14, F + 1.02, -121.4);
-    for (const z of [-128.6, -116.2]) prop('counter', -28.8, F, z, Math.PI / 2, { fixed: true }); prop('espresso', -28.9, F + 1.12, -128.6, Math.PI / 2); prop('vending', -10, F, -130.2, 0); prop('cabinet', -24, F, -113.5, Math.PI); prop('shelfB', -22, F, -113.4, Math.PI); prop('gramophone', -27.4, F, -114.4, 2.4); prop('clock', -19, F + 7, -113.2, Math.PI, { fixed: true }); prop('poster3', -8.1, F + 4.5, -118, -Math.PI / 2, { fixed: true }); prop('poster1', -8.1, F + 4.5, -126, -Math.PI / 2, { fixed: true }); prop('duck', -28.8, F + 1.12, -116.4, 1); prop('register', -28.7, F + 1.12, -115.6, Math.PI / 2); for (let i = 0; i < 9; i++) prop('cup', -29.1 + (i % 3) * 0.17, F + 1.12, -127.6 + Math.floor(i / 3) * 0.18, i); for (const z of [-127.4, -124.4]) prop('wallshelf', -29.9, F + 2.6, z, Math.PI / 2, { fixed: true }); for (let i = 0; i < 5; i++) prop(['bottle1', 'clay', 'bottle3', 'ewer', 'bottle2'][i], -29.75, F + 2.72, -128 + i * 0.32, i); prop('menu', -26.2, F, -126.4, 1.2); prop('sofa', -9, F, -124.6 + 10.4, -Math.PI / 2 - 0.2); prop('longcase', -8.4, F, -121.8, -Math.PI / 2); prop('pot', -28.8, F, -130, 0); prop('stool', -27.2, F, -129, 1); prop('stool', -27.2, F, -128, 1); prop('ashtray', -10.2, F, -113.8); prop('hatstand', -24.6, F, -130.4); prop('books', -9.6, F, -115.8, 0.8); prop('rug', -14, F + 0.01, -121, Math.PI / 2, { s: 1.7 });
+    for (const z of [-128.6, -116.2]) prop('counter', -28.8, F, z, Math.PI / 2, { fixed: true }); prop('espresso', -28.9, F + 1.12, -128.6, Math.PI / 2); things.push({ id: 'vend', p: v3(-10, F, -130.2), shape: { h: v3(0.55, 2, 0.5) }, model: 'vending', solid: true, glow: 0.07 }); lamps.push({ id: 'vend', p: v3(-10, F + 1.5, -128.7), color: [0.62, 0.9, 1], power: 0.42, range: 10, on: false }); prop('cabinet', -24, F, -113.5, Math.PI); prop('shelfB', -22, F, -113.4, Math.PI); prop('gramophone', -27.4, F, -114.4, 2.4); prop('clock', -19, F + 7, -113.2, Math.PI, { fixed: true }); prop('poster3', -8.1, F + 4.5, -118, -Math.PI / 2, { fixed: true }); prop('poster1', -8.1, F + 4.5, -126, -Math.PI / 2, { fixed: true }); prop('duck', -28.8, F + 1.12, -116.4, 1); prop('register', -28.7, F + 1.12, -115.6, Math.PI / 2); for (let i = 0; i < 9; i++) prop('cup', -29.1 + (i % 3) * 0.17, F + 1.12, -127.6 + Math.floor(i / 3) * 0.18, i); for (const z of [-127.4, -124.4]) prop('wallshelf', -29.9, F + 2.6, z, Math.PI / 2, { fixed: true }); for (let i = 0; i < 5; i++) prop(['bottle1', 'clay', 'bottle3', 'ewer', 'bottle2'][i], -29.75, F + 2.72, -128 + i * 0.32, i); prop('menu', -26.2, F, -126.4, 1.2); prop('sofa', -9, F, -124.6 + 10.4, -Math.PI / 2 - 0.2); prop('longcase', -8.4, F, -121.8, -Math.PI / 2); prop('pot', -28.8, F, -130, 0); prop('stool', -27.2, F, -129, 1); prop('stool', -27.2, F, -128, 1); prop('ashtray', -10.2, F, -113.8); prop('hatstand', -24.6, F, -130.4); prop('books', -9.6, F, -115.8, 0.8); prop('rug', -14, F + 0.01, -121, Math.PI / 2, { s: 1.7 });
     b.sign(v3(-23, -17, z1 - 0.35), nZ, 8, 0.75, sg(3), S.iron); b.sign(v3(-16, -15.75, z0 + 0.3), pZ, 5, 0.55, sg(7), S.iron);
     tube(v3(-14, T - 0.3, -121), pZ, 1.4, S.bulb); tube(v3(-24, T - 0.3, -121), pZ, 1.4, null);
     fill(v3(-19, T - 0.4, -122), v3(9, 0, 0), v3(0, 0, 7), v3(0, -1, 0), [0.017, 0.013, 0.0085]);
@@ -329,6 +333,11 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
     for (const k of [1, 4, 7, 10]) { const a = (k * Math.PI) / 6, d = v3(Math.sin(a), 0, Math.cos(a)); b.sign(add(add(L, scale(d, LR - 0.35)), v3(0, 6.9, 0)), scale(d, -1), 6, 0.55, sg(8), S.iron); }
     fill(v3(L.x, -5, L.z), v3(8, 0, 0), v3(0, 0, 8), v3(0, -1, 0), [0.012, 0.03, 0.036]);
     for (const [k, m] of [[0.35, 'shelfB'], [2.8, 'shelfC'], [3.48, 'shelf'], [5.93, 'shelfB'], [4.4, 'cabinet'], [5.02, 'cabinet']] as const) { const d = v3(Math.sin(k), 0, Math.cos(k)), q = add(C, scale(d, 18.9)); prop(m, q.x, Ly, q.z, k + Math.PI); } prop('extinguisher', 22.6, Ly + 1.2, L.z - 18.6, 0); prop('hatstand', 8.4, Ly, L.z + 16.6); prop('cart', 26.6, Ly, L.z + 3, 1.1); prop('bench', 21.4, Ly, L.z + 17.4, Math.PI);
+    // slide projector and screen: five pictures of the nine who worked here
+    { const d = v3(-0.803, 0, -0.596).norm(), eye = add(C, add(scale(d, 7.6), v3(0, Ly + 1.55, 0))), cloth = add(C, add(scale(d, 15.9), v3(0, Ly + 3.35, 0))), face = Quat.look(d);
+      things.push({ id: 'slides', p: eye, q: face, shape: { r: 0.9 }, model: 'slide-projector', solid: true, glow: 0.07 }, { id: 'screen', p: cloth, q: face, shape: { h: v3(3.4, 2.6, 0.12) }, model: 'slide-screen', solid: true });
+      for (let i = 0; i < SLIDES; i++) things.push({ id: 'slide' + i, p: add(cloth, scale(d, -0.03)), q: face, shape: { r: 0.1 }, model: 'slide' + i, solid: false, glow: 0 });
+      lamps.push({ id: 'slides', p: eye.clone().addS(d, 0.1), color: [1, 0.84, 0.58], power: 9, range: 13, on: false, spot: sub(cloth, eye).norm(), angle: 21, beam: 0.55 }); }
     lamps.push({ id: 'labA', p: v3(L.x, -6, L.z), color: [0.45, 0.85, 1], power: 3, range: 18, spot: v3(0, -1, 0), angle: 30 });
   }
 
@@ -375,6 +384,8 @@ prop('cabinet', -12.4, -9, -34.6, Math.PI); prop('extinguisher', 10.4, -7.8, -43
       for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU, e = ((i + 1) / 20) * TAU, q = (r: number, t: number, h: number) => add(WC, v3(Math.sin(t) * r, y - 0.2 + h, Math.cos(t) * r)); const o = { mat: S.clear, occlude: false, dens: 0.2, uvScale: 1e-5 }; b.quad(q(FR - 0.3, a, 0), q(FR - 0.3, e, 0), q(3, e, 0), q(3, a, 0), o); b.quad(q(3, a, -0.1), q(3, e, -0.1), q(FR - 0.3, e, -0.1), q(FR - 0.3, a, -0.1), o); }
       for (let k = -9; k <= 9; k++) { const c = k * 2.1, l = Math.sqrt(Math.max(0, (FR - 0.3) ** 2 - c * c)); for (const along of [X, pZ]) b.box(add(WC, add(scale(along === X ? pZ : X, c), v3(0, y - 0.15, 0))), along === X ? v3(l, 0.035, 0.035) : v3(0.035, 0.035, l), S.iron, { faces: along === X ? 'yYzZ' : 'xXyY', collide: false, occlude: false, dens: 0.25 }); }
     });
+    // work lamps on three landings, far from the next gap: whoever lights one sends the patrol there
+    for (const [n, j, y] of [[0, 7, -41], [1, 9, -55], [2, 3, -69]] as const) { const d = dir(j * 36 + 9); work('deck' + n, add(add(WC, scale(d, 24.4)), v3(0, y, 0)), Math.atan2(-d.x, -d.z)); }
     // central column with two lantern rooms
     const lan = [-34, -62];
     b.lathe(WC, [[3, Wy], [3, lan[1] - 3], [3.8, lan[1] - 2.6], [3.8, lan[1] - 2.2]], 20, [S.col, S.iron, M.hazard], { dens: 1.6 }); b.lathe(WC, [[3.8, lan[1] + 2.2], [3.8, lan[1] + 2.6], [3, lan[1] + 3], [3, lan[0] - 3], [3.8, lan[0] - 2.6], [3.8, lan[0] - 2.2]], 20, [M.hazard, S.iron, S.col, S.iron, M.hazard], { dens: 1.6 }); b.lathe(WC, [[3.8, lan[0] + 2.2], [3.8, lan[0] + 2.6], [3, lan[0] + 3], [3, 2]], 20, [M.hazard, S.iron, S.col], { dens: 1.6 });

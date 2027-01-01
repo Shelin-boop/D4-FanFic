@@ -4,7 +4,9 @@ import type { Lamp, Thing, World } from '../sim/world';
 /** Something that shines and has to be out at night. */
 export interface Glim { key: string; p: V3; flare: boolean; out(): void }
 export interface Box { lo: V3; hi: V3 }
-export interface WatchDef { id: string; area: Box; /** walks this loop */ route?: V3[]; /** or stands here and looks there */ post?: { p: V3; look: V3 } }
+/** Meters that a man with a post goes further for a lamp than the man on patrol. */
+const EAGER = 30;
+export interface WatchDef { id: string; area: Box; /** walks this loop */ route?: V3[]; /** or stands here and looks there */ post?: { p: V3; look: V3 }; /** goes here too when a lamp burns, but only through an open door */ errand?: Box }
 /** Turning lamp in the shaft: sees nothing itself, but whoever is in its light can be seen. */
 export interface Beacon { lamp: string; lens: string; turn: number; a: number }
 
@@ -28,12 +30,17 @@ export class Lighter {
   /** Is it where it belongs? Doors stay shut as long as their guard is there. */
   get home() { return !!this.def.post && this.p.dist(this.def.post.p) < 7; }
 
+  /** Out of its own rooms, or on the way: then doors have to open for it. */
+  get abroad() { return !!this.def.errand && ((!!this.glim && !inside(this.def.area, this.glim.p)) || !inside(this.def.area, this.p)); }
+  /** May it go to a light at this place? */
+  may(p: V3) { return inside(this.def.area, p) || (!!this.def.errand && this.night.open() && inside(this.def.errand, p)); }
+
   /** Is this point in the light of its lamp? Walls are not checked. */
   lights(p: V3, spare = 0) { const l = p.dist(this.p); return this.mode !== 'blind' && l < this.night.range && sub(p, this.p).dot(this.d) / (l || 1) > this.night.cos - spare; }
 
   step(dt: number) {
     const w = this.w, N = this.night, pl = w.player, D = w.diff; this.t += dt; this.sway += dt;
-    const to = sub(pl.p, this.p), l = to.len(), here = inside(this.def.area, pl.p);
+    const to = sub(pl.p, this.p), l = to.len(), here = inside(this.def.area, pl.p) || (!!this.def.errand && !inside(this.def.area, this.p) && inside(this.def.errand, pl.p));
     if ((this.tick = (this.tick + 1) % 6) === 0) this.los = pl.alive && here && l < 70 && w.bvh.clear(this.p, pl.p) && !w.squad.doorBetween(this.p, pl.p);
     this.inCone = this.los && this.lights(pl.p);
     if (this.mode === 'blind') { if ((this.blindT -= dt) <= 0) this.set('search'); }
@@ -79,7 +86,7 @@ export class Lighter {
     if (to) {
       let q = to; const d = this.p.dist(to);
       if (d > 3 && !w.bvh.clear(this.p, to)) {
-        if ((this.pathT -= dt) <= 0) { this.pathT = 1.4; const n = w.nav.path(w.nav.nearest(this.p, w.bvh), w.nav.nearest(to, w.bvh), 2, () => false, undefined, 2500); this.path = n ? n.map((k) => w.nav.p[k]) : []; }
+        if ((this.pathT -= dt) <= 0) { this.pathT = 1.4; const ab = this.abroad, n = w.nav.path(w.nav.nearest(this.p, w.bvh), w.nav.nearest(to, w.bvh), 2, () => ab, undefined, 2500); this.path = n ? n.map((k) => w.nav.p[k]) : []; }
         while (this.path.length > 1 && (this.p.dist(this.path[0]) < 1.8 || w.bvh.clear(this.p, this.path[1]))) this.path.shift(); if (this.path.length) q = this.path[0];
       }
       if (d > stop || q !== to) want.copy(q).sub(this.p).norm().mul(speed * (q === to ? clamp((d - stop * 0.5) / 2, 0.15, 1) : 1));
@@ -87,6 +94,7 @@ export class Lighter {
     }
     want.y += Math.sin(this.sway * 1.6) * 0.35;
     this.v.lerp(want, damp(2.6, dt)); this.p.addS(this.v, dt); if (w.bvh.pushOut(this.p, 1.5, this.n)) { const vn = this.v.dot(this.n); if (vn < 0) this.v.addS(this.n, -vn); }
+    if (N.solid) { const e = N.solid.touch(this.p, 1.5, this.n); if (e > 0) this.p.addS(this.n, e); }
     if (look && look.len2() > 0.01) { look.norm(); const c = clamp(this.d.dot(look), -1, 1), a = Math.acos(c); if (a > 1e-3) { const k = Math.min(1, (turn * dt * Math.min(1, 0.35 + a)) / a); if (c < -0.98) this.d.addS(cross(this.d, v3(0, 1, 0)), 0.05); this.d.lerp(look, k).norm(); } }
   }
 
@@ -115,6 +123,7 @@ export class Lighter {
 export class Night {
   men: Lighter[] = []; /** is something shining on the ship that everybody can see? */ lit = false; /** 0..1 for the display: how visible the ship is */ meter = 0; range: number; cos: number; speed: number; dwell: number;
   lamps: { id: string; from?: number }[] = []; beacons: Beacon[] = []; inBeam = -1; private shotT = 0; private shots = 0; private flash: boolean; private taken = new Set<string>(); private seenFlares = new Set<number>();
+  /** Is the door to the other rooms unlocked? */ open: () => boolean = () => false; /** something they have to fly around */ solid: Thing | null = null;
   onSeen: () => void = () => {}; onLured: () => void = () => {}; onDone: (m: Lighter) => void = () => {};
   constructor(private w: World, defs: WatchDef[]) {
     const D = w.diff, soft = w.campaign.upgrades.includes('quiet'); this.flash = w.campaign.upgrades.includes('flash');
@@ -128,7 +137,9 @@ export class Night {
     const free = (key: string) => !this.men.some((o) => o !== m && o.glim?.key === key);
     for (const s of w.shots) if (s.kind === 'flare' && s.mine && s.life < 15.5 && inside(m.def.area, s.p) && free('f' + s.id)) { const d = s.p.dist(m.p) * 0.7; if (d < 32 && d < bd && w.bvh.clear(m.p, s.p)) { bd = d; b = { key: 'f' + s.id, p: s.p, flare: true, out: () => { s.life = 0; s.stuck = false; } }; } }
     if (m.mode === 'chase') return b;
-    for (const L of this.lamps) { const l = w.lamp(L.id); if (l.on && inside(m.def.area, l.p) && free(L.id)) { const d = l.p.dist(m.p); if (d < bd && !this.men.some((o) => o !== m && !o.glim && o.mode !== 'chase' && o.mode !== 'blind' && inside(o.def.area, l.p) && o.p.dist(l.p) < d - 0.5)) { bd = d; b = { key: L.id, p: l.p, flare: false, out: () => { l.on = false; } }; } } }
+    // the two at the gate are a bit quicker on their way than the one on patrol, so that any two lamps can empty the gate
+    const eager = (o: Lighter) => (o.def.post ? EAGER : 0);
+    for (const L of this.lamps) { const l = w.lamp(L.id); if (l.on && m.may(l.p) && free(L.id)) { const d = l.p.dist(m.p); if (d < bd && !this.men.some((o) => o !== m && !o.glim && o.mode !== 'chase' && o.mode !== 'blind' && o.may(l.p) && o.p.dist(l.p) - eager(o) < d - eager(m) - 0.5)) { bd = d; b = { key: L.id, p: l.p, flare: false, out: () => { l.on = false; } }; } } }
     return b;
   }
   seen(m: Lighter) { this.onSeen(); const D = this.w.diff; if (D.talk) for (const o of this.men) if (o !== m && o.p.dist(m.p) < 24 + D.flank * 26) o.alarm(m.last); }
