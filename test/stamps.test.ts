@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TAGS } from '../src/story/hotel';
 import { billSum } from '../src/ui/bill';
+import { LEDGER, climbed, nth, placeOf } from '../src/ui/ledger';
 import { CHAPTERS, Store } from '../src/ui/save';
 import { AIMS, ALL, ORDER, RANKS, account, ahead, aimOf, judge, nameOf, rankOf } from '../src/ui/stamps';
 
@@ -42,4 +43,8 @@ test('damaged stamps never stop the game', () => {
 test('a new rank puts its present on the dashboard, and the player can choose another one or none', () => {
   const s = shelf(), a = new Store(s); assert.equal(a.gift, ''); a.done(world(), 'cold', 100); assert.ok(a.stamped >= 4); assert.equal(a.gift, 'duck'); a.gift = ''; assert.equal(new Store(s).gift, '');
   a.gift = 'palm'; assert.equal(a.gift, 'duck'); a.p.stamps.baths = { time: 1, ship: 1, small: 1, big: 1, tags: 1 }; a.gift = 'duck'; assert.equal(a.gift, 'duck'); a.p.stamps.baths = {}; for (const c of ['laundry', 'baths'] as const) a.done(world(), c, 100); assert.equal(a.gift, a.gifts.at(-1)); assert.equal(a.p.gift, null);
+});
+test('the ledger: every bill counts, and the bill tells about a better place', () => {
+  for (let i = 1; i < LEDGER.length; i++) assert.ok(LEDGER[i].bill < LEDGER[i - 1].bill); assert.equal(placeOf(0), 0); assert.equal(placeOf(50), 12); assert.equal(placeOf(1e7), 1); assert.deepEqual([1, 2, 3, 4, 11, 12, 21].map(nth), ['1st', '2nd', '3rd', '4th', '11th', '12th', '21st']); assert.equal(climbed(5, 5), null);
+  const a = new Store(shelf()); a.done(world(), 'cold', 5000); assert.equal(a.news.climbed, 'You are now the 10th most expensive guest this house has ever had.'); a.done(world(), 'cold', 10); assert.equal(a.news.climbed, null); a.done(world(), 'cold', 9e5); assert.match(a.news.climbed!, /now the most expensive/);
 });

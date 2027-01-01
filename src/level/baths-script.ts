@@ -8,6 +8,8 @@ import { CISTERN_WATER, HALL_WATER, TUBES, TUBE_GOAL, TUBE_START, TUBE_Y, VALVES
 
 const FULL = 4;
 /** stages of the chapter */
+/** rooms with a view of the fish */
+const NEAR = new Set<number>([ZONE.aquarium, ZONE.quiet, ZONE.tower]);
 const enum S { enter, first, steam, cistern, second, aquarium, tower, third, night, gate }
 
 /** Story and rules of chapter 5. One rule runs through all of it: water lifts what floats, and floats open doors. */
@@ -133,7 +135,8 @@ export class BathsScript extends ChapterScript {
     if (this.tick2 % 30 === 0 && z === ZONE.bath) for (const e of w.enemies) if (e.hp > 0 && e.spec) (e.spec as { floor?: number }).floor = Math.abs(e.p.x) < 27 && Math.abs(e.p.z) < 60 ? hall.y + 2 : undefined;
     this.columns(dt); this.depth(dt); this.extras(dt);
     if (++this.tick2 % 4 === 0) { if (z === ZONE.bath || z === ZONE.change || this.t < 1) { this.buoys(dt * 4); this.raft(dt * 4); } }
-    this.shoal.step(dt, z === ZONE.aquarium || z === ZONE.quiet || z === ZONE.tower);
+    // the sea is seen from these rooms, and from the hall through the open door
+    this.shoal.show(NEAR.has(z) || z === ZONE.slide || (z === ZONE.bath && w.door('aquarium').open > 0)); this.shoal.step(dt, NEAR.has(z));
   }
 
   /** The lights go to night: only the lamps under water and on the gallery stay on. */

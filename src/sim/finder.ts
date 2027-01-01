@@ -45,8 +45,8 @@ export class Finder extends Enemy {
     // looked at from close by: stands still for a moment as if nobody could see it then
     this.caught = see && d < 30 ? this.caught + w.diff.think : Math.max(0, this.caught - 0.1); if (this.caught > 1.3) { this.flee(); return; }
     if (this.caught > 0) { this.hasGoal = false; return; }
-    let best = null, bd = 42; for (const k of w.pickups) if (!k.taken && k.p.dist(pl.p) > 9) { const l = k.p.dist(this.p); if (l < bd) { bd = l; best = k; } }
-    if (best && bd < 3.2) { best.taken = true; if (this.loot.length < 9) this.loot.push(best.kind); w.ev.push({ t: 'snatch', p: best.p.clone() }); this.hasGoal = false; this.idle = 0; return; }
+    let best = null, bd = 42; if (this.loot.length < 6) for (const k of w.pickups) if (!k.taken && k.p.dist(pl.p) > 9) { const l = k.p.dist(this.p); if (l < bd) { bd = l; best = k; } }
+    if (best && bd < 3.2) { best.taken = true; this.loot.push(best.kind); w.ev.push({ t: 'snatch', p: best.p.clone() }); this.hasGoal = false; this.idle = 0; return; }
     if (this.hasGoal) return; if (best && this.idle < 4) { this.idle++; this.visit(best.p, 2.6); return; } this.idle = 0;
     // otherwise towards where the player will come across it
     const nav = w.nav, c: number[] = []; nav.around(pl.p, 30, (i, d2) => { if (d2 > 200 && nav.clear[i] >= this.clearR) c.push(i); }); if (!c.length) return; let to = c[w.rng.int(c.length)]; const f = pl.q.fwd(); for (let k = 0; k < 8; k++) { const i = c[w.rng.int(c.length)]; if (sub(nav.p[i], pl.p).dot(f) > 8 && w.bvh.clear(nav.p[i], pl.p)) { to = i; break; } } this.go(to);

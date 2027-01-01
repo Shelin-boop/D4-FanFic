@@ -5,6 +5,7 @@ import { Campaign } from '../src/sim/campaign';
 import { newWorld } from '../src/sim/create';
 import { chapterTests, finish, load } from './play';
 import { savedGames } from './saves';
+import { noInput } from '../src/sim/world';
 
 // geometry, light, way to the exit and a complete run by the computer pilot on all difficulties
 chapterTests('baths');
@@ -30,6 +31,12 @@ test('baths: tags and workshop can be reached, lamps and furniture stay inside t
   for (const [i, t] of L.tags!.entries()) { const c = solid.bvh.clearance(t, 3), n = nav.p[nav.nearest(t, solid.bvh)]; if (c < 1.2) near.push(`${i}: ${c.toFixed(2)}`); if (n.dist(t) > 6 || !solid.bvh.clear(n, t)) near.push(`${i} cannot be reached`); }
   for (const l of L.lamps!) if (solid.bvh.clearance(l.p, 1) <= 0.05) near.push('lamp in a wall ' + l.id);
   assert.deepEqual(near, []); assert.ok(L.b.triMat.length <= 150000 && L.props!.length <= 1500, `${L.b.triMat.length} triangles, ${L.props!.length} pieces`); for (const d of L.doors!) assert.ok(d.name && d.name.length > 5);
+});
+
+test('baths: the fish are only drawn where the sea can be seen, also after loading a game', () => {
+  const w = newWorld(load('baths'), 1, 7, undefined, new Campaign()), fish = w.things.filter((t) => t.data.swim || t.id.startsWith('sardines')), all = (on: boolean) => assert.ok(fish.every((f) => f.visible === on), (on ? 'hidden' : 'drawn') + ' in ' + w.level.zones[w.zone].name);
+  const go = (x: number, y: number, z: number) => { w.player.p.set(x, y, z); w.player.v.set(0, 0, 0); w.locate(); w.step(1 / 120, noInput()); };
+  w.script.jump('second'); go(0, 8, 0); all(false); for (const f of fish) f.visible = false; (w.script as any).shoal = new (w.script as any).shoal.constructor(w); w.door('aquarium').open = 1; go(0, 8, 0); all(true); go(80, 11, -26.5); all(true); go(-118, 6, 8); all(false);
 });
 
 test('baths: the feeder calls all fish and the whale shark, nobody touches the glass, and it works again later', () => {
