@@ -221,7 +221,7 @@ export class Menus {
   /** The last twelve postcards. */
   private cards(back: () => void) {
     const list = this.album.list, me = () => this.cards(back);
-    this.stayPage('cards', list.length ? `Postcards, ${list.length}` : 'Postcards', [list.length ? h('div.album', {}, ...list.map((k, i) => h('button' + (i ? '' : '.main'), { title: ABOUT[k.c].title, onclick: () => { this.a.click(); this.kept(k, me); } }, h('img', { src: k.img, alt: 'Postcard from ' + ABOUT[k.c].title })))) : h('p', {}, HEADSET ? 'Postcards can only be taken in the version for the screen.' : 'No postcards yet. Pause during a flight and choose "Take a postcard". The last twelve are kept here.')], back);
+    this.stayPage('cards', list.length ? `Postcards, ${list.length}` : 'Postcards', [list.length ? h('div.album', {}, ...list.map((k, i) => h('button' + (i ? '' : '.main'), { title: ABOUT[k.c].title, onclick: () => { this.a.click(); this.kept(k, me); } }, h('img', { src: k.img, alt: 'Postcard from ' + ABOUT[k.c].title })))) : h('p', {}, HEADSET ? 'No postcards from the headset. Take them on the screen.' : 'No postcards yet. Pause during a flight and choose "Take a postcard". The last twelve are kept here.')], back);
   }
   /** One card from the album. */
   private kept(k: Kept, back: () => void) {

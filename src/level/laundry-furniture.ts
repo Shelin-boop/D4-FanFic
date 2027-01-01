@@ -92,6 +92,7 @@ export function props(loose: { p: V3; n: V3 }[], hooks: { p: V3; n: V3; what: st
   /* ------------------------------------------------------------ dispatch */
   {
     const y = -14, X = END.x, Z = END.z; for (let i = 0; i < 4; i++) carts(X - 14 - i * 2.4, y, Z - 5 + i * 0.1, 4, 0, 1.4); for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) table(X - 21 - i * 3.6, y, Z + s * 20.8, s > 0 ? Math.PI : 0, [['towels', 'towelsC'], ['towelsB', 'towels', 'towelRolls']][i % 2]); for (const z of [9, 11.6]) put('robeRack', X - 46, y, Z + s * z, turn(0.1), { s: 1.6 }); drums(X - 51, y, Z + s * 8, 4, s * H); }
+    put('clock', X - 51.9, 8.6, Z, H, { s: 6.5 }); for (const s of [-1, 1]) put('banner', X - 51.95, 12.6, Z + s * 11.5, H, { s: 2 });
     put('case4', X - 40, y, Z + 4, 0.3); put('trunk', X - 40.6, y, Z + 5.2, 1); put('case1', X - 39.4, y, Z + 5, 1.9); put('wetfloor', X - 29, y, Z - 1, 0.6, { s: 1.6 }); put('mopbucket', X - 28, y, Z - 2.2, 0, { s: 1.4 }); put('duck', X - 50.4, y, Z - 2.6, H, { s: 3 }); for (const [x, z] of [[-24, 3], [-36, -3], [-44, -6]] as const) put('washbasket', X + x, y, Z + z, turn(3)); put('laundryheap', X - 24, y, Z - 8, 0, { s: 1.4 });
   }
   {
