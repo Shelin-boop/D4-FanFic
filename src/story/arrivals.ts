@@ -72,6 +72,8 @@ export const lines: Lines = {
   "arrivals.carousel.fast.1": { who: "biscuit", text: "It goes faster!", mood: "thrilled", place: "radio", cut: true, rank: "chat" },
   "arrivals.carousel.fast.2": { who: "concierge", text: "It was never meant to go faster.", mood: "polite panic", place: "hotel", cut: true, rank: "chat" },
   "arrivals.carousel.hit.1": { who: "concierge", text: "One suitcase, delivered.", mood: "deadpan", place: "hotel", cut: true, rank: "chat" },
+  "arrivals.stand.1": { who: "concierge", text: "Sixty-two.", mood: "quiet, hurt", place: "hotel", cut: true, rank: "chat" },
+  "arrivals.stand.many.1": { who: "concierge", text: "I have stopped counting, Miss Marr. The board has not.", mood: "composed, with effort", place: "hotel", cut: true, rank: "chat" },
   "arrivals.window.1": { who: "biscuit", text: "Look at that. The whole hotel hangs from the ice.", mood: "amazed", place: "radio", cut: true, rank: "chat" },
   "arrivals.window.2": { who: "juno", text: "I hope somebody checked the screws.", mood: "dry", place: "radio", cut: true, rank: "chat" },
   "arrivals.room.1": { who: "biscuit", text: "The bed's made. The slippers are out and everything.", mood: "looking around", place: "radio", cut: true, rank: "chat" },
