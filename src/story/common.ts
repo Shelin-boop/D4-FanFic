@@ -70,6 +70,9 @@ export const lines: Lines = {
   "common.keeper.first.1": { who: "biscuit", text: "It's a vacuum cleaner, and it's swallowing our shots! They all go in that bag on its back.", mood: "alarmed, then curious", place: "radio", cut: true, rank: "hint" },
   "common.keeper.burst.1": { who: "biscuit", text: "I think the bag was full.", mood: "after a pause, matter-of-fact", place: "radio", cut: true, rank: "chat" },
   "common.keeper.got.1": { who: "concierge", text: "That was the only one who could have cleaned this up.", mood: "looking at the dust", place: "hotel", cut: true, rank: "chat" },
+  "common.magnum.1": { who: "biscuit", text: "A magnum! That's champagne, the big bottle. Hold the trigger to shake it, then let go.", mood: "delighted", place: "radio", cut: true, rank: "hint" },
+  "common.magnum.pop.1": { who: "biscuit", text: "Cheers!", mood: "raising an imaginary glass", place: "radio", cut: true, rank: "chat" },
+  "common.magnum.hotel.1": { who: "concierge", text: "We had three hundred bottles of that this morning.", mood: "doing the sums", place: "hotel", cut: true, rank: "chat" },
 };
 
 export const goals: Record<string, string> = {

@@ -101,7 +101,7 @@ export class FoeView {
   /** A shot of the ship has hit a machine: a dent or a burnt hole that stays. */
   mark(p: V3, big: boolean) {
     let best: Enemy | null = null, m = 0.9; for (const e of this.foes.keys()) { const d = Math.abs(e.p.dist(p) - e.def.r); if (e.hp > 0 && d < m) { m = d; best = e; } } const f = best && this.foes.get(best); if (!best || !f) return;
-    const R = this.v.rng; this.sores(best, f).add(p, this.v.w.player.p, best.p, best.q, best.def.r, soreCell(big, R), (big ? 0.42 : 0.26) * R.range(0.85, 1.15), big ? 1 : 0.8, best.kind === 'head' ? 1.75 : 1);
+    const R = this.v.rng; this.sores(best, f).add(p, this.v.w.player.p, best.p, best.q, best.def.r, soreCell(big, R), (big ? 0.58 : 0.42) * Math.min(1.3, Math.max(0.6, best.def.r / 1.4)) * R.range(0.85, 1.15), big ? 1 : 0.8, best.kind === 'head' ? 1.75 : 1);
   }
   /** An explosion next to it blackens a machine. */
   soot(p: V3, r: number) { for (const [e, f] of this.foes) if (e.hp > 0 && e.p.dist(p) < r + e.def.r) this.sores(e, f).add(e.p.clone().addS(p.clone().addS(e.p, -1).norm(), e.def.r), p, e.p, e.q, e.def.r, sootCell(this.v.rng), e.def.r * 0.7, 0, e.kind === 'head' ? 1.75 : 1); }

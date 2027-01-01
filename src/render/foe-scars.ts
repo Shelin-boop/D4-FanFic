@@ -25,11 +25,13 @@ void foeWound(vec4 a, vec4 b, float heat, float w) {
   vec2 q = vec2(dot(d, X), dot(d, Y)); float t = a.x * 37.0 + a.y * 53.0, s = sin(t), k = cos(t); vec2 u = vec2(q.x * k - q.y * s, q.x * s + q.y * k);
   float f = smoothstep(0.05, 0.4, dot(normalize(vFoeN), b.xyz)) * smoothstep(-0.25, 0.05, dot(vFoeP, b.xyz));
   if (f <= 0.0 || dot(q, q) > 1.0) return;
-  float c = ${soft ? 'b.w > 13.5 ? b.w : b.w > 9.5 ? 12.0 : 11.0' : 'b.w'};
+  float c = ${soft ? 'max(b.w, 12.0)' : 'b.w'};
   vec4 m = textureLod(scarMap, u * 0.123 + 0.125 + vec2(mod(c, 4.0) * 0.25, floor(c * 0.25) * 0.25), max(0.0, log2(w * a.w * 126.0)));
   vec2 n = m.xy * 2.0 - 1.0; n = vec2(n.x * k + n.y * s, n.y * k - n.x * s);
   float l = clamp(sqrt(max(0.0, 1.0 - dot(n, n))) * 0.9 + 0.1 + dot(n, vec2(0.25, 0.75)), 0.15, 2.0), o = m.a * f;
-  dAlbedo = mix(dAlbedo, mix(vec3(0.014, 0.013, 0.012), ${soft ? 'dAlbedo * 0.9 + 0.02' : 'vec3(0.5, 0.48, 0.45)'}, m.b) * l, o);
+  vec3 h = mix(vec3(0.014, 0.013, 0.012), ${soft ? 'dAlbedo * 0.9 + 0.02' : 'vec3(0.6, 0.575, 0.54)'}, m.b);
+  ${soft ? 'h = mix(h, vec3(0.44, 0.43, 0.41) * (0.75 + 0.25 * sin(d.y * 60.0)), smoothstep(0.9, 0.99, m.a) * (1.0 - smoothstep(0.05, 0.1, m.b))); // the steel under the cloth' : ''}
+  dAlbedo = mix(dAlbedo, h * l, o);
   foeH = max(foeH, o); foeHot = max(foeHot, heat * o * (1.0 - m.b) * smoothstep(0.16, 0.0, dot(q, q)));
 }
 `,
@@ -53,11 +55,13 @@ fn foeWound(a: vec4f, b: vec4f, heat: f32, w: f32) {
   let q = vec2f(dot(d, X), dot(d, Y)); let t = a.x * 37.0 + a.y * 53.0; let s = sin(t); let k = cos(t); let u = vec2f(q.x * k - q.y * s, q.x * s + q.y * k);
   let f = smoothstep(0.05, 0.4, dot(normalize(vFoeN), b.xyz)) * smoothstep(-0.25, 0.05, dot(vFoeP, b.xyz));
   if (f <= 0.0 || dot(q, q) > 1.0) { return; }
-  let c = ${soft ? 'select(select(11.0, 12.0, b.w > 9.5), b.w, b.w > 13.5)' : 'b.w'};
+  let c = ${soft ? 'max(b.w, 12.0)' : 'b.w'};
   let m = textureSampleLevel(scarMap, scarMapSampler, u * 0.123 + 0.125 + vec2f((c % 4.0) * 0.25, floor(c * 0.25) * 0.25), max(0.0, log2(w * a.w * 126.0)));
   let e = m.xy * 2.0 - 1.0; let n = vec2f(e.x * k + e.y * s, e.y * k - e.x * s);
   let l = clamp(sqrt(max(0.0, 1.0 - dot(n, n))) * 0.9 + 0.1 + dot(n, vec2f(0.25, 0.75)), 0.15, 2.0); let o = m.a * f;
-  dAlbedo = mix(dAlbedo, mix(vec3f(0.014, 0.013, 0.012), ${soft ? 'dAlbedo * 0.9 + 0.02' : 'vec3f(0.5, 0.48, 0.45)'}, m.b) * l, o);
+  var h = mix(vec3f(0.014, 0.013, 0.012), ${soft ? 'dAlbedo * 0.9 + 0.02' : 'vec3f(0.6, 0.575, 0.54)'}, m.b);
+  ${soft ? 'h = mix(h, vec3f(0.44, 0.43, 0.41) * (0.75 + 0.25 * sin(d.y * 60.0)), smoothstep(0.9, 0.99, m.a) * (1.0 - smoothstep(0.05, 0.1, m.b)));' : ''}
+  dAlbedo = mix(dAlbedo, h * l, o);
   foeH = max(foeH, o); foeHot = max(foeHot, heat * o * (1.0 - m.b) * smoothstep(0.16, 0.0, dot(q, q)));
 }
 `,
