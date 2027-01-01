@@ -57,3 +57,9 @@ test('cold: the tune from the ice cream room starts the machine, but only when t
   const o = w.thing('creamcone').p.clone().add(v3(6, 0.2, 0)); w.fire('cutter', o, v3(-1, 0, 0), true); for (let k = 0; k < 60; k++) { w.step(DT, noInput()); settle(w); } assert.equal(c.size, 9, 'a shot takes the top off');
   const e = at('bells', [3, -33, -130]); e.enemies.length = 0; for (const i of TUNE) ring(e, i); assert.ok((e.script as ColdScript).cream.t < 0);
 });
+
+test('cold: a snowman falls apart and leaves his hat, and all furniture stands on something', () => {
+  const w = at('rails', [0, 0, 10]); w.enemies.length = 0; const was = w.props.list.map((p) => p.c.y), t = w.thing('snowman0'), h = w.props.get('manhat0')!; for (let k = 0; k < 240; k++) { w.step(DT, noInput()); settle(w); }
+  w.props.list.forEach((p, i) => { if (!p.fixed) assert.ok(Math.abs(p.c.y - was[i]) < 0.3, `${p.m} falls by itself`); }); w.fire('cutter', t.p.clone().add(v3(0, 4, 0)), v3(0, -1, 0), true); w.fire('cutter', t.p.clone().add(t.q.rot(v3(0, 0.2, 2))), t.q.rot(v3(0, 0, -1)), true); for (let k = 0; k < 240; k++) { w.step(DT, noInput()); settle(w); }
+  assert.ok(!t.visible && !h.gone && h.c.y < t.p.y, 'the hat stays in the air');
+});
