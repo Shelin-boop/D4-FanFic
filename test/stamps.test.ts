@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TAGS } from '../src/story/hotel';
-import { billSum } from '../src/ui/bill';
+import { billRows, billSum } from '../src/ui/bill';
 import { LEDGER, climbed, nth, placeOf } from '../src/ui/ledger';
 import { CHAPTERS, Store } from '../src/ui/save';
-import { standing, AIMS, ALL, ORDER, RANKS, account, ahead, aimOf, judge, nameOf, rankOf } from '../src/ui/stamps';
+import { standing, AIMS, ALL, ORDER, RANKS, account, addUp, ahead, aimOf, judge, nameOf, rankOf } from '../src/ui/stamps';
 
 const shelf = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 const world = (stats: any = {}, o: any = {}) => ({ time: 200, diffIndex: 1, enemies: [], player: {}, campaign: { tags: [], facts: {} }, stats: { start: 0, end: 200, shots: 100, hits: 70, kills: {}, deaths: 0, ...stats }, ...o });
@@ -52,4 +52,8 @@ test('the pause menu tells how the stamps stand in the middle of a flight', () =
   const now = (st: any, o: any = {}, card = {}, d = 1) => Object.fromEntries(standing(world(st, o), 'cold', [], card, d).map((r) => [r.name, r.state + ': ' + r.text]));
   assert.deepEqual(now({}), { 'In good time': 'open: 3:20 of 3:30', 'One ship was enough': 'open: none lost', 'Model guest': 'open: 0 of 5,000 cr', Redecorated: 'open: 0 of 8,500 cr', 'Lost property': now({})['Lost property'], 'Not a scratch': 'open: 0 times, 12 allowed' });
   const bad = now({ deaths: 1, bumps: 30, broken: 400, end: 900 }); for (const k of ['In good time', 'One ship was enough', 'Model guest', 'Not a scratch']) assert.match(bad[k], /^gone/, k); assert.match(bad.Redecorated, /^done/); assert.match(now({}, {}, { time: 1, ship: 0 }, 1)['In good time'], /^held/); assert.match(now({}, {}, { ship: 0 }, 1)['One ship was enough'], /^open/);
+});
+test('every line of a bill is a line of the account too, not one of the other services', () => {
+  const st = { gauss: 3, hounds: 2, kites: 1, bottles: 1, crates: 2, lamps: 4, doors: 2, broken: 5, bumps: 6, bell: 2, deaths: 1, kills: { porter: 2 } }, w: any = world(st), t: any = { kills: {} }; addUp(t, w, billSum(w), 200, 'stays');
+  const names = account(t).map((r) => r[0]); for (const r of billRows(w)) assert.ok(names.includes(r[0]), r[0]); assert.ok(!names.includes('Other services'), names.join());
 });
