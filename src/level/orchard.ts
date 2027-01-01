@@ -9,6 +9,7 @@ import { CLAPPER, CREST, RAIL, SHIRT, SHIRT_GOLD, crestPieces, shirtPieces } fro
 import { POND, fruit } from './orchard-fruit';
 import { JUICE, MEETING, juiceHall } from './orchard-juice';
 import { weatherEmitters, weatherLamps, weatherThings } from './orchard-weather';
+import { seedThings } from './orchard-seeds';
 import { OrchardScript } from './orchard-script';
 import type { DoorDef, LevelDef, SpawnDef, ThingDef } from './types';
 
@@ -307,7 +308,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
 
   // things to play with: three valves in the irrigation room, and the sun itself
   ([['valveA', v3(61, 3, 3.9), nZ], ['valveB', v3(53.6, -1.5, -30.6), X], ['valveC', v3(73.6, -9, -2), nX]] as const).forEach(([id, p, d]) => things.push({ id, p, q: Quat.look(scale(d, -1)), shape: { r: 1.05 }, solid: false, model: 'valve', data: { t: 9, on: id !== 'valveB' } }));
-  things.push({ id: 'sun', p: SP, shape: { r: 3.7 }, solid: false }, ...weatherThings());
+  things.push({ id: 'sun', p: SP, shape: { r: 3.7 }, solid: false }, ...weatherThings(), ...seedThings());
 
   const guard = (door: string, l: [SpawnDef['kind'], number, number, number][]): SpawnDef[] => l.map(([kind, x, y, z]) => ({ kind, p: v3(x, y, z), guard: door }));
   return {
