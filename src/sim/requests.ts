@@ -37,9 +37,9 @@ export function grant(w: World, list: readonly WishId[]): { over: boolean } {
     const add = (kind: EnemyKind, p: V3, group: string, alert?: boolean, spec?: SpawnDef): Enemy => { const e = spawn(kind, p, group, alert, spec); if (on.has('fast')) e.def = { ...e.def, speed: e.def.speed * 1.3, accel: e.def.accel * 1.3, turn: e.def.turn * 1.2 }; return e; };
     w.spawn = (kind, p, group, alert, spec) => { const e = add(kind, p, group, alert, spec); if (on.has('staff') && !ALONE.has(kind) && n++ % 2 === 0) { const q = beside(w, p, e.def.r); if (q) add(kind, q, group, alert, spec); } return e; };
   }
-  if (on.has('safe')) { const drop = w.drop.bind(w), swap = (k: string) => (k === 'ammo' || k === 'hound' || k === 'kite' ? 'energy' : k) as 'energy'; w.drop = (kind, p, dropped) => drop(swap(kind), p, dropped); for (const k of w.pickups) k.kind = swap(k.kind); P.gun = 'cutter'; }
+  if (on.has('safe')) { const drop = w.drop.bind(w), swap = (k: string) => (k === 'ammo' || k === 'hound' || k === 'kite' || k === 'magnum' ? 'energy' : k) as 'energy'; w.drop = (kind, p, dropped) => drop(swap(kind), p, dropped); for (const k of w.pickups) k.kind = swap(k.kind); P.gun = 'cutter'; }
   const step = w.step.bind(w), check = () => {
-    if (on.has('safe')) P.ammo = P.hounds = P.kites = 0;
+    if (on.has('safe')) P.ammo = P.hounds = P.kites = P.corks = 0;
     if (on.has('thin')) { const m = SHIPS[w.ship].shield * 0.5; if (P.max !== m) { P.shield = Math.min(m, (P.shield / P.max) * m); P.max = m; } }
     if (on.has('one') && !P.alive && P.deadT < 0.7) { P.deadT = 99; out.over = true; }
   };

@@ -27,6 +27,7 @@ import type { Library } from './surfaces';
 import { PropItem, PropLibrary, PropSet } from './props';
 import * as Mod from './models';
 import { KINDS, PODS, Rig, buildShips, partsOf } from './own-ship';
+import { cork, gift } from './champagne';
 import { outfit, outfitKey, outfitPod, seenFrom } from './outfit';
 import { FX, fxTexture, paint } from './textures';
 
@@ -137,7 +138,7 @@ export class View {
     const M = this.models, put = (n: string, k: Kit, dark?: number) => { M[n] = k.meshes(dev, dark); for (const m of M[n]) (m.mesh as any).incRefCount(); if (dark !== 0) this.wreck.cut(n, k, put); }; // shared by many objects: must survive when the last one of them is removed
     buildShips(put); this.foe.build(put); this.wreck.build(put); this.life.build(put); put('hat', hat()); put('porter', Mod.porter()); put('head', Mod.porter(true)); put('trunk', Mod.trunk()); put('gardener', Mod.gardener()); put('shears', Mod.shears()); put('hound', Mod.hound());
     await step(0.94, 'Sharpening the hedge shears');
-    for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
+    for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p)); put('p-magnum', gift()); put('cork', cork());
     for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
     const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true); { const sh = new Float32Array(12); this.scars = new Scars(dev, this.g.app.root, this.furniture.scars, (p) => { this.lv.probe(p, sh); return sh; }); } this.monitor = new Monitor(this.g);
     // light pool: shots, flashes and explosions share these
@@ -208,7 +209,7 @@ export class View {
   /** Everything built in so far sits on the outside of the ship: [on what, part]. Made anew when something is added, which happens at a workshop. */
   private fits: [Actor, Actor][] = []; private fitK = ''; private fitM: Model[] = [];
   private refit() {
-    const w = this.w, k = this.kind + '|' + outfitKey(w.campaign.upgrades, w.campaign.tuned); if (k === this.fitK) return; const was = this.fitK; this.fitK = k;
+    const w = this.w, k = this.kind + '|' + outfitKey(w.campaign.upgrades, w.campaign.tuned) + (w.campaign.facts.magnum ? '|magnum' : ''); if (k === this.fitK) return; const was = this.fitK; this.fitK = k;
     for (const [on, a] of this.fits) on.drop(a); this.fits.length = 0; for (const m of this.fitM) { const s = outlines.get(m); for (const x of s ? [...m.map((y) => y.mesh), s] : m.map((y) => y.mesh)) { const r = x as unknown as { decRefCount(): void; refCount: number }; r.decRefCount(); if (r.refCount < 1) x.destroy(); } }
     this.fitM = [outfit(this.kind, w), outfitPod(this.kind, w)].map((x) => x.meshes(this.g.device)); for (const m of this.fitM) for (const x of m) (x.mesh as any).incRefCount();
     const [body, pod] = this.fitM; if (body.length) this.fits.push([this.ship, this.ship.child(body)]); if (pod.length) for (const p of this.pods) this.fits.push([p, p.child(pod)]); this.ship.fresh = true; this.inside = null;
@@ -246,7 +247,7 @@ export class View {
     const f = this.fx, w = this.w, near = (p: V3) => p.dist(w.player.p); if (this.foe.event(e)) return; if (e.t === 'ship') { this.board(e.kind); return; }
     switch (e.t) {
       case 'fire':
-        if (e.kind === 'gauss') {
+        if (e.kind === 'cork') break; if (e.kind === 'gauss') {
           const l = w.bvh.cast(e.p, e.d, 250) ? w.bvh.hitT : 250; this.tracers.push({ a: e.p.clone(), b: e.p.clone().addS(e.d, l), t: 0.16 });
           f.flash(e.p, 0.45, 0.75, 1, 9, 16, 0.07); f.add({ cell: FX.flare, p: e.p.clone().addS(e.d, 0.5), v: w.player.v, life: 0.06, s0: 0.75, s1: 0.4, r: 2.2, g: 4, b: 6, drag: 0 }); f.smoke(e.p.clone().addS(e.d, 0.8), 1, 0.28, 0.7, 0.12, 0.5);
         } else if (e.kind === 'cutter') f.add({ cell: FX.glow, p: e.p.clone().addS(e.d, 0.4), v: w.player.v, life: 0.05, s0: 0.4, s1: 0.25, r: 1, g: 4, b: 3.6, drag: 0 });
@@ -254,6 +255,7 @@ export class View {
         break;
       case 'break': this.splinters(e.what, e.p, e.size, e.v ?? v3()); if (e.i !== undefined) this.props.shatter(e.i, e.v ?? v3()); break;
       case 'impact': {
+        if (e.kind === 'cork') { for (let i = 0; i < 4; i++) f.add({ cell: FX.dot, p: e.p, v: this.rng.dir().mul(4).addS(e.n, 3), life: 0.45, s0: 0.05, s1: 0.02, r: 1.5, g: 1.25, b: 0.75, grav: 8 }); f.smoke(e.p, 1, 0.5, 1, 0.8, 0.4); if (e.on === 'machine') { this.foe.mark(e.p, false); f.sparks(e.p, e.n, 5, 9, 3, 2.4, 1.2, 0.03, 0.3); } if (e.on === 'machine' || e.on === 'case') this.hitMark = 1; break; }
         const c = IMPACT[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
         const wall = e.on === 'wall' ? this.chips.hit(e.p, e.n, e.kind, [c[0] / 5, c[1] / 5, c[2] / 5]) : 1; f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big * wall, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p.clone().addS(e.n, 0.8), c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
@@ -435,7 +437,7 @@ export class View {
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
     if ((third || eye) && p.alive && !this.cineMode && !this.bare) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
     this.foe.draw(pos, ahead, emit, dt);
-    for (const k of w.pickups) if (!k.taken && k.p.dist(pos) < 90) { const c = k.kind === 'ammo' ? [0.4, 0.9, 1.5] : k.kind === 'hound' ? [1.5, 0.7, 0.25] : k.kind === 'shield' ? [0.5, 1.5, 1] : [1.4, 1.1, 0.35]; b.sprite(FX.glow, k.p, 1.7 + Math.sin(this.t * 3 + k.p.x) * 0.15, 0, c[0] * 0.33, c[1] * 0.33, c[2] * 0.33); }
+    for (const k of w.pickups) if (!k.taken && k.p.dist(pos) < 90) { const c = k.kind === 'ammo' ? [0.4, 0.9, 1.5] : k.kind === 'hound' ? [1.5, 0.7, 0.25] : k.kind === 'shield' ? [0.5, 1.5, 1] : k.kind === 'magnum' ? [2.4, 1.8, 0.7] : [1.4, 1.1, 0.35]; b.sprite(FX.glow, k.p, 1.7 + Math.sin(this.t * 3 + k.p.x) * 0.15, 0, c[0] * 0.33, c[1] * 0.33, c[2] * 0.33); }
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }
     if (p.boosting || p.push.len() > 14) { if (emit) for (let i = 0; i < 2; i++) { const d = this.rng.dir(), c = pos.clone().addS(F, 26).addS(R, d.x * 7).addS(U, d.y * 6); this.fx.add({ cell: FX.spark, p: c, v: F.clone().mul(-46), life: 0.55, s0: 0.022, s1: 0.022, r: 0.5, g: 0.9, b: 1.1, drag: 0, streak: 0.05 }); } }
     for (const x of this.tracers) { x.t -= dt; const k = Math.max(0, x.t / 0.16); b.streak(FX.beam, x.a, x.b, 0.1 + (1 - k) * 0.12, 0.7 * k * k, 1.7 * k * k, 3.4 * k * k); } this.tracers = this.tracers.filter((x) => x.t > 0);
@@ -506,12 +508,12 @@ export class View {
   private reticle(dt: number, F: V3, R: V3, U: V3) {
     const o = this.over, w = this.w, p = w.player, c = this.camP; o.begin(c, R, U); if (p.alive) {
       const D = 24, m = c.clone().addS(F, D), s = D * 0.026, heat = p.recoil, hit = this.hitMark; this.hitMark = Math.max(0, hit - dt * 6);
-      const C = hit > 0 ? [2, 0.5, 0.12] : p.gun === 'gauss' ? [0.25, 0.9, 1.9] : [0.12, 1.3, 1];
+      const C = hit > 0 ? [2, 0.5, 0.12] : p.gun === 'gauss' ? [0.25, 0.9, 1.9] : p.gun === 'magnum' ? [1.7, 1.25, 0.4] : [0.12, 1.3, 1];
       // every stroke gets a dark edge, so that it reads on bright walls as well as in the dark
       const line = (A: V3, B: V3, t: number, K: number[]) => { const d = sub(B, A).norm().mul(t * 0.5); o.streak(FX.solid, A.clone().sub(d), B.clone().add(d), t * 1.15, 0, 0, 0, 0.55); };
       const line2 = (A: V3, B: V3, t: number, K: number[]) => o.streak(FX.solid, A, B, t * 0.5, K[0], K[1], K[2], 1);
       const segs: [V3, V3, number, number[]][] = [], put = (A: V3, B: V3, t: number, K: number[]) => segs.push([A, B, t, K]);
-      const at = (x: number, y: number) => m.clone().addS(R, x).addS(U, y), g = s * (0.95 + heat * 0.6), th = s * 0.2;
+      const at = (x: number, y: number) => m.clone().addS(R, x).addS(U, y), g = s * (0.95 + heat * 0.6 + (p.gun === 'magnum' ? 0.9 - p.shake * 0.5 : 0)), th = s * 0.2;
       o.sprite(FX.dot, m, s * 0.3, 0, 0, 0, 0, 0.6); 
       for (let i = 0; i < 4; i++) { const a = p.gun === 'gauss' ? i * 1.5708 + 0.7854 : i * 1.5708, x = Math.cos(a), y = Math.sin(a); put(at(x * g, y * g), at(x * (g + s * 0.9), y * (g + s * 0.9)), th, C); }
       if (hit > 0.3) for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.7854, x = Math.cos(a), y = Math.sin(a); put(at(x * s * 2.4, y * s * 2.4), at(x * s * 3.3, y * s * 3.3), th, [3.4, 2.4, 1.4]); }

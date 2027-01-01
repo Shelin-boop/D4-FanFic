@@ -132,7 +132,8 @@ export class Controls {
   /** What the hands feel of the things that happen around the ship. */
   feel(e: Ev, me: V3) {
     switch (e.t) {
-      case 'fire': if (e.mine) { if (e.kind === 'gauss') this.buzz(0.16, 0.4, 60); else if (e.kind === 'cutter') this.buzz(0, 0.14, 40); else if (e.kind !== 'flare') this.buzz(0.5, 0.4, 130); } break;
+      case 'pop': this.buzz(0.15 + e.power * 0.6, 0.35 + e.power * 0.3, 60 + e.power * 120); break;
+      case 'fire': if (e.mine && e.kind !== 'cork') { if (e.kind === 'gauss') this.buzz(0.16, 0.4, 60); else if (e.kind === 'cutter') this.buzz(0, 0.14, 40); else if (e.kind !== 'flare') this.buzz(0.5, 0.4, 130); } break;
       case 'hurt': this.buzz(Math.min(1, 0.35 + e.dmg / 30), 0.6, 160 + Math.min(200, e.dmg * 8)); break;
       case 'boom': { const d = Math.max(0, 1 - e.p.dist(me) / (18 + e.size * 14)); if (d > 0.05) this.buzz(d * Math.min(1, 0.4 + e.size * 0.3), d * 0.5, 220 + e.size * 90); break; }
       case 'bump': this.buzz(Math.min(1, e.v * 0.02), 0.3, 90); break;

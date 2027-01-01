@@ -6,7 +6,8 @@ import type { EmitterDef, EnemyKind, LampDef, LevelDef, MirrorDef, PickupKind, R
 import type { Nav } from '../level/nav';
 import { GOALS, line } from '../story';
 import { Campaign } from './campaign';
-import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './config';
+import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, type Gun, KITE, ShotKind } from './config';
+import { MAGNUM } from './magnum';
 import type { Ev, FxKind, Place, Speaker } from './events';
 import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
@@ -110,8 +111,10 @@ export class World {
     for (const p of L.pickups ?? []) this.drop(p.kind, p.p, false);
     L.puzzle?.mirrors.forEach((m, i) => this.mirrors.push({ ...m, i, n: m.normals[m.start].clone(), turn: m.start, locked: false }));
     this.props = new Props(this, L.props ?? []); this.squad = new Squad(this); this.stars = new Stars(this); this.lost = new LostAndFound(this); this.script = chapter.script(this);
-    this.placeDoors(0); this.moveObstacles(0); this.trace();
+    this.placeDoors(0); this.moveObstacles(0); this.trace(); this.arms.magnum.begin();
   }
+  /** The bottle of champagne has been found. */
+  get magnum() { return this.arms.magnum.owned; }
 
   has(u: UpgradeId) { return this.campaign.upgrades.includes(u); }
   /** Another ship, also in the middle of a chapter. The shield keeps its share, improvements and stock stay. */

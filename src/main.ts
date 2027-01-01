@@ -286,8 +286,8 @@ class Game {
     if (this.mode === 'flight' && a === 'view') s.third = !s.third;
     if (this.mode !== 'play' || this.question) return;
     switch (a) {
-      case 'gun1': w.select('cutter'); break; case 'gun2': w.select('gauss'); break;
-      case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); w.select(p.gun === 'cutter' ? 'gauss' : 'cutter'); } break;
+      case 'gun1': w.select('cutter'); break; case 'gun2': w.select(p.gun === 'gauss' ? 'magnum' : 'gauss'); break; // pressed again: the Magnum, as soon as it has been found
+      case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); w.select(p.gun === 'cutter' ? 'gauss' : p.gun === 'gauss' && w.arms.magnum.here ? 'magnum' : 'cutter'); } break;
       case 'view': s.third = !s.third; saveSettings(s); break; case 'lamp': p.lamp = !p.lamp; this.snd.play('select', 0.6, 0.8); break; case 'flare': w.flare(); break;
       case 'kite': this.press.alt = true; break; case 'tow': this.press.tow = true; break;
       case 'map': this.pause('map'); break; case 'log': this.pause('log'); break;
@@ -342,7 +342,7 @@ class Game {
       if (e.t === 'bump' && e.v > 9 && !this.s.third && performance.now() - this.squeak > 1500) { this.squeak = performance.now(); const G = this.store.gift; if (G === 'duck' || G === 'deskbell') this.snd.play('use_' + G, Math.min(0.5, e.v / 40)); }
       this.ctl.feel(e, w.player.p); this.hud.hear(e, w); if (e.t === 'say') this.speech.say(e.id, e.place); else if (e.t === 'ask') this.ask(e.id, (i) => w.answer(i)); else if (e.t === 'scene') { if (this.mode === 'play') this.scene(e.id, () => this.back()); else applyScene(e.id, w); } else if (e.t === 'check') { this.store.check(w, this.id!, e.name); } else if (e.t === 'dead') this.speech.clear(); else if (e.t === 'tag') { const t = TAGS.find((x) => x.id === e.id); if (t) this.hud.tag(t, w.campaign.tags.length); }
       else if (e.t === 'goal') this.hud.goal(this.hall && billSum(w) > 0 ? `${e.text}. Your bill: ${credits(billSum(w))}` : e.text); else if (e.t === 'hurt') this.hud.hurt(e.d, w.player.q, e.dmg); else if (e.t === 'empty') this.hud.note({ cutter: 'Cutter is recharging', flare: 'No flare ready' }[e.gun] ?? 'Out of ammunition');
-      else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full', kite: 'Kite +1' }[e.kind] ?? '');
+      else if (e.t === 'pickup') this.hud.note({ ammo: 'Gauss ammunition +150', hound: 'Hound missiles +8', shield: 'Shield +25', energy: 'Energy and boost full', kite: 'Kite +1', magnum: 'Magnum. Hold, then let go' }[e.kind] ?? '');
     }
   }
 }

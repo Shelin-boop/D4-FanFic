@@ -26,7 +26,7 @@ export class Arms {
     const f = p.q.fwd(), from = p.q.rot(w.camOff).add(p.p), used = w.campaign.used;
     const muzzle = (m: V3) => { const o = p.q.rot(m).add(p.p), d = sub(o, p.p), l = d.len(); return w.bvh.cast(p.p, d.mul(1 / (l || 1)), l) ? p.p.clone().addS(d, Math.max(0, w.bvh.hitT - 0.2)) : o; };
     if (p.gun === 'magnum') { const m = this.magnum; if (m.step(dt, i.fire)) m.pop(muzzle(MAGNUM.at), (o) => sub(from.clone().addS(f, this.aim(from, f)), o).norm()); } else if (i.fire && p.cool <= 0) {
-      const g = GUNS[p.gun], fast = p.gun === 'cutter' && w.tuned('cutter') > 0 ? 1.15 : 1, gap = g.interval / fast, cost = (g.energy! * (w.has('heatsink') ? 0.5 : 1)) / fast, ok = p.gun === 'cutter' ? p.energy >= cost : p.ammo >= 1;
+      const g = GUNS[p.gun as 'cutter' | 'gauss'], fast = p.gun === 'cutter' && w.tuned('cutter') > 0 ? 1.15 : 1, gap = g.interval / fast, cost = (g.energy! * (w.has('heatsink') ? 0.5 : 1)) / fast, ok = p.gun === 'cutter' ? p.energy >= cost : p.ammo >= 1;
       if (!ok) { w.ev.push({ t: 'empty', gun: p.gun }); p.cool = 0.4; p.gun = p.gun === 'cutter' && p.ammo > 0 && S.gauss ? 'gauss' : 'cutter'; w.ev.push({ t: 'select', gun: p.gun }); } else {
         p.cool = Math.max(gap, p.cool + gap); used[p.gun] = (used[p.gun] ?? 0) + gap;
         const hit = from.clone().addS(f, this.aim(from, f)), shoot = (m: V3, kind: ShotKind) => { const o = muzzle(m); return this.fire(kind, o, sub(hit, o).norm(), true); };

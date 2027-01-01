@@ -262,7 +262,7 @@ export class Vr {
   private mark(v: any, dt: number) {
     const o = v.over, w = v.w as World, p = w.player, c = this.eyeP; o.begin(c); if (p.alive && this.g.mode === 'play') {
       const D = Math.min(90, w.arms.aim(this.from, this.aim, 90)), m = this.from.clone().addS(this.aim, D - 0.15), dist = m.dist(c), s = dist * 0.021, R = o.camR as V3, U = o.camU as V3, hit = v.hitMark; v.hitMark = Math.max(0, hit - dt * 6);
-      const C = hit > 0 ? [2, 0.5, 0.12] : p.gun === 'gauss' ? [0.25, 0.9, 1.9] : [0.12, 1.3, 1], segs: [V3, V3, number, number[]][] = [], at = (x: number, y: number) => m.clone().addS(R, x).addS(U, y), g = s * (0.95 + p.recoil * 0.6), th = s * 0.2;
+      const C = hit > 0 ? [2, 0.5, 0.12] : p.gun === 'gauss' ? [0.25, 0.9, 1.9] : p.gun === 'magnum' ? [1.7, 1.25, 0.4] : [0.12, 1.3, 1], segs: [V3, V3, number, number[]][] = [], at = (x: number, y: number) => m.clone().addS(R, x).addS(U, y), g = s * (0.95 + p.recoil * 0.6), th = s * 0.2;
       for (let i = 0; i < 4; i++) { const a = p.gun === 'gauss' ? i * 1.5708 + 0.7854 : i * 1.5708, x = Math.cos(a), y = Math.sin(a); segs.push([at(x * g, y * g), at(x * (g + s * 0.9), y * (g + s * 0.9)), th, C]); }
       const L = this.on as any ?? p.lock; if (L && L.hp > 0) { const d = L.p.dist(c), q = L.def.r * 1.25 + d * 0.006, t = d * 0.0042, K = [1.9, 0.38, 0.08], y = L.p.clone().addS(U, q * 1.22), hw = q * 0.95, f = Math.max(0.02, L.hp / L.max);
         for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const k = L.p.clone().addS(R, sx * q).addS(U, sy * q); segs.push([k, k.clone().addS(R, -sx * q * 0.4), t, K], [k, k.clone().addS(U, -sy * q * 0.4), t, K]); } segs.push([y.clone().addS(R, -hw), y.clone().addS(R, -hw + 2 * hw * f), t * 1.4, K]); }

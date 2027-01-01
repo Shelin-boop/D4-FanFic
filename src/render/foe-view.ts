@@ -15,7 +15,7 @@ import { Actor, type View } from './view';
 
 type C3 = [number, number, number];
 /** Color of sparks and marks per kind of shot. */
-export const IMPACT: Record<ShotKind, C3> = { cutter: [0.7, 4, 3.4], gauss: [2, 3.6, 5.5], hound: [5, 2.5, 1], flare: [5, 3, 1.5], spark: [5, 2.6, 0.8], kite: [5, 3, 1.6], bolt: [5, 1.9, 0.5], thorn: [1.8, 4, 0.7], parcel: [5, 2, 0.6], tip: [5, 3.4, 1], buoy: [5, 1.6, 0.7], key: [2.2, 3, 5.5] };
+export const IMPACT: Record<ShotKind, C3> = { cutter: [0.7, 4, 3.4], gauss: [2, 3.6, 5.5], hound: [5, 2.5, 1], flare: [5, 3, 1.5], spark: [5, 2.6, 0.8], kite: [5, 3, 1.6], bolt: [5, 1.9, 0.5], thorn: [1.8, 4, 0.7], parcel: [5, 2, 0.6], tip: [5, 3.4, 1], buoy: [5, 1.6, 0.7], key: [2.2, 3, 5.5], cork: [1.5, 1.35, 1] };
 const WARD: Record<string, C3> = { cutter: [0.15, 2.4, 1.9], gauss: [0.5, 1.3, 3.8], hound: [3.6, 1.3, 0.25] };
 /** Lamps: factors on the colors of the model, white while calm, red while defending. at: where the lamp sits, s: its size */
 const LAMP: Record<string, { calm: C3; hot: C3; at: V3; s: number; c: C3 }> = {
@@ -36,7 +36,7 @@ interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: num
 
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
-  private foes = new Map<Enemy, Foe>(); private keyPool: Actor[] = []; private used = 0; private n = 0;
+  private foes = new Map<Enemy, Foe>(); private keyPool: Actor[] = []; private corkPool: Actor[] = []; private used = 0; private n = 0;
   private arcs: { a: V3; b: V3; t: number }[] = []; /** spare parts on their way to the ship */ private bits: { a: V3; side: V3; t: number; life: number; n: number }[] = []; private marks: { p: V3; t: number; max: number }[] = []; private shells: { p: V3; t: number; c: C3 }[] = [];
   constructor(private v: View) {}
 
@@ -44,7 +44,7 @@ export class FoeView {
   /** The frame of the chapter's Employee of the Month, built while the chapter loads. */
   enter(id: ChapterId) { const s = STARS[id], v = this.v; if (!s) return; v.put('star', F.portrait(s.trick)); if (s.trick === 'starch') v.put('star-suit', F.starch()); if (s.trick === 'ice') { v.put('star-suit', F.icecube()); v.put('star-bit', F.icecube(true)); } }
   private drop(e: Enemy, f: Foe) { f.a.destroy(); for (const x of [...f.cases, ...f.keys]) x.destroy(); this.foes.delete(e); }
-  clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of this.keyPool) a.destroy(); this.keyPool = []; this.arcs = []; this.marks = []; this.shells = []; }
+  clear() { for (const [e, f] of this.foes) this.drop(e, f); for (const a of [...this.keyPool, ...this.corkPool]) a.destroy(); this.keyPool = []; this.corkPool = []; this.arcs = []; this.marks = []; this.shells = []; }
 
   private make(e: Enemy): Foe {
     const v = this.v, M = v.models, root = v.root, worn = e.kind === 'manager' && v.w.chapter.no >= 8, a = new Actor(v, M[(worn ? 'manager-worn' : e.kind) + (e.bare ? '-bare' : '')], root), f: Foe = { a, cases: e.cases.map(() => new Actor(v, M.trunk, root)), kids: [], keys: [], hot: e.hot ? 1 : 0, shell: 0, hands: [v3(-1.15, -0.25, -0.95), v3(1.15, -0.25, -0.95)], bare: e.bare, waves: 0, swing: 0, kick: 0, bow: 0, next: 0 };
@@ -86,6 +86,9 @@ export class FoeView {
     // thrown keys spin
     let i = 0; for (const s of w.shots) if (s.kind === 'key' && i < 36) { const a = (this.keyPool[i] ??= new Actor(v, v.models.key, v.root)); i++; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d).mul(Quat.axis(0, 0, 1, t * 5 + s.id)).mul(Quat.axis(1, 0, 0, t * 13 + s.id * 2))); a.e.setLocalScale(1.15, 1.15, 1.15); a.light(s.p, dt); }
     for (this.used = i; i < this.keyPool.length; i++) this.keyPool[i].show(false);
+    // corks tumble
+    let c = 0; for (const s of w.shots) if (s.kind === 'cork' && c < 40) { const a = (this.corkPool[c] ??= new Actor(v, v.models.cork, v.root)); c++; a.show(true); a.place(s.p.clone().addS(s.d, s.speed * ahead), Quat.look(s.d).mul(Quat.axis(1, 0, 0, t * 17 + s.id * 2)).mul(Quat.axis(0, 0, 1, s.id))); a.e.setLocalScale(1.5, 1.5, 1.5); a.light(s.p, dt); }
+    for (; c < this.corkPool.length; c++) this.corkPool[c].show(false);
   }
 
   /** The hat flies off. */
@@ -261,6 +264,7 @@ export class FoeView {
       case 'buoy': b.sprite(FX.dot, p, 0.3, 0, 8, 3.6, 1.6); b.sprite(FX.glow, p, 1.2, 0, 4.2, 1, 0.3); b.streak(FX.beam, tail(7), p, 0.3, 5, 1.3, 0.4); v.req.push({ p, r: 1, g: 0.35, b: 0.12, i: 6, range: 14 }); if (emit) v.fx.add({ cell: FX.smoke, p, life: 0.7, s0: 0.15, s1: 0.6, r: 0.3, g: 0.27, b: 0.25, a: 0.4 }); break;
       case 'key': b.sprite(FX.glow, p, 0.95, 0, 0.7, 1, 2.6); b.streak(FX.streak, tail(1.6), p, 0.2, 0.8, 1.2, 2.8); if (s.id % 3 === 0) v.req.push({ p, r: 0.5, g: 0.7, b: 1, i: 2.2, range: 8 }); break;
       case 'kite': b.sprite(FX.glow, tail(0.6), 0.8, 0, 5, 2.6, 1); break;
+      case 'cork': b.sprite(FX.glow, p, 0.42, 0, 0.5, 0.42, 0.26); b.streak(FX.streak, tail(Math.min(2.2, s.speed * 0.03)), p, 0.11, 1.1, 0.95, 0.62); if (emit && s.bounce === 3 && v.rng.next() < 0.3) v.fx.add({ cell: FX.dot, p, v: v.rng.dir().mul(1.5), life: 0.35, s0: 0.035, s1: 0.02, r: 1.6, g: 1.4, b: 0.9, grav: 7 }); break;
     }
   }
 
@@ -300,7 +304,12 @@ export class FoeView {
       case 'vanish': fx.smoke(e.p, 16, 1.8, 4, 0.03, 1.8); fx.add({ cell: FX.ring, p: e.p, life: 0.5, s0: 3.5, s1: 0.4, r: 1, g: 1.5, b: 3.6 }); for (let i = 0; i < 14; i++) fx.add({ cell: FX.shard, p: e.p, v: R.dir().mul(R.range(2, 8)), life: R.range(0.8, 1.6), s0: 0.14, s1: 0.1, vr: R.range(-9, 9), r: 0.9, g: 0.65, b: 0.25, a: 1, grav: 9 }); return true;
       case 'lights': fx.flash(e.p, 0.8, 0.9, 1, e.on ? 10 : 40, 30, 0.2); return true;
       case 'arc': this.arcs.push({ a: e.a.clone(), b: e.b.clone(), t: 0.15 }); fx.sparks(e.b, null, 10, 9, 2, 3.8, 6); return true;
-      case 'bounce': fx.sparks(e.p, e.n, 7, 11, 0.7, 4, 3.4, 0.03, 0.3); fx.add({ cell: FX.ring, p: e.p, life: 0.14, s0: 0.15, s1: 0.8, r: 0.4, g: 2.4, b: 2 }); return true;
+      case 'pop': { // foam, a ring of pressure, and drops of gold
+        const k = e.power, d = e.d, o = e.p.clone().addS(d, 0.3), V = v.w.player.v, put = (spread: number, sp: number) => d.clone().addS(R.dir(), spread).norm().mul(sp).add(V); fx.flash(o, 1, 0.9, 0.65, 4 + k * 8, 12, 0.1); fx.add({ cell: FX.ring, p: o.clone().addS(d, 2.5), v: V, life: 0.14 + k * 0.08, s0: 0.2, s1: 0.7 + k * 1.3, r: 0.7, g: 0.62, b: 0.42, drag: 0 });
+        for (let i = 0; i < 4 + k * 16; i++) fx.add({ cell: FX.smoke, p: o, v: put(0.28, R.range(8, 15 + k * 22)), life: R.range(0.35, 0.6 + k * 0.5), s0: 0.16, s1: R.range(0.7, 1 + k * 1.1), vr: R.range(-1.5, 1.5), r: 0.95, g: 0.93, b: 0.86, a: 0.5, drag: 3.2, grav: 1.5 });
+        for (let i = 0; i < 8 + k * 30; i++) fx.add({ cell: FX.dot, p: o, v: put(0.35, R.range(10, 20 + k * 25)), life: R.range(0.4, 1), s0: R.range(0.03, 0.07), s1: 0.02, r: 1.7, g: 1.35, b: 0.7, drag: 1.3, grav: 9, streak: 0.02 }); return true;
+      }
+      case 'bounce': if (e.kind === 'cork') { fx.smoke(e.p, 1, 0.3, 1, 0.5, 0.4); for (let i = 0; i < 3; i++) fx.add({ cell: FX.dot, p: e.p, v: R.dir().mul(3).addS(e.n, 2), life: 0.4, s0: 0.04, s1: 0.02, r: 1.3, g: 1.1, b: 0.7, grav: 8 }); return true; } fx.sparks(e.p, e.n, 7, 11, 0.7, 4, 3.4, 0.03, 0.3); fx.add({ cell: FX.ring, p: e.p, life: 0.14, s0: 0.15, s1: 0.8, r: 0.4, g: 2.4, b: 2 }); return true;
       case 'reserve': { const p = v.w.player.p; fx.flash(p, 0.5, 0.8, 1, 40, 26, 0.6); fx.add({ cell: FX.ring, p, life: 0.7, s0: 1, s1: 9, r: 1, g: 2.4, b: 4 }); fx.sparks(p, null, 40, 20, 1.4, 3, 5); return true; }
       default: return false;
     }
