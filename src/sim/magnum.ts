@@ -17,7 +17,8 @@ export class Magnum {
   /** At the start of a chapter: the corks are there, or the bottle itself lies in front of the ship. */
   begin() {
     const w = this.w, p = w.player; if (this.owned) { p.corks = Math.max(p.corks, MAGNUM.start); return; } if (w.chapter.no < MAGNUM.from || !SHIPS[w.ship].gauss || w.heat) return;
-    const f = p.q.fwd(), l = w.bvh.cast(p.p, f, 14) ? w.bvh.hitT : 14; w.drop('magnum', p.p.clone().addS(f, Math.max(2, Math.min(9, l - 2.5))).addS(p.q.right(), 0.8), false);
+    // far enough away to be seen before it is collected, but on this side of the first door
+    const f = p.q.fwd(), o = v3(); let d = 20; do o.copy(p.p).addS(f, d).addS(p.q.right(), 0.8); while ((d -= 1) > 4 && (!w.bvh.clear(p.p, o.clone().addS(f, 2)) || w.squad.doorBetween(p.p, o.clone().addS(f, 1.5)))); w.drop('magnum', o, false);
   }
   fill(n: number) { if (this.owned) { const p = this.w.player; p.corks = Math.min(MAGNUM.max, p.corks + n); } }
   found() { const w = this.w; w.campaign.facts.magnum = 1; this.fill(MAGNUM.start); w.select('magnum'); w.squad.soon(0.4, 'magnum'); }
@@ -37,6 +38,6 @@ export class Magnum {
     // foam: a short cone
     const R = 6 + k * 8; w.props.blast(p.p.clone().addS(f, 4.5), 3 + k, 6 + 10 * k);
     for (const e of w.enemies) if (e.hp > 0) { const t = sub(e.p, p.p), l = t.len() || 1; if (l - e.def.r > R || t.dot(f) < l * 0.84 || !w.bvh.clear(p.p, e.p)) continue; const z = 1 - Math.max(0, l - e.def.r) / R; e.foam = Math.max(e.foam, 1 + 3.5 * k); e.burn = 0; e.v.addS(f, (5 + 14 * k) * z * (1.6 / Math.max(1, e.def.r))); e.star?.wet(k); if (k > 0.65) e.stagger(0.9, 'heavy'); }
-    if (k >= 1) w.squad.soon(0.3, 'magnum.pop'); if (((w.campaign.facts['magnum.pops'] = (w.campaign.facts['magnum.pops'] ?? 0) + 1)) === 25) w.squad.soon(8, 'magnum.hotel');
+    if (k >= 1) w.squad.soon(0.3, 'magnum.pop', 1); if (((w.campaign.facts['magnum.pops'] = (w.campaign.facts['magnum.pops'] ?? 0) + 1)) === 25) w.squad.soon(8, 'magnum.hotel');
   }
 }

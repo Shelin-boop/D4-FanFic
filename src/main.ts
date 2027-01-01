@@ -287,7 +287,7 @@ class Game {
     if (this.mode !== 'play' || this.question) return;
     switch (a) {
       case 'gun1': w.select('cutter'); break; case 'gun2': w.select(p.gun === 'gauss' ? 'magnum' : 'gauss'); break; // pressed again: the Magnum, as soon as it has been found
-      case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); w.select(p.gun === 'cutter' ? 'gauss' : p.gun === 'gauss' && w.arms.magnum.here ? 'magnum' : 'cutter'); } break;
+      case 'cycle': if (performance.now() - this.cycleT > 160) { this.cycleT = performance.now(); const l = ['cutter', 'gauss', ...(w.arms.magnum.here ? ['magnum'] : [])] as const; w.select(l[(l.indexOf(p.gun) + (this.ctl.back ? l.length - 1 : 1)) % l.length] as typeof p.gun); } break;
       case 'view': s.third = !s.third; saveSettings(s); break; case 'lamp': p.lamp = !p.lamp; this.snd.play('select', 0.6, 0.8); break; case 'flare': w.flare(); break;
       case 'kite': this.press.alt = true; break; case 'tow': this.press.tow = true; break;
       case 'map': this.pause('map'); break; case 'log': this.pause('log'); break;

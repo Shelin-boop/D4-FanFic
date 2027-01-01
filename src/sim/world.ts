@@ -318,7 +318,7 @@ export class World {
       if (!p.alive) continue;
       const d = k.p.dist(p.p), full = k.kind === 'shield' ? p.shield >= p.max * 1.5 : k.kind === 'energy' ? p.energy > 95 : k.kind === 'ammo' ? p.ammo >= GUNS.gauss.max : k.kind === 'magnum' ? false : k.kind === 'kite' ? p.kites >= KITE.max : p.hounds >= GUNS.hound.max;
       if (full) continue;
-      if (d < 8 || (d < 24 && this.has('magnet') && this.bvh.clear(k.p, p.p))) k.p.addS(sub(p.p, k.p), damp(d < 5 ? 6 : 2, dt));
+      if (d < (k.kind === 'magnum' ? 5 : 8) || (d < 24 && k.kind !== 'magnum' && this.has('magnet') && this.bvh.clear(k.p, p.p))) k.p.addS(sub(p.p, k.p), damp(d < 5 ? 6 : 2, dt));
       if (d < 2.6) {
         k.taken = true; if (k.kind === 'kite' && this.chapter.no !== 3) this.learn('kites'); this.ev.push({ t: 'pickup', kind: k.kind, p: k.p.clone() });
         if (k.kind === 'magnum') this.arms.magnum.found(); else if (k.kind === 'ammo') { p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); this.arms.magnum.fill(MAGNUM.box); } else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box); else if (k.kind === 'kite') p.kites = Math.min(KITE.max, p.kites + 1);
