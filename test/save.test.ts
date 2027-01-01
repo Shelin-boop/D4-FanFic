@@ -46,3 +46,9 @@ test('the bill lists what was broken and gives a discount for machines left alon
 
 test('mouths close at the end of a sentence and stay inside 0 to 1', () => { const t = 'Fine. Maybe there is breakfast.'; for (let i = 0; i < 80; i++) { const m = guessMouth(t, i * 0.05, 3); assert.ok(m >= 0 && m <= 1); } assert.equal(guessMouth(t, 3.5, 3), 0); });
 test('times are readable', () => { assert.equal(clock(61.9), '1:01'); assert.equal(clock(600), '10:00'); });
+
+test('the bill shows the time of the fast passage next to the best one so far', () => {
+  const s = shelf(), a = new Store(s), line = (t: number) => { const w = world({ stats: { slide: t, start: 0, end: 50 } }); a.done(w, 'baths'); return billRows(w)[0][0]; };
+  assert.equal(line(14.2), 'Water slide, one way (14.2 s)'); assert.equal(line(15), 'Water slide, one way (15.0 s, your best is 14.2 s)'); assert.equal(line(12.9), 'Water slide, one way (12.9 s, your best so far)'); assert.equal(new Store(s).p.rides.baths, 12.9);
+  s.setItem('tolliver-deep-save', JSON.stringify({ ...a.p, rides: undefined })); assert.deepEqual(new Store(s).p.rides, {});
+});

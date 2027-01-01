@@ -21,6 +21,7 @@ test('baths: the water stands higher on every visit, and two doors open between 
   const seen: Record<number, number> = {}, doors: Record<number, number> = {}; const w = finish('baths', { each: (w) => { const s = w.script.stage; seen[s] = w.water('hall').y; doors[s] = w.campaign.doors.length; } });
   assert.ok(seen[1] < 0 && Math.abs(seen[4] - HALL_WATER[1]) < 0.1 && Math.abs(seen[7] - HALL_WATER[2]) < 0.1 && Math.abs(seen[9] - HALL_WATER[3]) < 0.1, JSON.stringify(seen));
   assert.equal(doors[7] - doors[3], 2, w.campaign.doors.map((d) => d.id).join());
+  const t = (w.stats as any).slide; assert.ok(t > 3 && t < 40, 'time on the slide ' + t);
 });
 
 test('baths: tags and workshop can be reached, lamps and furniture stay inside the budget', () => {
@@ -29,4 +30,12 @@ test('baths: tags and workshop can be reached, lamps and furniture stay inside t
   for (const [i, t] of L.tags!.entries()) { const c = solid.bvh.clearance(t, 3), n = nav.p[nav.nearest(t, solid.bvh)]; if (c < 1.2) near.push(`${i}: ${c.toFixed(2)}`); if (n.dist(t) > 6 || !solid.bvh.clear(n, t)) near.push(`${i} cannot be reached`); }
   for (const l of L.lamps!) if (solid.bvh.clearance(l.p, 1) <= 0.05) near.push('lamp in a wall ' + l.id);
   assert.deepEqual(near, []); assert.ok(L.b.triMat.length <= 150000 && L.props!.length <= 1500, `${L.b.triMat.length} triangles, ${L.props!.length} pieces`); for (const d of L.doors!) assert.ok(d.name && d.name.length > 5);
+});
+
+test('baths: the feeder calls all fish and the whale shark, nobody touches the glass, and it works again later', () => {
+  const w = newWorld(load('baths'), 1, 7, undefined, new Campaign()), s = (w.script as any).shoal, ring = w.thing('feedring'), shark = w.things.find((t) => t.model === 'whaleshark')!, mid = (x: number) => s.mid(x);
+  w.script.jump('aquarium'); w.player.p.copy(mid(72)); w.locate(); const fish = w.things.filter((t) => t.data.swim), step = (t: number, f?: () => void) => { for (let i = 0; i < t / (1 / 120); i++) { s.step(1 / 120, true); f?.(); } };
+  step(2); assert.ok(s.ready && ring.glow > 0.9); w.talking = true; s.pull(2); step(2); assert.equal(s.T, -1, 'not while somebody speaks'); w.talking = false; step(0.1); assert.ok(s.T >= 0);
+  let over = 99, least = 99, around = 0; step(40, () => { for (const f of fish) { if (f.p.x < 50 || f.p.x > 112) continue; const m = mid(f.p.x), r = Math.hypot(f.p.y - m.y, f.p.z - m.z); least = Math.min(least, r); if (Math.abs(s.T - 9) < 0.005 && r < 11) around++; } if (shark.p.y > w.player.p.y + 4) over = Math.min(over, shark.p.dist(w.player.p)); });
+  assert.ok(least > 5.7, 'closest fish ' + least); assert.ok(around >= 46, around + ' fish around the tunnel'); assert.ok(over < 9.5, 'whale shark ' + over); assert.equal(s.T, -1); assert.ok(!s.ready); step(30); assert.ok(s.ready);
 });
