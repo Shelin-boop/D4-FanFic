@@ -198,7 +198,7 @@ export class Vr {
   private film1(p: V3, q: Quat, fov: number) { this.cinema.setPosition(p.x, p.y, p.z); this.cinema.setRotation(q.x, q.y, q.z, q.w); const c = this.cinema.camera!, m = this.g.g.cam.camera as pc.CameraComponent; c.fov = fov; if (c.farClip !== m.farClip) { c.nearClip = m.nearClip; c.farClip = m.farClip; c.clearColor = m.clearColor; } }
   private shoot(p: V3, q: Quat, fov: number) { this.film1(p, q, fov); this.seat(); }
   private torch(v: any, w: World) {
-    if (!v.lampL.enabled) return; const f = this.aim, p = this.from.clone().addS(f, 0.35), q = Quat.look(f).mul(Quat.axis(1, 0, 0, Math.PI / 2)); void w; v.lampL.setPosition(p.x, p.y, p.z); v.lampL.setRotation(q.x, q.y, q.z, q.w);
+    if (!v.lampL.enabled) return; const f = this.aim, p = this.from.clone().addS(f, 0.35), q = Quat.look(f).mul(Quat.axis(1, 0, 0, Math.PI / 2)); void w; v.lampL.setPosition(p.x, p.y, p.z); v.lampL.setRotation(q.x, q.y, q.z, q.w); v.lampAim = { p, f: f.clone() };
   }
   /** Decides what the camera of the headset draws. */
   private look(kind: 'all' | 'inside') { if (this.shown === kind) return; this.shown = kind; const own = [this.layerShade.id, this.layerBridge.id]; this.g.g.cam.camera.layers = kind === 'all' ? [...this.world, ...own] : own; this.g.g.frame.update(); }

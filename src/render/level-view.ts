@@ -1,3 +1,4 @@
+import { LAMPS, lampCorners, lampGlass } from './lamp-glass';
 import * as pc from 'playcanvas';
 import type { LevelDef } from '../level/types';
 import { MATS, SIGN_ROWS } from '../level/materials';
@@ -112,7 +113,7 @@ export class LevelView {
         idx.push(remap[v]);
       }
       const mesh = new pc.Mesh(device);
-      mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); if (shade) mesh.setColors(col); mesh.update(pc.PRIMITIVE_TRIANGLES);
+      mesh.setPositions(pos); mesh.setNormals(nrm); mesh.setVertexStream(pc.SEMANTIC_TANGENT, tan, 4); mesh.setUvs(0, u0); mesh.setUvs(1, u1); mesh.setIndices(idx); const lamp = LAMPS.test(MATS[mi].name); if (shade || lamp) mesh.setColors(lamp ? lampCorners(pos, nrm, idx) : col); mesh.update(pc.PRIMITIVE_TRIANGLES);
       const mat = this.material(zone, mi, sign, leaf), inst = new pc.MeshInstance(mesh, mat); inst.setParameter('uPower', 1);
       if (MATS[mi].kind === 'water') { const bb = mesh.aabb, c = bb.center, h = bb.halfExtents; this.pools.push({ mat, y: c.y, lo: v3(c.x - h.x - 1, c.y, c.z - h.z - 1), hi: v3(c.x + h.x + 1, c.y + 40, c.z + h.z + 1), mi: inst }); }
       inst.castShadows = false;
@@ -159,7 +160,7 @@ export class LevelView {
       m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.glossMapChannel = 'g'; m.gloss = 1; m.metalnessMap = t.orm; m.metalnessMapChannel = 'b'; m.metalness = 1; m.bumpiness = 1; if (d.kind !== 'water') { m.aoMap = t.orm; m.aoMapChannel = 'r'; } if (d.tint) m.diffuse = lin(...d.tint);
     } else { m.diffuse = lin(...d.albedo); m.gloss = d.gloss; m.metalness = d.metal; }
     if (d.emit && d.inner && t) { const e = d.emit.map((x, c) => x / d.albedo[c]), k = Math.max(...e); m.emissive = lin(e[0] / k, e[1] / k, e[2] / k); m.emissiveMap = t.color; m.emissiveIntensity = k * 0.42; } else if (d.emit) {
-      const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any; if (SHADES.test(d.name)) { m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = SKY_TOP * L; m.emissiveVertexColor = true; }
+      const k = Math.max(...d.emit), L = 0.42; m.diffuse = new pc.Color(0, 0, 0); m.emissive = lin(d.emit[0] / k, d.emit[1] / k, d.emit[2] / k); m.emissiveIntensity = k * L; m.useLighting = false; m.envAtlas = null as any; if (SHADES.test(d.name)) { m.emissive = new pc.Color(1, 1, 1); m.emissiveIntensity = SKY_TOP * L; m.emissiveVertexColor = true; } if (LAMPS.test(d.name)) lampGlass(m);
     }
     if (d.kind === 'sign') { m.diffuse = new pc.Color(0.02, 0.02, 0.02); m.emissive = new pc.Color(1, 1, 1); m.emissiveMap = sign; m.emissiveIntensity = 1.7; }
     if (d.kind === 'leaf') { m.diffuseMap = leaf; m.opacityMap = leaf; m.opacityMapChannel = 'a'; m.alphaTest = 0.4; m.cull = pc.CULLFACE_NONE; m.twoSidedLighting = false; m.gloss = 0.35; m.metalness = 0; }

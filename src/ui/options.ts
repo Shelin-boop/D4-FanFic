@@ -44,7 +44,7 @@ export function optionRows(tab: Tab, f: Form, s: Settings, save: (k: keyof Setti
   switch (tab) {
     case 'game': return [
       f.pick('diff', DIFFS.map((d, i) => [i, d.name]), 'Difficulty', 'How smart, strong and tough the machines are. The amount of ammunition is the same everywhere.'),
-      f.pick('aim', [['off', 'Off'], ['pad', 'With a gamepad'], ['all', 'Always']], 'Aiming help', 'The view turns a little slower near a machine and leans towards it while you steer or shoot.'),
+      f.pick('aim', [['off', 'Off'], ['pad', 'With a gamepad'], ['all', 'Always']], 'Aiming help', 'The view turns a little slower near a machine and leans toward it while you steer or shoot.'),
       f.range('speed', 10, 40, 1, mps, 'Flight speed', 'The machines adapt their own speed to yours.'), f.range('boost', 20, 80, 1, mps, 'Boost speed'),
       f.toggle('level', 'Level the ship by itself', 'Slowly turns the floor back to the bottom of the picture.'),
       f.toggle('third', 'Outside view', 'Looks over the shoulder of the ship instead of out of the cockpit.'),

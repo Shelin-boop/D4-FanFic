@@ -15,10 +15,10 @@ export const TUNES: Tune[] = [
   { id: 'cutter', name: 'Cutter', icon: 'cutter', steps: steps('Fires 15% faster.', 'Every pulse hits 20% harder.', 'Machines it hits catch fire and burn for 3 seconds.') },
   { id: 'hound', name: 'Hounds', icon: 'hound', steps: steps('The next one is ready in half the time.', 'Turns twice as sharply.', 'Stuns every machine near the hit, not just the one it meets.') },
   { id: 'kite', name: 'Kites', icon: 'hound', steps: steps('Fuel for 18 seconds instead of 12, and 25% faster.', 'The blast reaches 13 m instead of 9 m.', 'Two charges. After the first one it flies on.') },
-  { id: 'flare', name: 'Flares', icon: 'flare', steps: steps('A machine that is hit stays dazzled for 3 seconds instead of 1.5.', 'Everything hits a marked machine 40% harder instead of 20%.', 'Shots that pass within 10 m of a flare turn towards it.') },
+  { id: 'flare', name: 'Flares', icon: 'flare', steps: steps('A machine that is hit stays dazzled for 3 seconds instead of 1.5.', 'Everything hits a marked machine 40% harder instead of 20%.', 'Shots that pass within 10 m of a flare turn toward it.') },
   { id: 'hull', name: 'Hull', icon: 'ship', steps: steps('20 more shield.', 'After 6 seconds without a hit, the shield repairs itself up to half.', 'Another 30 shield, and bumping into walls no longer hurts.') },
   { id: 'thrust', name: 'Thrusters', icon: 'ship', steps: steps('The boost tank fills up twice as fast.', 'Nothing can hit you in the first half second of a boost.', 'Boost past a machine at less than 5 m, and it loses sight of you.') },
-  { id: 'magnum', name: 'Magnum', icon: 'cutter', steps: steps('Full pressure in half the time.', 'Corks bounce five times and lose no speed.', 'After a bounce, corks turn towards the nearest machine.') },
+  { id: 'magnum', name: 'Magnum', icon: 'cutter', steps: steps('Full pressure in half the time.', 'Corks bounce five times and lose no speed.', 'After a bounce, corks turn toward the nearest machine.') },
 ];
 /** What can be improved on this ship: the Magnum only once it has been found. */
 export const tunesOf = (c: Campaign) => TUNES.filter((t) => t.id !== 'magnum' || !!c.facts?.magnum);
