@@ -137,7 +137,7 @@ export class Night {
     const free = (key: string) => !this.men.some((o) => o !== m && o.glim?.key === key);
     for (const s of w.shots) if (s.kind === 'flare' && s.mine && s.life < 15.5 && inside(m.def.area, s.p) && free('f' + s.id)) { const d = s.p.dist(m.p) * 0.7; if (d < 32 && d < bd && w.bvh.clear(m.p, s.p)) { bd = d; b = { key: 'f' + s.id, p: s.p, flare: true, out: () => { s.life = 0; s.stuck = false; } }; } }
     if (m.mode === 'chase') return b;
-    // the two at the gate are a bit quicker on their way than the one on patrol, so that any two lamps can empty the gate
+    // the two at the gate are a bit quicker on their way than the one on patrol, so that two lamps in any order empty the gate, unless one of them is the lamp right next to the patrol
     const eager = (o: Lighter) => (o.def.post ? EAGER : 0);
     for (const L of this.lamps) { const l = w.lamp(L.id); if (l.on && m.may(l.p) && free(L.id)) { const d = l.p.dist(m.p); if (d < bd && !this.men.some((o) => o !== m && !o.glim && o.mode !== 'chase' && o.mode !== 'blind' && o.may(l.p) && o.p.dist(l.p) - eager(o) < d - eager(m) - 0.5)) { bd = d; b = { key: L.id, p: l.p, flare: false, out: () => { l.on = false; } }; } } }
     return b;

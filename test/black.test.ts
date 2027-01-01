@@ -19,3 +19,9 @@ test('black: every extra light is put out again, and the two at the gate come ba
     assert.ok(run(40, () => !w.lamp(id).on), id + ' is put out'); assert.ok(run(40, () => s.night.men.every((m) => m.mode === 'round')), id + ': everybody is back');
   }
 });
+
+test('black: four flywheels at full speed bring the light in the gallery back, three do not', () => {
+  const w = newWorld(loadLevel('black'), 1, 7), s = w.script as BlackScript; s.jump('pumps'); w.player.inv = 1e9;
+  const spin = (i: number) => { const t = w.thing('fly' + i); for (let k = 0; k < 4; k++) s.hit(t, { mine: true, p: t.p } as Shot); for (let k = 0; k < 1200; k++) { w.step(1 / 120, noInput()); w.ev.length = 0; } };
+  for (const i of [2, 0, 3]) spin(i); assert.ok(!w.lamp('tube0').on); spin(1); assert.ok(w.lamp('tube0').on && w.dim[1].v > 1.7);
+});
