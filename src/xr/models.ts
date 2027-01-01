@@ -1,4 +1,5 @@
 import { Quat, v3 } from '../core/math';
+import { bottle, cork } from '../render/champagne';
 import { Kit, type Rgb } from '../render/kit';
 
 // Origin on the floor under the player's head, looking along -Z, sizes in meters.
@@ -47,6 +48,12 @@ export function pointer(c: Rgb = TEAL) {
   k.use('paint', RUBBER).box(v3(0, -0.045, 0.045), v3(0.014, 0.05, 0.018), 0.01, rx(-0.35)); k.use('paint', DARK).cyl(v3(0, 0, 0.07), v3(0, 0, -0.05), 0.019, 0.017, 16); k.use('paint', ORANGE).cyl(v3(0, 0, 0.03), v3(0, 0, 0.012), 0.0205, 0.0205, 16); k.use('metal', BRASS).cyl(v3(0, 0, -0.045), v3(0, 0, -0.062), 0.021, 0.023, 18);
   k.use('metal', GUN).box(v3(0, 0.02, 0.0), v3(0.006, 0.006, 0.04), 0.003); k.use('glow', c).cyl(v3(0, 0, -0.06), v3(0, 0, -0.0635), 0.017, 0.017, 16);
   return k;
+}
+
+/** The Magnum for one hand: the same bottle as on the ship, 35 cm long, on a grip. The neck points where the hand points. */
+export function handBottle() {
+  const k = new Kit(), s = 0.27; k.at(v3(0, 0, 0.02), undefined, () => { bottle(false, k); k.at(v3(0, 0, -0.64), rx(-P / 2), () => cork(true, k)); k.use('metal', BRASS).at(v3(0, 0, 0.2), rx(P / 2), () => k.torus(0.178, 0.016, 28, 8)); }, v3(s, s, s)); k.uvs = 2;
+  k.use('paint', RUBBER).box(v3(0, -0.096, 0.08), v3(0.015, 0.052, 0.019), 0.01, rx(-0.35)); k.use('metal', BRASS).box(v3(0, -0.05, 0.055), v3(0.012, 0.006, 0.045), 0.003); return k;
 }
 
 /** Ray of light from the hand to a menu, one meter long. */
