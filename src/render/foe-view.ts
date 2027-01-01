@@ -29,7 +29,7 @@ interface Foe { a: Actor; cases: Actor[]; kids: Actor[]; keys: Actor[]; hot: num
 /** Draws the machines: moving parts, lamps, warnings, protection, and the shots they fire. */
 export class FoeView {
   private foes = new Map<Enemy, Foe>(); private keyPool: Actor[] = []; private used = 0; private n = 0;
-  private arcs: { a: V3; b: V3; t: number }[] = []; private marks: { p: V3; t: number; max: number }[] = []; private shells: { p: V3; t: number; c: C3 }[] = [];
+  private arcs: { a: V3; b: V3; t: number }[] = []; /** spare parts on their way to the ship */ private bits: { a: V3; side: V3; t: number; life: number; n: number }[] = []; private marks: { p: V3; t: number; max: number }[] = []; private shells: { p: V3; t: number; c: C3 }[] = [];
   constructor(private v: View) {}
 
   build(put: (n: string, k: Kit) => void) { put('bellhop', F.bellhop()); put('fan', F.fan()); put('lifeguard', F.lifeguard()); put('manager', F.manager()); put('manager-worn', F.manager(true)); put('glove-l', F.glove(-1)); put('glove-r', F.glove(1)); put('key', F.key()); }
@@ -121,14 +121,28 @@ export class FoeView {
       if (e.hp < e.max * 0.4 && emit && R.next() < 0.35) { fx.smoke(ep, 1, 0.7, 1, 0.08, 1.1); if (R.next() < 0.3) fx.sparks(ep, null, 3, 6, 4, 2.4, 1); }
       if (e.mode === 'retreat' && !e.hasGoal && emit && R.next() < 0.3) fx.add({ cell: FX.glow, p: ep.clone().addS(R.dir(), 1), v: v3(0, 2, 0), life: 0.6, s0: 0.2, s1: 0.05, r: 0.5, g: 3, b: 1.4 });
       if (e.foam > 0) { const g = Math.min(1, e.foam * 1.5), l = clamp(f.a.sh[0] * 1.1, 0.12, 0.95), r = e.def.r; BLOBS.forEach((d, i) => b.sprite(FX.smoke, ep.clone().addS(e.q.rot(d), r * 0.8), r * (0.62 + (i % 3) * 0.12) * g, i, l, l, l * 0.98, 0.92)); if (emit && R.next() < 0.4) fx.add({ cell: FX.smoke, p: ep.clone().addS(R.dir(), r * 0.8), life: 1, s0: 0.22, s1: 0.1, r: l, g: l, b: l, a: 0.9, grav: 5 }); }
+      if (e.lit > 0) { const z = Math.min(1, e.lit * 2), m = ep.clone().addS(e.q.up(), e.def.r * 0.85).addS(e.q.right(), e.def.r * 0.6).addS(q, e.def.r * 0.3), s = z * (0.8 + Math.sin(t * 27 + e.phase) * 0.18); b.sprite(FX.flare, m, 0.75 * s, t * 2, 4 * z, 2.6 * z, 1.2 * z); b.sprite(FX.glow, m, 1.5 * s, 0, 1.2 * z, 0.6 * z, 0.2 * z); req.push({ p: m.clone().addS(q, 0.5), r: 1, g: 0.72, b: 0.4, i: 14 * s, range: 16 }); if (emit && R.next() < 0.3) fx.sparks(m, null, 1, 4, 4, 3, 1.1); }
+      if (e.burn > 0) { const z = Math.min(1, e.burn * 2), r = e.def.r; for (let i = 0; i < 5; i++) { const a = i * 2.4 + e.phase, l = (t * 1.7 + i * 0.21) % 1, p = ep.clone().addS(e.q.right(), Math.cos(a) * r * 0.55).addS(q, Math.sin(a) * r * 0.55); p.y += -r * 0.2 + l * r * 1.5; b.sprite(FX.glow, p, (0.55 - l * 0.35) * r * z, 0, 3.4 * (1 - l) * z, 1.2 * (1 - l) * z, 0.25 * (1 - l) * z); } if (emit && R.next() < 0.5) fx.smoke(ep.clone().add(v3(0, r, 0)), 1, 0.5, 1.4, 0.1, 1); req.push({ p: ep.clone().add(v3(0, r * 0.6, 0)), r: 1, g: 0.45, b: 0.12, i: 7 * z, range: 11 }); }
       if (e.blind > 0) for (let i = 0; i < 4; i++) { const a = t * 4.5 + i * 1.571, u = e.q.up(), x = e.q.right(), p = ep.clone().addS(u, e.def.r + 0.5).addS(x, Math.cos(a) * e.def.r * 0.7).addS(q, Math.sin(a) * e.def.r * 0.7); b.sprite(FX.flare, p, 0.36, a, 3.4, 2.7, 1.1); }
     }
-    this.loads(ahead, emit); this.pours(ahead, emit);
+    this.loads(ahead, emit); this.pours(ahead, emit); this.team(ahead, emit);
+    // nuts and springs fly in a curve to the hatch under the nose
+    if (this.bits.length) { const to = pos.clone().addS(w.player.q.up(), -1.1).addS(w.player.q.fwd(), 0.9); for (const x of this.bits) { x.t += dt; const k = clamp(x.t / x.life, 0, 1), z = k * k * (3 - 2 * k), p = x.a.clone().lerp(to, z).addS(x.side, Math.sin(k * Math.PI)); b.sprite(FX.shard, p, 0.1, x.t * 14 + x.n, 1.7, 1.15, 0.45); b.sprite(FX.glow, p, 0.3, 0, 1, 0.62, 0.16); if (emit && R.next() < 0.3) fx.add({ cell: FX.dot, p, life: 0.3, s0: 0.03, s1: 0.01, r: 2.4, g: 1.5, b: 0.5 }); } this.bits = this.bits.filter((x) => x.t < x.life); }
     for (const x of this.arcs) { x.t -= dt; const d = sub(x.b, x.a), l = d.len(), n = Math.max(3, Math.round(l / 1.6)); let p = x.a; for (let i = 1; i <= n; i++) { const z = x.a.clone().addS(d, i / n); if (i < n) z.addS(R.dir(), 0.55); b.streak(FX.beam, p, z, 0.2, 2.2, 4.4, 8); b.streak(FX.beam, p, z, 0.7, 0.3, 0.7, 1.6); p = z; } req.push({ p: x.a.clone().lerp(x.b, 0.5), r: 0.4, g: 0.7, b: 1, i: 14, range: 16 }); }
     this.arcs = this.arcs.filter((x) => x.t > 0);
     for (const m of this.marks) { m.t -= dt; const z = m.t / m.max; b.sprite(FX.ring, m.p, 1.2 + z * 2.6, 0, 1.3, 2, 4.4); b.sprite(FX.glow, m.p, 1.6, 0, 0.5, 0.8, 1.8); } this.marks = this.marks.filter((m) => m.t > 0);
     // pieces of a broken protection
     for (const s of this.shells) { s.t -= dt; const z = Math.max(0, s.t / 0.9), r = 2.5 + (1 - z) * 2.4; HEX.forEach((d, i) => { const p = s.p.clone().addS(d, r + (i % 4) * 0.3 * (1 - z)); b.sprite(FX.hex, p, 0.5 * z + 0.1, i + (1 - z) * 5, s.c[0] * z, s.c[1] * z, s.c[2] * z); }); } this.shells = this.shells.filter((s) => s.t > 0);
+  }
+
+  /** What shows that they work together: the beam of a Gardener that mends, and the red thread between those who are about to fire on one signal. */
+  private team(ahead: number, emit: boolean) {
+    const v = this.v, w = v.w, b = v.batch, R = v.rng, t = v.t, at = (e: Enemy) => e.p.clone().addS(e.v, ahead);
+    for (const e of w.enemies) if (e.mend && e.mending && e.hp > 0 && e.blind <= 0 && e.hitT <= 0) {
+      const a = at(e).addS(e.q.fwd(), e.def.r), c = at(e.mend), d = sub(c, a), s = cross(d, e.q.up()).norm(); let p = a; for (let i = 1; i <= 7; i++) { const z = a.clone().addS(d, i / 7).addS(s, Math.sin((i / 7) * Math.PI) * Math.sin(t * 9 + i) * 0.35); b.streak(FX.beam, p, z, 0.1, 0.5, 3.4, 1.2); b.streak(FX.beam, p, z, 0.5, 0.06, 0.55, 0.2); p = z; }
+      { const u = (t * 1.4) % 1, g = 1 - u; b.sprite(FX.ring, c, e.mend.def.r * (1.1 + u * 0.5), 0, 0.1 * g, 0.9 * g, 0.3 * g); } v.req.push({ p: c, r: 0.3, g: 1, b: 0.45, i: 5, range: 11 }); if (emit && R.next() < 0.5) v.fx.add({ cell: FX.glow, p: c.clone().addS(R.dir(), e.mend.def.r), v: v3(0, 1.6, 0), life: 0.6, s0: 0.16, s1: 0.04, r: 0.4, g: 2.8, b: 1 });
+    }
+    const V = w.squad.volley; if (V) { const k = 1 - V.t / V.time, l = V.who.filter((e) => e.hp > 0 && e.warnT > 0); for (let i = 0; i + 1 < l.length; i++) { const a = at(l[i]), c = at(l[i + 1]), g = (0.25 + k * 0.9) * (0.8 + Math.sin(t * 40) * 0.2); b.streak(FX.beam, a, c, 0.1, 3.4 * g, 0.6 * g, 0.2 * g); b.streak(FX.beam, a, c, 0.5, 0.45 * g, 0.06 * g, 0.03 * g); } }
   }
 
   /** Calm Gardeners water the plants. */
@@ -195,6 +209,10 @@ export class FoeView {
     const v = this.v, fx = v.fx, R = v.rng;
     switch (e.t) {
       case 'warn': if (e.kind === 'bellhop') { fx.add({ cell: FX.ring, p: e.p, life: 0.35, s0: 0.3, s1: 2.4, r: 3, g: 2, b: 0.5 }); fx.add({ cell: FX.ring, p: e.p, life: 0.55, s0: 0.2, s1: 3.6, r: 1.2, g: 0.8, b: 0.2 }); } if (e.to && e.time) this.marks.push({ p: e.to.clone(), t: e.time + 0.25, max: e.time + 0.25 }); return false;
+      case 'caught': { const c = e.by === 'flare' ? [4, 3, 1.5] : [3.4, 2.7, 1.1]; fx.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.8, s1: 3.6, r: c[0] * 0.45, g: c[1] * 0.45, b: c[2] * 0.45 }); for (let i = 0; i < 9; i++) fx.add({ cell: FX.flare, p: e.p, v: R.dir().mul(R.range(4, 9)), life: R.range(0.3, 0.6), s0: 0.34, s1: 0.05, r: c[0], g: c[1], b: c[2], drag: 2.5 }); return true; }
+      case 'shotdown': fx.sparks(e.p, null, 16, 12, 3, 3, 1, 0.035, 0.5); fx.add({ cell: FX.ring, p: e.p, life: 0.2, s0: 0.3, s1: 2, r: 2.6, g: 2.2, b: 1.4 }); return true;
+      case 'parts': for (let i = 0; i < Math.min(14, e.n); i++) this.bits.push({ a: e.p.clone().addS(R.dir(), 0.7), side: R.dir().mul(R.range(1, 3)), t: -i * 0.05, life: R.range(0.55, 0.8), n: i }); return true;
+      case 'jump': { const p = v.w.player.p, f = v.w.player.v.clone().norm(); fx.add({ cell: FX.ring, p: p.clone().addS(f, 1.5), v: f.clone().mul(v.w.player.v.len() * 0.6), life: 0.4, s0: 0.6, s1: 4.6, r: 0.7, g: 2, b: 3.4, drag: 0 }); for (let i = 0; i < 16; i++) fx.add({ cell: FX.spark, p: p.clone().addS(R.dir(), 2.2).addS(f, 3), v: f.clone().mul(-R.range(6, 20)), life: 0.35, s0: 0.05, s1: 0.02, r: 0.7, g: 2.4, b: 4, drag: 0.5, streak: 0.05 }); return true; }
       case 'lift': fx.smoke(e.p, 5, e.size * 0.7, 1.6, 0.4, 1); return true;
       case 'toss': fx.add({ cell: FX.ring, p: e.p, life: 0.28, s0: e.size * 0.6, s1: e.size * 2.6, r: 2.4, g: 0.9, b: 0.3 }); return true;
       case 'lockon': fx.flash(e.p, 1, 0.3, 0.12, 14, 16, 0.18); return true;

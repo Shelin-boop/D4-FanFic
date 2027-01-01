@@ -4,7 +4,7 @@ import { Props } from './props';
 import type { Chapter, ChapterScript } from '../level/chapter';
 import type { EmitterDef, EnemyKind, LampDef, LevelDef, MirrorDef, PickupKind, RGB, ShipKind, SpawnDef, ThingDef, WaterDef } from '../level/types';
 import type { Nav } from '../level/nav';
-import { GOALS } from '../story';
+import { GOALS, line } from '../story';
 import { Campaign } from './campaign';
 import { DIFFS, Difficulty, FLIGHT, Flight, GUNS, KITE, ShotKind } from './config';
 import type { Ev, FxKind, Place, Speaker } from './events';
@@ -12,6 +12,7 @@ import { Arms, Shot } from './arms';
 import { Enemy, Squad } from './enemy';
 import { makeEnemy } from './foes';
 import { SHIPS, fit } from './ships';
+import { levelOf, tune, type TuneId } from './tuning';
 import type { UpgradeId } from './upgrades';
 
 export interface Input {
@@ -58,7 +59,7 @@ export class Player {
   shield = 100; /** full shield of this ship. Pickups go up to one and a half times */ max = 100; energy = 100; boost = 100;
   ammo = GUNS.gauss.start; hounds = GUNS.hound.start; kites = 0; /** Infinity, or what is left on the Darter. flareT: 0..1 until the next one is back */ flares = Infinity; flareT = 0;
   gun: 'cutter' | 'gauss' = 'cutter'; cool = 0; cool2 = 0; coolF = 0; side = 1;
-  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0;
+  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99;
 }
 
 export class World {
@@ -67,7 +68,7 @@ export class World {
   ev: Ev[] = []; time = 0; rng: Rng; squad: Squad; script: ChapterScript;
   diff: Difficulty; campaign: Campaign; ship: ShipKind; private base: Flight = FLIGHT; private fl: Flight = FLIGHT;
   /** Flight values. Set it to the player's options, ship and improvements are worked in here. */
-  get flight() { return this.fl; } set flight(f: Flight) { this.base = f; this.fl = fit(f, this.ship, (u) => this.has(u)); }
+  get flight() { return this.fl; } set flight(f: Flight) { this.base = f; this.fl = fit(f, this.ship, (u) => this.has(u), (t) => this.tuned(t)); }
   /** machines on their round only see what is in their light, 0..1 how much they have noticed */ stealth = false; seen = 0; private reserve = true;
   things: Thing[] = []; lamps: Lamp[] = []; emitters: Emitter[] = []; waters: Water[] = []; drone: Drone | null = null; tow: { step(dt: number): void; toggle(): void } | null = null; private towHeld = false;
   /** brightness of the baked light per zone, and of the sun */ dim: { v: number; to: number; rate: number }[] = []; sun = { v: 1, to: 1, rate: 1 };
@@ -114,11 +115,20 @@ export class World {
   setShip(kind: ShipKind) { const p = this.player, k = p.shield / p.max; this.ship = kind; this.flight = this.base; this.outfit(k); this.ev.push({ t: 'ship', kind }); }
   /** A new improvement from the workshop. */
   improve(id: UpgradeId) { if (!this.has(id)) this.campaign.upgrades.push(id); this.flight = this.base; }
-  private outfit(k: number) { const p = this.player, S = SHIPS[this.ship]; p.max = S.shield; p.shield = p.max * k; p.flares = S.flares ? S.flares.max : Infinity; p.flareT = 0; if (!S.gauss) p.gun = 'cutter'; }
+  /** Steps of tuning in one system, 0 to 3. */
+  tuned(id: TuneId) { return levelOf(this.campaign, id); }
+  /** Pays for the next step and builds it in at once. */
+  tune(id: TuneId) { if (!tune(this.campaign, id)) return false; const p = this.player, was = p.max; this.flight = this.base; p.max = this.hull; p.shield += Math.max(0, p.max - was); return true; }
+  /** Spare parts for the workshop. */
+  gain(n: number, p: V3, why: string[] = []) { if (n <= 0) return; this.campaign.parts += n; this.ev.push({ t: 'parts', p: p.clone(), n, total: this.campaign.parts, why }); this.learn('parts'); }
+  private get hull() { const l = this.tuned('hull'); return SHIPS[this.ship].shield * (l > 2 ? 1.5 : l > 0 ? 1.2 : 1); }
+  private outfit(k: number) { const p = this.player, S = SHIPS[this.ship]; p.max = this.hull; p.shield = p.max * k; p.flares = S.flares ? S.flares.max : Infinity; p.flareT = 0; if (!S.gauss) p.gun = 'cutter'; }
 
   /* -------------------------------------------------- what scripts use */
   /** Speaks a beat: laundry.robes stands for laundry.robes.1, .2 ... A set picks one of its versions. */
   say(id: string, place?: Place) { this.ev.push({ t: 'say', id, place }); }
+  /** A remark the first time something happens that is worth knowing. Once per saved game, and only when nobody is talking. */
+  learn(what: string) { const f = this.campaign.facts, id = 'common.' + what; if (f['first.' + what] || this.talking || this.time < this.learnT || !line(id + '.1')) return; f['first.' + what] = 1; this.learnT = this.time + 15; this.say(id); } private learnT = 4;
   mute(who: Speaker, on = true) { if (on) this.muted.add(who); else this.muted.delete(who); }
   goal(id: string) { if (this.goalId === id) return; this.goalId = id; this.goalText = GOALS[id] ?? id; this.ev.push({ t: 'goal', id, text: this.goalText }); }
   /** Three answers from the story file. The game stands still until one is chosen. */
@@ -212,7 +222,8 @@ export class World {
 
   private movePlayer(dt: number, i: Input) {
     const p = this.player, f = this.flight, w = this.a.set(i.side, i.lift, -i.fwd), l = w.len(); if (l > 1) w.mul(1 / l);
-    p.boosting = i.boost && p.boost > 1 && l > 0.1;
+    const was = p.boosting; p.boosting = i.boost && p.boost > 1 && l > 0.1; p.ghost -= dt; p.ghostT -= dt;
+    if (p.boosting && !was && p.ghostT <= 0 && this.tuned('thrust') > 1) { p.ghost = 0.5; p.ghostT = 2.5; this.ev.push({ t: 'jump', p: p.p.clone() }); }
     p.boost = clamp(p.boost + (p.boosting ? -f.boostDrain : f.boostFill) * dt, 0, 100);
     const m = p.boosting ? f.boost : 1;
     w.x *= f.strafe * m; w.y *= f.strafe * m; w.z *= f.speed * m;
@@ -237,8 +248,9 @@ export class World {
     for (const m of this.mirrors) { const d = sub(p.p, m.c), l2 = d.len(); if (l2 < 2.7) { p.p.addS(d, (2.7 - l2) / (l2 || 1)); this.contact(d.norm(), 0.5, false); } }
     for (const t of this.things) if (t.solid && t.visible && t.p.dist(p.p) < t.reach + f.radius) { const e = t.touch(p.p, f.radius, n); if (e > 0) { p.p.addS(n, e); this.contact(n, 0.5, false); } }
     this.props.ship(p.p, p.v, f.radius, p.boosting, (m, e) => { p.p.addS(m, e); this.contact(m, 0.5, false); });
-    for (const e of this.enemies) if (e.hp > 0) { const d = sub(p.p, e.p), l2 = d.len(), r = e.def.r + f.radius; if (l2 < r) { d.mul(1 / (l2 || 1)); p.p.addS(d, (r - l2) * 0.6); e.p.addS(d, -(r - l2) * 0.4); const rel = -(p.v.dot(d) - e.v.dot(d)); if (rel > 8) { const ram = this.has('ram'); if (!ram) this.hurt(rel * 0.18, sub(e.p, p.p)); e.damage(rel * (ram ? 4.8 : 1.2), this.player.p, false); } e.v.addS(d, -Math.max(0, rel) * 0.6); this.contact(d, 0.4, false); } }
+    for (const e of this.enemies) if (e.hp > 0) { const d = sub(p.p, e.p), l2 = d.len(), r = e.def.r + f.radius; if (p.boosting && l2 < r + 5 && p.v.len() > f.speed && this.tuned('thrust') > 2) e.stagger(2, 'pass'); if (l2 < r) { d.mul(1 / (l2 || 1)); p.p.addS(d, (r - l2) * 0.6); e.p.addS(d, -(r - l2) * 0.4); const rel = -(p.v.dot(d) - e.v.dot(d)); if (rel > 8) { const ram = this.has('ram'); if (!ram) this.hurt(rel * 0.18, sub(e.p, p.p)); e.damage(rel * (ram ? 4.8 : 1.2), this.player.p, false); } e.v.addS(d, -Math.max(0, rel) * 0.6); this.contact(d, 0.4, false); } }
     p.inv = Math.max(0, p.inv - dt); p.recoil *= 1 - damp(14, dt);
+    if (p.shield < p.max * 0.5 && this.time - p.hurtAt > 6 && this.tuned('hull') > 1) p.shield = Math.min(p.max * 0.5, p.shield + 7 * dt);
     if (this.diff.regen && p.shield < p.max * 0.6) p.shield = Math.min(p.max * 0.6, p.shield + this.diff.regen * dt);
   }
 
@@ -256,8 +268,8 @@ export class World {
   /** factor on the damage from walls and moving obstacles, set by a chapter for narrow and fast places */ padding = 1;
   hurt(dmg: number, from: V3, soft = false) {
     const p = this.player; if (!p.alive || this.done || this.drone) return;
-    if (soft) { if (p.inv > 0) return; p.inv = 0.35; dmg *= this.padding; }
-    if (this.has('plating')) dmg *= 0.8; p.shield -= dmg; this.stats.taken += dmg;
+    if (soft ? this.tuned('hull') > 2 : p.ghost > 0) return; if (soft) { if (p.inv > 0) return; p.inv = 0.35; dmg *= this.padding; }
+    if (this.has('plating')) dmg *= 0.8; p.hurtAt = this.time; p.shield -= dmg; this.stats.taken += dmg;
     this.ev.push({ t: 'hurt', p: p.p.clone(), d: from.clone().norm(), dmg });
     if (p.shield <= 0 && this.reserve && this.has('reserve')) { this.reserve = false; p.shield = p.max * 0.5; p.inv = 1.5; this.ev.push({ t: 'reserve' }); return; }
     if (p.shield <= 0) {
@@ -301,7 +313,7 @@ export class World {
       if (full) continue;
       if (d < 8 || (d < 24 && this.has('magnet') && this.bvh.clear(k.p, p.p))) k.p.addS(sub(p.p, k.p), damp(d < 5 ? 6 : 2, dt));
       if (d < 2.6) {
-        k.taken = true; this.ev.push({ t: 'pickup', kind: k.kind, p: k.p.clone() });
+        k.taken = true; if (k.kind === 'kite' && this.chapter.no !== 3) this.learn('kites'); this.ev.push({ t: 'pickup', kind: k.kind, p: k.p.clone() });
         if (k.kind === 'ammo') p.ammo = Math.min(GUNS.gauss.max, p.ammo + GUNS.gauss.box); else if (k.kind === 'hound') p.hounds = Math.min(GUNS.hound.max, p.hounds + GUNS.hound.box); else if (k.kind === 'kite') p.kites = Math.min(KITE.max, p.kites + 1);
         else if (k.kind === 'shield') p.shield = Math.min(p.max * 1.5, p.shield + p.max * 0.25); else { p.energy = 100; p.boost = 100; }
       }

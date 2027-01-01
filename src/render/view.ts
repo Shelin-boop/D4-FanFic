@@ -203,6 +203,7 @@ export class View {
 
   /* -------------------------------------------------- reactions to events */
   handle(e: Ev, shake: boolean) {
+    if (e.t === 'parts') { this.dash.gain = (this.dash.gainT > this.t ? this.dash.gain : 0) + e.n; this.dash.gainT = this.t + 2.5; }
     const f = this.fx, w = this.w, near = (p: V3) => p.dist(w.player.p); if (this.foe.event(e)) return; if (e.t === 'ship') { this.board(e.kind); return; }
     switch (e.t) {
       case 'fire':

@@ -1,6 +1,7 @@
 import { Quat, v3 } from '../core/math';
 import type { ChapterId } from '../level/types';
 import { TAGS } from '../story/hotel';
+import { TAG_PARTS } from './tuning';
 import { UPGRADES, type Upgrade } from './upgrades';
 import type { Thing, World } from './world';
 
@@ -23,7 +24,7 @@ export class Finds {
     if ((w.script as any).night?.chased) (w.stats as any).caught = 1; // for the stamp of chapter 7
     for (const x of this.tags) {
       if (x.got) continue; const d = x.t.p.dist(p.p); if (d > 60) continue; x.t.q = Quat.axis(0, 1, 0, this.t * 1.1 + x.t.p.x).mul(Quat.axis(0, 0, 1, Math.sin(this.t * 1.7 + x.t.p.z) * 0.12));
-      if (d < 45 && !x.seen) x.seen = w.bvh.clear(p.p, x.t.p); if (d > reach) continue; x.got = true; x.t.visible = false; w.campaign.tags.push(x.id); w.ev.push({ t: 'tag', id: x.id, p: x.t.p.clone() }); w.fx('confetti', x.t.p, { size: 0.5 });
+      if (d < 45 && !x.seen) x.seen = w.bvh.clear(p.p, x.t.p); if (d > reach) continue; x.got = true; x.t.visible = false; w.campaign.tags.push(x.id); w.ev.push({ t: 'tag', id: x.id, p: x.t.p.clone() }); w.gain(TAG_PARTS, x.t.p, ['tag']); w.fx('confetti', x.t.p, { size: 0.5 });
     }
     const s = this.shop; if (!s || this.used) return false; const d = s.p.dist(p.p);
     if (d < 20 && !this.called && !w.talking && w.bvh.clear(p.p, s.p)) { this.called = true; w.say('common.workshop'); }
