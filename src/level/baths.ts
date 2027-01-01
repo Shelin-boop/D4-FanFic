@@ -100,7 +100,7 @@ function lamps(): LampDef[] {
   for (const k of [1, 3, 5, 7]) { const a = (k * Math.PI) / 4; L.push({ id: 'ember' + k, p: v3(-64 + Math.sin(a) * 14.5, 6.6, -30 + Math.cos(a) * 14.5), color: [1, 0.42, 0.14], power: 9, range: 10 }); }
   // light that falls into the sea from above, on both sides of the glass
   for (const [i, [x, z]] of ([[62, -36], [80, -12], [98, -36]] as const).entries()) L.push({ id: 'sea' + i, p: v3(x, 27, z), color: [0.35, 0.85, 1], power: 90, range: 30, spot: v3(0.06, -1, i % 2 ? 0.05 : -0.05), angle: 16, beam: 0.7 });
-  L.push({ id: 'belly', p: v3(80, 16, -26.5), color: [0.55, 0.9, 1], power: 9, range: 17, spot: v3(0, 1, 0), angle: 74, on: false });
+  L.push({ id: 'belly', p: v3(80, 16, -26.5), color: [0.55, 0.9, 1], power: 5, range: 17, spot: v3(0, 1, 0), angle: 74, on: false });
   L.push({ id: 'top', p: v3(130, 57, -20), color: [1, 0.72, 0.45], power: 26, range: 14 }, { id: 'lobby', p: v3(130, 13, -23), color: [1, 0.78, 0.55], power: 18, range: 13 });
   // reading lamps in the quiet room, and the sea that shines through its window
   for (const [i, [x, z]] of ([[36.4, 12.2], [48.2, 0.6], [60.8, 0.6]] as const).entries()) L.push({ id: 'read' + i, p: v3(x, 13.6, z), color: [1, 0.68, 0.36], power: 6, range: 11 });
