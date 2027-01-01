@@ -5,6 +5,7 @@ import type { Path } from './builder';
 import { ChapterScript } from './chapter';
 import { type Page, WALL, page } from './switchboard-log';
 import { LOG, LOGDOOR, WELL, Z } from './switchboard-rooms';
+import { Staircase } from './switchboard-stairs';
 import { AQUA, BARQ, CALLS63, CABIN, DIAL, GOLD, HALOS, IDLE, JACKS, STARS, TINY, tones } from './switchboard-things';
 import { BAR, BAT, DISCS, DRUMS, DRUM_IN, DRUM_OUT, FIXED, LINES, RING, RINGS, RING_IN, RING_OUT, STEPS, board, chain, deadEnds, discAt, drumX, ringY, solveBoard, solveChain } from './switchboard-wires';
 
@@ -30,8 +31,9 @@ export class SwitchboardScript extends ChapterScript {
   private dial = { a: 0, v: 0, go: 0, quiet: 0 }; private boss: Enemy | null = null;
   private logT = 0; private held = -1; private drop = -1; private jets: { p: V3; d: V3; t: number; s?: number }[] = []; private cabin = { v: 0, on: false, done: false }; private spark = [0, 0]; private jetAt = 0; private dead = false; private shiftAt = -99;
 
+  private stairs: Staircase;
   constructor(w: World) {
-    super(w);
+    super(w); this.stairs = new Staircase(w);
     for (const r of [...RINGS, ...DRUMS, ...DISCS]) { this.turns[r.id] = r.start; this.ang[r.id] = r.start; }
     w.dim[Z.hall].v = w.dim[Z.hall].to = DARK;
     this.place(); this.wall('off'); this.busyHum(false);
@@ -56,6 +58,7 @@ export class SwitchboardScript extends ChapterScript {
     if (t.data.part && !this.busy()) this.turn(t.data.part);
     if (t.data.halo !== undefined) { const h = w.thing('halo' + t.data.halo); if (h.hp > 0) { h.hp = Math.max(0, h.hp - s.dmg); w.fx('sparks', s.p, { size: 0.5 }); } }
     if (t.data.line !== undefined) this.connect(t.data.line);
+    if (t.data.grand !== undefined) this.stairs.hit(t, s.dmg, s.d);
     if (t.id === 'rose' && this.stage < ST.climb && this.dial.go <= 0) { this.dial.go = 1; this.dial.v = 0; w.use('dial', t.p); }
   }
   /** machines around: parts don't turn by accident in a fight */
@@ -230,7 +233,7 @@ export class SwitchboardScript extends ChapterScript {
 
   /* ---------------------------------------------------------------- the story */
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); this.arcs(dt); this.operator(dt); if (this.ring > 0) this.ring -= dt;
+    const w = this.w, p = w.player.p, L = w.level; this.show(dt); this.toys(dt); this.arcs(dt); this.operator(dt); this.stairs.step(dt, this.stage >= ST.climb); if (this.ring > 0) this.ring -= dt;
     switch (this.stage) {
       case ST.in:
         this.once('intro', true, () => w.scene('switchboard.intro')); w.goal('switchboard.goal.power');

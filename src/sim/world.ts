@@ -35,7 +35,7 @@ export interface Mirror extends MirrorDef { i: number; n: V3; turn: number; lock
 /** Switches, valves, floating pieces: everything that is neither wall nor furniture. Move p and q, the picture follows. */
 export class Thing {
   id: string; p: V3; q: Quat; shape: { r: number } | { h: V3 }; solid: boolean; hp: number; max: number; model?: string; scale: number; tint?: RGB; glow: number; visible: boolean; data: any; box: Obb | null;
-  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint; this.glow = d.glow ?? 1; this.visible = d.visible ?? true; this.data = d.data ?? {}; this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
+  constructor(d: ThingDef) { this.id = d.id; this.p = d.p.clone(); this.q = (d.q ?? new Quat()).clone(); this.shape = d.shape; this.solid = d.solid ?? true; this.hp = this.max = d.hp ?? Infinity; this.model = d.model; this.scale = d.scale ?? 1; this.tint = d.tint && ([...d.tint] as RGB); this.glow = d.glow ?? 1; this.visible = d.visible ?? true; this.data = { ...d.data }; /* a copy: the chapter can be started again without loading it */ this.box = 'h' in d.shape ? new Obb(this.p, d.shape.h, this.q) : null; }
   get reach() { return 'r' in this.shape ? this.shape.r : this.shape.h.len(); }
   /** Keeps the box where the thing is, also when a script replaced p or q. */
   sync() { if (this.box) { this.box.c = this.p; this.box.q = this.q; } }
@@ -61,7 +61,7 @@ export class Player {
   shield = 100; /** full shield of this ship. Pickups go up to one and a half times */ max = 100; energy = 100; boost = 100;
   ammo = GUNS.gauss.start; hounds = GUNS.hound.start; kites = 0; /** Infinity, or what is left on the Darter. flareT: 0..1 until the next one is back */ flares = Infinity; flareT = 0;
   gun: 'cutter' | 'gauss' = 'cutter'; cool = 0; cool2 = 0; coolF = 0; side = 1;
-  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99;
+  lamp = false; alive = true; deadT = 0; lock: Enemy | null = null; boosting = false; recoil = 0; inv = 0; /** seconds: nothing can hit the ship, and until the next jump */ ghost = 0; ghostT = 0; /** time of the last hit */ hurtAt = -99; /** flakes of foam that have hit the window so far */ soap = 0;
 }
 
 export class World {

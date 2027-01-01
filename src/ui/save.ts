@@ -5,6 +5,7 @@ import { TUNES } from '../sim/tuning';
 import { UPGRADES } from '../sim/upgrades';
 import { RANKS, type StampId, type StampRow, type Stamps, type Total, addUp, backdate, judge, rankOf } from './stamps';
 import { ride } from './bill';
+import { climbed, placeOf } from './ledger';
 
 /** The saved game. No engine imports: the tests run this file in Node. */
 export const CHAPTERS = ['arrivals', 'orchard', 'laundry', 'cold', 'baths', 'switchboard', 'black', 'haul'] as const;
@@ -94,19 +95,21 @@ export class Store {
   /** A chapter was finished with these requests. */
   granted(c: Chapter, list: WishId[]) { if (!list.length) return; this.p.wishes[c] = [...new Set([...(this.p.wishes[c] ?? []), ...list])]; this.write(); }
   /** What the last finished chapter or overtime has brought. */
-  news: { rows: StampRow[]; fresh: StampId[]; before: number } = { rows: [], fresh: [], before: 0 };
+  news: { rows: StampRow[]; fresh: StampId[]; before: number; /** a better place in the ledger, in words */ climbed: string | null } = { rows: [], fresh: [], before: 0, climbed: null };
+  /** Adds a bill to the account, and looks whether that is worth a better place in the ledger. */
+  private book(w: any, bill: number, time: number, tag: 'stays' | 'nights') { const t = this.p.total, was = placeOf((t.bill as number) || 0); addUp(t, w, bill, time, tag); this.news.climbed = climbed(was, placeOf(t.bill as number)); }
   /** A higher difficulty replaces the ink of a lower one, and counts as fresh as well. */
-  private stamp(c: Chapter, rows: StampRow[], d: number) { const s = (this.p.stamps[c] ??= {}), before = this.stamped, had = rankOf(before), fresh: StampId[] = []; for (const r of rows) if (r.ok && (s[r.id] === undefined || s[r.id]! < d)) { s[r.id] = d; fresh.push(r.id); } if (rankOf(this.stamped) > had && this.p.gift !== '') this.p.gift = null; this.news = { rows, fresh, before }; }
+  private stamp(c: Chapter, rows: StampRow[], d: number) { const s = (this.p.stamps[c] ??= {}), before = this.stamped, had = rankOf(before), fresh: StampId[] = []; for (const r of rows) if (r.ok && (s[r.id] === undefined || s[r.id]! < d)) { s[r.id] = d; fresh.push(r.id); } if (rankOf(this.stamped) > had && this.p.gift !== '') this.p.gift = null; this.news = { rows, fresh, before, climbed: null }; }
   /** A chapter is finished. Returns true when this was the best time on this difficulty or a higher one. */
   done(w: any, c: Chapter, bill = 0): boolean {
     this.collect(w); this.park(w.campaign); const st = w.stats ?? {}, time = Math.max(0, (st.end || w.time) - (st.start || 0)), b = this.p.best[c], d = level(w); if (!this.p.done.includes(c)) this.p.done.push(c);
     const better = !b || d > b.diff || (d === b.diff && time < b.time); if (better) this.p.best[c] = { time, bill, hits: st.shots ? st.hits / st.shots : 0, diff: d }; this.p.flown += time;
     const r = ride(st), old = this.p.rides[c]; if (r) { st.rideBest = old ?? 0; if (!old || r < old) this.p.rides[c] = r; }
-    this.stamp(c, judge(w, c, this.p.tags), d); addUp(this.p.total, w, bill, time, 'stays');
+    this.stamp(c, judge(w, c, this.p.tags), d); this.book(w, bill, time, 'stays');
     const n = CHAPTERS[CHAPTERS.indexOf(c) + 1]; if (n && !this.p.open.includes(n)) this.p.open.push(n); if (!n) this.p.ended = true; this.write(); return better;
   }
   /** An overtime is over. Returns true when the bill is the highest so far in this room. */
-  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); this.park(w.campaign); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.stamp(c, ([['five', 5], ['ten', 10]] as const).map(([id, n]) => ({ id, name: id === 'five' ? 'Five rounds' : 'Ten rounds', what: `Get through round ${n}.`, got: `round ${round}`, ok: round > n })), level(w)); addUp(this.p.total, w, bill, w.time, 'nights'); this.write(); return better; }
+  night(w: any, c: Chapter, round: number, bill: number): boolean { this.collect(w); this.park(w.campaign); const b = this.p.nights[c], better = !b || bill > b.bill; if (better) this.p.nights[c] = { bill, round, diff: level(w) }; this.p.flown += w.time; this.stamp(c, ([['five', 5], ['ten', 10]] as const).map(([id, n]) => ({ id, name: id === 'five' ? 'Five rounds' : 'Ten rounds', what: `Get through round ${n}.`, got: `round ${round}`, ok: round > n })), level(w)); this.book(w, bill, w.time, 'nights'); this.write(); return better; }
   /** Improvements built in during the running story, they come along into overtime. */
   built(): string[] { const known = Object.values(UPGRADES).flat().map((u) => u.id as string); const all = [...Object.values(this.p.entry), this.p.game?.campaign].flatMap((c: any) => (Array.isArray(c?.upgrades) ? c.upgrades : [])); return [...new Set<string>(all.filter((u) => known.includes(u)))]; }
   rate(c: Chapter, stars: number) { this.p.stars[c] = stars; this.write(); }

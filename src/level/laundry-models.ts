@@ -1,4 +1,5 @@
 import { Quat, Rng, V3, cross, scale, sub, v3 } from '../core/math';
+import { robeHeap } from './laundry-robes';
 import { sockModels } from './laundry-sock-models';
 import { Kit, type Rgb } from '../render/kit';
 
@@ -164,10 +165,20 @@ const band = (v: number) => (v > 0.08 && v < 0.12) || (v > 0.15 && v < 0.24);
 models.sheet0 = sheet((_u, v) => (band(v) ? CORAL : WHITE), 2); models.sheet1 = sheet((u) => (Math.floor(u * 14) % 4 < 2 ? SEA : WHITE), 6); models.sheet2 = sheet((_u, v) => (v < 0.1 ? WHITE : ROSE), 9); models.sheet3 = sheet((_u, v) => (Math.floor(v * 10) % 5 === 1 ? SUN : WHITE), 13);
 const towel = (c: Rgb, s: Rgb, seed: number) => () => { const k = kit(), ph = seed * 1.7; return cloth(k, 6, 9, (u, v) => v3((u - 0.5) * 0.95, Math.sin(v * 7 + ph) * 0.13 + Math.sin(u * 5 + ph) * 0.09, (v - 0.5) * 1.75), (_u, v) => (v < 0.12 || v > 0.88 ? c : v < 0.23 || v > 0.77 ? s : c), 0.022); };
 models.towel0 = towel(WHITE, CORAL, 1); models.towel1 = towel(ROSE, WHITE, 2); models.towel2 = towel(WHITE, SEA, 3); models.towel3 = towel(SUN, WHITE, 4);
+/** The front of the foam, rolling forward along -z. It is wider than every tunnel of the last flight, so the walls cut it and no edge shows. In the middle a few big bubbles, towards the walls more and smaller ones, and there it creeps ahead in tongues. */
 models.foam = () => {
-  const k = kit(), r = new Rng(21); 
-  // a wall of bubbles rolling forward, highest at the rim
-  for (let i = 0; i < 120; i++) { const a = r.range(0, TAU), d = Math.sqrt(r.next()) * 7.2, s = r.range(0.7, 2.3) * (1.15 - d * 0.04), z = -r.range(-1, 3.4) + d * 0.28; k.use('enamel', mix([0.92, 0.95, 1], [0.6, 0.78, 0.9], r.range(0, 0.55))).ball(v3(Math.sin(a) * d, Math.cos(a) * d * 0.88, z), v3(s, s, s), 12, 8); }
-  k.use('enamel', [0.75, 0.86, 0.95]).at(v3(0, 0, 1.6), rx(Math.PI / 2), () => k.lathe([[9, -0.05], [0.0001, -0.05]], 24)); k.at(v3(0, 0, 1.6), rx(-Math.PI / 2), () => k.lathe([[9, 0], [0.0001, 0]], 24)); return k;
+  const k = kit(), r = new Rng(21), R = 10.6, ph = Array.from({ length: 6 }, () => r.range(0, TAU)); k.uvs = 0.5; k.dark = 0.3;
+  const tongue = (a: number) => 1.7 + 0.9 * Math.sin(a * 3 + ph[0]) + 0.75 * Math.sin(a * 5 + ph[1]) + 0.55 * Math.sin(a * 11 + ph[2]), ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const F = (x: number, y: number) => { const d = Math.hypot(x, y), a = Math.atan2(x, y); return 0.55 * Math.sin(x * 0.7 + ph[3]) * Math.sin(y * 0.8 + ph[4]) + 0.25 * Math.sin(x * 1.9 + y * 1.3 + ph[5]) + tongue(a) * ease((d - 2.2) / 6) + Math.max(0, d - 7.5) * 0.5; };
+  const P = (x: number, y: number, up = 0) => { const e = 0.05, n = v3((F(x + e, y) - F(x - e, y)) / (2 * e), (F(x, y + e) - F(x, y - e)) / (2 * e), 0), N = v3(-n.x, -n.y, -1).norm(); return { p: v3(x, y, -F(x, y)).addS(N, up), n: N }; };
+  const NR = 26, NA = 72, at = (i: number, j: number) => { const d = R * (i / NR), a = (j / NA) * TAU; return P(Math.sin(a) * d, Math.cos(a) * d); };
+  k.use('foam', WHITE); for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const A = at(i, j), B = at(i, j + 1), C = at(i + 1, j + 1), D = at(i + 1, j); k.quad(D.p, C.p, B.p, A.p, [D.n, C.n, B.n, A.n]); }
+  const big: [number, number, number][] = [], put = (n: number, lo: number, hi: number, where: () => number, seg: number, rows: number, gap: number) => { for (let i = 0; i < n; i++) for (let t = 0; t < 14; t++) {
+    const d = where(), a = r.range(0, TAU), x = Math.sin(a) * d, y = Math.cos(a) * d, s = r.range(lo, hi); if (big.some(([X, Y, S]) => Math.hypot(X - x, Y - y) < (S + s) * gap)) continue; big.push([x, y, s]);
+    const c = P(x, y, -s * r.range(0.2, 0.5)), u = cross(c.n, Math.abs(c.n.y) < 0.9 ? v3(0, 1, 0) : v3(1, 0, 0)).norm(), g = r.range(0.93, 1); k.use('foam', [g, g, Math.min(1, g + 0.02)]); k.at(c.p, Quat.basis(u, c.n, cross(u, c.n)), () => k.ball(v3(), v3(s, s * 0.94, s), seg, rows, -0.25, 1)); break; } };
+  put(10, 0.9, 1.6, () => Math.sqrt(r.next()) * 4.8, 22, 8, 0.78); put(170, 0.36, 0.8, () => Math.sqrt(r.next()) * 8.6, 12, 5, 0.64); put(950, 0.15, 0.36, () => 0.5 + 9 * Math.pow(r.next(), 0.6), 7, 3, 0.62); put(900, 0.07, 0.14, () => 3 + 6.6 * Math.pow(r.next(), 0.75), 5, 2, 0.66); 
+  // light goes through foam: no side of a bubble is really dark, so all of them are shaded as if they looked more towards the front and up
+  const N = k.bufs.foam!.nrm; for (let i = 0; i < N.length; i += 3) { const n = v3(N[i], N[i + 1] + 0.45, N[i + 2] - 0.75).norm(); N[i] = n.x; N[i + 1] = n.y; N[i + 2] = n.z; } return k;
 };
+models.robeHeap = () => robeHeap([[-0.45, -0.28, 0.12], [-0.3, -0.14, 0.06], [-0.55, -0.08, 0.045], [-0.36, -0.46, 0.036], [-0.16, -0.24, 0.03]]);
 Object.assign(models, sockModels);

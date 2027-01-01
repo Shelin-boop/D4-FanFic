@@ -52,9 +52,9 @@ function snug<T extends pc.StandardMaterial>(m: T) {
 /** A movable object: meshes, its own light probe and reflections. */
 export class Actor {
   /** where the light was sampled last */ at = v3(); e = new pc.Entity(); mis: pc.MeshInstance[] = []; sh = new Float32Array(27); zone = -1; fresh = true; t = 0;
-  private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
+  /** 0..1: takes only little of the color of the light, because foam has to stay white in an orange tunnel */ private pale = 0; private casts = false; private dim = -1; private bulbs: pc.MeshInstance[] = []; private lampK = '';
   constructor(private v: View, model: Model, parent: pc.GraphNode, private shadow = true) {
-    for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); }
+    for (const m of model) { const i = new pc.MeshInstance(m.mesh, v.mat[m.part]); this.mis.push(i); if (m.part === 'glow') this.bulbs.push(i); if (m.part === 'foam') this.pale = 0.7; }
     this.e.addComponent('render', { meshInstances: this.mis, castShadows: false, layers: shadow ? v.seen : [pc.LAYERID_WORLD] }); (parent as pc.Entity).addChild(this.e);
     const s = shadow ? outline(model) : null; if (s) { const c = new pc.MeshInstance(s, v.dark, this.e); c.castShadows = true; this.solid = [c]; }
     for (const m of this.mis) m.setParameter('ambientSH[0]', this.sh); this.cast(true);
@@ -69,7 +69,7 @@ export class Actor {
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
   light(p: V3, dt: number, kids: Actor[] = []) {
     this.t -= dt; if (this.t > 0 && !this.fresh) return; this.t = 0.05;
-    const z = this.v.lv.sample(p, this.sh, this.fresh ? 1 : 0.35); this.fresh = false;
+    const z = this.v.lv.sample(p, this.sh, this.fresh ? 1 : 0.35); this.fresh = false; if (this.pale) for (let i = 0; i < 27; i += 3) { const s = this.sh, l = s[i] * 0.3 + s[i + 1] * 0.55 + s[i + 2] * 0.15, k = this.pale; s[i] += (l - s[i]) * k; s[i + 1] += (l - s[i + 1]) * k; s[i + 2] += (l - s[i + 2]) * k; }
     if (this.v.lv.dim[z] === undefined) return;
     for (const k of [this, ...kids]) {
       if (k !== this) k.sh.set(this.sh);
@@ -163,7 +163,9 @@ export class View {
   /** old ice with cracks, made when the first model asks for it */
   private frozen() { const m = this.mat.enamel.clone(), t = paint(this.g.device, 'ice', true); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.gloss = 1; m.bumpiness = 1; m.diffuse = new pc.Color(1.7, 1.75, 1.75); m.emissive = new pc.Color(0.012, 0.05, 0.075); m.update(); return m; }
   /** Adds a model that belongs to the chapter. It goes away with it. A name that every chapter has already stays as it is. */
-  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; if (k.bufs.ice && !this.mat.ice) this.mat.ice = this.frozen(); const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
+  /** soap foam, white and matte, made when the first model asks for it */
+  private lather() { const m = this.mat.enamel.clone(), t = paint(this.g.device, 'foam', true); (m as any).ambientSH = new Float32Array(27); m.diffuseMap = t.color; m.normalMap = t.normal; m.glossMap = t.orm; m.gloss = 1; m.bumpiness = 0.5; m.diffuse = new pc.Color(1.3, 1.3, 1.32); m.emissive = new pc.Color(0.11, 0.11, 0.115); m.update(); return m; }
+  put(n: string, k: Kit) { if (this.models[n] && !this.own.includes(n)) return; if (k.bufs.ice && !this.mat.ice) this.mat.ice = this.frozen(); if (k.bufs.foam && !this.mat.foam) this.mat.foam = this.lather(); const l = k.meshes(this.g.device); for (const m of l) (m.mesh as any).incRefCount(); this.models[n] = l; this.own.push(n); }
   /** Before a chapter is removed: nothing of it may stay in the scene. */
   leave() { this.clear(); this.props.destroy(); }
   model(name: string): Model { const m = this.models[name]; if (!m) { console.warn('no model ' + name); return this.models.trunk; } return m; }
@@ -262,7 +264,7 @@ export class View {
   }
 
   /** A camera that is not the ship's: sequences, and things the player steers instead of the ship. */
-  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; private away = false; private cineMode = false;
+  eye: { p: V3; q: Quat; fov: number; exp?: number; zone?: number } | null = null; /** draws glowing things of a sequence */ extra: ((b: QuadBatch) => void) | null = null; back: Backdrop | null = null; /** the own ship stays out of a postcard */ bare = false; private away = false; private cineMode = false;
   cineOn(on: boolean) { this.cineMode = on; if (!on) this.eye = null; }
   /** A sequence plays outside the level: only its own objects are in the picture. */
   setAway(on: boolean) { this.away = on; if (on) { this.ship.show(false); this.cockpit.show(false); } this.indoors(!on); }
@@ -282,6 +284,8 @@ export class View {
     if (kind === 'steam') for (let i = 0; i < 8 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.2 * size), v: d.clone().mul(R.range(2, 7) * size).addS(R.dir(), 0.8 * size), life: R.range(0.7, 1.7), s0: 0.4 * size, s1: 2.2 * size, vr: R.range(-1, 1), r: 0.42, g: 0.44, b: 0.46, a: 0.35, drag: 2.2, grav: -1 });
     // a swarm, d is its speed: call it 20 times a second
     else if (kind === 'bees') for (let i = 0; i < 9; i++) { const o = R.dir().mul(R.range(size > 1 ? 0.8 : 0.2, 1) * size), t = cross(o, R.dir()).norm(), y = i % 3 === 0 ? 1 : 0; f.add({ cell: FX.dot, p: p.clone().add(o), v: d.clone().addS(t, R.range(1.5, 4)).addS(o, -2.2), life: R.range(0.3, 0.7), s0: 0.05, s1: 0.05, r: 0.02 + 0.5 * y, g: 0.015 + 0.27 * y, b: 0.004, a: 1, drag: 0, grav: 0 }); }
+    // flakes of soap foam, small lumps of a few bubbles each
+    else if (kind === 'foam') for (let i = 0; i < 2; i++) { if (R.next() > k) continue; const o = p.clone().addS(R.dir(), 0.5 * size), v = d.clone().addS(R.dir(), 1.6), life = R.range(0.5, 1.1), s = size * R.range(0.03, 0.06); for (let j = 0; j < 4; j++) { const g = R.range(0.55, 0.8); f.add({ cell: FX.dot, p: o.clone().addS(R.dir(), s * 0.95), v, life, s0: s * R.range(0.6, 1.2), s1: s * 0.5, r: g, g, b: g * 1.03, a: 1, drag: 0.5, grav: 0.8 }); } }
     // gas out of a bottle: call it about 35 times a second
     else if (kind === 'spray') for (let i = 0; i < 2; i++) { if (R.next() > k) continue; const s = Math.min(2.4, size); f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.03 * s), v: d.clone().mul(R.range(5, 9)).addS(R.dir(), 1.1), life: R.range(0.45, 1.1), s0: 0.09 * s, s1: 0.75 * s, vr: R.range(-2, 2), r: 0.5, g: 0.52, b: 0.54, a: 0.4, drag: 3.4, grav: -0.4 }); }
     else if (kind === 'splash') { for (let i = 0; i < 26 * size * k; i++) { const a = R.range(0, 6.3), s = R.range(1, 4) * size; f.add({ cell: FX.dot, p, v: v3(Math.cos(a) * s, R.range(3, 8) * Math.sqrt(size), Math.sin(a) * s), life: R.range(0.5, 1.2), s0: 0.05 * size + 0.02, s1: 0.02, r: 0.55, g: 0.75, b: 0.8, a: 0.5, drag: 0.4, grav: 9.8, streak: 0.03 }); } f.add({ cell: FX.ring, p, life: 0.8, s0: 0.4 * size, s1: 4 * size, r: 0.25, g: 0.35, b: 0.38 }); }
@@ -400,7 +404,7 @@ export class View {
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
     this.bank.x += (clamp(lv.y * 0.008 - p.av.x * 0.06, -0.3, 0.3) - this.bank.x) * damp(7, dt); this.bank.z += (clamp(-lv.x * 0.014 - p.av.y * 0.12, -0.5, 0.5) - this.bank.z) * damp(7, dt);
-    this.refit(); this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
+    this.refit(); this.ship.show(p.alive && !this.cineMode && !this.bare); this.outside(!inner); this.cockpit.show(inner && p.alive);
     // in the cockpit view the ship is still there for the pool to mirror
     this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
     const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), pod = PODS[this.kind];
@@ -418,7 +422,7 @@ export class View {
     const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit); this.litter.amount = this.fx.amount; this.litter.step(dt); if (p.alive && p.v.len() > 7) this.gust(p.p, 2.9, p.v.len() * 0.24);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
-    if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
+    if ((third || eye) && p.alive && !this.cineMode && !this.bare) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
     this.foe.draw(pos, ahead, emit, dt);
     for (const k of w.pickups) if (!k.taken && k.p.dist(pos) < 90) { const c = k.kind === 'ammo' ? [0.4, 0.9, 1.5] : k.kind === 'hound' ? [1.5, 0.7, 0.25] : k.kind === 'shield' ? [0.5, 1.5, 1] : [1.4, 1.1, 0.35]; b.sprite(FX.glow, k.p, 1.7 + Math.sin(this.t * 3 + k.p.x) * 0.15, 0, c[0] * 0.33, c[1] * 0.33, c[2] * 0.33); }
     if (w.crumbT > 0) { const n = w.crumbs.length; w.crumbs.forEach((c, i) => { const s = 0.5 + 0.5 * Math.sin(this.t * 7 - i * 0.7), a = Math.min(1, w.crumbT) * (0.35 + s); b.sprite(FX.dot, c, 0.16 + s * 0.05, i, 1.7 * a, 1.05 * a, 0.4 * a); b.sprite(FX.glow, c, 0.55, 0, 0.9 * a, 0.5 * a, 0.14 * a); void n; }); }

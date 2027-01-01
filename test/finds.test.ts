@@ -33,3 +33,7 @@ test('aiming help leans towards the machine with a gamepad, never without touchi
   const start = Math.atan2(1.7, 24); assert.ok(Math.abs(angle('pad', 'pad', 0) - start) < 1e-3); assert.ok(Math.abs(angle('pad', 'mouse', 0) - start) < 1e-3);
   const w = angle('off', 'pad', 0.06), helped = angle('pad', 'pad', 0.06); assert.ok(w < start, 'stick to the right turns towards the machine'); assert.ok(helped < w, `with help ${helped}, without ${w}`);
 });
+test('a second story with the old ship offers only what is not built in yet', () => {
+  const c = new Campaign(); c.upgrades = ['skipper']; const a = world(c); assert.deepEqual(a.f.two!.map((u) => u.id), ['barrel3']); a.f.take('skipper'); assert.ok(a.f.two); a.f.take('barrel3'); assert.equal(a.f.two, null); assert.deepEqual(c.upgrades, ['skipper', 'barrel3']);
+  const d = new Campaign(); d.upgrades = ['skipper', 'barrel3']; const b = world(d); assert.equal(b.f.two, null); b.w.player.p.copy(b.f.shop!.p); assert.equal(b.f.step(0.1), false); d.parts = 40; for (let i = 0; i < 20; i++) b.f.step(0.1); b.w.player.p.z += 8; b.f.step(0.1); b.w.player.p.copy(b.f.shop!.p); assert.equal(b.f.step(0.1), true);
+});

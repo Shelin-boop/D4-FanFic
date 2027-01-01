@@ -38,6 +38,11 @@ const P: Record<string, { n: number; bump: number; f: Fn }> = {
     const w = fbm(u, v, 3, 4, 21), r = (p: number, s: number) => 1 - Math.abs(2 * fbm(u + w * 0.05, v, p, 4, s) - 1), c1 = sm(0.955, 0.998, r(3, 22)), c2 = sm(0.95, 0.995, r(7, 26)) * 0.6, n = fbm(u, v, 14, 5, 30), b = sm(0.8, 0.88, noise(u * 70, v * 70, 70, 34)) * sm(0.5, 0.7, w);
     o.h = w * 1.6 + n * 0.45 - c1 * 0.35 - c2 * 0.2; const k = 0.55 + w * 0.42 + (n - 0.5) * 0.3 + (c1 + c2) * 0.42 + b * 0.25; o.r = cl(k * 0.93); o.g = cl(k); o.b = cl(k * 1.04); o.m = 0; o.gl = cl(0.62 + (w - 0.5) * 0.5 - (c1 + c2) * 0.35 - b * 0.2);
   } },
+  // soap foam: round bubbles of two sizes, pressed together
+  foam: { n: 512, bump: 3.2, f: (u, v, o) => {
+    const cells = (p: number, s: number) => { const x = u * p, y = v * p, X = Math.floor(x), Y = Math.floor(y); let h = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = ((X + i) % p + p) % p, b = ((Y + j) % p + p) % p, r = 0.42 + 0.5 * h2(a, b, s + 2), dx = X + i + 0.2 + 0.6 * h2(a, b, s) - x, dy = Y + j + 0.2 + 0.6 * h2(a, b, s + 1) - y, e = r * r - dx * dx - dy * dy; if (e > 0) h = Math.max(h, Math.sqrt(e)); } return h; };
+    const a = cells(9, 61), b = cells(23, 65), c = cells(52, 69), n = fbm(u, v, 4, 3, 73); o.h = a * 0.9 + b * 0.42 + c * 0.16; const k = 0.8 + Math.min(0.2, a * 0.16 + b * 0.12 + c * 0.06) + (n - 0.5) * 0.06; o.r = cl(k * 0.985); o.g = cl(k); o.b = cl(k * 1.01); o.m = 0; o.gl = 0.3 + 0.2 * b;
+  } },
   hull: { n: 1024, bump: 4, f: (u, v, o) => {
     // light detail for machines and ships: panel lines and scratches, colour comes from the vertices
     const a = Math.min(line(u * 3), line(v * 3 + (Math.floor(u * 3) & 1) * 0.5)) / 3, c = Math.min(line(u * 11 + 0.3), line(v * 7)) / 9;

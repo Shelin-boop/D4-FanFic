@@ -58,7 +58,8 @@ export class Music {
       d.list = own ? base.flatMap((x) => [own, x]) : base; d.at = Math.max(0, d.list.indexOf(now)); if (!d.on) { if (own) d.at = 0; d.el.src = d.list[d.at]; }
     }
   }
-  private opener() { for (const m of ['calm', 'dark'] as const) { const d = this.decks.get(m); if (d && !d.on && d.list[0] === this.own[PLACES.indexOf(this.here)]) { d.at = 0; d.el.src = d.list[0]; } } const d = this.decks.get('fight'); if (d && !d.on && this.first !== undefined) { d.at = this.first % d.list.length; d.el.src = d.list[d.at]; } }
+  /** The long silence before the first fight is no reason to take the next piece. */
+  private opener() { for (const m of ['calm', 'dark'] as const) { const d = this.decks.get(m); if (d && !d.on && d.list[0] === this.own[PLACES.indexOf(this.here)]) { d.at = 0; d.el.src = d.list[0]; d.left = -1e9; } } const d = this.decks.get('fight'); if (d && !d.on && this.first !== undefined) { d.at = this.first % d.list.length; d.el.src = d.list[d.at]; d.left = -1e9; } }
   hold() { for (const d of this.decks.values()) d.el.pause(); }
   resume() { for (const d of this.decks.values()) if (d.on && !d.rest) void d.el.play().catch(() => {}); }
 }
