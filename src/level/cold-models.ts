@@ -1,5 +1,7 @@
 import { Quat, Rng, V3, sub, v3 } from '../core/math';
 import { Kit, type Rgb } from '../render/kit';
+import { creamModels } from './cold-cream-models';
+import { FROZEN, type Frozen } from './cold-ice';
 
 const P = Math.PI, rx = (a: number) => Quat.axis(1, 0, 0, a), ry = (a: number) => Quat.axis(0, 1, 0, a), rz = (a: number) => Quat.axis(0, 0, 1, a);
 const STEEL: Rgb = [0.72, 0.75, 0.78], GUN: Rgb = [0.3, 0.32, 0.36], BRASS: Rgb = [0.83, 0.6, 0.3], FROST: Rgb = [0.86, 0.93, 0.98], LINEN: Rgb = [0.86, 0.84, 0.76], ROPE: Rgb = [0.5, 0.4, 0.27], ICE: Rgb = [0.55, 0.8, 0.9], WHITE: Rgb = [1, 1, 1];
@@ -106,10 +108,60 @@ function teddy() {
   k.use('paint', L).ball(v3(0, 0.37, 0.17), v3(0.1, 0.08, 0.08), 12, 8).ball(v3(0, -0.02, 0.1), v3(0.19, 0.21, 0.16), 14, 8); k.use('paint', [0.05, 0.04, 0.04]).ball(v3(0, 0.4, 0.25), v3(0.035, 0.025, 0.02), 8, 5); k.use('paint', [0.75, 0.1, 0.12]).at(v3(0, 0.24, 0), undefined, () => k.torus(0.17, 0.035, 18, 6)); return k;
 }
 
+/* ------------------------------------------------------------ blocks of ice with something inside */
+/** Surface of a block: u once around, t from the bottom to the top, k away from it. Origin in the middle. */
+function skin(f: Frozen, seed: number) {
+  return (u: number, t: number, k = 1) => {
+    const a = u * P * 2, c = Math.cos(a), s = Math.sin(a), e = 5.5, r = (Math.abs((c * 2) / f.w) ** e + Math.abs((s * 2) / f.d) ** e) ** (-1 / e), round = t > 0.86 ? 1 - ((t - 0.86) / 0.14) ** 2 * 0.17 : 1;
+    const m = (1.06 - 0.14 * t) * round * (0.965 + 0.022 * Math.sin(a * 3 + seed * 2.3 + t * 2) + 0.026 * Math.sin(a * 5 - seed + t * 5)) * k;
+    return v3(c * r * m, (t - 0.5) * f.h * (1 + 0.035 * Math.sin(a * 2 + seed) * t), s * r * m);
+  };
+}
+/** Clear in the middle, old milky ice around the foot and the top, snow on it, fine lines inside. */
+function frost(f: Frozen, seed: number) {
+  const k = new Kit(), S = skin(f, seed), R = new Rng(seed * 17 + 5), N = 18, T = [0, 0.2, 0.42, 0.64, 0.86, 0.95, 1], face = (u0: number, u1: number, a0: number, a1: number, b0: number, b1: number, q: number) => k.quad(S(u1, a1, q), S(u0, a0, q), S(u0, b0, q), S(u1, b1, q));
+  k.use('glass', [0.11, 0.24, 0.3]); for (let j = 0; j < T.length - 1; j++) for (let i = 0; i < N; i++) face(i / N, (i + 1) / N, T[j], T[j], T[j + 1], T[j + 1], 1);
+  // ragged edges of old ice
+  const M = 40, rag = (i: number, z: number, lo: number, hi: number) => lo + (hi - lo) * (0.5 + 0.26 * Math.sin(i * 0.47 + z) + 0.14 * Math.sin(i * 1.31 + z * 2) + 0.1 * Math.sin(i * 2.9 + z * 3)), ring = (g: (i: number) => number) => Array.from({ length: M + 1 }, (_, i) => g(i % M));
+  const lo = ring((i) => rag(i, seed, 0.05, 0.34)), hi = ring((i) => 1 - rag(i, seed + 4, 0.03, 0.26));
+  k.use('ice', [0.8, 0.95, 1]); for (let i = 0; i < M; i++) { face(i / M, (i + 1) / M, 0, 0, lo[i], lo[i + 1], 1.018); const m0 = Math.max(hi[i], 0.9), m1 = Math.max(hi[i + 1], 0.9); face(i / M, (i + 1) / M, hi[i], hi[i + 1], m0, m1, 1.018); face(i / M, (i + 1) / M, m0, m1, 1, 1, 1.018); }
+  // and along the edges
+  for (let c = 0; c < 4; c++) { const u = (c + 0.5) / 4 + Math.sign(f.w - f.d) * (c % 2 ? 1 : -1) * 0.018, half = (j: number, z: number) => 0.006 + 0.015 * (0.5 + 0.5 * Math.sin(j * 1.15 + z * 1.7 + seed)) + 0.016 * (Math.abs(j - 6) / 6) ** 2; for (let j = 0; j < 12; j++) { const a = (j / 12) * 0.94, b = ((j + 1) / 12) * 0.94, l0 = u - half(j, c), l1 = u - half(j + 1, c), r0 = u + half(j, c + 5), r1 = u + half(j + 1, c + 5), q = 1.014; k.quad(S(u, a, q), S(l0, a, q), S(l1, b, q), S(u, b, q)); k.quad(S(r0, a, q), S(u, a, q), S(u, b, q), S(r1, b, q)); } }
+  // snow on top and around the foot
+  k.use('paint', FROST); const top = v3(0, f.h / 2 + 0.07, 0), mid = (i: number) => { const p = S(i / M, 1, 0.55); p.y += 0.1 + 0.03 * Math.sin(i * 0.9); return p; }, rim = (i: number) => { const p = S(i / M, 1, 1.03); p.y += 0.02; return p; }, lip = (i: number) => { const p = S(i / M, 0.985 - 0.035 * Math.abs(Math.sin(i * 0.8 + seed)), 1.035); return p; };
+  for (let i = 0; i < M; i++) { const j = (i + 1) % M; k.tri(top, mid(j), mid(i)); k.quad(mid(i), mid(j), rim(j), rim(i)); k.quad(rim(i), rim(j), lip(j), lip(i)); const a = S(i / M, 0, 1.24 + 0.1 * Math.sin(i * 0.7)), b = S(j / M, 0, 1.24 + 0.1 * Math.sin(j * 0.7)), c = S(j / M, 0.07 + 0.03 * Math.sin(j * 1.1), 1.02), d = S(i / M, 0.07 + 0.03 * Math.sin(i * 1.1), 1.02); k.quad(b, a, d, c); }
+  // lines and bubbles inside
+  k.use('glow', [0.3, 0.68, 1]); for (let n = 0; n < 7; n++) { const u = R.next(), t = R.range(0.15, 0.85); let a = S(u, t, 0.98); for (let i = 0; i < 4; i++) { const q = 0.9 - i * 0.14, b = S(u + R.range(-0.05, 0.05) * (i + 1), Math.min(0.95, Math.max(0.05, t + R.range(-0.1, 0.1) * (i + 1))), q), o = v3(0, 0.014, 0); k.quad(add2(a, o, -1), add2(b, o, -1), add2(b, o, 1), add2(a, o, 1)); k.quad(add2(a, o, 1), add2(b, o, 1), add2(b, o, -1), add2(a, o, -1)); a = b; } }
+  k.use('paint', FROST); for (let n = 0; n < 16; n++) k.ball(S(R.next(), R.range(0.1, 0.9), R.range(0.55, 0.95)), (() => { const r = R.range(0.012, 0.04); return v3(r, r * 1.3, r); })(), 6, 4); return k;
+}
+const add2 = (a: V3, b: V3, k: number) => v3(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
+/** White stars of cracks that lie on a block after the first hits. */
+function cracks(f: Frozen, seed: number) {
+  const k = new Kit(), S = skin(f, seed), R = new Rng(seed * 31 + 7), strip = (u0: number, t0: number, u1: number, t1: number, w0: number, w1: number, q: number) => { const du = u1 - u0, dt = t1 - t0, per = P * (f.w + f.d) * 0.55, l = Math.hypot(du * per, dt * f.h) || 1, nu = (-dt * f.h) / l / per, nt = (du * per) / l / f.h, p = (u: number, t: number, w: number) => S(u + nu * w, Math.min(0.99, Math.max(0.01, t + nt * w)), q); const a = p(u0, t0, -w0), b = p(u1, t1, -w1), c = p(u1, t1, w1), d = p(u0, t0, w0); k.quad(a, b, c, d); k.quad(d, c, b, a); };
+  for (let n = 0; n < 5; n++) { const u = n / 5 + R.range(-0.05, 0.05), t = R.range(0.3, 0.72); for (let r = 0; r < 9; r++) { const a = (r / 9) * P * 2 + R.range(-0.25, 0.25); let x = u, y = t, w = 0.05; const len = R.range(0.07, 0.15); k.use('glow', r % 3 ? [0.6, 0.74, 0.8] : [0.36, 0.66, 0.85]); for (let i = 0; i < 4; i++) { const b = a + R.range(-0.5, 0.5), nx = x + Math.cos(b) * len * 0.34, ny = y + Math.sin(b) * len * 1.1; strip(x, y, nx, ny, w, w * 0.6, 1.03); if (i === 1 && r % 2) strip(nx, ny, nx + Math.cos(b + 0.9) * len * 0.25, ny + Math.sin(b + 0.9) * len * 0.8, w * 0.5, 0.005, 1.031); x = nx; y = ny; w *= 0.6; } }
+    k.use('glow', [0.6, 0.74, 0.8]); for (let i = 0; i < 7; i++) { const a = (i / 7) * P * 2; strip(u, t, u + Math.cos(a) * 0.012, t + Math.sin(a) * 0.04, 0.05, 0.02, 1.028); } }
+  return k;
+}
+/** What is left of a block on the floor. Radius about 1. */
+function rubble() {
+  const k = new Kit(), R = new Rng(77); for (let i = 0; i < 26; i++) { const a = R.range(0, 6.3), r = 0.25 + 0.95 * Math.sqrt(R.next()), s = R.range(0.05, 0.2) * (1.25 - r * 0.45); k.use(i % 3 === 2 ? 'glass' : 'ice', i % 3 === 2 ? [0.14, 0.3, 0.38] : [0.8, 0.95, 1]).box(v3(Math.cos(a) * r, s * 0.45, Math.sin(a) * r), v3(s * R.range(0.7, 1.3), s * R.range(0.5, 1), s * R.range(0.6, 1.1)), s * 0.3, Quat.axis(R.range(-1, 1), R.range(-1, 1), 0.4, R.range(0, 3)).norm()); }
+  k.use('paint', FROST).lathe([[1.3, -0.06], [0.95, 0.01], [0.5, 0.045], [0.02, 0.05]], 26); return k;
+}
+
+/** Snowman without his hat, origin in the middle, 2.45 high. Buttons and eyes are hotel buttons, the nose is a carrot. */
+function snowman() {
+  const k = new Kit(); k.push(v3(0, -1.225, 0)); k.use('paint', [0.93, 0.98, 1]).ball(v3(0, 0.62, 0), v3(0.76, 0.68, 0.76), 26, 14).ball(v3(0.02, 1.42, 0), v3(0.54, 0.48, 0.54), 24, 12).ball(v3(0, 2.03, 0.02), v3(0.37, 0.36, 0.37), 22, 12); k.lathe([[1, 0.02], [0.8, 0.14], [0.6, 0.2]], 22);
+  k.use('metal', BRASS); for (const y of [1.25, 1.48, 1.7]) k.ball(v3(0.02, y, 0.52 - Math.abs(y - 1.42) * 0.35), v3(0.05, 0.05, 0.03), 10, 6); k.use('paint', [0.04, 0.04, 0.05]); for (const s of [-1, 1]) k.ball(v3(s * 0.13, 2.11, 0.35), v3(0.045, 0.05, 0.03), 10, 6); for (let i = -2; i <= 2; i++) k.ball(v3(i * 0.07, 1.9 + i * i * 0.012, 0.36 - Math.abs(i) * 0.012), v3(0.022, 0.022, 0.018), 8, 5);
+  k.use('paint', [0.85, 0.36, 0.06]).cyl(v3(0, 2.01, 0.36), v3(0.03, 1.98, 0.74), 0.055, 0.008, 9); k.use('cloth', [0.55, 0.08, 0.1]).at(v3(0.01, 1.76, 0.01), rx(0.06), () => k.torus(0.4, 0.085, 28, 8)); k.box(v3(0.26, 1.5, 0.45), v3(0.09, 0.26, 0.03), 0.02, rz(0.14)).box(v3(0.4, 1.56, 0.36), v3(0.08, 0.22, 0.03), 0.02, rz(0.3));
+  k.use('hide', [0.24, 0.15, 0.08]); for (const s of [-1, 1]) { const a = v3(s * 0.45, 1.5, 0.05), e = v3(s * 1.05, 1.88, 0.14); k.cyl(a, e, 0.035, 0.025, 7); k.cyl(e, v3(s * 1.2, 2.06, 0.1), 0.02, 0.01, 6); k.cyl(e, v3(s * 1.24, 1.9, 0.24), 0.02, 0.01, 6); k.cyl(e, v3(s * 1.1, 2.1, 0.24), 0.018, 0.01, 6); }
+  return k;
+}
+
 /** Own objects of chapter 4, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
   side: () => side(), ham: () => ham(), tuna: () => tuna(), links: () => links(), sideD: () => side(true), hamD: () => ham(true), tunaD: () => tuna(true), linksD: () => links(true), icicle0: () => icicle(3, 0.36, 4), icicle1: () => icicle(5, 0.52, 8), tube: () => tube(0), tubehung: () => tube(11), icewall, grille, bolt, bigfan, slip, drawing, teddy,
   bell0: () => bell(0), bell1: () => bell(1), bell2: () => bell(2), bell3: () => bell(3), shape0: () => shape(0), shape1: () => shape(1), shape2: () => shape(2), shape3: () => shape(3),
   tub0: () => tub([0.95, 0.5, 0.62], [0.7, 0.12, 0.2]), tub1: () => tub([0.96, 0.9, 0.68], [0.35, 0.2, 0.1]), tub2: () => tub([0.55, 0.88, 0.72], [0.16, 0.09, 0.05]), tub3: () => tub([0.3, 0.17, 0.1], [0.85, 0.7, 0.5]),
+  rubble, snowman, ...creamModels,
 };
-void (V3 as unknown);
+FROZEN.forEach((f, i) => { models['frost' + i] = () => frost(f, i + 1); models['crack' + i] = () => cracks(f, i + 1); });

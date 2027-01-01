@@ -1,8 +1,10 @@
+import * as pc from 'playcanvas';
 import { Quat, V3, clamp, cross, damp, sub, v3 } from '../core/math';
 import type { ShipKind } from '../level/types';
 import type { World } from '../sim/world';
 import { rivets, tube } from './foe-models';
 import { dial } from './cockpit-parts';
+import { GIFTS, GLOBE, flakes, stand } from './gifts';
 import { Kit, Rgb } from './kit';
 import { MUG, mug } from './ships';
 import { Actor, type View } from './view';
@@ -77,27 +79,29 @@ export function crack(seed: number, r: number) {
   return k;
 }
 
-interface Place { charm: V3; /** something else on a string */ more?: [string, V3]; mug?: V3; dials: [V3, Quat][]; lamps: V3[]; dog?: [V3, Quat]; cracks: V3[] }
+interface Place { charm: V3; /** something else on a string */ more?: [string, V3]; mug?: V3; dials: [V3, Quat][]; lamps: V3[]; dog?: [V3, Quat]; cracks: V3[]; /** the free end of the shelf */ gift: V3 }
 const side = (s: number, x = 0.905, y = -0.44, z = -0.99): [V3, Quat] => [v3(s * x, y, z), ry(-s * 0.42).mul(rx(1.08))];
 const LAMPS = [v3(-0.215, -0.262, -1.04), v3(0.215, -0.262, -1.04)];
 const PLACES: Record<ShipKind, Place> = {
-  tern: { charm: v3(-0.44, 0.735, -1.13), dials: [side(-1), side(1)], lamps: LAMPS, dog: DOG, cracks: [v3(0.74, 0.27, -1.22), v3(-0.7, 0.12, -1.24), v3(0.3, 0.5, -1.2)] },
-  darter: { charm: v3(-0.86, 0.33, -1.02), more: ['dice', v3(0.3, 0.7, -1.09)], dials: [side(1)], lamps: LAMPS, cracks: [v3(0.72, 0.2, -1.2), v3(-0.62, 0.3, -1.22), v3(0.3, 0.45, -1.2)] },
-  drayhorse: { charm: v3(0.52, 0.66, -1.12), mug: MUG, dials: [[v3(-0.9, -0.47, -0.96), rx(0.95)], [v3(0.9, -0.47, -0.96), rx(0.95)]], lamps: LAMPS, cracks: [v3(0.78, 0.2, -1.2), v3(-0.72, 0.3, -1.2), v3(-0.2, 0.48, -1.2)] },
+  tern: { charm: v3(-0.44, 0.735, -1.13), dials: [side(-1), side(1)], lamps: LAMPS, dog: DOG, gift: v3(0.335, -0.382, -1.17), cracks: [v3(0.74, 0.27, -1.22), v3(-0.7, 0.12, -1.24), v3(0.3, 0.5, -1.2)] },
+  darter: { charm: v3(-0.86, 0.33, -1.02), more: ['dice', v3(0.3, 0.7, -1.09)], dials: [side(1)], lamps: LAMPS, gift: v3(-0.335, -0.382, -1.17), cracks: [v3(0.72, 0.2, -1.2), v3(-0.62, 0.3, -1.22), v3(0.3, 0.45, -1.2)] },
+  drayhorse: { charm: v3(0.52, 0.66, -1.12), mug: MUG, dials: [[v3(-0.9, -0.47, -0.96), rx(0.95)], [v3(0.9, -0.47, -0.96), rx(0.95)]], lamps: LAMPS, gift: v3(0.335, -0.382, -1.17), cracks: [v3(0.78, 0.2, -1.2), v3(-0.72, 0.3, -1.2), v3(-0.2, 0.48, -1.2)] },
 };
 const big = (a: Actor) => { a.e.setLocalScale(DOGS, DOGS, DOGS); return a; };
+const GIFT = 1.25, large = (a: Actor) => { a.e.setLocalScale(GIFT, GIFT, GIFT); return a; };
 /** A value that follows with a little too much energy, like a needle or a head on a spring. */
 class Spring { x = 0; v = 0; constructor(private k: number, private d: number) {} to(t: number, dt: number) { this.v += ((t - this.x) * this.k - this.v * this.d) * dt; this.x += this.v * dt; if (!Number.isFinite(this.x)) this.x = this.v = 0; return this.x; } }
 
 /** Everything in the cockpit that moves by itself: needles, warning lamps, what hangs and what nods, cracks in the glass. */
 export class CockpitLife {
-  private sets = {} as Record<ShipKind, { all: Actor[]; charm: Actor; more: Actor | null; coffee: Actor | null; needles: Actor[]; lamps: Actor[]; still: Actor[]; head: Actor | null; cracks: Actor[] }>;
+  private sets = {} as Record<ShipKind, { all: Actor[]; charm: Actor; more: Actor | null; coffee: Actor | null; needles: Actor[]; lamps: Actor[]; still: Actor[]; head: Actor | null; cracks: Actor[]; gifts: Record<string, Actor>; snow: Actor; stand: Actor }>;
+  /** thing on the shelf, a name from gifts.ts */ gift = ''; private jolt = new Spring(190, 4.5); private whirl = 0; private fall = 0; private spun = 0;
   private hang = v3(0, -1, 0); private spin = v3(); private last = v3(); private acc = v3(); private n = [new Spring(70, 9), new Spring(24, 6)]; private nod = new Spring(150, 3.2); private roll = new Spring(130, 3); private turn = 0; private broken = 0; private t = 0;
   constructor(private v: View) {}
-  build(put: (n: string, k: Kit) => void) { put('c-needle', needle()); put('c-lamp', warnLamp()); put('c-head', dogHead()); put('c-coffee', coffee()); put('c-mug', mug()); put('c-dog', dog()); for (const k of ['tern', 'darter', 'drayhorse', 'dice'] as const) put('c-charm-' + k, charm(k)); [0.3, 0.36, 0.42].forEach((r, i) => put('c-crack' + i, crack(i + 3, r))); }
+  build(put: (n: string, k: Kit) => void) { put('c-needle', needle()); put('c-lamp', warnLamp()); put('c-head', dogHead()); put('c-coffee', coffee()); put('c-mug', mug()); put('c-dog', dog()); for (const k of ['tern', 'darter', 'drayhorse', 'dice'] as const) put('c-charm-' + k, charm(k)); [0.3, 0.36, 0.42].forEach((r, i) => put('c-crack' + i, crack(i + 3, r))); for (const [n, f] of Object.entries(GIFTS)) put('c-gift-' + n, f()); put('c-flakes', flakes()); put('c-stand', stand()); }
   attach(kind: ShipKind, cockpit: Actor) {
     const v = this.v, M = v.models, all: Actor[] = [], add = (m: string, p: V3, q = new Quat()) => { const a = new Actor(v, M[m], cockpit.e, false).snug(); a.place(p, q); all.push(a); return a; }, L = PLACES[kind];
-    this.sets[kind] = { all, charm: add('c-charm-' + kind, L.charm), more: L.more ? add('c-charm-' + L.more[0], L.more[1]) : null, coffee: L.mug ? add('c-coffee', L.mug) : null, needles: L.dials.map(([p, q]) => add('c-needle', p, q)), lamps: L.lamps.map((p) => add('c-lamp', p)), still: [...(L.dog ? [big(add('c-dog', L.dog[0], L.dog[1]))] : []), ...(L.mug ? [add('c-mug', L.mug)] : [])], head: L.dog ? big(add('c-head', L.dog[0], L.dog[1])) : null, cracks: L.cracks.map((p, i) => { const a = add('c-crack' + i, p, Quat.look(p.clone().norm())); a.show(false); return a; }) };
+    this.sets[kind] = { all, charm: add('c-charm-' + kind, L.charm), more: L.more ? add('c-charm-' + L.more[0], L.more[1]) : null, coffee: L.mug ? add('c-coffee', L.mug) : null, needles: L.dials.map(([p, q]) => add('c-needle', p, q)), lamps: L.lamps.map((p) => add('c-lamp', p)), still: [...(L.dog ? [big(add('c-dog', L.dog[0], L.dog[1]))] : []), ...(L.mug ? [add('c-mug', L.mug)] : [])], head: L.dog ? big(add('c-head', L.dog[0], L.dog[1])) : null, cracks: L.cracks.map((p, i) => { const a = add('c-crack' + i, p, Quat.look(p.clone().norm())); a.show(false); return a; }), gifts: Object.fromEntries(Object.keys(GIFTS).map((n) => { const a = large(add('c-gift-' + n, L.gift)); a.show(false); return [n, a]; })), snow: large(add('c-flakes', L.gift)), stand: add('c-stand', L.gift) }; this.sets[kind].snow.show(false); this.sets[kind].stand.show(false); const clear = (v.mat.glass as pc.StandardMaterial).clone(); clear.opacity = 0.14; clear.update(); for (const m of this.sets[kind].gifts.globe.mis) if (m.material === v.mat.glass) m.material = clear;
   }
   /** Actors of this ship, so that they get the same light. */
   parts(kind: ShipKind) { return this.sets[kind].all; }
@@ -112,6 +116,12 @@ export class CockpitLife {
     // a drink stays level as long as it can
     if (s.coffee && L.mug) { const m = Math.min(ang, 0.34); s.coffee.place(L.mug.clone().add(v3(0, 0.022, 0)), l > 1e-4 ? Quat.axis(c.x / l, c.y / l, c.z / l, m) : new Quat()); }
     if (s.head && L.dog) { const x = this.nod.to(clamp(this.acc.z * 0.012 - this.acc.y * 0.014 + Math.sin(this.t * 2.1) * 0.02, -0.6, 0.6), dt), z = this.roll.to(clamp(this.acc.x * 0.016, -0.6, 0.6), dt); s.head.place(L.dog[1].rot(v3(0, 0.068, -0.012).mul(DOGS)).add(L.dog[0]), L.dog[1].clone().mul(rx(clamp(x, -0.55, 0.55))).mul(rz(clamp(z, -0.5, 0.5)))); }
+    // the present of the house: the duck rocks, the palm bends, the snow in the globe flies up and settles again
+    const G = this.gift, to = Math.sign(L.gift.x) * -0.42 + P; for (const [n, a] of Object.entries(s.gifts)) a.show(n === G); s.snow.show(G === 'globe'); s.stand.show(!!s.gifts[G]);
+    if (s.gifts[G]) {
+      const soft = G === 'duck' ? 0.02 : G === 'palm' ? 0.016 : G === 'hat' ? 0.008 : 0, z = this.jolt.to(clamp(this.acc.x * soft, -0.45, 0.45), dt), x = clamp(this.acc.z * soft * 0.7, -0.3, 0.3), q = rz(z).mul(rx(-x)).mul(ry(to)); s.gifts[G].place(L.gift, q);
+      if (G === 'globe') { const e = Math.min(1, this.acc.len() / 45); this.whirl += ((e > 0.25 ? e : 0) * 7 - this.whirl * 0.55) * dt; this.fall = clamp(this.whirl / 1.6, 0, 1); const t = this.t * 0.6 + this.whirl, k = this.fall, y = 0.1 + 0.9 * k; s.snow.e.setLocalScale(GIFT * (0.85 + 0.15 * k), GIFT * y, GIFT * (0.85 + 0.15 * k)); this.spun += this.whirl * 2.2 * dt; s.snow.place(L.gift.clone().addS(GLOBE, GIFT).add(v3(0, -0.026 * GIFT * (1 - k), 0)), ry(this.spun).mul(rx(k * Math.sin(t) * 0.7))); }
+    }
     // needles: speed on the left, depth on the right
     const speed = -2.3 + 4.6 * clamp(now.len() / Math.max(20, w.flight.speed * w.flight.boost * 1.08), 0, 1.04), val = kind === 'darter' ? [speed] : [speed, -2.3 + 4.6 * clamp(0.5 - p.p.y / 160, 0, 1)]; s.needles.forEach((n, i) => n.place(L.dials[i][0], L.dials[i][1].clone().mul(ry(-this.n[i].to(val[i], dt)))));
     // left: a machine is about to attack. Right: the shield is low

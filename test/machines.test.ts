@@ -11,8 +11,10 @@ import { subset } from '../src/level/world-geo';
 import { Campaign } from '../src/sim/campaign';
 import { DIFFS } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
+import { Finder } from '../src/sim/finder';
 import { Bellhop, Lifeguard, Manager } from '../src/sim/foes';
 import { Pilot } from '../src/sim/pilot';
+import { TUNES, canTune, levelOf } from '../src/sim/tuning';
 import { noInput, type World } from '../src/sim/world';
 
 const DT = 1 / 120;
@@ -103,5 +105,71 @@ test('a half beaten machine loses its hat, once', () => {
   for (const k of ['porter', 'head', 'gardener', 'bellhop', 'lifeguard', 'manager'] as EnemyKind[]) {
     const w = world(1), [e] = group(w, [[k, 10, 0, 0]]); e.damage(e.max * 0.4, w.player.p, true, 'gauss'); assert.equal(e.bare, false); e.damage(e.max * 0.2, w.player.p, true, 'hound'); e.damage(e.max * 0.1, w.player.p, true, 'cutter');
     if (k !== 'manager') assert.equal(e.bare, true); assert.equal(w.ev.filter((x) => x.t === 'hat').length, e.bare ? 1 : 0);
+  }
+});
+
+const tunedC = (tuned: Record<string, number>, parts = 0) => Object.assign(new Campaign(), { tuned, parts });
+const still = (l: { step: unknown }[]) => { for (const e of l) e.step = () => { /* stands still */ }; };
+const face = (w: World, from: [number, number, number], at: [number, number, number]) => { w.player.p.set(...from); w.player.q.copy(Quat.look(sub(v3(...at), v3(...from)).norm())); };
+
+test('every weapon has its moment', () => {
+  const fire = { ...noInput(), fire: true };
+  { // the Cutter cuts luggage open three times as fast as it would without straps, and the Porter stumbles
+    const w = world(1), [e] = group(w, [['porter', -10, 0, 0]]); const c = e.cases[0], hp = c.hp; e.hitCase(c, 13 * 2.5, 'cutter'); assert.ok(hp - c.hp > 30); e.hitCase(c, 999, 'cutter'); assert.ok(e.blind > 1, 'stumbles'); assert.ok(e.by.has('cutter'));
+  }
+  { // a Hound breaks off an attack
+    const w = world(1), [e] = group(w, [['gardener', -10, 0, 0]]); e.hp = e.max = 1000; still([e]); e.warnT = 0.3; face(w, [-28, 0, 0], [-10, 0, 0]); w.step(DT, { ...noInput(), fire2: true }); let caught = ''; for (let i = 0; i < 200; i++) { w.step(DT, noInput()); for (const x of w.ev) if (x.t === 'caught') caught ||= x.by; w.ev.length = 0; } assert.equal(caught, 'heavy'); assert.equal(e.warnT, 0);
+  }
+  { // a flare dazzles and marks, Hounds find marked machines without a lock
+    const w = world(1), [e] = group(w, [['porter', -12, 0, 0]]); e.cases.length = 0; still([e]); face(w, [-28, 0, 0], [-12, 0.5, 0]); w.flare(); for (let i = 0; i < 60; i++) w.step(DT, noInput()); assert.ok(e.lit > 6 && e.blind > 0); const b = e.hp; e.damage(10, w.player.p, true, 'gauss'); assert.ok(Math.abs(b - e.hp - 12) < 0.01, 'every hit counts more');
+    face(w, [-28, 0, 0], [-12, 0, 10]); w.player.lock = null; w.step(DT, { ...noInput(), fire2: true }); assert.equal(w.shots.find((s) => s.kind === 'hound')?.target, e);
+  }
+  { // parcels can be shot down, and go for flares
+    const w = world(1), [e] = group(w, [['head', -10, 0, 0]]); still([e]); face(w, [-28, 0, 0], [-14, 0, 0]); const s = w.fire('parcel', v3(-15, 0, 0), v3(-1, 0, 0), false, e), hp = e.hp; w.step(DT, fire); for (let i = 0; i < 30; i++) w.step(DT, noInput()); assert.ok(s.dead); assert.ok(hp - e.hp >= 60, 'that hurts the one who sent it'); assert.ok(!w.shots.includes(s));
+  }
+  { const w = world(1), [e] = group(w, [['gardener', 0, 0, 0]]); e.by.add('gauss'); e.damage(5, w.player.p, true, 'hound'); e.damage(999, w.player.p, true, 'cutter'); const x = w.ev.find((q) => q.t === 'parts'); assert.ok(x?.t === 'parts' && x.n === 3 && w.campaign.parts === 3, 'one part, and one for each further weapon'); }
+});
+
+test('tuning is paid with parts and does what it says', () => {
+  const c = tunedC({}, 80), w = world(1, c); assert.equal(canTune(c, 'hull'), 'ok'); assert.ok(w.tune('hull')); assert.equal(c.parts, 80 - TUNES[4].steps[0].cost); assert.equal(w.player.max, 120); assert.equal(w.player.shield, 120); assert.ok(w.tune('hull') && w.tune('hull')); assert.equal(w.player.max, 150); assert.equal(canTune(c, 'hull'), 'done'); assert.ok(!w.tune('hull')); assert.equal(canTune(c, 'cutter'), 'ok'); c.parts = 0; assert.equal(canTune(c, 'cutter'), 'poor'); assert.ok(!w.tune('cutter'));
+  w.hurt(9, v3(1, 0, 0), true); assert.equal(w.player.shield, 150, 'walls no longer hurt'); w.hurt(110, v3(1, 0, 0)); run(w, 5); assert.equal(w.player.shield, 40); run(w, 7); assert.equal(w.player.shield, 75, 'repairs itself up to half');
+  const shots = (k: Campaign) => { const x = world(1, k); for (let i = 0; i < 240; i++) x.step(DT, { ...noInput(), fire: true }); return x; }, a = shots(tunedC({})), b = shots(tunedC({ cutter: 2 })); assert.ok(b.stats.shots > a.stats.shots * 1.1, `${a.stats.shots} ${b.stats.shots}`); assert.ok(Math.abs(a.player.energy - b.player.energy) < 3, 'not more energy'); assert.ok(b.shots[0].dmg > a.shots[0].dmg * 1.19);
+  { const x = world(1, tunedC({ cutter: 3 })), [e] = group(x, [['gardener', -14, 0, 0]]); e.burn = 3; const hp = e.hp; run(x, 3); assert.ok(hp - e.hp > 15, 'burns'); }
+  { const x = world(1, tunedC({ thrust: 2 })); run(x, 0.1, undefined, { ...noInput(), fwd: 1, boost: true }); x.hurt(20, v3(1, 0, 0)); assert.equal(x.player.shield, 100); run(x, 1, undefined, { ...noInput(), fwd: 0, boost: false }); x.hurt(20, v3(1, 0, 0)); assert.equal(x.player.shield, 80); assert.equal(x.flight.boostFill, world(1).flight.boostFill * 2); }
+  { const x = world(1, tunedC({ kite: 3 })); x.player.kites = 1; x.step(DT, { ...noInput(), alt: true }); assert.ok(x.arms.kite!.fuel > 17); run(x, 0.5); x.step(DT, { ...noInput(), fire: true }); assert.ok(x.drone, 'flies on after the first charge'); run(x, 0.5); x.step(DT, { ...noInput(), fire: true }); assert.ok(!x.drone); }
+  { const x = world(1, tunedC({ flare: 3 })), [e] = group(x, [['porter', 20, 0, 0]]); still([e]); x.player.p.set(-28, 8, 0); const f = x.fire('flare', v3(-10, 6, 0), v3(0, 1, 0), true); f.stuck = true; const s = x.fire('bolt', v3(0, 0, 0), v3(-1, 0, 0), false, e); run(x, 0.5); assert.ok(s.d.y > 0.3, 'bends towards the flare'); }
+});
+
+test('saved games from before there were parts still load', () => {
+  const old = JSON.parse(JSON.stringify(new Campaign())); delete old.parts; delete old.tuned; old.upgrades = ['skipper', 'magnet']; old.tags = ['a']; const c = Campaign.from(old); assert.equal(c.parts, 50); assert.deepEqual(c.tuned, {}); assert.deepEqual(c.upgrades, ['skipper', 'magnet']); assert.ok(world(1, c).has('magnet'));
+  c.parts = 5; c.tuned.hound = 2; const d = Campaign.from(JSON.parse(JSON.stringify(c))); assert.equal(d.parts, 5); assert.equal(levelOf(d, 'hound'), 2); assert.equal(Campaign.from({ parts: NaN, tuned: null as any }).parts, 0);
+});
+
+test('machines help each other: one stands in front, one mends', () => {
+  const play = (diff: number) => { const w = world(diff), l = group(w, [['porter', 4, 0, 0], ['porter', 8, 0, 8], ['gardener', 10, 0, -8]]), [a] = l; w.player.max = w.player.shield = 1e6; run(w, 2); a.repairs = 0; a.damage(a.hp - a.max * 0.28, w.player.p, true, 'gauss'); let cover = 0, mend = 0, between = 0, n = 0; const hp = a.hp;
+    run(w, 9, () => { n++; if (l[1].cover === a) cover++; if (l[2].mending) mend++; const d = sub(w.player.p, a.p), k = sub(l[1].p, a.p), t = k.dot(d) / d.len2(); if (l[1].cover === a && t > 0 && t < 1 && sub(k, d.mul(t)).len() < 3) between++; }); return { cover: cover / n, mend: mend / n, between: between / n, gained: a.hp - hp, max: a.max }; };
+  const g = play(0), r = play(1), v = play(2); if (process.env.SHOW) console.log(g, r, v); assert.equal(g.cover + g.mend, 0, 'nobody helps on Guest'); assert.ok(r.cover > 0.1 && r.between > 0.05, 'a Porter steps in front'); assert.ok(r.mend > 0.1 && r.gained > r.max * 0.1, 'a Gardener mends'); assert.ok(v.cover > 0.1 && v.mend > 0.1);
+});
+
+test('from VIP on several machines fire on one signal, after a warning', () => {
+  const play = (diff: number) => { const w = world(diff), l = group(w, [['porter', 0, 0, -12], ['gardener', 2, 5, 0], ['porter', 0, 0, 12]]); for (const e of l) { e.hp = e.max = 1e6; } w.player.max = w.player.shield = 1e6; let calls = 0, good = 0, at = -9; const fired = new Set<object>();
+    for (let i = 0; i < 40 * 120; i++) { w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'warn' && e.move === 'volley') { if (calls && fired.size >= 2) good++; calls++; at = w.time; fired.clear(); } w.ev.length = 0; for (const s of w.shots) if (!s.mine && s.owner && w.time - at > 0.9 && w.time - at < 1.25) fired.add(s.owner); } return { calls, good }; };
+  assert.equal(play(1).calls, 0); const v = play(2), n = play(3); if (process.env.SHOW) console.log(v, n); assert.ok(v.calls >= 2 && v.good >= 1, JSON.stringify(v)); assert.ok(n.calls >= 2 && n.good >= 1, JSON.stringify(n));
+});
+
+test('a Kite that flies into furniture gives the ship back', () => {
+  const w = world(1); w.player.kites = 1; w.step(DT, { ...noInput(), alt: true }); const k = w.arms.kite!; assert.ok(w.drone); const around = w.props.around.bind(w.props); w.props.around = ((p: any, r: number, f: (x: any) => void) => { if (p === k.p) f({ soft: false, gone: false, mass: 400, fixed: true, box: { sphere: () => 0.1 } }); else around(p, r, f); }) as any;
+  w.step(DT, noInput()); assert.equal(w.arms.kite, null); assert.equal(w.drone, null, 'the ship can be flown again'); const x = w.player.p.x; run(w, 1, undefined, { ...noInput(), fwd: 1 }); assert.ok(w.player.p.x > x + 2);
+});
+
+test('the Lost and Found collects, runs when it is seen, and gives everything back to whoever catches it', () => {
+  { // collects what lies around, far from the ship
+    const w = world(1), [e] = group(w, [['finder', 10, 0, 0]]) as Finder[]; w.player.alive = false; w.player.deadT = 99; w.drop('ammo', v3(16, 0, 4), false); w.drop('hound', v3(4, 0, -8), false); run(w, 14); assert.equal(e.loot.length, 3, 'two boxes and the Kite it always has'); assert.ok(!e.run); assert.equal(w.alive(), 0, 'nobody has to beat it');
+  }
+  { // seen: squeals, runs away, and is gone after a while
+    const w = world(1), [e] = group(w, [['finder', -4, 0, 0]]) as Finder[]; run(w, 45); assert.ok(e.hp <= 0 && e.gone, 'found its way out'); assert.equal(w.stats.kills.finder ?? 0, 0); assert.equal(w.stats.taken, 0);
+  }
+  { // caught
+    const w = world(1), [e] = group(w, [['finder', -4, 0, 0]]) as Finder[]; e.loot.push('hound', 'ammo'); e.damage(50, w.player.p, true, 'gauss'); assert.ok(e.run); assert.equal(e.mode, 'leave'); const some = w.pickups.length; assert.equal(some, 1, 'a hit shakes something out'); e.mark(); assert.ok(e.blind > 1, 'a flare slows it down'); e.damage(500, w.player.p, true, 'hound'); assert.ok(w.pickups.length >= 4); assert.ok(w.pickups.some((k) => k.kind === 'kite')); assert.ok(w.campaign.parts >= 12, String(w.campaign.parts)); assert.ok(!e.gone);
   }
 });

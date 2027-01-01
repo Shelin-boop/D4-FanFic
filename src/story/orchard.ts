@@ -30,6 +30,25 @@ export const lines: Lines = {
   "orchard.apple.1": { who: "biscuit", text: "They float. I didn't know apples float.", mood: "delighted", place: "radio", cut: true, rank: "chat" },
   "orchard.apple.2": { who: "juno", text: "We're here for sixty-three people, Biscuit.", mood: "businesslike", place: "radio", cut: true, rank: "chat" },
   "orchard.apple.3": { who: "biscuit", text: "I know. But they float.", mood: "still looking", place: "radio", cut: true, rank: "chat" },
+  "orchard.clapper.1": { who: "biscuit", text: "It's a bell, but there's nothing in it to ring with.", mood: "puzzled", place: "radio", cut: false },
+  "orchard.clapper.2": { who: "juno", text: "The clapper's missing.", mood: "thinking", place: "radio", cut: false },
+  "orchard.clapper.3": { who: "concierge", text: "It is on loan to the juice hall, Miss Marr.", mood: "smooth", place: "hotel", cut: false },
+  "orchard.juice.1": { who: "concierge", text: "The juice hall. Please do try a glass.", mood: "proud host", place: "hotel", cut: false },
+  "orchard.juice.2": { who: "biscuit", text: "That's the clapper, at the bottom of the jug.", mood: "peering down", place: "radio", cut: false },
+  "orchard.juice.3": { who: "concierge", text: "It makes an excellent stirrer.", mood: "unshaken", place: "hotel", cut: false },
+  "orchard.juice.h1.1": { who: "biscuit", text: "If the jug were full, the clapper would come up by itself. And there are a lot of oranges on these walls.", mood: "thinking aloud", place: "radio", cut: true, rank: "hint" },
+  "orchard.juice.half.1": { who: "biscuit", text: "It's coming up!", mood: "excited", place: "radio", cut: true, rank: "hint" },
+  "orchard.juice.half.2": { who: "juno", text: "It's a bell clapper. Those don't float.", mood: "skeptical", place: "radio", cut: true, rank: "hint" },
+  "orchard.juice.half.3": { who: "biscuit", text: "Don't tell it.", mood: "whispering", place: "radio", cut: true, rank: "hint" },
+  "orchard.juice.got.1": { who: "biscuit", text: "It's following us. Can we keep it?", mood: "delighted", place: "radio", cut: false },
+  "orchard.juice.got.2": { who: "concierge", text: "That was the juice for sixty-three, Miss Marr.", mood: "mild reproach", place: "hotel", cut: false },
+  "orchard.juice.got.3": { who: "juno", text: "Put it on my bill.", mood: "dry", place: "radio", cut: false },
+  "orchard.gnomes.1": { who: "biscuit", text: "The gnomes are having a meeting.", mood: "whispering", place: "radio", cut: true, rank: "hint" },
+  "orchard.gnomes.2": { who: "juno", text: "They're made of clay, Biscuit.", mood: "amused", place: "radio", cut: true, rank: "hint" },
+  "orchard.gnomes.3": { who: "biscuit", text: "Then why are they all looking at us now?", mood: "nervous", place: "radio", cut: true, rank: "hint" },
+  "orchard.gnomes.empty.1": { who: "biscuit", text: "The gnomes are having a meeting. A few are missing.", mood: "whispering", place: "radio", cut: true, rank: "hint" },
+  "orchard.gnomes.empty.2": { who: "juno", text: "I think I met those.", mood: "caught", place: "radio", cut: true, rank: "hint" },
+  "orchard.gnomes.empty.3": { who: "biscuit", text: "I think that's what the meeting's about.", mood: "nervous", place: "radio", cut: true, rank: "hint" },
 };
 
 export const goals: Record<string, string> = {
@@ -38,6 +57,8 @@ export const goals: Record<string, string> = {
   "orchard.goal.crest": "Find the spot where the floating hedge makes sense",
   "orchard.goal.last": "Open the door to the Laundry",
   "orchard.goal.exit": "Find the way out",
+  "orchard.goal.clapper": "Find the clapper of the bell",
+  "orchard.goal.juice": "Get the clapper out of the jug",
 };
 
 export const asks: Asks = {

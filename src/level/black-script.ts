@@ -1,6 +1,7 @@
 import { Quat, V3, clamp, damp, sub, v3 } from '../core/math';
 import type { Input, Shot, Thing, World } from '../sim/world';
 import { Night, WatchDef } from './black-watch';
+import { SLIDES } from './black-slides';
 import { ChapterScript } from './chapter';
 
 /** Zone of the gate room, ZB.lock in black.ts. */
@@ -10,16 +11,22 @@ const Y = v3(0, 1, 0), P = { lo: v3(-34, -24, -106), hi: v3(30, 4, -46) }, well 
 const ring = (y: number, r: number, dir: number, a0 = y) => Array.from({ length: 10 }, (_, i) => { const a = a0 + (dir * i * Math.PI) / 5; return v3(16 + Math.sin(a) * r, y, -200 + Math.cos(a) * r); });
 /** The way along the wall, through the holes in the ribs: dark, but it is patrolled against the direction one comes from. */
 const outer = (y: number, start: number) => Array.from({ length: 20 }, (_, i) => { const a = ((start - 9 - i * 18) * Math.PI) / 180, R = i % 2 ? 23.8 : 24.4; return v3(16 + Math.sin(a) * R, y, -200 + Math.cos(a) * R); });
+/** Tubes in the gallery that the four flywheels bring back. */
+const EMERGENCY = ['tube0', 'tube1'];
+/** Laboratory and canteen: the two at the gate go in there to put out a light. */
+const INNER = { lo: v3(-31, -27, -172), hi: v3(37, -6, -106) };
 export const WATCH: WatchDef[] = [
   { id: 'watch0', area: P, route: [v3(-4, -13, -56), v3(-4, -13, -94), v3(-26, -13, -98), v3(-27, -13, -72), v3(-27, -4, -54), v3(-4, -3.5, -60)] },
-  { id: 'watch1', area: P, post: { p: v3(11.5, -15, -99), look: v3(-0.45, -0.1, 1).norm() } },
-  { id: 'watch2', area: P, post: { p: v3(20.5, -15, -99), look: v3(0.3, -0.12, 1).norm() } },
+  { id: 'watch1', area: P, post: { p: v3(11.5, -15, -99), look: v3(-0.45, -0.1, 1).norm() }, errand: INNER },
+  { id: 'watch2', area: P, post: { p: v3(20.5, -15, -99), look: v3(0.3, -0.12, 1).norm() }, errand: INNER },
   { id: 'watch3', area: well(-55, -41), route: outer(-48, 180) },
   { id: 'watch4', area: well(-92, -69), route: outer(-79, 216) },
   { id: 'watch5', area: well(-41, -27), route: ring(-32, 11, -1) },
   { id: 'watch6', area: well(-69, -55), route: ring(-64, 12, 1) },
 ];
 const LAMPS = ['old0', 'old1', 'old2'];
+/** More lights that bring the patrol, if somebody switches them on with a shot or a push. None of them is needed. */
+export const LURES = ['work', 'vend', 'slides', 'deck0', 'deck1', 'deck2'];
 
 /** Story, goals and own rules of chapter 7. */
 export class BlackScript extends ChapterScript {
@@ -27,7 +34,7 @@ export class BlackScript extends ChapterScript {
   /** Juno on foot */ private roll = 1.25; private rise = 0; private idle = 0; private feet = 0; private climb = -1; private from = { p: v3(), q: new Quat() };
   private hintT = 0; private quiet = 0; private lines = 0; private fell = false; private sheetT = -1; private s = 0;
   constructor(w: World) {
-    super(w); this.night = new Night(w, WATCH); this.night.lamps = LAMPS.map((id) => ({ id }));
+    super(w); this.night = new Night(w, WATCH); this.night.lamps = [...LAMPS, ...LURES].map((id) => ({ id })); this.night.open = () => { const d = w.door('pumps'); return d.mode !== 'locked' || d.open > 0.5; }; this.night.solid = w.thing('glassbox');
     this.night.beacons = [{ lamp: 'beam0', lens: 'lens0', turn: 0.42 + w.diff.flank * 0.12, a: 0.6 }, { lamp: 'beam1', lens: 'lens1', turn: -(0.5 + w.diff.flank * 0.14), a: 2.4 }];
     this.night.onSeen = () => { if (this.stage > 0) this.once('seen', true, () => w.say('black.seen')); };
     this.night.onLured = () => { this.once('lured', true, () => w.say('black.flare')); };
@@ -60,7 +67,7 @@ export class BlackScript extends ChapterScript {
   }
   jump(cp: string) {
     const w = this.w, n = ['ship', 'pumps', 'lab', 'well', 'lock', 'alone'].indexOf(cp); if (n < 0) return;
-    this.land(); this.to(n + 1 > 5 ? 6 : n + 1); if (n >= 1) this.fired.add('gallery'); if (n >= 2) { this.openGate(); for (const id of LAMPS) w.lamp(id).on = false; } if (n >= 3) { w.door('shaft').mode = 'auto'; this.fired.add('model'); this.fired.add('lab'); } if (n === 5) { this.fired.add('door').add('scene'); this.after(); }
+    this.land(); this.to(n + 1 > 5 ? 6 : n + 1); if (n >= 1) this.fired.add('gallery'); if (n >= 2) { this.openGate(); for (const id of [...LAMPS, ...LURES]) w.lamp(id).on = false; } if (n >= 3) { w.door('shaft').mode = 'auto'; this.fired.add('model'); this.fired.add('lab'); } if (n === 5) { this.fired.add('door').add('scene'); this.after(); }
   }
 
   /* -------------------------------------------------- on foot */
@@ -98,20 +105,36 @@ export class BlackScript extends ChapterScript {
   /* -------------------------------------------------- lamps, gate, model */
   hit(t: Thing, s: Shot) {
     if (!s.mine) return; const w = this.w;
-    if (t.id.startsWith('sw') || t.id.startsWith('old')) this.toggle(t.id.slice(-1));
+    if (t.id.startsWith('sw') || t.id.startsWith('old')) this.toggle(t.id.slice(-1)); if (LURES.includes(t.id)) this.lure(t.id);
     if (t.id === 'glassbox') this.floor(this.level(s.p.y), true);
     if (t.id.startsWith('watch')) w.use('watch.clang', s.p);
-    if (t.id.startsWith('fly')) { t.data.push = Math.min(14, (t.data.push ?? 0) + 2.5); w.fx('sparks', s.p, { size: 0.4 }); }
+    if (t.id.startsWith('fly')) { t.data.push = Math.min(14, (t.data.push ?? 0) + 2.5); w.fx('sparks', s.p, { size: 0.4 }); if (t.data.push > 9 && !t.data.run) this.wheel(t); }
     if (t.id === 'grate' && t.hp <= 0) { t.solid = false; t.visible = false; w.fx('dust', t.p, { size: 1.4 }); }
+  }
+  /** A flywheel that is up to speed keeps it for a while. All four at once, and the gallery behind the window has its light back. */
+  private wheel(t: Thing) {
+    const w = this.w, all = [0, 1, 2, 3].map((i) => w.thing('fly' + i)); t.data.run = 45; const n = all.filter((f) => f.data.run > 0).length; w.use('floor.on' + n, t.p);
+    if (n === 4) this.once('wheels', this.stage < 6, () => { for (const f of all) f.data.run = 1e9; for (const id of EMERGENCY) w.lamp(id).on = true; w.power(1, 1.8, 2.5); w.use('machinery.start', t.p); w.use('lamp.on', w.lamp(EMERGENCY[0]).p); });
   }
   private pressT = 0;
   private toggle(k: string) { const w = this.w, l = w.lamp('old' + k); if (this.pressT > 0 || l.on) return; this.pressT = 0.8; l.on = true; w.use('switch', w.thing('sw' + k).p); }
+  /** A light that somebody has to come and put out again. */
+  private lure(id: string) {
+    const w = this.w, l = w.lamp(id); if (this.pressT > 0 || l.on || this.stage > 5) return; this.pressT = 0.8; l.on = true; w.use(id === 'vend' ? 'vending' : id === 'slides' ? 'switch' : 'lamp.on', w.thing(id).p);
+    if (id === 'vend') this.once('vend', true, () => { w.drop('shield', w.thing(id).p.clone().add(v3(0, 1.2, 1.6))); });
+  }
+  /** The projector goes on to the next picture by itself, and after a break where it stopped. */
+  private reel = { i: 0, t: 2.8 };
+  private slides(dt: number) {
+    const w = this.w, l = w.lamp('slides'), r = this.reel; if (l.on && (r.t -= dt) <= 0) { r.i = (r.i + 1) % SLIDES; r.t = 2.8; w.use('switch', w.thing('slides').p); }
+    for (let i = 0; i < SLIDES; i++) { const t = w.thing('slide' + i); t.visible = l.k > 0.05 && i === r.i && r.t < 2.55; t.glow = l.k; }
+  }
   private openGate() { const d = this.w.door('pumps'); if (d.mode !== 'auto') { d.mode = 'auto'; this.w.use('unlock', d.c); } }
   /** Which floor of the station model lies at this height. */
   private level(y: number) { let k = 0; for (let i = 1; i < 5; i++) if (Math.abs(this.w.thing('floor' + i).p.y - y) < Math.abs(this.w.thing('floor' + k).p.y - y)) k = i; return k; }
   private floor(i: number, on: boolean) { const t = this.w.thing('floor' + i); if (on && !t.data.lit) this.w.use('floor.on' + i, t.p); t.data.lit = on; }
   /** After the sequence: the gate is up, and it is quiet. */
-  private after() { const w = this.w; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.lamp('lever').on = false; w.power(LOCK, 0.24, 0.05); w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
+  private after() { const w = this.w; for (const id of LURES) w.lamp(id).on = false; w.mute('biscuit', true); w.thing('gate').data.open = 1; w.lamp('biscuit').on = true; w.lamp('lever').on = false; w.power(LOCK, 0.24, 0.05); w.thing('face').visible = w.thing('box').visible = true; w.goal('black.goal.alone'); this.to(6); }
 
   /** True once `now` has come and nobody is talking any more, so that no line arrives when its moment is over. Waits `max` seconds at most. */
   private due: Record<string, number> = {};
@@ -132,7 +155,7 @@ export class BlackScript extends ChapterScript {
         this.patrol();
         const guards = this.night.men.slice(1, 3), gate = w.door('pumps'), seesGate = p.dist(gate.c) < 62 && w.bvh.clear(p, v3(16, -14, -104));
         this.once('gate', seesGate || this.stageT > 25, () => w.goal('black.goal.lamps')); if (this.did('gate')) this.hintT += dt;
-        if (gate.open < 0.2) { const free = guards.every((g) => !g.home || g.mode === 'blind'); if (free) this.openGate(); else gate.mode = 'locked'; } else gate.want = true;
+        if (gate.open < 0.2) { const free = guards.every((g) => !g.home || g.mode === 'blind'); if (free) this.openGate(); else if (!guards.some((g) => g.abroad)) gate.mode = 'locked'; } else gate.want = true;
         this.once('h1', this.hintT > 90, () => w.say('black.lamps.h1')); this.once('h2', this.hintT > 180, () => w.say('black.lamps.h2')); this.once('h3', this.hintT > 300, () => w.say('black.lamps.h3'));
         if (this.hintT > 300) for (const id of LAMPS) w.lamp(id).on = true;
         if (w.zone === 4) this.once('mess', this.near('mess'), () => { w.say('black.mess'); w.saveCheck(); });
@@ -175,7 +198,7 @@ export class BlackScript extends ChapterScript {
   private days = { dayH: { n: 11204, at: 11204, left: 0, z: 0, in: 0 }, dayC: { n: 11204, at: 11204, left: 0, z: 4, in: 0 } };
   private count(dt: number) {
     const w = this.w; for (const [id, c] of Object.entries(this.days)) {
-      if (w.zone === c.z && !w.drone) { c.in += dt; let whole = 0; for (const p of w.props.list) if (!p.gone && this.at(c.z, p.p)) whole++; if (c.left && whole < c.left && c.n) { c.n = 0; w.use('switch', w.thing(id + '2').p); } c.left = whole; if (c.n && c.in > 40 && c.n < 11205) { c.n++; w.use('switch', w.thing(id + '2').p); } }
+      if (w.zone === c.z && !w.drone) { c.in += dt; let whole = 0; for (const p of w.props.list) if (!p.gone && this.at(c.z, p.p)) whole++; if (c.left && whole < c.left && c.n) { c.n = 0; w.use('switch', w.thing(id + '2').p); if (this.did('mess')) this.once('told', c.z === 4, () => w.say('black.told')); else this.once('days', c.z === 0, () => w.say('black.days')); } c.left = whole; if (c.n && c.in > 40 && c.n < 11205) { c.n++; w.use('switch', w.thing(id + '2').p); } }
       // the drums run after the number, the last one fastest
       for (let i = 0; i < 5; i++) { const t = w.thing(id + i), goal = Math.floor(c.n / 10 ** (4 - i)), d = t.data; d.v ??= goal; const step = (goal - d.v) as number; if (Math.abs(step) > 1e-4) { const m = step % 10 || step; d.v = Math.abs(m) < 1e-3 ? goal : goal - m + m * Math.exp(-dt * (2 + i * 0.5)); } t.q.copy(Quat.axis(0, 1, 0, d.yaw as number)).mul(Quat.axis(1, 0, 0, ((d.v as number) % 10) * Math.PI * 0.2)); }
     }
@@ -187,7 +210,12 @@ export class BlackScript extends ChapterScript {
     const w = this.w, t = w.time;
     if (this.sheetT >= 0) { this.sheetT += dt; const s = w.thing('sheet'), k = clamp(this.sheetT / 1.5, 0, 1); s.p.copy(w.level.start.p).add(v3(-3.4 * k, -2.4 * k * k, 2.2 * k)); s.scale = 1 - 0.35 * k; }
     for (const id of LAMPS) { const l = w.lamp(id), n = id.slice(3); w.thing(id).glow = l.k; w.thing('sw' + n).glow = l.on ? 1 : 0.35 + 0.2 * Math.sin(t * 3); if (w.touching(w.thing('sw' + n), 0.3) || w.touching(w.thing(id), 0.3)) this.toggle(n); }
-    for (let i = 0; i < 4; i++) { const f = w.thing('fly' + i), d = f.data; d.push = (d.push ?? 0) * (1 - damp(0.35, dt)); d.a = (d.a ?? i) + dt * ([1.5, 0.9, 0, 1.15][i] + d.push) * (i % 2 ? -1 : 1); f.q.copy(Quat.axis(1, 0, 0, d.a)); }
+    for (const id of LURES) { const l = w.lamp(id), t = w.thing(id); t.glow = Math.max(l.k, 0.07 + 0.05 * Math.sin(w.time * 3)); if (!l.on && w.touching(t, 0.25)) this.lure(id); }
+    for (const id of EMERGENCY) { const t = w.thing(id), l = w.lamp(id); t.visible = l.k > 0.02; t.glow = l.k; }
+    this.slides(dt); 
+    // the gate slides open for a man on his way, too (doors only know the ship and the machines)
+    const pg = w.door('pumps'); if (pg.mode !== 'locked' && pg.open < 0.98 && this.night.men.some((m) => m.abroad && m.p.dist(pg.c) < 9)) { if (pg.open === 0) w.ev.push({ t: 'door', p: pg.c, open: true }); pg.open = Math.min(0.99, pg.open + dt * 3.4); }
+    for (let i = 0; i < 4; i++) { const f = w.thing('fly' + i), d = f.data; d.run = Math.max(0, (d.run ?? 0) - dt); d.push = Math.max(d.run > 0 ? 5 : 0, (d.push ?? 0) * (1 - damp(0.35, dt))); d.a = (d.a ?? i) + dt * ([1.5, 0.9, 0, 1.15][i] + d.push) * (i % 2 ? -1 : 1); f.q.copy(Quat.axis(1, 0, 0, d.a)); }
     for (let i = 0; i < 5; i++) { const f = w.thing('floor' + i), to = f.data.lit ? (i === 4 ? 0.65 + 0.35 * Math.sin(t * 4) : 1) : 0.06; f.glow += (to - f.glow) * damp(5, dt); }
     if (this.stage > 0 && w.touching(w.thing('glassbox'), 0.4)) this.floor(this.level(w.player.p.y), true);
     for (const x of w.things) if (x.id.startsWith('core')) x.q.copy(Quat.axis(0, 1, 0, t * 0.12 + x.p.x));

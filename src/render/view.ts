@@ -1,7 +1,7 @@
 import * as pc from 'playcanvas';
 import { TINT } from '../ui/tints';
 import { Monitor } from './monitor';
-import { Quat, Rng, V3, clamp, damp, sub, v3 } from '../core/math';
+import { Quat, Rng, V3, clamp, damp, sub, v3, cross } from '../core/math';
 import type { ChapterId, ShipKind } from '../level/types';
 import type { Ev } from '../sim/events';
 import { SHIPS } from '../sim/ships';
@@ -13,6 +13,7 @@ import { Dash } from './dash';
 import { LIT, SUNLIT } from './daylight';
 import { Festive, hat } from './festive';
 import { Chips } from './chips';
+import { Litter, type Scrap } from './litter';
 import { Scars } from './scars';
 import { FoeView, IMPACT } from './foe-view';
 import { Effects, LightReq, QuadBatch } from './fx';
@@ -25,6 +26,7 @@ import type { Library } from './surfaces';
 import { PropItem, PropLibrary, PropSet } from './props';
 import * as Mod from './models';
 import { KINDS, PODS, Rig, buildShips, partsOf } from './own-ship';
+import { outfit, outfitKey, outfitPod } from './outfit';
 import { FX, fxTexture, paint } from './textures';
 
 export type Model = { part: Part; mesh: pc.Mesh }[];
@@ -63,6 +65,7 @@ export class Actor {
   private kids: Actor[] = [];
   /** part of the cockpit, see above */ snug() { for (const m of this.mis) m.setParameter('uSnug', 1); return this; }
   child(model: Model) { const k = new Actor(this.v, model, this.e); this.kids.push(k); return k; }
+  /** takes a part off again */ drop(k: Actor) { const i = this.kids.indexOf(k); if (i >= 0) this.kids.splice(i, 1); k.destroy(); }
   place(p: V3, q: Quat) { this.e.setLocalPosition(p.x, p.y, p.z); this.e.setLocalRotation(q.x, q.y, q.z, q.w); }
   light(p: V3, dt: number, kids: Actor[] = []) {
     this.t -= dt; if (this.t > 0 && !this.fresh) return; this.t = 0.05;
@@ -95,7 +98,7 @@ export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; /** for meshes that only throw a shadow */ dark = new pc.StandardMaterial(); fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
-  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); scars!: Scars; private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
+  models: Record<string, Model> = {}; lv!: LevelView; w!: World; private foe = new FoeView(this); wreck = new Debris(this); chips = new Chips(this); scars!: Scars; litter!: Litter; private life = new CockpitLife(this); private rigs = {} as Record<ShipKind, Rig>; private kind: ShipKind = 'tern';
   get root() { return this.g.app.root; }
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
@@ -105,6 +108,7 @@ export class View {
 
   /** layers of a normal object, and the layer that throws shadows */
   private monitor!: Monitor; seen: number[]; casters: pc.Layer; private omni: pc.Entity[] = []; search: pc.Entity[] = []; private inside: boolean | null = null;
+  /** the present of the house on the dashboard */ set gift(name: string) { this.life.gift = name; }
   /** the small screen is on and covers the right side of the window */ get screen() { return !!this.monitor?.on; }
   constructor(readonly g: Gfx, private lib: Library) { this.seen = [pc.LAYERID_WORLD, g.mirrorLayer.id]; this.casters = g.casterLayer; }
 
@@ -125,7 +129,7 @@ export class View {
     await step(0.94, 'Sharpening the hedge shears');
     for (const p of ['ammo', 'hound', 'shield', 'energy']) put('p-' + p, Mod.pickup(p));
     for (const t of ['gold', 'aqua', 'coral'] as const) put('m-' + t, Mod.mirror([1, 1, 1])); put('m-', Mod.mirror(null)); put('lens', Mod.lens()); put('ring', Mod.ring()); put('registry', Mod.registry());
-    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true); { const sh = new Float32Array(12); this.scars = new Scars(dev, this.g.app.root, (p) => { this.lv.probe(p, sh); return sh; }); } this.monitor = new Monitor(this.g);
+    const tex = fxTexture(dev); this.batch = new QuadBatch(this.g.app, tex, 6144, false, this.seen); this.over = new QuadBatch(this.g.app, tex, 512, true); { const sh = new Float32Array(12); this.scars = new Scars(dev, this.g.app.root, this.furniture.scars, (p) => { this.lv.probe(p, sh); return sh; }); } this.monitor = new Monitor(this.g);
     // light pool: shots, flashes and explosions share these
     for (let i = 0; i < 32; i++) { const e = new pc.Entity('l' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.lights.push(e); }
     // lamps of the rooms: the closest ones get these
@@ -151,7 +155,7 @@ export class View {
   /** A chapter has been loaded. Its own models are made here, those of the last one go. */
   enter(lv: LevelView, id: ChapterId) {
     this.hazes.clear(); this.fx.light = (p) => this.haze(p);
-    this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
+    this.lv = lv; this.props = new PropSet(this.furniture, this.g, lv); this.litter = new Litter(this.props); for (const m of Object.values(this.mat)) if (m.envAtlas) { m.envAtlas = lv.env[0]; m.update(); }
     for (const r of Object.values(this.rigs)) for (const a of [r.ship, ...r.pods, r.cockpit]) { a.zone = -1; a.fresh = true; } for (const k of KINDS) for (const a of this.life.parts(k)) a.zone = -1;
     for (const n of this.own) { outlines.get(this.models[n])?.destroy(); for (const m of this.models[n]) (m.mesh as any).destroy(); delete this.models[n]; } this.own.length = 0;
     for (const [n, k] of Object.entries(CHAPTER_MODELS[id] ?? {})) this.put(n, k());
@@ -175,10 +179,31 @@ export class View {
     const r = this.rigs[n]; if (this.ship !== r.ship) { this.ship?.show(false); this.cockpit?.show(false); } this.kind = n; this.ship = r.ship; this.pods = r.pods; this.cockpit = r.cockpit; this.inside = null; this.ship.fresh = this.cockpit.fresh = true;
     for (const s of this.screens) { const p = s.getLocalPosition().clone(), q = s.getLocalRotation().clone(); s.reparent(r.cockpit.e); s.setLocalPosition(p); s.setLocalRotation(q); }
   }
+  /** At the workshop: the camera walks around the ship, which stands in the right half of the picture. performance.now() of the moment the page opened, null when it is closed. */
+  parade: number | null = null; private ring: { from: number; at: number; d: number; a: number } | null = null;
+  private walk(c: V3) {
+    if (this.parade === null) { this.ring = null; return null; }
+    const w = this.w, t = (performance.now() - this.parade) / 1000, dir = (a: number) => v3(Math.sin(a) * 0.95, 0.31, Math.cos(a) * 0.95), free = (a: number) => (w.bvh.cast(c, dir(a), 9) ? w.bvh.hitT : 9);
+    if (!this.ring || this.ring.from !== this.parade) { // start where there is room, best behind the ship and a little to the side
+      const back = w.player.q.rot(v3(0.5, 0, 1)), a0 = Math.atan2(back.x, back.z); let best = a0, n = -1; for (let i = 0; i < 24; i++) { const a = a0 + (i / 24) * Math.PI * 2, r = Math.min(6.5, free(a), free(a - 0.45), free(a + 0.45)) - 0.35 * Math.abs(Math.atan2(Math.sin(a - a0), Math.cos(a - a0))); if (r > n) { n = r; best = a; } }
+      this.ring = { from: this.parade, at: best, d: 0, a: best };
+    }
+    const r = this.ring, a = r.at + Math.sin(t * 0.32) * 0.75, d = Math.max(2.6, Math.min(w.ship === 'drayhorse' ? 7.8 : 6.2, free(a) - 0.7)); r.d = r.d ? r.d + (d - r.d) * 0.06 : d;
+    const p = c.clone().addS(dir(a), r.d); return { p, q: Quat.look(c.clone().sub(p).norm()).mul(Quat.axis(0, 1, 0, 0.3)), fov: 48 };
+  }
+  /** Everything built in so far sits on the outside of the ship: [on what, part]. Made anew when something is added, which happens at a workshop. */
+  private fits: [Actor, Actor][] = []; private fitK = ''; private fitM: Model[] = [];
+  private refit() {
+    const w = this.w, k = this.kind + '|' + outfitKey(w.campaign.upgrades, w.campaign.tuned); if (k === this.fitK) return; this.fitK = k;
+    for (const [on, a] of this.fits) on.drop(a); this.fits.length = 0; for (const m of this.fitM) { const s = outlines.get(m); for (const x of s ? [...m.map((y) => y.mesh), s] : m.map((y) => y.mesh)) { const r = x as unknown as { decRefCount(): void; refCount: number }; r.decRefCount(); if (r.refCount < 1) x.destroy(); } }
+    this.fitM = [outfit(this.kind, w), outfitPod(this.kind, w)].map((x) => x.meshes(this.g.device)); for (const m of this.fitM) for (const x of m) (x.mesh as any).incRefCount();
+    const [body, pod] = this.fitM; if (body.length) this.fits.push([this.ship, this.ship.child(body)]); if (pod.length) for (const p of this.pods) this.fits.push([p, p.child(pod)]); this.ship.fresh = true; this.inside = null;
+    if (this.parade !== null) { const R = this.rng, c = w.player.p; for (let i = 0; i < 3; i++) this.effect('sparks', c.clone().add(w.player.q.rot(v3(R.range(-1.2, 1.2), R.range(-0.3, 0.6), R.range(-1, 1)))), v3(), 0.5); }
+  }
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
-    this.clear(); this.props.start(w); this.chips.start(w);
+    this.clear(); this.props.start(w); this.litter.start(w); this.chips.start(w);
     const dev = this.g.device, dark: [number, number, number] = [0.2, 0.22, 0.25], yel: [number, number, number] = [0.95, 0.62, 0.08], blk: [number, number, number] = [0.07, 0.07, 0.08];
     const fixed = (m: Model, p: V3, q: Quat) => { const a = new Actor(this, m, root); a.place(p, q); a.light(p, 1); this.statics.push(a); return a; };
     for (const d of w.doors) {
@@ -202,6 +227,7 @@ export class View {
 
   /* -------------------------------------------------- reactions to events */
   handle(e: Ev, shake: boolean) {
+    if (e.t === 'parts') { this.dash.gain = (this.dash.gainT > this.t ? this.dash.gain : 0) + e.n; this.dash.gainT = this.t + 2.5; }
     const f = this.fx, w = this.w, near = (p: V3) => p.dist(w.player.p); if (this.foe.event(e)) return; if (e.t === 'ship') { this.board(e.kind); return; }
     switch (e.t) {
       case 'fire':
@@ -216,9 +242,9 @@ export class View {
         const c = IMPACT[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
         const wall = e.on === 'wall' ? this.chips.hit(e.p, e.n, e.kind, [c[0] / 5, c[1] / 5, c[2] / 5]) : 1; f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big * wall, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p.clone().addS(e.n, 0.8), c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
-        if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
+        if (e.on === 'thing') this.chips.thing(e.p, e.n, e.kind); if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
       }
-      case 'boom': f.boom(e.p, e.size, e.kind); this.chips.burst(e.p, e.size); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
+      case 'boom': f.boom(e.p, e.size, e.kind); this.chips.burst(e.p, e.size); this.gust(e.p, 2.6 + e.size * 2.2, 4 + e.size * 2.4); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
       case 'hurt': this.flashHurt = Math.min(1, this.flashHurt + e.dmg / 22 + 0.15); if (shake) this.shakeA = Math.min(1, this.shakeA + e.dmg * 0.02); break;
       case 'bump': f.sparks(e.p, e.n, 14, 12, 4, 2.4, 1); this.chips.scrape(e.p, e.n, w.player.v); if (shake) this.shakeA = Math.min(0.7, this.shakeA + e.v * 0.008); break;
       case 'pickup': f.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.4, s1: 2.2, r: 0.6, g: 2, b: 1.7 }); break;
@@ -246,11 +272,15 @@ export class View {
     const b = this.batch; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.extra?.(b); this.fx.step(dt); this.fx.draw(b); b.end(); this.over.begin(this.camP, this.camQ.right(), this.camQ.up()); this.over.end();
   }
   /** An object for a sequence. The caller places and destroys it. */
-  actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); for (const [part, p] of partsOf(name)) a.child(this.models[part]).place(p, new Quat()); return a; }
+  actor(name: string): Actor | PropItem { if (!this.models[name] && this.furniture.has(name)) return this.props.item(name); const a = new Actor(this, this.model(name), this.g.app.root); const own = name === this.kind && !!this.w; if (own) { this.refit(); if (this.fitM[0].length) a.child(this.fitM[0]); } for (const [part, p] of partsOf(name)) { a.child(this.models[part]).place(p, new Quat()); if (own && this.fitM[1].length) a.child(this.fitM[1]).place(p, new Quat()); } return a; }
 
   private effect(kind: string, p: V3, d: V3, size: number) {
     const f = this.fx, R = this.rng, k = f.amount;
     if (kind === 'steam') for (let i = 0; i < 8 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.2 * size), v: d.clone().mul(R.range(2, 7) * size).addS(R.dir(), 0.8 * size), life: R.range(0.7, 1.7), s0: 0.4 * size, s1: 2.2 * size, vr: R.range(-1, 1), r: 0.42, g: 0.44, b: 0.46, a: 0.35, drag: 2.2, grav: -1 });
+    // a swarm, d is its speed: call it 20 times a second
+    else if (kind === 'bees') for (let i = 0; i < 9; i++) { const o = R.dir().mul(R.range(size > 1 ? 0.8 : 0.2, 1) * size), t = cross(o, R.dir()).norm(), y = i % 3 === 0 ? 1 : 0; f.add({ cell: FX.dot, p: p.clone().add(o), v: d.clone().addS(t, R.range(1.5, 4)).addS(o, -2.2), life: R.range(0.3, 0.7), s0: 0.05, s1: 0.05, r: 0.02 + 0.5 * y, g: 0.015 + 0.27 * y, b: 0.004, a: 1, drag: 0, grav: 0 }); }
+    // gas out of a bottle: call it about 35 times a second
+    else if (kind === 'spray') for (let i = 0; i < 2; i++) { if (R.next() > k) continue; const s = Math.min(2.4, size); f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.03 * s), v: d.clone().mul(R.range(5, 9)).addS(R.dir(), 1.1), life: R.range(0.45, 1.1), s0: 0.09 * s, s1: 0.75 * s, vr: R.range(-2, 2), r: 0.5, g: 0.52, b: 0.54, a: 0.4, drag: 3.4, grav: -0.4 }); }
     else if (kind === 'splash') { for (let i = 0; i < 26 * size * k; i++) { const a = R.range(0, 6.3), s = R.range(1, 4) * size; f.add({ cell: FX.dot, p, v: v3(Math.cos(a) * s, R.range(3, 8) * Math.sqrt(size), Math.sin(a) * s), life: R.range(0.5, 1.2), s0: 0.05 * size + 0.02, s1: 0.02, r: 0.55, g: 0.75, b: 0.8, a: 0.5, drag: 0.4, grav: 9.8, streak: 0.03 }); } f.add({ cell: FX.ring, p, life: 0.8, s0: 0.4 * size, s1: 4 * size, r: 0.25, g: 0.35, b: 0.38 }); }
     else if (kind === 'sparks') { f.sparks(p, d.len2() > 0.1 ? d : null, 22 * size, 12, 5, 3.2, 1.2, 0.035, 0.7); f.flash(p, 1, 0.7, 0.35, 6 * size, 10, 0.12); }
     else if (kind === 'dust') for (let i = 0; i < 9 * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.6 * size), v: d.clone().mul(R.range(0.2, 1.4)).addS(R.dir(), 0.9 * size), life: R.range(1.4, 3), s0: 0.6 * size, s1: 2.6 * size, vr: R.range(-0.4, 0.4), r: 0.2, g: 0.18, b: 0.15, a: 0.3, drag: 1.6, grav: 0.2 });
@@ -263,11 +293,14 @@ export class View {
     else { const cols = [[3, 0.5, 0.3], [2.6, 2, 0.4], [0.4, 2.2, 2.4], [2.4, 0.6, 2.2], [0.6, 2.6, 0.6]]; for (let i = 0; i < 60 * size * k; i++) { const c = R.pick(cols); f.add({ cell: FX.solid, p, v: d.clone().mul(R.range(3, 9)).addS(R.dir(), 4), life: R.range(1.6, 3.4), s0: 0.06, s1: 0.05, vr: R.range(-9, 9), r: c[0] * 0.4, g: c[1] * 0.4, b: c[2] * 0.4, a: 1, drag: 1.5, grav: 2.4 }); } }
   }
 
+  /** Rubble on the floor is blown away. */
+  gust(p: V3, r: number, power: number) { this.litter.blow(p, r, power); this.props.blow(p, r, power); this.wreck.blow(p, r, power); }
   /** Splinters and dust of a broken piece of furniture, on top of its flying parts. */
   private splinters(what: string, p: V3, size: number, v: V3) {
     const f = this.fx, R = this.rng, k = f.amount, clear = what === 'glass' || what === 'crystal' || what === 'lamp', C = ({ glass: [0.6, 0.75, 0.8], crystal: [1.1, 1.1, 1.2], lamp: [0.9, 0.85, 0.7], porcelain: [0.75, 0.73, 0.68], wood: [0.2, 0.11, 0.05], metal: [0.35, 0.34, 0.33], plastic: [0.5, 0.45, 0.35], leather: [0.3, 0.2, 0.13], plant: [0.12, 0.26, 0.06], fabric: [0.4, 0.36, 0.3], stone: [0.4, 0.38, 0.35], shell: [0.7, 0.62, 0.52], coral: [0.65, 0.6, 0.55], paper: [0.7, 0.67, 0.6] } as Record<string, number[]>)[what] ?? [0.5, 0.5, 0.5];
     const n = Math.min(46, (clear ? 26 : 14) * (0.6 + size)) * k; for (let i = 0; i < n; i++) f.add({ cell: clear ? FX.shard : FX.solid, p: p.clone().addS(R.dir(), 0.35 * size), v: R.dir().mul(R.range(1.2, 6)).addS(v, 0.35).add(v3(0, 1.4, 0)), life: R.range(0.7, 1.7), s0: R.range(0.02, clear ? 0.09 : 0.055) * Math.min(1.6, 0.7 + size * 0.5), s1: 0.015, vr: R.range(-16, 16), r: C[0], g: C[1], b: C[2], a: clear ? 0.7 : 1, drag: what === 'paper' || what === 'plant' || what === 'fabric' ? 2.4 : 0.5, grav: what === 'paper' ? 2 : 9.8 });
     if (!clear || size > 1) for (let i = 0; i < (3 + size * 2) * k; i++) f.add({ cell: FX.smoke, p: p.clone().addS(R.dir(), 0.4 * size), v: R.dir().mul(0.7).addS(v, 0.12), life: R.range(0.9, 1.8), s0: 0.35 * size, s1: 1.3 * size, vr: R.range(-0.5, 0.5), r: C[0] * 0.35 + 0.1, g: C[1] * 0.35 + 0.1, b: C[2] * 0.35 + 0.09, a: 0.22, drag: 2, grav: -0.1 });
+    const kind = ({ wood: 'splinter', stone: 'crumb', coral: 'crumb', paper: 'rag', fabric: 'rag', leather: 'rag', plant: 'rag', metal: null } as Record<string, Scrap | null>)[what]; if (kind !== null) { const c = kind ?? 'shard'; this.litter.add(c, p, v.clone().mul(0.2).add(v3(0, 0.8, 0)), Math.min(20, 3 + size * 7), { splinter: 0.16, crumb: 0.1, rag: what === 'plant' ? 0.07 : 0.12, shard: 0.085 }[c] * (0.7 + size * 0.3), c === 'splinter' ? [1.1, 1, 0.9] : [C[0] * 1.2, C[1] * 1.2, C[2] * 1.2], 1, 0.35 * size); }
     if (what === 'lamp' || what === 'crystal') { f.sparks(p, null, 12, 7, 4, 3, 1.4, 0.03, 0.5); f.flash(p, 1, 0.8, 0.5, 5, 8, 0.14); }
   }
   private due = new Map<object, number>();
@@ -356,7 +389,7 @@ export class View {
     this.g.rig.setPosition(this.camP.x, this.camP.y, this.camP.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w);
     const speedFov = 1 + Math.min(0.14, Math.max(0, p.v.len() + p.push.len() - 30) * 0.003), asp = this.g.canvas.width / this.g.canvas.height;
     const vf = 2 * Math.atan((Math.tan((o.fov * Math.PI) / 360) * 9) / 16) * (180 / Math.PI) * speedFov; this.g.cam.camera!.fov = asp < 1.5 ? vf * 1.1 : vf;
-    const eye = this.eye ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
+    const eye = this.eye ?? this.walk(pos) ?? (w.drone ? { p: w.drone.p, q: w.drone.q, fov: w.drone.fov ?? vf } : null), inner = !third && !eye;
     if (eye) { this.camP.copy(eye.p); if (!w.drone || this.eye) this.camQ.copy(eye.q); else this.camQ.copy(eye.q); this.g.rig.setPosition(eye.p.x, eye.p.y, eye.p.z); this.g.rig.setRotation(this.camQ.x, this.camQ.y, this.camQ.z, this.camQ.w); this.g.cam.camera!.fov = eye.fov; }
     // eye adaptation between bright and dark zones
     const zone = this.eye?.zone ?? w.zone, near = eye?.p ?? pos, ex = this.eye?.exp ?? w.level.zones[zone]?.exposure ?? 1; if (this.eye) this.exp = ex; else this.exp += (ex - this.exp) * damp(1.6, dt); this.g.app.scene.exposure = this.exp;
@@ -364,11 +397,11 @@ export class View {
     // own ship
     const acc = sub(p.v, this.lastV).mul(1 / Math.max(dt, 1e-3)); this.lastV.copy(p.v); const la = q.unrot(acc), lv = q.unrot(p.v);
     this.bank.x += (clamp(lv.y * 0.008 - p.av.x * 0.06, -0.3, 0.3) - this.bank.x) * damp(7, dt); this.bank.z += (clamp(-lv.x * 0.014 - p.av.y * 0.12, -0.5, 0.5) - this.bank.z) * damp(7, dt);
-    this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
+    this.refit(); this.ship.show(p.alive && !this.cineMode); this.outside(!inner); this.cockpit.show(inner && p.alive);
     // in the cockpit view the ship is still there for the pool to mirror
     this.ship.place(pos, q.clone().mul(Quat.axis(1, 0, 0, this.bank.x)).mul(Quat.axis(0, 0, 1, this.bank.z)));
     const th = v3(clamp(la.x * 0.01 + lv.x * 0.02, -0.7, 0.7), clamp(la.y * 0.01 + lv.y * 0.02, -0.7, 0.7), 0), pod = PODS[this.kind];
-    this.pods.forEach((d, i) => d.place(pod.at[i], Quat.axis(0, 1, 0, th.x * pod.swing).mul(Quat.axis(1, 0, 0, -th.y * pod.swing)))); this.ship.light(pos, dt, this.pods);
+    this.pods.forEach((d, i) => d.place(pod.at[i], Quat.axis(0, 1, 0, th.x * pod.swing).mul(Quat.axis(1, 0, 0, -th.y * pod.swing)))); this.ship.light(pos, dt, this.worn());
     if (inner) {
       const k = o.sway ? 1 : 0; this.sway.x += (clamp(-la.x * 0.00022, -0.02, 0.02) * k - this.sway.x) * damp(8, dt); this.sway.y += (clamp(-la.y * 0.00022, -0.02, 0.02) * k - this.sway.y) * damp(8, dt); this.sway.z += (clamp(-la.z * 0.0002, -0.025, 0.025) * k + p.recoil * 0.008 - this.sway.z) * damp(12, dt);
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
@@ -379,7 +412,7 @@ export class View {
 
     this.actors(dt, ahead); this.roomLamps(near);
     // quads
-    const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit);
+    const b = this.batch; b.near = third || eye ? 0.5 : 2.6; b.begin(this.camP, this.camQ.right(), this.camQ.up()); this.emitAcc += dt; const emit = this.emitAcc > 0.012; if (emit) this.emitAcc = 0; this.wreck.step(dt, emit); this.litter.amount = this.fx.amount; this.litter.step(dt); if (p.alive && p.v.len() > 7) this.gust(p.p, 2.9, p.v.len() * 0.24);
     this.shots(ahead, emit); this.beam(); this.emitters(dt); this.cones();
     const fl = 0.85 + Math.sin(this.t * 50) * 0.12;
     if ((third || eye) && p.alive && !this.cineMode) { const pw = (0.45 + Math.min(1, p.v.len() / 28) * 0.6 + (p.boosting ? 0.9 : 0)) * pod.size; this.pods.forEach((d) => { const m = d.e.getWorldTransform(), a = v3(m.data[12], m.data[13], m.data[14]), z = v3(m.data[8], m.data[9], m.data[10]).norm(); a.addS(z, 0.5); b.sprite(FX.glow, a, 0.42 * pw, 0, 0.8 * fl, 2 * fl, 4 * fl); b.streak(FX.streak, a.clone().addS(z, 1.7 * pw), a, 0.2, 0.7 * fl, 1.7 * fl, 3.6 * fl); }); this.req.push({ p: pos.clone().addS(F, -2.4), r: 0.35, g: 0.65, b: 1, i: 1.6 * pw, range: 9 }); }
@@ -394,14 +427,15 @@ export class View {
     this.monitor.frame(w, this.t, dt, p.alive && !eye); this.lv.update(this.t, w, this.camP, zone); this.flashHurt = Math.max(0, this.flashHurt - dt * 2.4);
   }
 
+  private worn() { return this.fits.length ? [...this.pods, ...this.fits.map((x) => x[1])] : this.pods; }
   private outside(on: boolean) {
-    if (this.inside === !on) return; this.inside = !on; for (const a of [this.ship, ...this.pods]) { a.e.render!.layers = on ? this.seen : [this.g.mirrorLayer.id]; a.cast(on); }
+    if (this.inside === !on) return; this.inside = !on; for (const a of [this.ship, ...this.pods, ...this.fits.map((x) => x[1])]) { a.e.render!.layers = on ? this.seen : [this.g.mirrorLayer.id]; a.cast(on); }
   }
 
   /** Title picture: the ship waits in the atrium while the camera drifts around it. */
   title(dt: number, fov: number) {
     const w = this.w, p = v3(11.5, 4.2, 15.5); this.t += dt; this.req.length = 0; const t = this.t, bob = v3(p.x, p.y + Math.sin(t * 0.9) * 0.25, p.z);
-    this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.pods);
+    this.refit(); this.cockpit.show(false); this.ship.show(true); this.outside(true); this.ship.place(bob, Quat.look(v3(0.96, 0, 0.42).norm()).mul(Quat.axis(0, 0, 1, Math.sin(t * 0.7) * 0.07))); PODS[this.kind].at.forEach((a, i) => this.pods[i].place(a, new Quat())); this.ship.light(bob, dt, this.worn());
     const a = 0.62 + Math.sin(t * 0.11) * 0.2, c = v3(p.x + Math.sin(a) * 8, p.y + 0.9 + Math.sin(t * 0.17) * 0.4, p.z + Math.cos(a) * 8), q = Quat.look(p.clone().sub(c).norm()).mul(Quat.axis(0, 1, 0, 0.4));
     this.camP.copy(c); this.camQ.copy(q); this.g.rig.setPosition(c.x, c.y, c.z); this.g.rig.setRotation(q.x, q.y, q.z, q.w); this.g.cam.camera!.fov = fov; this.exp = 1; this.g.app.scene.exposure = 1; this.lampL.enabled = false;
     this.actors(dt, 0); this.furnish(dt); const b = this.batch; b.begin(c, q.right(), q.up()); this.pods.forEach((d) => { const m = d.e.getWorldTransform().data, o = v3(m[12], m[13], m[14]), z = v3(m[8], m[9], m[10]).norm(); b.sprite(FX.glow, o.addS(z, 0.5), 0.3, 0, 0.6, 1.5, 3); }); b.end(); this.over.begin(c, q.right(), q.up()); this.over.end(); for (const l of this.search) l.enabled = false; this.assignLights(c); this.lv.day.frame(c, w.zone, false, w.sun.v); this.lv.update(t, w);

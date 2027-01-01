@@ -5,15 +5,17 @@ import { M, SIGNS } from './materials';
 import { Decor } from './orchard-decor';
 import { HUMS, TAGS, WORKSHOP, emitters, furniture, lamps } from './orchard-furniture';
 import { CLAY, COPPER, DAY, DRAWERS, DUSK, BRIGHT, EVE, EVE2, GRAVEL, GROW, HEDGE, HEDGE2, IRON, LANTERN, LAWN, LAWN2, LEAF, MINT, PALE, SOIL, SUN, VISTA, WET, WHITE } from './orchard-mats';
-import { CREST, RAIL, SHIRT, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-crest';
+import { CLAPPER, CREST, RAIL, SHIRT, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-crest';
 import { POND, fruit } from './orchard-fruit';
+import { JUICE, MEETING, juiceHall } from './orchard-juice';
+import { weatherEmitters, weatherLamps, weatherThings } from './orchard-weather';
 import { OrchardScript } from './orchard-script';
 import type { DoorDef, LevelDef, SpawnDef, ThingDef } from './types';
 
 const TAU = Math.PI * 2, P = Math.PI;
-export const Z = { shed: 0, terraces: 1, walk: 2, pumps: 3, dome: 4, library: 5, nursery: 6, sluice: 7, duct: 8 } as const;
+export const Z = { shed: 0, terraces: 1, walk: 2, pumps: 3, dome: 4, library: 5, nursery: 6, sluice: 7, duct: 8, juice: 9, chute: 10, gnomes: 11 } as const;
 
-const signs = ['PLEASE DO NOT FEED THE HEDGES', 'BREAKFAST GROWS HERE', 'SEED LIBRARY', 'RETURN WHAT YOU BORROW', 'DOOR KEPT SHUT FOR THE HUMIDITY', 'IRRIGATION', 'NURSERY: NO LOUD ENGINES', 'LAUNDRY', 'AIR DUCT', 'HEDGE WALK'];
+const signs = ['PLEASE DO NOT FEED THE HEDGES', 'BREAKFAST GROWS HERE', 'SEED LIBRARY', 'RETURN WHAT YOU BORROW', 'DOOR KEPT SHUT FOR THE HUMIDITY', 'IRRIGATION', 'NURSERY: NO LOUD ENGINES', 'LAUNDRY', 'AIR DUCT', 'HEDGE WALK', 'JUICE HALL', 'CREST DOME', 'BREAKFAST JUICE, PRESSED DAILY', 'EMPTIES', 'GNOMES ONLY'];
 const X = v3(1, 0, 0), Y = v3(0, 1, 0), nX = v3(-1, 0, 0), nZ = v3(0, 0, -1), pZ = v3(0, 0, 1);
 
 /** Height of the water in the canals. */
@@ -201,7 +203,7 @@ function build(): LevelDef {
 
   /* ------------------------------------------------------------ hedge walk */
   const hedge: TunnelStyle = { ...G5, floor: GRAVEL, low: HEDGE, side: HEDGE, high: HEDGE, ceil: EVE, rib: { mat: IRON, every: 4, depth: 0.22, width: 0.22 } }, C1 = v3(0, 0, -90), C2 = v3(0, 0, -172), CR = 13;
-  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.004, probe: v3(4, -5, -90), exposure: 1.15, gain: 1.7, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps, Z.nursery] };
+  zones[Z.walk] = { name: 'Hedge walk', air: 'garden', echo: 'none', dust: 0.004, probe: v3(4, -5, -90), exposure: 1.15, gain: 1.7, mood: 'calm', sees: [Z.walk, Z.terraces, Z.dome, Z.pumps, Z.nursery, Z.chute] };
   /** leaves on the sides of a hedge tunnel, and lanterns under its top */
   const grow = (p: Path, every: number, lamp: number) => { b.zone = Z.walk; for (let s = 1; s < p.len - 1; s += every) { const a = p.at(s), r = cross(a.t, Y).norm(); for (const k of [-1, 1]) for (let i = 0; i < 5; i++) { const y = rng.range(-3.4, 4.4), x = Math.abs(y) > 3 ? 5 - (Math.abs(y) - 3) : 5; leaf(add(a.p, scale(r, k * x)).addS(Y, y), scale(r, -k).addS(Y, rng.range(-0.3, 0.7)).addS(a.t, rng.range(-0.6, 0.6)).norm(), rng.range(0.45, 0.9), scale(r, -k).addS(Y, 0.6)); } }
     for (let s = lamp / 2; s < p.len; s += lamp) { const a = p.at(s); b.cyl(add(a.p, v3(0, 5, 0)), add(a.p, v3(0, 4.3, 0)), 0.04, 4, M.brass, { collide: false, dens: 0.5 }); lantern(add(a.p, v3(0, 4, 0))); } };
@@ -227,10 +229,10 @@ function build(): LevelDef {
   const D = v3(38, 0, -200), DR = 26, DY = -16;
   grow(tun('bend', Z.walk, [v3(0, GY, -185), v3(1.6, GY, -192), v3(6, GY, -198), v3(12, GY, -200)], nZ, X, hedge, 1.8), 0.7, 9);
   b.zone = Z.dome;
-  zones[Z.dome] = { name: 'Crest dome', air: 'garden', echo: 'dome', dust: 0.016, probe: v3(D.x + 4, -4, D.z + 6), exposure: 1.05, gain: 1, mood: 'calm', sees: [Z.dome, Z.walk, Z.nursery, Z.sluice] };
-  round(D, 12, DR, DY, 3, HEDGE2, { 9: { y: GY, ...G5 }, 6: { y: GY, ...G5 } }, IRON);
+  zones[Z.dome] = { name: 'Crest dome', air: 'garden', echo: 'dome', dust: 0.016, probe: v3(D.x + 4, -4, D.z + 6), exposure: 1.05, gain: 1, mood: 'calm', sees: [Z.dome, Z.walk, Z.nursery, Z.sluice, Z.juice, Z.chute] };
+  round(D, 12, DR, DY, 3, HEDGE2, { 9: { y: GY, ...G5 }, 6: { y: GY, ...G5 }, 3: { y: GY, ...G5 }, 5: { y: -11, hw: 2.9, hh: 2.9, c: 0.9 } }, IRON);
   const dr = DR / Math.cos(P / 12) + 0.1; cornice(D, DR, 12, 3, IRON); disc(D, dr, DY, LAWN2, true, 48, 17); disc(D, 17, DY, GRAVEL, true, 48, 14); disc(D, 14, DY, LAWN2, true, 48);
-  for (let k = 0; k < 12; k++) { const { d, u } = side(k, 12); for (let i = 0; i < 46; i++) { const t = rng.range(-6.2, 6.2), y = -15.6 + 18 * rng.next(); if ((k === 9 || k === 6) && Math.abs(t) < 5.4 && Math.abs(y - GY) < 5.6) continue; leaf(add(D, scale(d, DR)).addS(u, t).addS(Y, y), scale(d, -1).addS(Y, rng.range(-0.2, 0.8)).addS(u, rng.range(-0.6, 0.6)).norm(), rng.range(0.5, 1.15), scale(d, -1).addS(Y, 0.6)); } }
+  for (let k = 0; k < 12; k++) { const { d, u } = side(k, 12); for (let i = 0; i < 46; i++) { const t = rng.range(-6.2, 6.2), y = -15.6 + 18 * rng.next(); if ((k === 9 || k === 6 || k === 3) && Math.abs(t) < 5.4 && Math.abs(y - GY) < 5.6 || k === 5 && Math.abs(t) < 3.4 && Math.abs(y + 11) < 3.5) continue; leaf(add(D, scale(d, DR)).addS(u, t).addS(Y, y), scale(d, -1).addS(Y, rng.range(-0.2, 0.8)).addS(u, rng.range(-0.6, 0.6)).norm(), rng.range(0.5, 1.15), scale(d, -1).addS(Y, 0.6)); } }
   { const N = 18, pr = Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * (P / 2); return [Math.max(0.05, Math.cos(a) * dr), 3 + Math.sin(a) * 21] as [number, number]; }); b.lathe(v3(D.x, 0, D.z), pr.slice().reverse(), 36, DUSK.slice().reverse(), { flat: true });
     for (let k = 0; k < 12; k++) { const a = ((k + 0.5) / 12) * TAU, d = v3(Math.sin(a), 0, Math.cos(a)); for (let i = 0; i < N - 1; i++) b.cyl(v3(D.x + d.x * (pr[i][0] - 0.2), pr[i][1], D.z + d.z * (pr[i][0] - 0.2)), v3(D.x + d.x * (pr[i + 1][0] - 0.2), pr[i + 1][1] - 0.1, D.z + d.z * (pr[i + 1][0] - 0.2)), 0.2, 5, IRON, { dens: 1, collide: false }); b.push(v3(D.x + d.x * (dr - 0.5), -6.5, D.z + d.z * (dr - 0.5)), Quat.look(d)); b.box(v3(), v3(0.5, 9.5, 0.5), IRON, { faces: 'xXZ' }); b.pop(); } }
   // the painted sky does not light anything by itself: lamps in its colors, brighter on the side where the sun went down
@@ -238,9 +240,11 @@ function build(): LevelDef {
     shine(0.3, 12, 5.5, 3.4, [3.6, 2.2, 0.95], 0.85); shine(0.75, 8, 6, 4, [1.7, 0.95, 1], 0.5); shine(1.35, 4, 4, 4, [0.6, 0.5, 1.3], 0); }
   // little hill with the bench, clipped shapes around the lawn
   b.lathe(v3(CREST.eye.x, 0, CREST.eye.z + 0.6), [[8.2, DY], [7.4, -15.3], [5, -13.2], [3.2, -11.8], [2.7, -11.55], [0.05, -11.5]], 28, [LAWN, LAWN, LAWN, LAWN, GRAVEL]);
-  for (let k = 0; k < 10; k++) { const a = ((k + 0.5) / 10) * TAU + 0.31, x = D.x + Math.sin(a) * 21.5, z = D.z + Math.cos(a) * 21.5; if (z > D.z + 14 || Math.abs(z - D.z) < 7 && x < D.x || Math.abs(x - D.x) < 7 && z < D.z) continue; deco.topiary(v3(x, DY, z), (['bell', 'cone', 'balls', 'drum'] as const)[k % 4], 1.15); }
+  for (let k = 0; k < 10; k++) { const a = ((k + 0.5) / 10) * TAU + 0.31, x = D.x + Math.sin(a) * 21.5, z = D.z + Math.cos(a) * 21.5; if (z > D.z + 14 || Math.abs(z - D.z) < 7 && x < D.x || Math.abs(x - D.x) < 7 && z < D.z || Math.abs(z - D.z) < 7 && x > D.x || Math.hypot(x - 48.7, z + 218.6) < 6.5) continue; deco.topiary(v3(x, DY, z), (['bell', 'cone', 'balls', 'drum'] as const)[k % 4], 1.15); }
   for (let k = 0; k < 6; k++) deco.border(v3(D.x, DY, D.z), 14.2, 0.9, 1, (k / 6) * TAU + 0.14, ((k + 1) / 6) * TAU - 0.14); deco.fountain(v3(D.x, DY, D.z), 1.15);
   door('crest', 'Nursery, bell door', v3(D.x, GY, D.z - DR - 1.6), nZ, 5, 5, 'locked');
+
+  const empties = juiceHall({ b, deco, zones, things, Z, GY, round, cornice, bush, room, tun, door, sign });
 
   /* ------------------------------------------------------------ nursery */
   tun('hatch', Z.nursery, [v3(D.x, GY, -226), v3(D.x, GY, -236)], nZ, nZ, { ...G5, floor: M.tile, low: IRON, side: IRON, high: IRON, ceil: IRON });
@@ -296,20 +300,20 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
   b.lights.push({ kind: 'sun', d: sun, col: [8.2, 7.2, 5.4], spread: 0.03 });
   b.pack();
 
-  for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, tint: q.i > 6 ? [4.6, 4.2, 3.4] : [3, 3.6, 2.6], glow: 0.05, data: q });
+  for (const q of crestPieces()) things.push({ id: 'crest' + q.i, p: q.i === CLAPPER ? v3(JUICE.c.x, JUICE.lo + 0.6, JUICE.c.z) : q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'crest' + q.i, scale: q.s, tint: q.i > 6 ? [4.6, 4.2, 3.4] : [3, 3.6, 2.6], glow: 0.05, data: q });
   for (const q of shirtPieces()) things.push({ id: 'shirt' + q.i, p: q.p, q: q.q, shape: { r: q.r }, solid: false, model: 'shirt' + q.i, scale: q.s, tint: q.i >= SHIRT_GOLD ? [4.2, 3.9, 3.2] : [2.8, 2.8, 2.8], glow: 0.05, data: q });
   things.push({ id: 'plugA', p: paths.loop.at(26).p, q: Quat.look(paths.loop.at(26).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' }, { id: 'plugB', p: paths.loop.at(92).p, q: Quat.look(paths.loop.at(92).t), shape: { h: v3(5, 5, 0.6) }, solid: false, model: 'plug' });
   things.push({ id: 'grille', p: v3(N.x1 + 0.6, 1.4, -247), q: Quat.look(X), shape: { h: v3(2.9, 2.9, 0.15) }, solid: true, hp: 20, model: 'grille' });
 
   // things to play with: three valves in the irrigation room, and the sun itself
   ([['valveA', v3(61, 3, 3.9), nZ], ['valveB', v3(53.6, -1.5, -30.6), X], ['valveC', v3(73.6, -9, -2), nX]] as const).forEach(([id, p, d]) => things.push({ id, p, q: Quat.look(scale(d, -1)), shape: { r: 1.05 }, solid: false, model: 'valve', data: { t: 9, on: id !== 'valveB' } }));
-  things.push({ id: 'sun', p: SP, shape: { r: 3.7 }, solid: false });
+  things.push({ id: 'sun', p: SP, shape: { r: 3.7 }, solid: false }, ...weatherThings());
 
   const guard = (door: string, l: [SpawnDef['kind'], number, number, number][]): SpawnDef[] => l.map(([kind, x, y, z]) => ({ kind, p: v3(x, y, z), guard: door }));
   return {
     name: 'The Orchard', b, zones, sun, sky: [1.5, 1.75, 2], water: WY, paths,
     start: { p: v3(0, 2, 72), q: new Quat() }, exit: { c: v3(D.x, GY, -358), r: 5 },
-    navSeeds: [v3(0, 2, 64), v3(8, 0, 20), v3(64, -8, -8), v3(4, -6, -90), v3(4, -6, -172), v3(38, -4, -192), v3(38, -4, -256), v3(38, -4, -336), v3(-52, 0, 4)], navPaths,
+    navSeeds: [v3(0, 2, 64), v3(8, 0, 20), v3(64, -8, -8), v3(4, -6, -90), v3(4, -6, -172), v3(38, -4, -192), v3(118, 0, -200), v3(106, 9, -161), v3(38, -4, -256), v3(38, -4, -336), v3(-52, 0, 4)], navPaths,
     doors, things, signs,
     pickups: [
       { kind: 'ammo', p: v3(5, 1, 60) }, { kind: 'hound', p: v3(-20, -5, 28) }, { kind: 'ammo', p: v3(14, -9, 38) }, { kind: 'shield', p: v3(28, -1, 14) }, { kind: 'ammo', p: v3(-28, -1, -40) }, { kind: 'energy', p: v3(0, 13, -14) }, { kind: 'shield', p: v3(-15, 11.5, 26) },
@@ -317,6 +321,7 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
       { kind: 'ammo', p: v3(-36, -5, -112) }, { kind: 'shield', p: v3(-39, -4, -142) }, { kind: 'hound', p: v3(5.5, -9.5, -172) }, { kind: 'ammo', p: v3(1, -9.5, -166.5) }, { kind: 'shield', p: v3(0, -8, -146) },
       { kind: 'ammo', p: v3(20, -12, -210) }, { kind: 'shield', p: v3(54, -12, -188) }, { kind: 'hound', p: v3(56, -12, -212) }, { kind: 'energy', p: v3(24, -12, -186) },
       { kind: 'ammo', p: v3(28, -9, -250) }, { kind: 'ammo', p: v3(48, -9, -272) }, { kind: 'shield', p: v3(26, -9, -284) }, { kind: 'hound', p: v3(65, -1, -290) }, { kind: 'shield', p: v3(30, -8, -334) }, { kind: 'ammo', p: v3(46, -8, -346) },
+      { kind: 'ammo', p: v3(122, -8, -190) }, { kind: 'ammo', p: v3(92, -10, -214) }, { kind: 'shield', p: v3(106, 13, -184) }, { kind: 'energy', p: v3(106, -12, -183) }, { kind: 'shield', p: v3(106, -4, -243) }, { kind: 'hound', p: v3(68, -11, -238) }, { kind: 'hound', p: v3(99.5, 7, -155) }, { kind: 'shield', p: v3(112.5, 7, -155) }, { kind: 'ammo', p: v3(112.5, 7, -166) },
       { kind: 'hound', p: v3(-62, 8, 14) }, { kind: 'shield', p: v3(-62, 8, -6) },
     ],
     groups: {
@@ -325,12 +330,14 @@ for (let i = 0; i < 6; i++) { const z = -243 - i * 10; for (const s of [-1, 1]) 
       loop: [{ kind: 'gardener', p: v3(-34, -4, -126), guard: 'arbor' }],
       arbor: guard('arbor', [['gardener', -2.5, -6, -119], ['gardener', 2.5, -8, -117], ['porter', 0, -7, -145]]),
       bell: guard('crest', [['porter', 33, -7, -252], ['gardener', 44, -4, -250], ['gardener', 30, -3, -256]]),
+      // they come to the door while the ship is busy with the jug
+      juice: guard('juice', [['gardener', 73.5, -4.6, -198], ['gardener', 73.5, -9.4, -202], ['porter', 69, -7, -200], ['gardener', 62, -4, -203]]),
       last: guard('laundry', [['gardener', 28, -3, -278], ['gardener', 48, -4, -280], ['porter', 33, -8, -284], ['porter', 43, -8, -286], ['gardener', 38, 1, -276]]),
     },
-    rooms: { terraces: { c: v3(0, 2, 0), r: 50 }, court1: { c: v3(0, GY, -90), r: 13 }, court2: { c: v3(0, GY, -172), r: 13 }, dome: { c: v3(D.x, -4, D.z), r: 26 }, bench: { c: CREST.eye, r: 2.2 }, nursery: { c: v3(D.x, -5, -262), r: 36 }, pumps: { c: v3(64, -8, -12), r: 20 }, library: { c: v3(-52, 2, 4), r: 14 }, last: { c: v3(D.x, GY, -290), r: 12 } },
+    rooms: { terraces: { c: v3(0, 2, 0), r: 50 }, court1: { c: v3(0, GY, -90), r: 13 }, court2: { c: v3(0, GY, -172), r: 13 }, dome: { c: v3(D.x, -4, D.z), r: 26 }, bench: { c: CREST.eye, r: 2.2 }, juice: { c: v3(118, 0, -200), r: 24 }, gnomes: { c: v3(MEETING.stand.x, 9, -161), r: 9 }, nursery: { c: v3(D.x, -5, -262), r: 36 }, pumps: { c: v3(64, -8, -12), r: 20 }, library: { c: v3(-52, 2, 4), r: 14 }, last: { c: v3(D.x, GY, -290), r: 12 } },
     // the canals are part of the walls, this small sheet under them only brings the moving nets of light
-    waters: [{ id: 'canal', y: WY - 0.05, box: { c: v3(61, WY - 1, -14), h: v3(1, 1, 1) }, light: { zones: [Z.pumps, Z.terraces], color: [0.62, 1, 0.94], power: 0.9, size: 6, reach: 7, above: 0.5 } }],
-    props: furniture(), lamps: lamps(), emitters: emitters(), hums: HUMS, tags: TAGS, workshop: WORKSHOP,
+    waters: [{ id: 'canal', y: WY - 0.05, box: { c: v3(61, WY - 1, -14), h: v3(1, 1, 1) }, light: { zones: [Z.terraces, Z.pumps], color: [0.62, 1, 0.94], power: 0.9, size: 6, reach: 7, above: 0.5 } }],
+    props: [...furniture(), ...empties], lamps: [...lamps(), ...weatherLamps()], emitters: [...emitters(), ...weatherEmitters()], hums: HUMS, tags: TAGS, workshop: WORKSHOP,
   };
 }
 export const chapter: Chapter = { id: 'orchard', no: 2, title: 'The Orchard', place: 'Hanging gardens', build, script: (w) => new OrchardScript(w) };

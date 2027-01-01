@@ -148,3 +148,43 @@ export function key() {
   k.cyl(v3(0, 0, 0.28), v3(0, 0, -0.5), 0.032, 0.03, 10); k.at(v3(0, 0, 0.2), rx(P / 2), () => k.torus(0.04, 0.018, 12, 5)); for (const [z, l] of [[-0.42, 0.13], [-0.33, 0.1], [-0.25, 0.12]]) k.box(v3(0, -l / 2 - 0.02, z), v3(0.016, l / 2, 0.026), 0.006); k.use('hide', WINE).box(v3(0.02, 0.0, 0.52), v3(0.018, 0.075, 0.1), 0.015); k.use('metal', GOLD).box(v3(0.02, 0, 0.52), v3(0.022, 0.03, 0.045), 0.006);
   return k;
 }
+
+/** The Lost and Found: a carpet bag with somebody else's reading glasses. The umbrella is a model of its own, because it turns. */
+export function finder() {
+  const k = new Kit(); k.uvs = 1.4; const CARPET: Rgb = [0.36, 0.07, 0.09], LEAF: Rgb = [0.1, 0.3, 0.2], ROSE: Rgb = [0.78, 0.36, 0.3], CREAM: Rgb = [0.84, 0.78, 0.62], TAN: Rgb = [0.34, 0.17, 0.07];
+  // bulging bag, woven flowers on both sides, leather below
+  k.use('cloth', CARPET).ball(v3(0, -0.2, 0), v3(0.84, 0.6, 0.45), 34, 18); const on = (x: number, y: number, s: number) => v3(x, y, s * 0.45 * Math.sqrt(Math.max(0.02, 1 - (x / 0.84) ** 2 - ((y + 0.2) / 0.6) ** 2)));
+  for (const s of [-1, 1]) for (const [x, y] of [[-0.58, -0.3], [0, -0.52], [0.58, -0.3], [-0.23, -0.4], [0.23, -0.4], [0.62, -0.02], [-0.62, -0.02], ...(s > 0 ? [[0, -0.1], [-0.3, 0.02], [0.3, 0.02], [0, -0.3]] : [])]) {
+    const c = on(x, y, s), n = v3(c.x / 0.7, (c.y + 0.2) / 0.36, c.z / 0.2).norm(); k.at(c, Quat.look(n.clone().mul(-1)), () => { k.use('cloth', LEAF); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.78; k.at(v3(Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0), rz(a), () => k.ball(v3(), v3(0.055, 0.024, 0.016), 8, 4)); } k.use('cloth', ROSE); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.ball(v3(Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0.008), v3(0.03, 0.03, 0.018), 6, 4); } k.use('metal', GOLD).ball(v3(0, 0, 0.014), v3(0.017, 0.017, 0.016), 6, 4); });
+  }
+  // two straps with buckles all around
+  for (const x of [-0.42, 0.42]) { k.use('hide', TAN); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const y0 = 0.27 - i * 0.105, y1 = y0 - 0.105, a = on(x, y0, s), b = on(x, y1, s), d = b.clone().addS(a, -1), n = v3(0, (a.y + b.y) / 2 + 0.2, (a.z + b.z) * 0.9).norm(); k.at(a.clone().add(b).mul(0.5), Quat.look(n.clone().mul(-1)), () => k.box(v3(), v3(0.055, d.len() * 0.54, 0.014), 0.006)); } k.use('metal', GOLD).at(on(x, -0.1, -1).add(v3(0, 0, -0.02)), undefined, () => { for (const h of [-1, 1]) k.box(v3(h * 0.062, 0, 0), v3(0.01, 0.05, 0.012), 0.005).box(v3(0, h * 0.045, 0), v3(0.062, 0.01, 0.012), 0.005); }); }
+  k.use('hide', TAN).at(v3(0, -0.66, 0), undefined, () => k.box(v3(), v3(0.5, 0.1, 0.24), 0.09)); k.use('metal', GOLD); for (const x of [-0.4, 0.4]) for (const z of [-0.17, 0.17]) k.ball(v3(x, -0.77, z), v3(0.035, 0.03, 0.035), 10, 6);
+  // brass frame with a kiss lock, two handles
+  for (const s of [-1, 1]) { k.use('metal', GOLD); tube(k, [v3(-0.6, 0.12, s * 0.05), v3(-0.56, 0.32, s * 0.055), v3(-0.44, 0.385, s * 0.055), v3(0.44, 0.385, s * 0.055), v3(0.56, 0.32, s * 0.055), v3(0.6, 0.12, s * 0.05)], 0.028, 9); k.ball(v3(s * 0.035, 0.44, -s * 0.05), v3(0.04, 0.05, 0.04), 12, 8); k.use('hide', TAN); tube(k, [v3(-0.3, 0.36, s * 0.1), v3(-0.27, 0.56, s * 0.17), v3(-0.12, 0.67, s * 0.2), v3(0.12, 0.67, s * 0.2), v3(0.27, 0.56, s * 0.17), v3(0.3, 0.36, s * 0.1)], 0.027, 9); }
+  // glasses: the eyes are behind them. One glass is not the right one
+  for (const s of [-1, 1]) k.at(v3(s * 0.235, 0.0, -0.47), ry(-s * 0.16), () => { k.use('glow', [1, 0.76, 0.34]).ball(v3(0, 0, 0.03), v3(0.09, 0.09, 0.05), 14, 8); k.use('enamel', BLACK).ball(v3(-s * 0.025, 0.0, -0.014), v3(0.034, 0.038, 0.016), 10, 6); k.use('glass', s < 0 ? [0.2, 0.34, 0.4] : [0.42, 0.3, 0.12]).ball(v3(0, 0, -0.01), v3(0.165, 0.165, 0.05), 20, 8); k.use('metal', s < 0 ? GOLD : SILVER).at(v3(0, 0, -0.015), rx(P / 2), () => k.torus(0.168, 0.018, 28, 7)); k.use('metal', GOLD); tube(k, [v3(s * 0.17, 0.02, -0.01), v3(s * 0.34, 0.06, 0.1), v3(s * 0.5, 0.05, 0.4)], 0.011, 6); });
+  k.use('metal', GOLD); tube(k, [v3(-0.075, 0.03, -0.485), v3(0, 0.06, -0.5), v3(0.075, 0.03, -0.485)], 0.014, 7);
+  // brows of fur from a lost collar
+  for (const s of [-1, 1]) k.use('cloth', [0.42, 0.36, 0.3]).at(v3(s * 0.24, 0.215, -0.42), rz(s * 0.22), () => { for (let i = 0; i < 7; i++) k.ball(v3(-0.12 + i * 0.04, Math.sin(i * 1.4) * 0.008, -0.02), v3(0.032, 0.026, 0.028), 8, 5); });
+  // what did not fit in: a sock, a tie, the sleeve of a shirt
+  k.use('cloth', [0.2, 0.42, 0.62]); tube(k, [v3(0.42, 0.36, 0), v3(0.56, 0.42, -0.05), v3(0.66, 0.3, -0.1), v3(0.68, 0.1, -0.12)], 0.05, 9); k.ball(v3(0.66, 0.05, -0.17), v3(0.055, 0.05, 0.1), 12, 7); k.use('cloth', CREAM); for (const t of [0.24, 0.16]) k.at(v3(0.675, t, -0.11), rx(0.1), () => k.torus(0.05, 0.012, 16, 5));
+  k.use('cloth', [0.68, 0.5, 0.08]); for (const [y, w] of [[0.3, 0.05], [0.18, 0.055], [0.06, 0.06], [-0.06, 0.066], [-0.17, 0.05]]) k.box(v3(-0.6 - (0.3 - y) * 0.16, y, -0.16 - (0.3 - y) * 0.1), v3(w, 0.066, 0.008), 0.004, rz(-0.16)); k.use('cloth', CREAM); tube(k, [v3(-0.2, 0.37, 0.02), v3(-0.25, 0.47, 0.18), v3(-0.26, 0.36, 0.4), v3(-0.27, 0.1, 0.52)], 0.06, 9);
+  // shoes: two left ones
+  for (const s of [-1, 1]) k.at(v3(s * 0.24, -0.86, -0.1), ry(s * 0.2).mul(rx(-0.25)), () => { k.use('hide', s < 0 ? BLACK : [0.3, 0.13, 0.06]).ball(v3(0, 0, -0.08), v3(0.08, 0.06, 0.16), 14, 8).ball(v3(0, 0.05, 0.07), v3(0.068, 0.09, 0.08), 12, 7); k.use('hide', [0.1, 0.07, 0.05]).box(v3(0, -0.06, -0.04), v3(0.075, 0.014, 0.17), 0.01); k.use('cloth', CREAM); for (const z of [-0.02, -0.07, -0.12]) k.box(v3(0, 0.06 + z * 0.1, z), v3(0.045, 0.006, 0.006), 0.003); });
+  // tags with names, more than it will ever return
+  for (const [x, z, a, l] of [[0.2, -0.1, 0.2, 0.3], [-0.14, -0.12, -0.25, 0.24], [0.34, 0.08, 0.5, 0.36], [-0.4, 0.1, -0.1, 0.3]]) { k.use('cloth', CREAM); k.cyl(v3(x, 0.37, z), v3(x + a * 0.2, 0.37 - l * 0.25, z < 0 ? -0.3 : 0.3), 0.004, 0.004, 5); k.at(v3(x + a * 0.2, 0.37 - l * 0.25 - 0.06, (z < 0 ? -0.33 : 0.33)), rz(a).mul(rx(z < 0 ? 0.35 : -0.35)), () => { k.use('hide', [0.8, 0.7, 0.48]).box(v3(), v3(0.045, 0.07, 0.004), 0.003); k.use('enamel', [0.55, 0.1, 0.08]).box(v3(0, 0.02, 0), v3(0.03, 0.006, 0.0055), 0.001).box(v3(0, -0.015, 0), v3(0.024, 0.004, 0.0055), 0.001); }); }
+  k.use('hide', TAN); tube(k, [v3(0, 0.3, 0), v3(0, 0.66, 0)], 0.035, 10); return k;
+}
+/** Origin where the shaft leaves the bag. */
+export function brolly() {
+  const k = new Kit(); k.uvs = 1.2; const A: Rgb = [0.05, 0.32, 0.36], B: Rgb = [0.84, 0.78, 0.62], N = 8, R = 1.12, prof = (r: number) => 0.98 - 0.42 * (r / R) ** 2; k.use('hide', [0.3, 0.15, 0.06]).cyl(v3(0, -0.1, 0), v3(0, 0.98, 0), 0.024, 0.02, 10); k.use('metal', GOLD).cyl(v3(0, 0.96, 0), v3(0, 1.16, 0), 0.03, 0.006, 10); k.at(v3(0, 0.975, 0), undefined, () => k.torus(0.04, 0.014, 14, 6)); k.at(v3(0, 0.5, 0), undefined, () => k.torus(0.034, 0.016, 14, 6));
+  // eight panels, hanging through a little between the ribs, seen from both sides
+  const at = (i: number, j: number, u: number) => { const a = ((i + u) / N) * P * 2, r = (j / 5) * R, sag = Math.sin(u * P), q = r * (1 - 0.075 * sag * (j / 5)); return v3(Math.sin(a) * q, prof(r) - 0.05 * sag * (j / 5), Math.cos(a) * q); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < 5; j++) for (let m = 0; m < 4; m++) { const a = at(i, j, m / 4), b = at(i, j + 1, m / 4), c = at(i, j + 1, (m + 1) / 4), d = at(i, j, (m + 1) / 4); k.use('cloth', i % 2 ? A : B); if (j) k.quad(a, b, c, d); else k.tri(a, b, c); k.use('cloth', i % 2 ? [0.03, 0.2, 0.23] : [0.55, 0.5, 0.4]); if (j) k.quad(d, c, b, a); else k.tri(a, c, b); }
+  k.use('metal', STEEL); for (let i = 0; i < N; i++) { const a = (i / N) * P * 2, e = v3(Math.sin(a) * R, prof(R), Math.cos(a) * R), m = v3(Math.sin(a) * R * 0.5, prof(R * 0.5) - 0.02, Math.cos(a) * R * 0.5); tube(k, [v3(0, 0.955, 0), m, e.clone().add(v3(0, -0.012, 0))], 0.008, 5); k.cyl(v3(Math.sin(a) * 0.03, 0.5, Math.cos(a) * 0.03), m, 0.006, 0.006, 5); k.ball(e, v3(0.018, 0.018, 0.018), 8, 5); } return k;
+}
+/** Somebody's teeth, both halves, a little open. */
+export function teeth() {
+  const k = new Kit(); for (const s of [-1, 1]) k.at(v3(0, s * 0.045, 0.05), rx(s * 0.28), () => { k.use('hide', [0.78, 0.3, 0.32]); tube(k, Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * P; return v3(Math.cos(a) * 0.11, s * 0.02, -Math.sin(a) * 0.13); }), 0.028, 8); k.use('enamel', [0.95, 0.92, 0.84]); for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * P; k.at(v3(Math.cos(a) * 0.112, -s * 0.012, -Math.sin(a) * 0.132), ry(P / 2 - a), () => k.box(v3(), v3(0.0135, 0.022, 0.01), 0.005)); } }); return k;
+}

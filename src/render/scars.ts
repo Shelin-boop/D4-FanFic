@@ -6,7 +6,7 @@ import { fbm, h2, noise } from './textures';
 
 /** What a surface is made of, as far as holes are concerned. */
 export type Stuff = 'stone' | 'wood' | 'metal' | 'glass' | 'soft' | 'leaf' | 'powder';
-const CELLS: Record<string, number[]> = { stone: [0, 1, 2], stoneBig: [3], wood: [4, 5], woodBig: [6], scrape: [7], metal: [8, 9], metalBig: [10], soft: [11], softBig: [12], powder: [13], powderBig: [13], blast: [14, 15] };
+export const CELLS: Record<string, number[]> = { stone: [0, 1, 2], stoneBig: [3], wood: [4, 5], woodBig: [6], scrape: [7], metal: [8, 9], metalBig: [10], soft: [11], softBig: [12], powder: [13], powderBig: [13], blast: [14, 15] };
 
 // Marks multiply what is already in the picture: a hole takes the light of its place, moving lamps and shadows included, without being lit itself.
 const VG = `
@@ -96,18 +96,18 @@ interface Chunk { data: Float32Array; n: number; vb: pc.VertexBuffer; mi: pc.Mes
 /** Holes, dents and scorched patches on the walls of the level. They fit around edges, and they stay as long as the chapter runs. */
 export class Scars {
   private chunks: Chunk[] = []; private cur: Chunk | null = null; private mat: pc.ShaderMaterial; private node = new pc.Entity('scars'); private fmt: pc.VertexFormat; private cam = new Float32Array(3); private w: World | null = null; private mats: number[] = []; private rng = new Rng(5); private most = 24; count = 0;
-  constructor(private dev: pc.GraphicsDevice, root: pc.Entity, private light: (p: V3) => ArrayLike<number>) {
+  constructor(private dev: pc.GraphicsDevice, root: pc.Entity, map: pc.Texture, private light: (p: V3) => ArrayLike<number>) {
     const m = (this.mat = new pc.ShaderMaterial({ uniqueName: 'scar', vertexGLSL: VG, fragmentGLSL: FG, vertexWGSL: VW, fragmentWGSL: FW, attributes: { aPos: pc.SEMANTIC_POSITION, aUv: pc.SEMANTIC_TEXCOORD0, aCol: pc.SEMANTIC_ATTR10, aDir: pc.SEMANTIC_ATTR11 } }));
-    m.blendState = new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_DST_COLOR, pc.BLENDMODE_SRC_COLOR, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ZERO, pc.BLENDMODE_ONE); m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('scarMap', scarTexture(dev)); m.setParameter('uCam', this.cam); m.update();
+    m.blendState = new pc.BlendState(true, pc.BLENDEQUATION_ADD, pc.BLENDMODE_DST_COLOR, pc.BLENDMODE_SRC_COLOR, pc.BLENDEQUATION_ADD, pc.BLENDMODE_ZERO, pc.BLENDMODE_ONE); m.depthWrite = false; m.cull = pc.CULLFACE_NONE; m.setParameter('scarMap', map); m.setParameter('uCam', this.cam); m.update();
     this.fmt = new pc.VertexFormat(dev, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_ATTR10, components: 4, type: pc.TYPE_FLOAT32 }, { semantic: pc.SEMANTIC_ATTR11, components: 3, type: pc.TYPE_FLOAT32 }]);
-    this.node.addComponent('render', { meshInstances: [], castShadows: false, layers: [pc.LAYERID_WORLD] }); root.addChild(this.node); this.chunk();
+    root.addChild(this.node); this.chunk();
   }
   /** mats: surface of every triangle that stops a shot */
   start(w: World, mats: number[]) { this.w = w; this.mats = mats; this.count = 0; for (const c of this.chunks) { c.n = 0; c.mi.visible = false; } this.cur = this.chunks[0]; }
 
   private chunk() {
     const vb = new pc.VertexBuffer(this.dev, this.fmt, VERTS, { usage: pc.BUFFER_DYNAMIC }), mesh = new pc.Mesh(this.dev); mesh.vertexBuffer = vb; mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: 3, indexed: false } as any; mesh.aabb = new pc.BoundingBox(new pc.Vec3(), new pc.Vec3(1, 1, 1));
-    const mi = new pc.MeshInstance(mesh, this.mat); mi.castShadows = false; mi.visible = false; mi.drawBucket = 125; const r = this.node.render!; r.meshInstances = [...r.meshInstances, mi]; const c: Chunk = { data: new Float32Array(VERTS * W), n: 0, vb, mi, lo: v3(), hi: v3(), dirty: false }; this.chunks.push(c); return (this.cur = c);
+    const mi = new pc.MeshInstance(mesh, this.mat); mi.castShadows = false; mi.visible = false; mi.drawBucket = 125; const e = new pc.Entity(); this.node.addChild(e); e.addComponent('render', { meshInstances: [mi], castShadows: false, layers: [pc.LAYERID_WORLD] }); mi.visible = false; /* its own entity: setting the list of an entity again destroys what was in it */ const c: Chunk = { data: new Float32Array(VERTS * W), n: 0, vb, mi, lo: v3(), hi: v3(), dirty: false }; this.chunks.push(c); return (this.cur = c);
   }
   /** A part with room for n corners. When all are full, the one farthest away starts again. */
   private room(n: number, p: V3) {

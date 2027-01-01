@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { v3 } from '../src/core/math';
-import { SwitchboardScript, ST } from '../src/level/switchboard-script';
+import { Quat, v3 } from '../src/core/math';
+import { AROUND, CALLS, SwitchboardScript, ST } from '../src/level/switchboard-script';
 import { WALL, page } from '../src/level/switchboard-log';
-import { DISCS, DRUMS, DRUM_IN, DRUM_OUT, RINGS, RING_IN, RING_OUT, SOCKETS, STEPS, board, chain, deadEnds, solveBoard, solveChain } from '../src/level/switchboard-wires';
+import { DISCS, DRUMS, DRUM_IN, DRUM_OUT, LINES, RINGS, RING_IN, RING_OUT, SOCKETS, STEPS, board, chain, deadEnds, solveBoard, solveChain } from '../src/level/switchboard-wires';
+import { beat } from '../src/story';
 import { DIFFS, withSpeed } from '../src/sim/config';
 import { newWorld } from '../src/sim/create';
 import { noInput, type World } from '../src/sim/world';
@@ -80,4 +82,25 @@ test('switchboard: a ship that is lost in front of an opening bulkhead can still
     let lost = 0; for (let n = 0; n < 120 * 90 && !w.done; n++) { w.step(DT, p.steer(DT)); if (!lost && (at < 0.01 ? (w.script as any).fired.has('bulk' + i + 'o') : b.open > at)) { lost = w.time; w.player.inv = 0; w.player.shield = 0; w.hurt(500, v3(0, 1, 0), true); assert.ok(!w.player.alive); } settle(w); }
     assert.ok(lost > 0, 'bulkhead ' + i + ' never opened'); assert.ok(w.done, `stuck behind bulkhead ${i} at ${w.player.p.x.toFixed(0)}, ${w.player.p.y.toFixed(0)}, ${w.player.p.z.toFixed(0)}`);
   }
+});
+
+test('switchboard: calls on the board come once, never in a fight, and nothing waits for them', () => {
+  const voice = JSON.parse(readFileSync('assets/voice/switchboard/voice-switchboard.json', 'utf8')); for (const id of [...CALLS, ...Object.values(AROUND)]) { assert.ok(beat(id!).length, 'no text: ' + id); for (const k of beat(id!)) assert.ok(voice[k], 'no recording: ' + k); }
+  assert.equal(new Set(CALLS).size, CALLS.length); assert.ok(CALLS.length <= LINES.length);
+  const w = newWorld(load(ID), 1, 5), said: string[] = []; w.script.jump('log'); w.enemies.length = 0; w.player.p.set(0, 0, -25); w.player.q.copy(Quat.look(v3(0, 0, -1))); w.talking = false; let talk = 0, drops = 0; /* counted when they fall: the ship may catch one of them */ const drop = w.drop.bind(w); w.drop = (...a) => { drops++; drop(...a); }; const op = () => (w.script as any).op;
+  const run = (secs: number, answer: boolean) => { for (let n = 0; n < secs * 120; n++) { w.player.v.set(0, 0, 0); w.player.p.set(0, 0, -25); w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'say') { said.push(e.id); talk = 4; } settle(w); w.talking = (talk -= DT) > 0; if (answer && op().state === 'ring' && op().t > 0.5) { const t = w.thing('line' + op().line); assert.ok(w.bvh.clear(w.player.p, v3(t.p.x, t.p.y, t.p.z + 0.6)), 'lamp ' + op().line + ' is hidden'); w.script.hit(t, { mine: true, kind: 'cutter', dmg: 1, p: t.p } as any); } } };
+  // nobody has to answer, and one lamp keeps blinking
+  run(20, false); assert.equal(op().state, 'ring'); assert.equal(op().n, 0);
+  // a machine that fights: dark and silent
+  w.enemies = [{ hp: 1, mode: 'fight', p: v3(0, 30, 40) } as any]; for (let n = 0; n < 400; n++) (w.script as any).operator(DT); assert.ok(!w.ev.some((e) => e.t === 'use')); assert.ok([...LINES.keys()].every((i) => w.thing('line' + i).glow < 0.1)); w.enemies = [];
+  run(CALLS.length * 12, true);
+  assert.deepEqual(said.filter((x) => CALLS.includes(x)), CALLS); assert.equal(drops, 2); run(20, true); assert.equal(said.filter((x) => CALLS.includes(x)).length, CALLS.length); assert.equal(drops, 2);
+  // the door log does not wait for small talk
+  const u = newWorld(load(ID), 1, 5); u.script.jump('log'); u.enemies.length = 0; u.talking = true; (u.script as any).op.chat = 1e9; u.player.p.set(0, -13, -62); let scene = -1; for (let n = 0; n < 240 && scene < 0; n++) { u.step(DT, noInput()); if (u.ev.some((e) => e.t === 'scene')) scene = n; settle(u); } assert.ok(scene >= 0 && scene < 60, 'scene after ' + scene);
+});
+
+test('switchboard: one telephone is hit, the others ring, and then it is quiet again', () => {
+  const w = newWorld(load(ID), 1, 5); w.talking = false; w.player.p.set(44, -13, 21); w.enemies = []; const f = w.props.get('call20')!; let rings = 0, last = 0;
+  w.props.hit(f, 2, v3(0, 0, 1), 1); for (let n = 0; n < 120 * 12; n++) { w.player.v.set(0, 0, 0); w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'use' && e.what === 'phone') { rings++; last = w.time; } settle(w); w.talking = false; }
+  assert.ok(rings > 15 && rings <= 26, rings + ' rings'); assert.ok(last < 7, 'last ring after ' + last);
 });

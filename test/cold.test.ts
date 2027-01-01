@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { v3 } from '../src/core/math';
+import { Quat, v3 } from '../src/core/math';
+import { TUNE } from '../src/level/cold-cream';
 import type { ColdScript } from '../src/level/cold-script';
 import { newWorld } from '../src/sim/create';
-import { noInput } from '../src/sim/world';
+import { noInput, type World } from '../src/sim/world';
 import { chapterTests, finish, load, settle } from './play';
 
 // geometry, light, way to the exit and a complete run by the computer pilot on all difficulties
@@ -33,4 +34,38 @@ test('cold: both side ways open and lead around the guarded doors', () => {
 test('cold: nothing on the hooks ever leaves its rope', () => {
   const w = at('rails', [0, 0, 10]); let n = 0; for (const t of w.things) if (t.data.hang) { n++; for (let k = 0; k < 20; k++) (w.script as any).hit(t, { d: v3(1, 0, 0.3).norm(), dmg: 36, mine: true, kind: 'gauss' }); }
   for (let k = 0; k < 1200; k++) { w.player.shield = 100; w.step(DT, noInput()); w.ev.length = 0; } for (const t of w.things) if (t.data.hang) assert.ok(Math.abs(t.p.dist(t.data.top) - 6) < 0.01); assert.ok(n > 20);
+});
+
+test('cold: every block of ice cracks, bursts and sets free what it holds, and nothing falls through the floor', () => {
+  const w = at('rails', [0, 0, 10]), ice = (w.script as ColdScript).ice; assert.equal(ice.list.length, 14); w.enemies.length = 0;
+  for (const b of ice.list) {
+    const pick = w.pickups.length; assert.ok(b.held.every((h) => h.p.fixed && !h.p.gone)); w.props.blast(b.t.p, 6, 400); assert.ok(b.held.every((h) => !h.p.gone), 'a blast reaches through the ice');
+    const d = v3(0.1, -1, 0).norm(), o = b.t.p.clone().addS(d, -b.f.h / 2 - 1.5); let n = 0; while (b.t.visible && n++ < 30) { w.fire('cutter', o, d, true); for (let k = 0; k < 12; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } if (n === 4) assert.ok(b.crack.visible, `no cracks in block ${b.i}`); }
+    assert.ok(!b.t.visible && n < 12, `block ${b.i} needs ${n} shots`); if (b.f.loot) assert.ok(w.pickups.length > pick);
+  }
+  for (let k = 0; k < 120 * 12; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); }
+  for (const b of ice.list) for (const { p } of b.held) if (!p.gone) assert.ok(p.c.y > b.floor - 0.5 && p.c.dist(b.t.p) < 14, `${p.m} of block ${b.i} ended at ${p.c.y.toFixed(1)}, floor ${b.floor.toFixed(1)}`);
+  const broken = ice.list.flatMap((b) => b.held.filter((h) => h.p.gone).map((h) => h.p.m)); assert.ok(broken.length < 3, 'broken by the fall: ' + broken); assert.ok(w.thing('frostbell').p.y < -7.5);
+});
+
+test('cold: the tune from the ice cream room starts the machine, but only when the lock is open', () => {
+  const ring = (w: World, i: number) => { const t = w.thing('bell' + i), d = v3(0, -1, 0); w.fire('cutter', t.p.clone().addS(d, -3), d, true); for (let k = 0; k < 60; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } };
+  const w = at('store', [3, -33, -130]), c = (w.script as ColdScript).cream; w.enemies.length = 0; const tunes = [0, 1, 2, 3, 4, 5].map((k) => +w.thing('tune' + k).model!.slice(5)); assert.deepEqual(tunes, TUNE);
+  for (const i of [0, 2, 1]) ring(w, i); assert.equal(c.at, 0, 'a wrong note starts again'); assert.ok(c.t < 0); const loot = w.pickups.length;
+  for (const i of TUNE) ring(w, i); assert.ok(c.t >= 0, 'the machine stands still'); const said: string[] = []; for (let k = 0; k < 120 * 13; k++) { w.player.shield = 100; w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'say') said.push(e.id); settle(w); } w.enemies.length = 0; assert.equal(said.filter((x) => x === 'cold.cream').length, 1);
+  assert.equal(c.size, 11); assert.ok(w.thing('creamcherry').visible && w.pickups.length >= loot + 2); assert.ok((w.script as ColdScript).stage === 4);
+  const o = w.thing('creamcone').p.clone().add(v3(6, 0.2, 0)); w.fire('cutter', o, v3(-1, 0, 0), true); for (let k = 0; k < 60; k++) { w.step(DT, noInput()); settle(w); } assert.equal(c.size, 9, 'a shot takes the top off');
+  const e = at('bells', [3, -33, -130]); e.enemies.length = 0; for (const i of TUNE) ring(e, i); assert.ok((e.script as ColdScript).cream.t < 0);
+});
+
+test('cold: a snowman falls apart and leaves his hat, and all furniture stands on something', () => {
+  const w = at('rails', [0, 0, 10]); w.enemies.length = 0; const was = w.props.list.map((p) => p.c.y), t = w.thing('snowman0'), h = w.props.get('manhat0')!; for (let k = 0; k < 240; k++) { w.step(DT, noInput()); settle(w); }
+  w.props.list.forEach((p, i) => { if (!p.fixed) assert.ok(Math.abs(p.c.y - was[i]) < 0.3, `${p.m} falls by itself`); }); w.fire('cutter', t.p.clone().add(v3(0, 4, 0)), v3(0, -1, 0), true); w.fire('cutter', t.p.clone().add(t.q.rot(v3(0, 0.2, 2))), t.q.rot(v3(0, 0, -1)), true); for (let k = 0; k < 240; k++) { w.step(DT, noInput()); settle(w); }
+  assert.ok(!t.visible && !h.gone && h.c.y < t.p.y, 'the hat stays in the air');
+});
+
+test('cold: the snowmen and the chairs of the orchestra get their remark once', () => {
+  const hear = (w: World, secs: number) => { const said: string[] = []; for (let k = 0; k < secs * 120; k++) { w.enemies.length = 0; w.player.shield = 100; w.step(DT, noInput()); for (const e of w.ev) if (e.t === 'say') said.push(e.id); settle(w); } return said; };
+  const a = at('works', [-2, -33.5, -84]), t = a.thing('snowman2'); a.player.q = Quat.look(t.p.clone().sub(a.player.p).norm()); assert.equal(hear(a, 25).filter((x) => x === 'cold.snowmen').length, 1);
+  assert.equal(hear(at('store', [3, -30, -130]), 25).filter((x) => x === 'cold.orchestra').length, 1); assert.ok(!hear(at('bells', [3, -30, -130]), 10).includes('cold.orchestra'));
 });
