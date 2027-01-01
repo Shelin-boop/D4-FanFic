@@ -29,7 +29,7 @@ export function lamps(R: Rooms): LampDef[] {
   for (const [i, z] of [-28, 0, 28].entries()) for (const s of [-1, 1]) put('alarm' + (i * 2 + (s < 0 ? 0 : 1)), v3(s * 13, -9, z), RED, 26, 12, { on: false, flicker: 0.9 });
   for (const s of [-1, 1]) put('shelf' + (s < 0 ? 0 : 1), v3(s * 7.4, -11.5, -62), WARM, 14, 11);
   put('call', v3(0, 0, -45), [0.12, 1, 0.22], 22, 9, { on: false }); // next to the lamp of the line that rings
-  put('surf', v3(0, -20, 0), [0.25, 0.95, 0.85], 34, 13, { on: false }); // rides on the water
+  put('surf', v3(0, -21, 0), [0.25, 0.95, 0.85], 34, 13, { on: false }); // rides on the water
   put('out', v3(0, 15, 58), [1, 0.8, 0.55], 220, 60, { on: false, spot: v3(0, -0.42, -0.9), angle: 26, beam: 0.9 });
   const every = (id: string, path: 'riser' | 'floor' | 'main', step: number, from: number, up: number, color: RGB, power: number, flicker: number) => { const c = R.paths[path]; for (let s = from, i = 0; s < c.len - 4; s += step, i++) { const a = c.at(s); put(id + i, add(a.p, v3(0, up, 0)), color, power, 12, { flicker: i % 3 === 1 ? flicker : 0 }); } };
   every('riser', 'riser', 17, 12, 3, AMBER, 16, 0.9); every('floor', 'floor', 24, 14, 2.4, WARM, 14, 1); every('main', 'main', 42, 16, 2, SKY, 14, 0.8);
