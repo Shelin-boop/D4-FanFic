@@ -34,3 +34,15 @@ test('cold: nothing on the hooks ever leaves its rope', () => {
   const w = at('rails', [0, 0, 10]); let n = 0; for (const t of w.things) if (t.data.hang) { n++; for (let k = 0; k < 20; k++) (w.script as any).hit(t, { d: v3(1, 0, 0.3).norm(), dmg: 36, mine: true, kind: 'gauss' }); }
   for (let k = 0; k < 1200; k++) { w.player.shield = 100; w.step(DT, noInput()); w.ev.length = 0; } for (const t of w.things) if (t.data.hang) assert.ok(Math.abs(t.p.dist(t.data.top) - 6) < 0.01); assert.ok(n > 20);
 });
+
+test('cold: every block of ice cracks, bursts and sets free what it holds, and nothing falls through the floor', () => {
+  const w = at('rails', [0, 0, 10]), ice = (w.script as ColdScript).ice; assert.equal(ice.list.length, 14); w.enemies.length = 0;
+  for (const b of ice.list) {
+    const pick = w.pickups.length; assert.ok(b.held.every((h) => h.p.fixed && !h.p.gone)); w.props.blast(b.t.p, 6, 400); assert.ok(b.held.every((h) => !h.p.gone), 'a blast reaches through the ice');
+    const d = v3(0.1, -1, 0).norm(), o = b.t.p.clone().addS(d, -b.f.h / 2 - 1.5); let n = 0; while (b.t.visible && n++ < 30) { w.fire('cutter', o, d, true); for (let k = 0; k < 12; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); } if (n === 4) assert.ok(b.crack.visible, `no cracks in block ${b.i}`); }
+    assert.ok(!b.t.visible && n < 12, `block ${b.i} needs ${n} shots`); if (b.f.loot) assert.ok(w.pickups.length > pick);
+  }
+  for (let k = 0; k < 120 * 12; k++) { w.player.shield = 100; w.step(DT, noInput()); settle(w); }
+  for (const b of ice.list) for (const { p } of b.held) if (!p.gone) assert.ok(p.c.y > b.floor - 0.5 && p.c.dist(b.t.p) < 14, `${p.m} of block ${b.i} ended at ${p.c.y.toFixed(1)}, floor ${b.floor.toFixed(1)}`);
+  const broken = ice.list.flatMap((b) => b.held.filter((h) => h.p.gone).map((h) => h.p.m)); assert.ok(broken.length < 3, 'broken by the fall: ' + broken); assert.ok(w.thing('frostbell').p.y < -7.5);
+});

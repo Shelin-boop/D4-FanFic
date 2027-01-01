@@ -1,3 +1,4 @@
+import { frozenDefs } from './cold-ice';
 import { Quat, Rng, V3, add, cross, scale, sub, v3 } from '../core/math';
 import { LevelBuilder, Path, oct, tunnel } from './builder';
 import type { Chapter } from './chapter';
@@ -109,7 +110,7 @@ function build(): LevelDef {
     const U = 11 / seg, V = 15;
     for (let i = 0; i < seg; i++) for (let j = 0; j < n - 1; j++) {
       if (cut.has(i + ',' + j)) continue; const e = (i + 1) % seg, a = ((i + 0.5) / seg) * TAU, q: [V3, V3, V3, V3] = [P[e][j], P[i][j], P[i][j + 1], P[e][j + 1]], N: [V3, V3, V3, V3] = [nor(e, j), nor(i, j), nor(i, j + 1), nor(e, j + 1)];
-      const mat = j < 2 || (j < 4 && noise(a * 6, j, 2) > 0.1) ? C.snow : C.ice;
+      const mat = j < 3 ? C.snow : C.ice;
       sheet(q, [-(i + 1) * U, prof[j][1] / V, -i * U, prof[j][1] / V, -i * U, prof[j + 1][1] / V, -(i + 1) * U, prof[j + 1][1] / V], { mat, n: N });
     }
     // the glow: crystals with light in them, and lamps close to the wall that only the baker knows, so that it fades smoothly
@@ -366,6 +367,8 @@ function build(): LevelDef {
   for (let k = 0; k < 7; k++) emitters.push({ kind: 'drip', p: v3(rng.range(-3, 3), -70, -286 - k * 3.4), rate: 2 });
   lamp('end1', v3(0, -70.6, -300), [0.3, 1, 0.9], 2, 12); lamp('end2', v3(0, -70.6, -288), [0.3, 0.7, 1], 1.4, 10);
   for (const [k, a] of [[6, 0], [7, 0]]) { b.lathe(v3(k === 6 ? -2 : 1.5, -78.44, -296 - k * 1.2), [[2.2, 0], [0.02, 0.01]], 14, C.clear, { collide: false, flat: true }); void a; }
+
+  const frozen = frozenDefs(); things.push(...frozen.things); props.push(...frozen.props);
 
   b.pack();
   const door = (id: string, name: string, c: V3, axis: V3, h: Hole, mode: 'staff' | 'locked' | 'auto') => ({ id, name, c, q: Quat.look(axis), hw: h.hw, hh: h.hh, mode });
