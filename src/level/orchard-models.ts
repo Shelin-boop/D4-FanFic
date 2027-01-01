@@ -1,6 +1,7 @@
 import { Quat, Rng, V3, add, clamp, cross, scale, v3 } from '../core/math';
 import { Kit, type Rgb } from '../render/kit';
 import { JUICE } from './orchard-juice';
+import { plants } from './orchard-plants';
 import { CrestPiece, SHIRT_GOLD, crestPieces, shirtPieces } from './orchard-crest';
 
 const TAU = Math.PI * 2;
@@ -100,5 +101,5 @@ function starvault() { const k = new Kit(), r = new Rng(21); for (let i = 0; i <
 
 /** Own objects of chapter 2, drawn by name: things use them with `model: 'name'`. */
 export const models: Record<string, () => Kit> = {
-  ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = rind(); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
+  ...plants, ...Object.fromEntries(crestPieces().map((c) => ['crest' + c.i, crest(c)])), ...Object.fromEntries(shirtPieces().map((c) => ['shirt' + c.i, shirt(c)])), plug, grille, valve, juicer, juice, jugglass, paperlantern, moonflower, firefly, starvault, mill, apple: () => apple([0.78, 0.09, 0.06], [0.9, 0.42, 0.1]), green: () => apple([0.45, 0.62, 0.1], [0.72, 0.6, 0.16]), orange: () => { const k = rind(); k.use('paint', [0.2, 0.4, 0.1]); k.cyl(v3(0, 0.42, 0), v3(0, 0.52, 0), 0.05, 0.03, 6); leaf(k, v3(0, 0.46, 0), v3(0.9, 0.3, 0).norm(), v3(-0.3, 0.9, 0).norm(), 0.4, [0.2, 0.48, 0.12]); return k; }, tomato,
 };
