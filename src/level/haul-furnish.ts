@@ -50,7 +50,7 @@ export function furnish(R: Rooms) {
   /* ---------------------------------------------- staff room: here the machines are at home */
   {
     const y = -18; room(y, 1.7); put('rug', 75, y, 93.5, 0, { s: 3 }); lounge(66.6, y, 90.8, 0.12, true, 1.9, () => put('duck', 66.5, y + 0.44, 91, 0.4));
-    grp(79, y, 93.4, 1.9, () => { put('table', 79, y, 93.4); put('sidechair', 79, y, 92.2); put('sidechair', 79, y, 94.7, PI); thing('chess', 'chess', v3(79, y + 0.74, 93.4), 0.1); });
+    // the game of chess stands at (78.9, 93.1): haul-chess.ts
     grp(79, y, 85.7, 1.8, () => { put('counter', 78, y, 85.5, 0, { fixed: true }); put('counter', 80, y, 85.5, 0, { fixed: true }); put('espresso', 80.2, y + 1.1, 85.5, 0); put('cup', 78.9, y + 1.1, 85.6, 0.2); put('cake', 78.3, y + 1.1, 85.6); put('flowers', 77.4, y + 1.1, 85.4, 0.5, { s: 0.7 }); });
     put('vending', 82.5, y, 97.3, -H); put('hatstand', 82.4, y, 94.6); put('hat1', 82.4, y + 1.8, 94.6); put('hat3', 82.2, y + 1.55, 94.3, 0.4); put('longcase', 82.6, y, 89.4, -H); put('gramophone', 62, y + 0.57, 97.6, H); put('side', 62, y, 97.6); put('shelf', 61.8, y, 100, PI - 0.5); put('shelfC', 65, y, 100.6, PI); put('shelfB', 67.6, y, 100.6, PI); put('globe', 69.6, y, 99.6, 0.4); put('fern', 61.3, y, 85.6, 0, { s: 2 }); put('palm', 82, y, 99.8, 0, { s: 1.8 }); put('beachball', 71, y, 97.4);
     // eleven frames, one for every month the hotel was closed, the Head Porter in most of them

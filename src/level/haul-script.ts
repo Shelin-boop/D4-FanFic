@@ -3,6 +3,7 @@ import { LINKS, Tow } from '../sim/tow';
 import { LINES, beat } from '../story';
 import type { Shot, Thing, World } from '../sim/world';
 import { ChapterScript } from './chapter';
+import { Chess } from './haul-chess';
 import { CREW, CUT, R, SEA, TOP, VAULT, Z, aim, places } from './haul';
 
 const G = 'haul.goal.', Y = v3(0, 1, 0), HINGE = v3(-3.92, -5.02, 0), TURN = Quat.axis(0, 1, 0, 1.45);
@@ -38,7 +39,7 @@ const DESK = v3(0, -6.2, 54), STAND = v3(0, -6.6, 77);
 
 /** Story, goals and own rules of chapter 8. */
 export class HaulScript extends ChapterScript {
-  private P = places(); private kid = { good: false }; crew: Helper[] = []; private plan: Step[] = []; private planT = 0; private n = v3();
+  chess: Chess; private P = places(); private kid = { good: false }; crew: Helper[] = []; private plan: Step[] = []; private planT = 0; private n = v3();
   private hatch = 0;
   /** clamps */ open = [false, false, false, false]; private ease = [0, 0, 0, 0]; private pullT = 0; private wrongT = 0; private clampT = 0; private askPorters = 0;
   /** escape */ s = 0; private best = 0; private hold = 0; private holdY = 0; private tug = 0.62; private dead = 0; private fall: { t: Thing; m: Thing; v: number; wait: number; off: V3 }[] = []; private fallT = 0; private wetT = 0; private torn = false; private settled = 0; private boss: { p: V3; t: number } | null = null; private jets: { t: Thing; life: number }[] = [];
@@ -55,6 +56,7 @@ export class HaulScript extends ChapterScript {
     for (const g of this.P.gates) if (g.id !== 'gate0') w.door(g.id).want = true;
     w.water('sea').speed = 0.4; w.mute('biscuit');
     // points in the middle of the shaft where no ray finds a wall get the room of the floor far below or room 0: give them the room of their height, otherwise the light and the fog of the cellar come up there
+    this.chess = new Chess(w);
     const nav = w.nav; for (let i = 0; i < nav.p.length; i++) { const y = nav.p[i].y; if (y < CUT[0] + 1) continue; let k = 0; while (k < 7 && y > CUT[k + 1]) k++; const z = y > TOP - 1 ? Z.top : Z.s7 + k; if (Math.abs(nav.zone[i] - z) > 1) nav.zone[i] = z; }
   }
 
@@ -312,7 +314,7 @@ export class HaulScript extends ChapterScript {
   /** A shot opens the tap of a barrel for some seconds. */
   private taps(dt: number) { if (this.stage > 5) return; const w = this.w; for (const t of w.things) if (t.model === 'tap' && t.data.tap > 0) { const n = t.data.tap, d = t.q.fwd(); t.data.tap -= dt; if (((n * 14) | 0) !== ((t.data.tap * 14) | 0)) w.fx('splash', t.p.clone().addS(d, 0.4).add(v3(0, -0.8, 0)), { d: v3(d.x * 0.5, -1, d.z * 0.5), size: 0.8 }); } }
   hit(t: Thing, s: Shot) {
-    const w = this.w; if (!s.mine) return;
+    const w = this.w; if (!s.mine || this.chess.hit(t, s)) return;
     if (t.model === 'tap') { t.data.tap = 5; w.use('tap', t.p); return; }
     if (t.id === 'bell') { this.ring(); return; }
     if (t.data.plug !== undefined && t.id.startsWith('ice') && t.hp <= 0 && t.visible) { t.visible = t.solid = false; w.fx('shatter', t.p, { size: 4 }); w.use('icebreak', t.p); return; }
@@ -331,7 +333,7 @@ export class HaulScript extends ChapterScript {
 
   /* -------------------------------------------------- */
   step(dt: number) {
-    const w = this.w, p = w.player.p, L = w.level, t = this.tow; this.talk(dt); if (this.stage < 4) { this.turnView(dt); this.voiceLight(dt); }
+    const w = this.w, p = w.player.p, L = w.level, t = this.tow; this.talk(dt); this.chess.step(dt, this.stage < 5); if (this.stage < 4) { this.turnView(dt); this.voiceLight(dt); }
     if (this.stage >= 7) { const y = w.water('sea').y; w.thing('hotelglow').p.y = y - 2.2; w.lamp('hotel').p.y = y + 3; } // the lights of the hotel, in the water below the hall
     switch (this.stage) {
       case 0:
