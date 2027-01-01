@@ -264,7 +264,7 @@ class Game {
   private pack(card: HTMLCanvasElement | null = null) { const back = () => this.menus.pause(this.world, this.id!); this.lens = null; this.view.eye = null; this.view.bare = false; this.finder?.close(); this.finder = null; this.ctl.unlock(); this.ctl.peek = 'pause'; this.mode = 'pause'; if (card) this.menus.developed(this.id!, card, () => void this.photo(), back); else back(); }
   /** One picture with the camera. It is copied right after it was drawn, later the browser has cleared it. */
   private shoot(dt: number) {
-    const l = this.lens, f = this.finder; if (!l || !f) return; const look = this.ctl.poll(this.input), shot = l.step(dt, this.input, look) && !this.printing; this.view.bare = !l.ship; this.view.frame(0, 0, this.s); f.show(l, (k) => this.key(k));
+    const l = this.lens, f = this.finder; if (!l || !f) return; const look = this.ctl.poll(this.input); if (this.lens !== l) return; /* put away with the gamepad */ const shot = l.step(dt, this.input, look) && !this.printing; this.view.bare = !l.ship; this.view.frame(0, 0, this.s); f.show(l, (k) => this.key(k));
     if (!shot) return; this.printing = true; this.snd.play('cine_flaps-one', 0.9, 1.5); this.g.app.once('frameend', () => { const card = print(this.g.canvas, f.cut, { c: this.id!, hall: this.hall?.name ?? null, film: l.film }); f.flash(this.s.calm); setTimeout(() => { this.printing = false; if (this.mode === 'photo') this.pack(card); }, 420); });
   }
   private async lobby() { if (this.id !== 'arrivals') { this.mode = 'load'; await this.load('arrivals', this.stepper()); } }
@@ -308,7 +308,7 @@ class Game {
   private frame(dt: number) {
     if (this.mode === 'load' || !this.lv) return; if (this.shown !== this.mode) { document.body.dataset.mode = this.shown = this.mode; document.body.classList.toggle('reel', /^(play|scene|pause)$/.test(this.mode)); } this.view.fx.calm = this.s.calm; const w = this.world, s = this.s, m = this.mode, gpu = this.g.device.gpuProfiler?.frameTime ?? 0;
     if (m !== 'bench' || !this.bench) this.gov.frame(this.ms, this.cpu, gpu); else this.gov.frame(this.ms, this.cpu, gpu);
-    if ((m !== 'play' && m !== 'photo') || this.question) this.ctl.menu(); if (m !== 'bench' && m !== 'flight' && m !== 'pause' && m !== 'photo') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
+    if ((m !== 'play' && m !== 'photo') || this.question) { this.ctl.menu(); if (this.mode !== m || !this.lv) return; /* a button of the gamepad has just opened something else, perhaps the next chapter */ } if (m !== 'bench' && m !== 'flight' && m !== 'pause' && m !== 'photo') { this.speech.frame(dt); if (this.world) { this.world.talking = this.speech.busy; this.world.speaker = this.speech.speaking; } }
     if (m === 'photo') this.shoot(dt);
     else if (m === 'title' || m === 'gate') { if (this.yard) { this.yard.frame(dt); this.view.frame(dt, 0, s); } else this.view.title(dt, 52); }
     else if (m === 'scene') { if (this.hint > 0 && (this.hint -= dt) <= 0) $('cine').classList.remove('hint'); if (!this.question) this.cine?.frame(dt); if (this.lv) { this.view.frame(dt, 0, s); this.drain(); this.hud.frame(dt, w, !!this.cine || s.third, false); } }  // the last picture of a sequence may already unload the chapter

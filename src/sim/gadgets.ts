@@ -94,9 +94,11 @@ export class Gadgets {
   called(e: Enemy) { return this.runs.find((q) => q.by === e && q.p.c.dist(e.p) < 12)?.p ?? null; }
   private hop(p: Prop, v: number) { if (p.fixed || p.held) return; this.all.wake(p); p.v.y += v; p.av.addS(this.w.rng.dir(), v * 1.4); }
   /** Something comes out of it. The oldest thing that nobody is near to goes when there are too many. */
-  private out(m: string, p: Prop, d: V3, v: number, up: number, s: number, tint?: RGB) {
+  private out(m: string, p: Prop, d: V3, v: number, up: number, s: number, tint?: RGB) { this.toss(m, p.c.clone().addS(d, 0.1 + p.box.h.z * 1.2), d, v, up, s * Math.min(2, p.s), tint); }
+  /** A loose piece at a place, flying along d. */
+  toss(m: string, at: V3, d: V3, v: number, up: number, s: number, tint?: RGB) {
     const w = this.w, L = this.lying; if (this.extra++ > IN_ALL) return; if (L.length >= LYING) { const far = L.findIndex((x) => x.gone || x.c.dist(w.player.p) > 14), o = L.splice(Math.max(0, far), 1)[0]; if (!o.gone) this.all.hide(o); }
-    const c = this.all.add({ m, p: p.c.clone().addS(d, 0.1 + p.box.h.z * 1.2), s: s * Math.min(2, p.s), tint }); L.push(c); this.all.wake(c); c.v.copy(d).mul(v).add(v3(0, up, 0)); c.av.copy(w.rng.dir()).mul(7);
+    const c = this.all.add({ m, p: at, s, tint }); L.push(c); this.all.wake(c); c.v.copy(d).mul(v).add(v3(0, up, 0)); c.av.copy(w.rng.dir()).mul(7);
   }
   private papers(p: Prop, n: number) { const r = this.w.rng; for (let i = 0; i < n; i++) { const d = p.q.rot(v3(r.range(-0.5, 0.5), 0, 1), v3()).norm(); this.out('paper', p, d, r.range(2, 5), r.range(2, 4.5), 1); } }
   /** It bursts, and what was inside flies out. */

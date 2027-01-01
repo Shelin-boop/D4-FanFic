@@ -18,3 +18,15 @@ test('automatic quality gets back above 60 pictures a second and settles', () =>
     assert.ok(r.slow < 6, `${full} ms: too slow for ${r.slow} s`); assert.ok(r.fps >= 60, `${full} ms ends at ${r.fps} fps`); assert.ok(r.changes <= 9, `${full} ms: ${r.changes} changes`); }
 });
 test('a fight that needs twice the time does not leave the picture coarse for good', () => { const r = run(6, true, 120, (t) => (t > 20000 && t < 35000 ? 2.6 : 1)); console.log(JSON.stringify(r)); assert.ok(r.level <= 1, `still at step ${r.level}`); });
+
+/** cpu: milliseconds of the processor for one picture with everything. Shadows are two thirds of its work, the rest depends on how many small things there are. */
+function busy(cpu: number, quiet = 1e9) {
+  const g: any = { q: {}, canvas: { width: 3840, height: 2160 }, apply() {} }, gov = new Governor(g); gov.detect(Array.from({ length: 45 }, () => 1000 / 120)); gov.goal(0); gov.set(0);
+  const tick = 1000 / 120; let t = 0, changes = 0, was = ''; const last: number[] = [];
+  while (t < 120000) { const q = g.q, work = (t > quiet ? 0.3 : 1) * cpu * (0.25 + 0.2 * q.cast + 0.35 * q.particles), ms = Math.max(1, Math.ceil(work / tick - 1e-6)) * tick; t += ms; gov.frame(ms, work, 2.5); const s = gov.level + '/' + gov.lean; if (s !== was) { was = s; changes++; } last.push(ms); if (last.length > 240) last.shift(); }
+  return { cpu, level: gov.level, lean: gov.lean, fps: Math.round(1000 / (last.reduce((a, b) => a + b, 0) / last.length)), changes };
+}
+test('a processor that is too slow gets less to do, without a coarser picture', () => {
+  for (const cpu of [5, 12, 18, 24]) { const r = busy(cpu); console.log(JSON.stringify(r)); assert.ok(r.fps >= 60, `${cpu} ms: ${r.fps} fps`); assert.ok(r.level <= 2, 'the picture got coarser for nothing'); assert.ok(r.changes <= 12, `${r.changes} changes`); }
+  const r = busy(18, 50000); console.log(JSON.stringify(r)); assert.ok(r.lean === 0 && r.level === 0, 'everything comes back when it is calm again');
+});
