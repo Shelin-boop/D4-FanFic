@@ -2,7 +2,7 @@ import { sampleSore, soreMaterials } from './foe-scars';
 import * as pc from 'playcanvas';
 import { TINT } from '../ui/tints';
 import { Monitor } from './monitor';
-import { Quat, Rng, V3, clamp, damp, sub, v3, cross } from '../core/math';
+import { Quat, Rng, V3, clamp, damp, raySphere, sub, v3, cross } from '../core/math';
 import type { ChapterId, ShipKind } from '../level/types';
 import type { Ev } from '../sim/events';
 import { SHIPS } from '../sim/ships';
@@ -107,6 +107,8 @@ export class Actor {
 
 export interface ViewOptions { third: boolean; fov: number; sway: boolean; shake: boolean }
 
+/** power of the lamp on the ship */
+const LAMP = 42;
 /** Turns the state of the simulation into a picture. Never changes the simulation. */
 export class View {
   mat!: Record<Part, pc.StandardMaterial>; /** for meshes that only throw a shadow */ dark = new pc.StandardMaterial(); fx = new Effects(); batch!: QuadBatch; over!: QuadBatch; dash = new Dash(); dashTex!: pc.Texture;
@@ -152,7 +154,7 @@ export class View {
     // two more for flares and explosions that throw shadows, and the search lights of the machines
     for (let i = 0; i < 2; i++) { const e = new pc.Entity('o' + i); e.addComponent('light', { type: 'omni', color: new pc.Color(1, 1, 1), intensity: 0, range: 1, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade }); e.enabled = false; this.g.app.root.addChild(e); this.omni.push(e); }
     for (let i = 0; i < 5; i++) { const e = new pc.Entity('s' + i); e.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.9, 0.7), intensity: 5, range: 30, innerConeAngle: 6, outerConeAngle: 15, castShadows: false, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: this.g.lightLayers }); e.enabled = false; this.g.app.root.addChild(e); this.search.push(e); }
-    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: 42, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
+    this.lampL = new pc.Entity('lamp'); this.lampL.addComponent('light', { type: 'spot', color: new pc.Color(1, 0.95, 0.85), intensity: LAMP, range: 85, innerConeAngle: 9, outerConeAngle: 27, castShadows: true, shadowBias: 0.1, normalOffsetBias: 0.05, affectLightmapped: true, affectDynamic: true, falloffMode: pc.LIGHTFALLOFF_INVERSESQUARED, layers: shade, volumetricScattering: 0.12 }); this.lampL.enabled = false; this.g.app.root.addChild(this.lampL);
     // instruments
     this.dashTex = new pc.Texture(dev, { name: 'dash', width: this.dash.w, height: this.dash.h, format: pc.PIXELFORMAT_SRGBA8, mipmaps: true, minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
     this.dashTex.setSource(this.dash.c);
@@ -219,6 +221,14 @@ export class View {
     if (this.parade !== null && this.ring) { const l = seenFrom(was, k, w.has('twin')); if (l) { this.ring.look = l; this.ring.till = this.ring.t + 6; } }
     if (this.parade !== null) { const R = this.rng, c = w.player.p; for (let i = 0; i < 3; i++) this.effect('sparks', c.clone().add(w.player.q.rot(v3(R.range(-1.2, 1.2), R.range(-0.3, 0.6), R.range(-1, 1)))), v3(), 0.5); }
   }
+  /** where the lamp shines if it is not fixed to the ship: in a headset it follows the hand */ lampAim: { p: V3; f: V3 } | null = null;
+  private reach = [40, 40, 40, 40, 40]; private reachI = 0; private level = 1;
+  /** The lamp of the ship gets weaker when something is right in front of it, because light grows with the square and everything close would burn out to white. From 11 m on it has its full power. One ray per picture, five directions in turn. */
+  private lampLevel(from: V3, F: V3, R: V3, U: V3, dt: number) {
+    const w = this.w, i = (this.reachI = (this.reachI + 1) % 5), d = F.clone(), n = v3(); if (i) d.addS(i < 3 ? R : U, i & 1 ? 0.17 : -0.17).norm(); let t = w.bvh.cast(from, d, 40) ? w.bvh.hitT : 40;
+    for (const e of w.enemies) if (e.hp > 0) t = Math.min(t, raySphere(from, d, e.p, e.def.r, t)); for (const k of w.things) if (k.visible) t = Math.min(t, k.ray(from, d, t, 0, n)); t = Math.min(t, w.props.ray(from, d, t, 0, n)?.t ?? t);
+    const l = this.reach; l[i] = t; const want = clamp(Math.pow((l[0] + Math.min(...l)) / 22, 1.85), 0.04, 1); return (this.level += (want - this.level) * damp(want < this.level ? 10 : 5, dt));
+  }
   /** Attaches a new game to the scene. */
   start(w: World) {
     this.w = w; const M = this.models, root = this.g.app.root;
@@ -260,11 +270,11 @@ export class View {
       case 'impact': {
         if (e.kind === 'cork') { for (let i = 0; i < 4; i++) f.add({ cell: FX.dot, p: e.p, v: this.rng.dir().mul(4).addS(e.n, 3), life: 0.45, s0: 0.05, s1: 0.02, r: 1.5, g: 1.25, b: 0.75, grav: 8 }); f.smoke(e.p, 1, 0.5, 1, 0.8, 0.4); if (e.on === 'machine') { this.foe.mark(e.p, false); f.sparks(e.p, e.n, 5, 9, 3, 2.4, 1.2, 0.03, 0.3); } if (e.on === 'machine' || e.on === 'case') this.hitMark = 1; break; }
         const c = IMPACT[e.kind], big = e.kind === 'gauss' ? 1.6 : 1;
-        const wall = e.on === 'wall' ? this.chips.hit(e.p, e.n, e.kind, [c[0] / 5, c[1] / 5, c[2] / 5]) : 1; f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big * wall, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big, s1: 1.2 * big, r: c[0], g: c[1], b: c[2] }); f.flash(e.p.clone().addS(e.n, 0.8), c[0] / 5, c[1] / 5, c[2] / 5, 4 * big, 9 * big, 0.12);
+        const wall = e.on === 'wall' ? this.chips.hit(e.p, e.n, e.kind, [c[0] / 5, c[1] / 5, c[2] / 5]) : 1; f.sparks(e.p, e.n, e.on === 'machine' ? 13 * big : 8 * big * wall, 14 * big, c[0], c[1], c[2], 0.035 * big, 0.4); const eye = e.on === 'ship' && e.p.dist(this.camP) < 2.5 ? 0.35 : 1; /* right in front of the window the glow would flood the whole picture */ f.add({ cell: FX.glow, p: e.p, life: 0.1, s0: 0.75 * big * (eye < 1 ? 0.7 : 1), s1: 1.2 * big * (eye < 1 ? 0.7 : 1), r: c[0] * eye, g: c[1] * eye, b: c[2] * eye }); f.flash(e.p.clone().addS(e.n, 0.8), c[0] / 5, c[1] / 5, c[2] / 5, 4 * big * (eye < 1 ? 0.6 : 1), 9 * big, 0.12);
         if (e.kind === 'gauss') f.add({ cell: FX.ring, p: e.p, life: 0.18, s0: 0.3, s1: 2.3, r: 0.8, g: 1.6, b: 2.6 });
         if (e.on === 'thing') this.chips.thing(e.p, e.n, e.kind); if (e.on === 'machine') this.foe.mark(e.p, e.kind === 'gauss' || e.kind === 'hound'); if (e.on === 'machine' || e.on === 'case') { this.hitMark = 1; } break;
       }
-      case 'boom': f.boom(e.p, e.size, e.kind); this.chips.burst(e.p, e.size); this.foe.soot(e.p, 1.5 + e.size * 1.5); this.gust(e.p, 2.6 + e.size * 2.2, 4 + e.size * 2.4); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
+      case 'boom': f.boom(e.p, e.size, e.kind, clamp((e.p.dist(this.camP) - 1.2) / (e.size * 4), 0.14, 1)); this.chips.burst(e.p, e.size); this.foe.soot(e.p, 1.5 + e.size * 1.5); this.gust(e.p, 2.6 + e.size * 2.2, 4 + e.size * 2.4); if (e.kind === 'ship') this.wreck.burst(this.kind, e.p, w.player.q, w.player.v, 8); if (e.kind === 'case') { const o = w.enemies.filter((x) => x.cases.length).sort((x, y) => x.p.dist(e.p) - y.p.dist(e.p))[0], c = o?.cases.find((c) => c.box.c.dist(e.p) < 0.2); this.wreck.burst('trunk', e.p, c?.box.q ?? new Quat(), o?.v ?? v3(), 5, c ? c.box.h.x / 1.25 : 1); this.wreck.clothes(e.p, o?.v ?? v3(), 5); } if (shake) this.shakeA = Math.min(1.2, this.shakeA + (e.size * 7) / (6 + near(e.p))); break;
       case 'hurt': this.flashHurt = Math.min(1, this.flashHurt + e.dmg / 22 + 0.15); if (shake) this.shakeA = Math.min(1, this.shakeA + e.dmg * 0.02); break;
       case 'bump': f.sparks(e.p, e.n, 14, 12, 4, 2.4, 1); this.chips.scrape(e.p, e.n, w.player.v); if (shake) this.shakeA = Math.min(0.7, this.shakeA + e.v * 0.008); break;
       case 'pickup': f.add({ cell: FX.ring, p: e.p, life: 0.3, s0: 0.4, s1: 2.2, r: 0.6, g: 2, b: 1.7 }); break;
@@ -432,7 +442,7 @@ export class View {
       this.tilt.x += (clamp(p.av.x * 0.008, -0.025, 0.025) * k - this.tilt.x) * damp(9, dt); this.tilt.z += (clamp(p.av.y * 0.01 + lv.x * 0.0009, -0.04, 0.04) * k - this.tilt.z) * damp(9, dt);
       this.cockpit.place(this.sway, Quat.axis(1, 0, 0, this.tilt.x).mul(Quat.axis(0, 0, 1, this.tilt.z))); this.life.step(this.kind, w, dt); this.cockpit.light(pos, dt, this.life.parts(this.kind));
     }
-    this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { const lp = pos.clone().addS(U, -0.35).addS(F, 1.2); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); }
+    this.lampL.enabled = p.lamp && p.alive && !this.cineMode; if (p.lamp) { /* in front of the nose, or the own hull would throw a shadow across the upper half of the beam, but never behind a wall */ const lp = pos.clone().addS(U, -0.35), out = 2.5; lp.addS(F, w.bvh.cast(lp, F, out + 0.4) ? Math.max(0.3, w.bvh.hitT - 0.4) : out); this.lampL.setPosition(lp.x, lp.y, lp.z); const lq = q.clone().mul(Quat.axis(1, 0, 0, -Math.PI / 2 + Math.PI)); this.lampL.setRotation(lq.x, lq.y, lq.z, lq.w); this.lampL.light!.intensity = LAMP * this.lampLevel(this.lampAim?.p ?? lp, this.lampAim?.f ?? F, R, U, dt); }
     this.dash.talk = Math.max(0, this.dash.talk - dt); this.dash.saidT -= dt; this.dash.mood = p.shield < 30 ? 'worried' : this.dash.saidT > 0 ? this.dash.said : 'ok'; this.dashT -= dt; if (this.dashT <= 0) { this.dashT = 0.075; if (this.dash.draw(w, this.t) && inner) this.dashTex.upload(); }
 
     this.hid.from(zone, this.every || !!this.monitor?.on); this.actors(dt, ahead); this.roomLamps(near);
