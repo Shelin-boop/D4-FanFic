@@ -383,7 +383,7 @@ export class View {
     // places are looked up once per 2 m, steam comes from the same pipe again and again
     const key = (((Math.round(p.x / 2) + 512) * 1024 + Math.round(p.y / 2) + 512) * 1024) + Math.round(p.z / 2) + 512; let c = this.hazes.get(key);
     if (!c) { const s = this.hazeP, z = this.lv.probe(p, s); if (this.hazes.size > 4000) this.hazes.clear(); this.hazes.set(key, (c = [s[0], s[4], s[8], z])); }
-    const e = (this.lv.dim[c[3]] ?? 1) * this.exp * 2; for (let k = 0; k < 3; k++) o[k] = Math.min(1.5, 0.05 + Math.max(0, c[k]) * e); return o;
+    const e = (this.lv.dim[c[3]] ?? 1) * this.exp * 2; for (let k = 0; k < 3; k++) { const x = 0.05 + Math.max(0, c[k]) * e; o[k] = x < 0.6 ? x : 0.6 + 0.35 * (1 - Math.exp((0.6 - x) * 2)); } return o;
   }
   private hazes = new Map<number, [number, number, number, number]>(); private hazeC = new Float32Array(3); private hazeP = new Float32Array(12);
   /** For the loading screen: every material is drawn once, in every kind of light, so that no shader has to be made during a fight. */
