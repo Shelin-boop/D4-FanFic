@@ -1,4 +1,4 @@
-import { Obb, V3, clamp, sub } from '../core/math';
+import { Obb, V3, sub } from '../core/math';
 import type { ChapterId, EnemyKind } from '../level/types';
 import type { ShotKind } from './config';
 import type { Enemy } from './enemy';
@@ -91,4 +91,3 @@ export class Stars {
   /** While the supervisor is there, the machines around it are hard to hurt. */
   cover(e: Enemy) { const s = this.one; return s && s.trick === 'boss' && s.e !== e && s.e.blind <= 0 && e.p.dist(s.e.p) < REACH && e.mode !== 'idle' ? 0.45 : 1; }
 }
-export const cracked = (s: Star) => clamp(1 - s.ice, 0, 1);
