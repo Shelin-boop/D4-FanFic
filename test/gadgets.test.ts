@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { v3 } from '../src/core/math';
+import { KINDS } from '../src/level/props';
+import { newWorld } from '../src/sim/create';
+import type { Prop } from '../src/sim/props';
+import { noInput, type World } from '../src/sim/world';
+import { load } from './play';
+
+const world = (id: 'arrivals' | 'switchboard') => { const w = newWorld(load(id), 1); w.enemies.length = 0; return w; };
+/** runs for s seconds and returns the names of everything that was used */
+const go = (w: World, s: number, each?: () => void) => { const used: string[] = []; for (let i = 0; i < s * 120; i++) { w.step(1 / 120, noInput()); for (const e of w.ev) if (e.t === 'use') used.push(e.what); w.ev.length = 0; each?.(); } return used; };
+const find = (w: World, m: string) => { const p = w.props.list.find((x) => x.m === m && !x.fixed && !x.gone); assert.ok(p, m); return p; };
+const tap = (w: World, p: Prop, dmg = 2) => { p.nextUse = 0; w.props.hit(p, dmg, v3(0, 0, 1), 1); const u = w.ev.filter((e) => e.t === 'use').map((e) => (e as { what: string }).what); w.ev.length = 0; return u; };
+
+test('a fire extinguisher shoots through the room once and stays in one piece', () => {
+  const w = world('arrivals'); let far = 0, n = 0;
+  for (const p of w.props.list.filter((x) => x.m === 'extinguisher' && !x.fixed)) { const at = p.c.clone(); assert.ok(tap(w, p).includes('extinguisher')); let way = 0; const last = p.c.clone(); go(w, 6, () => { way += last.dist(p.c); last.copy(p.c); assert.ok(Number.isFinite(p.c.x)); }); assert.ok(!p.gone, 'broken'); assert.ok(way > 6, `only ${way.toFixed(1)} m`); far = Math.max(far, at.dist(p.c)); n++; assert.ok(!tap(w, p).includes('extinguisher'), 'empty after that'); }
+  assert.ok(n > 3 && far > 4, `${n} of them, farthest ${far.toFixed(1)} m`); assert.equal(w.props.gadgets.hums.length, 0);
+});
+test('a telephone rings, the call goes on to others and ends, a second hit takes it off the hook', () => {
+  const w = world('switchboard'), p = find(w, 'phone'); assert.deepEqual(tap(w, p), []); const rings = go(w, 40).filter((x) => x === 'phonering').length; assert.ok(rings >= 4 && rings <= 12, `${rings} rings`);
+  const q = w.props.list.find((x) => x.m === 'phone' && !x.gone && x.c.dist(p.c) > 20)!; tap(w, q); go(w, 1); assert.ok(tap(w, q).includes('phoneoff')); assert.ok(!go(w, 6).includes('phonering'));
+});
+test('a gramophone plays, stops, and the next flight starts as before', () => {
+  const w = world('arrivals'), p = find(w, 'gramophone'), on = () => w.props.gadgets.hums.length, was = on(); tap(w, p); tap(w, p); const a = on(); tap(w, p); assert.equal(Math.abs(on() - a), 1); w.props.smash(p, v3()); assert.equal(on(), was);
+});
+test('everything that answers can be hit many times without harm', () => {
+  const w = world('arrivals'); for (const m of Object.keys(KINDS).filter((k) => KINDS[k].use)) { const p = w.props.list.find((x) => x.m === m && !x.gone); if (!p) continue; for (let i = 0; i < 5; i++) { tap(w, p, 1); go(w, 0.5); } assert.ok(Number.isFinite(p.c.x), m); }
+  go(w, 12); assert.ok(w.props.awake.length < 20, `${w.props.awake.length} still move`);
+});
+test('all extinguishers and telephones at once cost little time', () => {
+  const w = world('switchboard'); go(w, 1); for (const p of w.props.list) if (p.kind.use && !p.gone) tap(w, p); const t = performance.now(); go(w, 4); const ms = (performance.now() - t) / 480; assert.ok(ms < 2.5, `${ms.toFixed(2)} ms per step`); console.log(`      ${ms.toFixed(2)} ms per step with ${w.props.awake.length} pieces awake`);
+});

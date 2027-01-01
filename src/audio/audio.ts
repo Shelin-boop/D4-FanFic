@@ -108,6 +108,7 @@ export class Sound {
     if (on) {
       for (const e of w.enemies) if (e.hp > 0) all.push({ o: e, n: 'hum_' + e.kind, p: e.p, v: 0.75 + Math.min(0.5, e.v.len() / 24), go: e.v.len(), k: CARRY[this.chapter] ?? 1 });
       for (const h of (w.level as { hums?: { what: string; p: V3; off?: boolean }[] }).hums ?? []) if (!h.off) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
+      for (const h of w.props.gadgets.hums) all.push({ o: h, n: 'hum_' + h.what, p: h.p, v: 1, go: 0, k: 1 });
     }
     if (on) for (const o of w.squad.toss.list) if (!o.fly) all.push({ o, n: 'hum_beam', p: o.p.p, v: 1, go: 0, k: 1 });
     const near = all.map((h) => ({ ...h, d: h.p.dist(w.player.p) })).filter((h) => h.d < 5 * h.k * (FAR[h.n] ?? 8) && this.has(h.n)).sort((a, b) => a.d - b.d).slice(0, 8), keep = new Set(near.map((h) => h.o));
