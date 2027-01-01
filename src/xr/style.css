@@ -1,0 +1,11 @@
+
+/* ---------- headset version: page in the browser window */
+#vrdoor{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#0b2a28f2,#020a0afa)}
+#vrdoor .sign{max-width:60rem;padding:2rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem}
+#vrdoor h1{margin:0;font-family:var(--d);font-weight:400;color:var(--gold)}
+#vrdoor .k{margin:0;color:var(--teal);font-size:1.6rem}
+#vrdoor p{margin:0;font:1.25rem/1.5 var(--f)}
+#vrdoor .fine{font-size:1.1rem;color:#cfe3dc}
+#vrdoor button{padding:.9rem 2.2rem;border:2px solid var(--gold);border-radius:.6rem;background:#0d3b37;color:var(--cream);font:600 1.5rem var(--f);cursor:pointer}
+#vrdoor button:disabled{opacity:.4;cursor:default}
+#vrdoor a{color:var(--teal)}
