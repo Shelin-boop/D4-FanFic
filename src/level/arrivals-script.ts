@@ -3,7 +3,7 @@ import type { Enemy } from '../sim/enemy';
 import type { Prop } from '../sim/props';
 import type { Shot, Thing } from '../sim/world';
 import { BAR, GUEST } from './arrivals-atrium';
-import { Carousel } from './arrivals-carousel';
+import { Carousel, Stand } from './arrivals-carousel';
 import { BOARD } from './arrivals-dock';
 import { ChapterScript } from './chapter';
 
@@ -59,13 +59,15 @@ export class ArrivalsScript extends ChapterScript {
   /** The two baggage carousels in the last hall, see arrivals-carousel.ts. */
   private belts: Carousel[] | null = null;
   get carousels() { return (this.belts ??= [0, 1].map((i) => new Carousel(this.w, i))); }
+  private stand: Stand | null = null; get pieces() { return (this.stand ??= new Stand(this.w)); }
   private baggage(dt: number) {
-    for (const c of this.carousels) c.step(dt); const w = this.w, calm = !w.talking && !w.enemies.some((e) => e.hp > 0 && e.sees), sum = (k: 'lost' | 'struck') => this.carousels.reduce((a, c) => a + c[k], 0);
-    // the first line answers "Please do not touch the luggage."
-    this.once('ca1', calm && (this.stage > 5 || (this.stage === 5 && this.stageT > 14)) && this.carousels.some((c) => c.mode > 0), () => w.say('arrivals.carousel')); this.once('ca2', !w.talking && sum('lost') > 2, () => w.say('arrivals.carousel.fast')); this.once('ca3', !w.talking && sum('struck') > 0, () => w.say('arrivals.carousel.hit'));
+    for (const c of this.carousels) c.step(dt); this.pieces.step(dt); const w = this.w, calm = !w.talking && !w.enemies.some((e) => e.hp > 0 && e.sees), sum = (k: 'lost' | 'struck') => this.carousels.reduce((a, c) => a + c[k], 0);
+    // these answer "Please do not touch the luggage."
+    const asked = this.stage > 5 || (this.stage === 5 && this.stageT > 14), gone = this.pieces.counted; if (gone > 1) this.fired.add('st1'); this.once('st1', calm && asked && gone === 1 && this.pieces.rest > 1.2, () => w.say('arrivals.stand')); this.once('st2', calm && asked && gone > 19, () => w.say('arrivals.stand.many'));
+    this.once('ca1', calm && asked && this.carousels.some((c) => c.mode > 0), () => w.say('arrivals.carousel')); this.once('ca2', !w.talking && sum('lost') > 2, () => w.say('arrivals.carousel.fast')); this.once('ca3', !w.talking && sum('struck') > 0, () => w.say('arrivals.carousel.hit'));
   }
   broke(p: Prop) { for (const c of this.carousels) c.broke(p); }
-  still(dt: number) { this.board(); this.swim(); for (const c of this.carousels) c.still(dt); }
+  still(dt: number) { this.board(); this.swim(); for (const c of this.carousels) c.still(dt); this.pieces.step(dt); }
 
   target(): V3 | null {
     const w = this.w, L = w.level, R = L.rooms!;
