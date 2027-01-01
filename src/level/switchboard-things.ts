@@ -25,6 +25,8 @@ export function things(): ThingDef[] {
     const c = v3(BAT.x, ringY(i), BAT.z); ghost(r.id, 'battery-ring', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));
     for (let k = 0; k < STEPS; k++) l.push({ id: `${r.id}t${k}`, p: add(c, scale(spoke(k), RING.r)), q: Quat.look(scale(spoke(k), -1)), shape: { h: v3(1.5, RING.h, 0.12) }, solid: false, data: { part: r.id } });
   });
+  // a strip between the walls and the dome of the battery room, both end at different heights
+  ghost('cornice', 'cornice', v3(BAT.x, 2, BAT.z));
   // four sections of the barrel
   DRUMS.forEach((r, i) => {
     const c = v3(drumX(i), BAR.y, BAR.z); ghost(r.id, 'drum', c); r.wires.forEach((_, k) => ghost(`${r.id}w${k}`, `${r.id}w${k}`, c, { tint: IDLE, glow: 0.02 }));

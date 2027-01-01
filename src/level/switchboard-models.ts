@@ -33,6 +33,8 @@ models['battery-ring'] = () => {
 for (const [parts, r, h, s, thick] of [[RINGS, RING.r + 0.03, RING.h - 0.14, 1, 0.1], [DRUMS, BAR.r - 0.62, BAR.half - 0.1, -1, 0.17]] as [Rotor[], number, number, number, number][])
   for (const p of parts) p.wires.forEach(([a, c], i) => wire(`${p.id}w${i}`, thick, () => wrap(a, c - a, r, h, s, 24)));
 
+models.cornice = () => { const k = new Kit(), R = 17, w = R * Math.tan(Math.PI / 12) + 0.06; for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, d = v3(Math.sin(a), 0, Math.cos(a)); k.at(scale(d, R - 0.07), Quat.look(d), () => { k.use('enamel', [0.05, 0.085, 0.085]).box(v3(0, 0.36, 0), v3(w, 0.74, 0.06), 0); k.use('metal', BRASS); for (const y of [-0.34, 0.5]) k.box(v3(0, y, 0.1), v3(w, 0.08, 0.08), 0.03); }); } return k; };
+
 /* ---------------------------------------------------------------- the barrel, seen from inside */
 models.drum = () => {
   const k = new Kit(), R = BAR.r - 0.12, h = BAR.half, rng = new Rng(9);
