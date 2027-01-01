@@ -16,7 +16,7 @@ process.env.TIMES = '0'; // this file is not about the time per step
  * Fires every weapon at everything: things, furniture, crates, mirrors and machines, at every checkpoint and again while the computer
  * pilot plays. Nothing may throw an error, no place may become NaN, and the next game with the same level must start like the first.
  */
-const MINE: ShotKind[] = ['cutter', 'gauss', 'hound', 'flare', 'spark', 'kite'], THEIRS: ShotKind[] = ['bolt', 'thorn', 'parcel', 'tip', 'buoy', 'key'], DT = 1 / 120;
+const MINE: ShotKind[] = ['cutter', 'gauss', 'hound', 'flare', 'spark', 'kite', 'cork'], THEIRS: ShotKind[] = ['bolt', 'thorn', 'parcel', 'tip', 'buoy', 'key'], DT = 1 / 120;
 const ok = (p: V3) => Number.isFinite(p.x + p.y + p.z);
 
 /** Collects errors with the first own line of the stack, each only once. */

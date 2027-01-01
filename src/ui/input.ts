@@ -57,7 +57,8 @@ export class Controls {
   }
 
   private has(fn: Fn, code: string) { return this.s.binds[fn].includes(code); }
-  private press(code: string) { this.down.add(code); this.taps.add(code); for (const a of ACTIONS) if (this.has(a, code)) { this.onAction(a); return; } }
+  /** the wheel was turned up: switches to the weapon before */ back = false;
+  private press(code: string) { this.back = code === 'WheelUp'; this.down.add(code); this.taps.add(code); for (const a of ACTIONS) if (this.has(a, code)) { this.onAction(a); return; } }
 
   /* ------------------------------------------------ choosing a new key */
   /** Waits for the next key, mouse button or gamepad input. null: cancelled, '': remove the binding. */
@@ -101,7 +102,7 @@ export class Controls {
     const old = this.pads, now = new Map<string, number>(), dz = this.s.dead; this.readPads();
     for (const [k, v] of this.raw) { if (k.includes(':B')) now.set(k, v); else for (const side of [1, -1]) { const a = v * side; now.set(k + (side > 0 ? '+' : '-'), a <= dz ? 0 : Math.pow(Math.min(1, (a - dz) / (1 - dz)), 1.6)); } }
     for (const [k, v] of now) {
-      const was = old.get(k) ?? 0; if (v > 0.5 && was <= 0.5) { this.use('pad'); if (this.active || !this.grab) for (const a of ACTIONS) if (this.has(a, k) && (this.active || a === 'pause' || a === this.peek)) this.onAction(a); } else if (v > 0.2 && k.includes(':A') && was <= 0.2 && was > 0) this.use('pad');
+      const was = old.get(k) ?? 0; if (v > 0.5 && was <= 0.5) { this.back = false; this.use('pad'); if (this.active || !this.grab) for (const a of ACTIONS) if (this.has(a, k) && (this.active || a === 'pause' || a === this.peek)) this.onAction(a); } else if (v > 0.2 && k.includes(':A') && was <= 0.2 && was > 0) this.use('pad');
       if (v <= 0.3) this.held.delete(k);
     }
     this.pads = now;
@@ -132,7 +133,8 @@ export class Controls {
   /** What the hands feel of the things that happen around the ship. */
   feel(e: Ev, me: V3) {
     switch (e.t) {
-      case 'fire': if (e.mine) { if (e.kind === 'gauss') this.buzz(0.16, 0.4, 60); else if (e.kind === 'cutter') this.buzz(0, 0.14, 40); else if (e.kind !== 'flare') this.buzz(0.5, 0.4, 130); } break;
+      case 'pop': this.buzz(0.15 + e.power * 0.6, 0.35 + e.power * 0.3, 60 + e.power * 120); break;
+      case 'fire': if (e.mine && e.kind !== 'cork') { if (e.kind === 'gauss') this.buzz(0.16, 0.4, 60); else if (e.kind === 'cutter') this.buzz(0, 0.14, 40); else if (e.kind !== 'flare') this.buzz(0.5, 0.4, 130); } break;
       case 'hurt': this.buzz(Math.min(1, 0.35 + e.dmg / 30), 0.6, 160 + Math.min(200, e.dmg * 8)); break;
       case 'boom': { const d = Math.max(0, 1 - e.p.dist(me) / (18 + e.size * 14)); if (d > 0.05) this.buzz(d * Math.min(1, 0.4 + e.size * 0.3), d * 0.5, 220 + e.size * 90); break; }
       case 'bump': this.buzz(Math.min(1, e.v * 0.02), 0.3, 90); break;

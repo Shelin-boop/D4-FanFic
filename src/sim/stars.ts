@@ -48,6 +48,8 @@ export class Star {
     return d;
   }
   /** A flare has hit it. */
+  /** Champagne on a starched shirt: nothing stays stiff. */
+  wet(k: number) { if (!this.stiff || k < 0.5) return; this.stiff = false; this.w.ev.push({ t: 'star', p: this.e.p.clone(), how: 'soft', name: this.name }); this.e.stagger(2, 'heavy'); }
   flare() { if (this.ice > 0) this.melt(0.55); }
   private melt(k: number) {
     const was = this.ice; this.ice = Math.max(0, this.ice - k); const e = this.e;

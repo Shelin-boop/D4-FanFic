@@ -1,7 +1,8 @@
 import { V3, clamp, cross, raySphere, sub, v3 } from '../core/math';
-import { GUNS, KITE, SHOTS, ShotKind, pace } from './config';
+import { GUNS, type Gun, KITE, SHOTS, ShotKind, pace } from './config';
 import type { Enemy } from './enemy';
 import { Kite, launchKite } from './kite';
+import { MAGNUM, Magnum } from './magnum';
 import { SHIPS } from './ships';
 import type { Input, World } from './world';
 
@@ -13,7 +14,8 @@ export interface Shot {
 /** Everything that is fired: the ship's weapons, flying shots, hits and explosions. */
 export class Arms {
   shots: Shot[] = []; /** the Kite the player has fired and steers right now */ kite: Kite | null = null; private id = 1; private a = v3(); private lures: Shot[] = [];
-  constructor(private w: World) {}
+  /** the bottle of champagne */ magnum: Magnum;
+  constructor(private w: World) { this.magnum = new Magnum(w); }
 
   /** The ship's weapons, once per step. */
   step(dt: number, i: Input) {
@@ -23,8 +25,8 @@ export class Arms {
     if (!S.gauss) p.gun = 'cutter';
     const f = p.q.fwd(), from = p.q.rot(w.camOff).add(p.p), used = w.campaign.used;
     const muzzle = (m: V3) => { const o = p.q.rot(m).add(p.p), d = sub(o, p.p), l = d.len(); return w.bvh.cast(p.p, d.mul(1 / (l || 1)), l) ? p.p.clone().addS(d, Math.max(0, w.bvh.hitT - 0.2)) : o; };
-    if (i.fire && p.cool <= 0) {
-      const g = GUNS[p.gun], fast = p.gun === 'cutter' && w.tuned('cutter') > 0 ? 1.15 : 1, gap = g.interval / fast, cost = (g.energy! * (w.has('heatsink') ? 0.5 : 1)) / fast, ok = p.gun === 'cutter' ? p.energy >= cost : p.ammo >= 1;
+    if (p.gun === 'magnum') { const m = this.magnum; if (m.step(dt, i.fire)) m.pop(muzzle(MAGNUM.at), (o) => sub(from.clone().addS(f, this.aim(from, f)), o).norm()); } else if (i.fire && p.cool <= 0) {
+      const g = GUNS[p.gun as 'cutter' | 'gauss'], fast = p.gun === 'cutter' && w.tuned('cutter') > 0 ? 1.15 : 1, gap = g.interval / fast, cost = (g.energy! * (w.has('heatsink') ? 0.5 : 1)) / fast, ok = p.gun === 'cutter' ? p.energy >= cost : p.ammo >= 1;
       if (!ok) { w.ev.push({ t: 'empty', gun: p.gun }); p.cool = 0.4; p.gun = p.gun === 'cutter' && p.ammo > 0 && S.gauss ? 'gauss' : 'cutter'; w.ev.push({ t: 'select', gun: p.gun }); } else {
         p.cool = Math.max(gap, p.cool + gap); used[p.gun] = (used[p.gun] ?? 0) + gap;
         const hit = from.clone().addS(f, this.aim(from, f)), shoot = (m: V3, kind: ShotKind) => { const o = muzzle(m); return this.fire(kind, o, sub(hit, o).norm(), true); };
@@ -56,7 +58,7 @@ export class Arms {
     this.kite = null; w.player.cool = w.player.cool2 = 0.35; this.blast('kite', end.p, true); if (end.thing) { const s = this.fire('kite', end.p, k.q.fwd(), true); this.shots.pop(); w.hitThing(end.thing, s); }
   }
   flare() { const w = this.w, p = w.player; if (!p.alive || p.coolF > 0) return; if (p.flares < 1) { w.ev.push({ t: 'empty', gun: 'flare' }); p.coolF = 0.35; return; } p.flares--; p.coolF = 0.35; const f = p.q.fwd(); this.fire('flare', p.p.clone().addS(f, 1).addS(p.q.up(), -0.5), f, true); }
-  select(g: 'cutter' | 'gauss') { const w = this.w, p = w.player; if (p.gun === g || (g === 'gauss' && !SHIPS[w.ship].gauss)) return; p.gun = g; p.cool = Math.max(p.cool, 0.08); w.ev.push({ t: 'select', gun: g }); }
+  select(g: Gun) { const w = this.w, p = w.player; if (p.gun === g || (g === 'gauss' && !SHIPS[w.ship].gauss) || (g === 'magnum' && !this.magnum.here)) return; p.gun = g; p.shake = p.shakeT = 0; p.cool = Math.max(p.cool, 0.08); w.ev.push({ t: 'select', gun: g }); }
 
   fire(kind: ShotKind, p: V3, d: V3, mine: boolean, owner: Enemy | null = null): Shot {
     const w = this.w, def = SHOTS[kind], s: Shot = { kind, p: p.clone(), d: d.clone(), speed: def.speed * (mine ? 1 : w.diff.shotSpeed * pace(w.flight)), life: def.life, mine, dmg: def.dmg * (mine ? 1 : w.squad.damage), target: null, stuck: false, id: this.id++, owner, seen: false, bounce: mine && kind === 'cutter' && w.has('skipper') ? 2 : 0, through: null };
@@ -128,7 +130,7 @@ export class Arms {
         const q = raySphere(s.p, s.d, pl.p, w.flight.radius * 0.92 + def.r, t); if (q < t) { t = q; thing(() => { this.impact(s, 'ship', n); if (pl.inv < 1) w.hurt(s.dmg, sub(s.p, pl.p).addS(s.d, -4)); }); }
       }
       s.p.addS(s.d, t);
-      if (hit && wall && s.bounce > 0) { s.bounce--; s.d.addS(n, -2 * s.d.dot(n)).norm(); s.p.addS(n, 0.08); w.ev.push({ t: 'bounce', p: s.p.clone(), n: n.clone() }); keep.push(s); continue; }
+      if (hit && wall && s.bounce > 0) { s.bounce--; s.d.addS(n, -2 * s.d.dot(n)).norm(); s.p.addS(n, 0.08); if (s.kind === 'cork') { s.speed *= 0.82; s.dmg *= 0.85; } w.ev.push({ t: 'bounce', p: s.p.clone(), n: n.clone(), kind: s.kind }); keep.push(s); continue; }
       if (hit) { const had = s.through?.length ?? 0; (hit as () => void)(); if (s.stuck || (s.through?.length ?? 0) > had) keep.push(s); } else keep.push(s);
     }
     this.shots = keep.filter((s) => !s.dead).concat(this.shots);
