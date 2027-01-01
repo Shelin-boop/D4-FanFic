@@ -72,9 +72,15 @@ export class Actor {
     const z = this.v.lv.sample(p, this.sh, this.fresh ? 1 : 0.35); this.fresh = false;
     if (this.v.lv.dim[z] === undefined) return;
     for (const k of [this, ...kids]) {
-      if (k !== this) k.sh.set(this.sh);
+      if (k !== this) k.sh.set(this.sh); if (k.shine) k.lit(this.e, k.shine / Math.max(0.3, this.v.exposure));
       for (const m of k.mis) { m.setParameter('ambientSH[0]', k.sh); if (k.zone !== z) { m.setParameter('texture_envAtlas', this.v.lv.env[z]); m.mask = LIT | (this.v.lv.level.zones[z].sun ? SUNLIT : 0); } if (this.dim !== this.v.lv.dim[z]) m.setParameter('material_reflectivity', this.v.lv.dim[z]); } k.zone = z;
     }
+  }
+  /** how bright a small thing in the cockpit is at least, in the light of the screens around it */ shine = 0;
+  /** Lifts a thing that would be a dark shape. The light comes from behind the pilot and a little from above, as the instruments would throw it back from the seat. */
+  private lit(seat: pc.Entity, least: number) {
+    const s = this.sh, miss = least - (s[0] * 0.3 + s[1] * 0.6 + s[2] * 0.1); if (miss <= 0) return; const m = seat.getWorldTransform().data, d = [m[8] * 0.8 + m[4] * 0.5, m[9] * 0.8 + m[5] * 0.5, m[10] * 0.8 + m[6] * 0.5];
+    for (let c = 0; c < 3; c++) { const v = miss * [1.04, 1, 0.86][c]; s[c] += v; for (let a = 0; a < 3; a++) s[3 + a * 3 + c] += v * 0.75 * d[a]; }
   }
   /** Color and glow of one object, on top of its model. */
   tint(c?: [number, number, number], glow = 1) {
@@ -103,6 +109,7 @@ export class View {
   private items = new Map<object, Actor>(); private doorA: Actor[][] = []; private obsA: Actor[][] = []; private mirA: Actor[] = []; private statics: Actor[] = []; private houndPool: Actor[] = [];
   private ship!: Actor; private pods: Actor[] = []; private cockpit!: Actor; private screens: pc.Entity[] = [];
   private lights: pc.Entity[] = []; private lampPool: pc.Entity[] = []; private spotPool: pc.Entity[] = []; lampL!: pc.Entity; req: LightReq[] = []; rng = new Rng(5);
+  /** how far the eye has opened in this room */ get exposure() { return this.exp; }
   camP = v3(); camQ = new Quat(); private sway = v3(); private tilt = v3(); private shakeA = 0; private thirdT = 0; private camBack = 6.4; private bank = v3(); private lastV = v3(); t = 0; private exp = 1; private dashT = 0; private tracers: { a: V3; b: V3; t: number }[] = []; private emitAcc = 0;
   hitMark = 0; flashHurt = 0; /** Christmas decorations, only for the extra on the title screen */ festive: Festive | null = null;
 
