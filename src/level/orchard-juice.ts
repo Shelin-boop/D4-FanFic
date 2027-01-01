@@ -133,7 +133,7 @@ export class Press {
     }
     this.spin += (0.25 - this.spin) * damp(0.8, dt); this.turn += this.spin * dt; this.mill.q.copy(Quat.axis(0, 1, 0, this.turn));
     const full = J.lo + (J.hi - J.lo) * (this.n / J.need); this.y += (full - this.y) * damp(1.1, dt); this.juice.p.y = this.y;
-    if (this.state < 2) { this.place(); this.clapper.glow = 0.5 + 0.25 * Math.sin(this.time * 2); if (this.state === 0 && this.y > J.hi - 0.35) { this.state = 1; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; w.fx('splash', v3(J.c.x + Math.sin(a) * J.r, J.rim, J.c.z + Math.cos(a) * J.r), { size: 1.3 }); } w.ev.push({ t: 'solved', p: v3(J.c.x, J.rim, J.c.z) }); } if (this.state === 1 && p.alive && p.p.dist(this.clapper.p) < 6.5) { this.state = 2; return true; } }
+    if (this.state < 2) { this.place(); this.clapper.glow = 0.5 + 0.25 * Math.sin(this.time * 2); if (this.state === 0 && this.y > J.hi - 0.35) { this.state = 1; (w.stats as any).juice = 63; /* glasses, for the bill */ for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; w.fx('splash', v3(J.c.x + Math.sin(a) * J.r, J.rim, J.c.z + Math.cos(a) * J.r), { size: 1.3 }); } w.ev.push({ t: 'solved', p: v3(J.c.x, J.rim, J.c.z) }); } if (this.state === 1 && p.alive && p.p.dist(this.clapper.p) < 6.5) { this.state = 2; return true; } }
     else if (this.state === 2 && p.alive) {
       // like a balloon on a string: in front of the cockpit, a little to the right
       const to = p.p.clone().addS(p.q.fwd(), 6.4).addS(p.q.right(), 3.4).addS(p.q.up(), -0.5 + Math.sin(this.time * 1.6) * 0.25), c = this.clapper; if (c.p.dist(to) > 45) c.p.copy(to); c.p.lerp(to, damp(4.5, dt)); c.q.slerp(p.q.clone().mul(Quat.axis(0, 0, 1, Math.sin(this.time * 1.1) * 0.35)), damp(3, dt)); c.glow = 0.5;
